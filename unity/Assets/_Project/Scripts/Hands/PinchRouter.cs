@@ -40,9 +40,8 @@ namespace CardboardXR.Hands
     //   2. a button under the gaze is clicked, so panels work in every demo whatever it does with
     //      pinches (Orb Rush takes all of them during a round, and was swallowing the panel's);
     //   3. the scene's demo (Handler) is asked, unless the settings panel is open;
-    //   4. something the hand's ray is on is picked up (6DoF);
-    //   5. otherwise the gaze clicks what it's on, except a placed object in 6DoF, which only the
-    //      hand takes, so looking at a cube and pinching elsewhere doesn't remove it by surprise.
+    //   4. something small within the pinch's reach is picked up (BBGrabber);
+    //   5. otherwise the cursor clicks what it's on.
     // A pinch that would click (or open settings) within k_ClickLockoutSeconds of the last click does
     // nothing: both sources sometimes see one pinch as two, opening and closing again 0.1-0.3 s apart,
     // which clicked a button two or three times (cycling the video format through three settings).
@@ -67,7 +66,7 @@ namespace CardboardXR.Hands
         // The order, pure, for testing. demoTakes is asked only once it's the demo's turn. lockedOut:
         // a click was too recent, so what would click does nothing.
         public static PinchRoute Order(bool settingsButton, bool settingsOpen, bool onButton, System.Func<bool> demoTakes,
-            bool canGrab, bool onHandOnlyObject, bool lockedOut = false)
+            bool canGrab, bool lockedOut = false)
         {
             if (settingsButton && !lockedOut)
                 return PinchRoute.Settings;
@@ -77,12 +76,12 @@ namespace CardboardXR.Hands
                 return PinchRoute.Demo;
             if (canGrab)
                 return PinchRoute.Grab;
-            if (onHandOnlyObject || lockedOut)
+            if (lockedOut)
                 return PinchRoute.Ignored;
             return PinchRoute.Click;
         }
 
-        // A pinch closed. canGrab: whether the hand's interactor is on something it can pick up, which
+        // A pinch closed. canGrab: whether the hand can pick something up (BBGrabber), which
         // the caller then does when this returns Grab.
         // Raised as a pinch closes, before its target is read: the hand cursor (BBHandCursor) moves the
         // pointer back to where it aimed before the fingers closed, so the click lands there.
@@ -99,7 +98,7 @@ namespace CardboardXR.Hands
             var route = Order(!lockedOut && PalmButtonTakesPinch != null && PalmButtonTakesPinch(), OverlayOpen != null && OverlayOpen(),
                 IsButton(target),
                 handler != null ? () => handler.TryBeginPinch(target, source) : null,
-                canGrab, source == PinchSource.Hand && target != null && target.GetComponentInParent<PlacedObject>() != null, lockedOut);
+                canGrab, lockedOut);
             if (route is PinchRoute.Settings or PinchRoute.Button or PinchRoute.Click)
                 s_LastClick = now;
             var name = target != null ? target.name : "nothing";
@@ -114,12 +113,8 @@ namespace CardboardXR.Hands
                 case PinchRoute.Demo:
                     s_Claimed = handler;
                     break;
-                case PinchRoute.Ignored when lockedOut:
-                    Debug.Log($"[Pinch] {source} pinch {(now - s_LastClick) * 1000f:F0} ms after the last click: taken as the same pinch, ignored");
-                    break;
                 case PinchRoute.Ignored:
-                    Debug.Log($"[Pinch] {source} pinch with the gaze on {name} but the hand's ray elsewhere; " +
-                              "placed objects are taken by hand, so this did nothing");
+                    Debug.Log($"[Pinch] {source} pinch {(now - s_LastClick) * 1000f:F0} ms after the last click: taken as the same pinch, ignored");
                     break;
             }
             return route;

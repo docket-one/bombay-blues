@@ -2,5 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Cinema plays the phone's own videos (BBMedia), asked for just in time. -->
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <!-- A short tick on grabbing, letting go and triggering a held prop (Haptics, design.md 6). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 </manifest>

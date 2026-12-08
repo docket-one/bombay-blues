@@ -6,9 +6,9 @@ namespace CardboardXR.Stereo.Tests
     public class PinchRouterTests
     {
         static PinchRoute Route(bool settingsButton = false, bool settingsOpen = false, bool onButton = false,
-            bool? demoTakes = null, bool canGrab = false, bool onHandOnlyObject = false) =>
+            bool? demoTakes = null, bool canGrab = false) =>
             PinchRouter.Order(settingsButton, settingsOpen, onButton, demoTakes.HasValue ? () => demoTakes.Value : null,
-                canGrab, onHandOnlyObject);
+                canGrab);
 
         [Test]
         public void TheSettingsGearComesFirst()
@@ -26,7 +26,7 @@ namespace CardboardXR.Stereo.Tests
         public void TheDemoIsAskedOnlyOnItsTurn()
         {
             var asked = false;
-            PinchRouter.Order(false, false, true, () => asked = true, false, false);
+            PinchRouter.Order(false, false, true, () => asked = true, false);
             Assert.IsFalse(asked, "asked although a button took the pinch");
             Assert.AreEqual(PinchRoute.Demo, Route(demoTakes: true, canGrab: true));
         }
@@ -46,21 +46,14 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
-        public void APlacedObjectIsntClickedByAHandPinch()
-        {
-            Assert.AreEqual(PinchRoute.Ignored, Route(onHandOnlyObject: true));
-            Assert.AreEqual(PinchRoute.Grab, Route(onHandOnlyObject: true, canGrab: true));
-        }
-
-        [Test]
         public void ARepeatTooSoonAfterAClickDoesNothing()
         {
-            Assert.AreEqual(PinchRoute.Ignored, PinchRouter.Order(true, false, false, null, false, false, lockedOut: true));
-            Assert.AreEqual(PinchRoute.Ignored, PinchRouter.Order(false, false, true, () => true, true, false, lockedOut: true));
-            Assert.AreEqual(PinchRoute.Ignored, PinchRouter.Order(false, false, false, null, false, false, lockedOut: true));
+            Assert.AreEqual(PinchRoute.Ignored, PinchRouter.Order(true, false, false, null, false, lockedOut: true));
+            Assert.AreEqual(PinchRoute.Ignored, PinchRouter.Order(false, false, true, () => true, true, lockedOut: true));
+            Assert.AreEqual(PinchRoute.Ignored, PinchRouter.Order(false, false, false, null, false, lockedOut: true));
             // Painting and grabbing aren't clicks.
-            Assert.AreEqual(PinchRoute.Demo, PinchRouter.Order(false, false, false, () => true, false, false, lockedOut: true));
-            Assert.AreEqual(PinchRoute.Grab, PinchRouter.Order(false, false, false, null, true, false, lockedOut: true));
+            Assert.AreEqual(PinchRoute.Demo, PinchRouter.Order(false, false, false, () => true, false, lockedOut: true));
+            Assert.AreEqual(PinchRoute.Grab, PinchRouter.Order(false, false, false, null, true, lockedOut: true));
         }
     }
 }

@@ -26,7 +26,6 @@ namespace CardboardXR.Demos
         string m_LoadedScene;
         DemoCatalog.Entry m_Current;
         CoreState m_BeforeDemo;
-        GameObject m_DefaultPrefab;
         bool m_Busy;
         Coroutine m_Fading;
 
@@ -64,8 +63,6 @@ namespace CardboardXR.Demos
                 Debug.LogError("[Demos] No demo catalog, so no lobby or demos");
                 yield break;
             }
-            m_DefaultPrefab = m_Core.Placer.ObjectPrefab;
-            m_Core.Placer.ObjectPrefab = null;
             var index = LaunchOptions.GetInt("demo", -1);
             if (m_Catalog.TryGet(index, out var entry))
             {
@@ -133,10 +130,6 @@ namespace CardboardXR.Demos
                     m_BeforeDemo = m_Core.State;
                 var state = CoreState.Resolve(m_BeforeDemo, next.Requirements);
                 Debug.Log($"[Demos] Entering {next.Id}: {state} (was {m_BeforeDemo})");
-                // Anything a demo kept on leaving doesn't carry into the next one.
-                m_Core.Placer.RemoveAll();
-                // Cubes, unless the demo chooses something else in OnDemoEnter.
-                m_Core.Placer.ObjectPrefab = m_DefaultPrefab;
                 m_Core.Apply(state);
                 // Unless the lobby's scan already covered the room.
                 if (next.Requirements.ScanSurfaces && state.SixDof && !m_Core.Boundary.HasScannedRoom)
@@ -201,9 +194,6 @@ namespace CardboardXR.Demos
             m_LoadedScene = null;
             if (leaving != null)
             {
-                if (!leaving.Requirements.KeepPlacedObjects)
-                    m_Core.Placer.RemoveAll();
-                m_Core.Placer.ObjectPrefab = null;
                 PinchRouter.Clear();
                 if (restore)
                 {

@@ -26,7 +26,7 @@ namespace BombayBlues.Input
     // k_StickyReleaseDegrees. As a pinch closes (PinchRouter.Beginning) the click is aimed from
     // k_LockSeconds before, since closing the fingers moves the point between them; the cursor stays
     // there while the pinch is held. Values from design/tokens.json interaction.*. Runs after
-    // HandTracker (-120) and before HandSubsystemFeed (-115) and HandInteractorRig (-110). Logs [Cursor].
+    // HandTracker (-120) and before HandSubsystemFeed (-115) and BBHandPinch (-110). Logs [Cursor].
     [DefaultExecutionOrder(-118)]
     public class BBHandCursor : MonoBehaviour
     {
@@ -44,7 +44,7 @@ namespace BombayBlues.Input
         const float k_StickyReleaseDegrees = 3f;
         const float k_LostSeconds = 0.5f;
         // How far back a click aims from: before the fingers started closing. CardboardXR measured a
-        // median 5.6 degree swing of the fingertip point as a pinch closes (HandInteractorRig).
+        // median 5.6 degree swing of the fingertip point as a pinch closes.
         const float k_LockSeconds = 0.2f;
         const float k_HistorySeconds = 0.5f;
         // How quickly the cursor eases back onto the hand after a pinch, as a time constant.
@@ -99,6 +99,10 @@ namespace BombayBlues.Input
         // The hand became the pointer (true), or was lost and the head took over (false).
         public event System.Action<bool> ActiveChanged;
 
+        // Whether a hand (HandTracker.Hands' index) is busy and doesn't point (design.md 6): holding a
+        // prop (BBGrabber) for now; palm-up and near touch join it. Null: no hand is ever busy.
+        public static System.Func<int, bool> IsBusy;
+
         void OnEnable() => PinchRouter.Beginning += OnPinchBeginning;
 
         void OnDisable()
@@ -118,6 +122,20 @@ namespace BombayBlues.Input
             if (tracking)
                 TakeCursorOnPinch(now);
             var primary = tracking ? m_Tracker.Primary.Index : -1;
+            if (primary >= 0 && IsBusy != null && IsBusy(primary))
+            {
+                // The other hand points instead, if it's seen and free; else no hand does.
+                var other = 1 - primary;
+                if (m_Tracker.Hands.Length > 1 && m_Aims[other].Has && !IsBusy(other))
+                {
+                    m_Tracker.SetPrimary(other);
+                    primary = other;
+                }
+                else
+                {
+                    primary = -1;
+                }
+            }
             if (primary >= 0 && m_Aims[primary].Has)
             {
                 if (primary != m_Hand)

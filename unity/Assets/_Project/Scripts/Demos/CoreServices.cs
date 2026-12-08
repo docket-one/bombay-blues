@@ -13,10 +13,8 @@ namespace CardboardXR.Demos
         [SerializeField] StereoRig m_Rig;
         [SerializeField] PassthroughController m_Passthrough;
         [SerializeField] RoomBoundary m_Boundary;
-        [SerializeField] AnchorPlacer m_Placer;
         [SerializeField] GazePointer m_Gaze;
         [SerializeField] HandTracker m_HandTracker;
-        [SerializeField] HandInteractorRig m_HandRig;
         [SerializeField] DemoManager m_Demos;
 
         public static CoreServices Instance { get; private set; }
@@ -25,11 +23,8 @@ namespace CardboardXR.Demos
         public StereoRig Rig => m_Rig;
         public PassthroughController Passthrough => m_Passthrough;
         public RoomBoundary Boundary => m_Boundary;
-        public AnchorPlacer Placer => m_Placer;
         public GazePointer Gaze => m_Gaze;
         public HandTracker HandTracker => m_HandTracker;
-        // Hand grabbing and pinch clicks; a demo takes pinches through PinchRouter.Handler.
-        public HandInteractorRig HandRig => m_HandRig;
         public DemoManager Demos => m_Demos;
         // The head: where the user is and which way they look.
         public Transform Head => m_Fusion.transform;

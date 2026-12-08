@@ -121,38 +121,5 @@ namespace CardboardXR.Stereo.Tests
             // The hand was lost for a second and came back the other way round.
             Assert.IsFalse(gate.Update(-0.7f, 1f));
         }
-    
-        [Test]
-        public void TheHandFrameTurnsWithTheHand()
-        {
-            // A hand held up: fingers up, index to one side of the pinky.
-            var wrist = Vector3.zero;
-            var index = new Vector3(-0.03f, 0.09f, 0f);
-            var middle = new Vector3(0f, 0.1f, 0f);
-            var pinky = new Vector3(0.035f, 0.08f, 0f);
-            var frame = RotateWithHand.HandFrame(wrist, index, middle, pinky).Value;
-            // Turned 90 degrees about the forearm: the frame turns by the same.
-            var twist = Quaternion.AngleAxis(90f, Vector3.up);
-            var turned = RotateWithHand.HandFrame(twist * wrist, twist * index, twist * middle, twist * pinky).Value;
-            Assert.AreEqual(90f, Quaternion.Angle(frame, turned), 0.5f);
-            Assert.AreEqual(0f, Quaternion.Angle(twist * frame, turned), 0.5f);
-        }
-
-        [Test]
-        public void SmallTurnsDontTurnTheObject()
-        {
-            var small = Quaternion.AngleAxis(RotateWithHand.k_DeadZone * 0.8f, Vector3.up);
-            Assert.AreEqual(0f, Quaternion.Angle(Quaternion.identity, RotateWithHand.DeadZoned(small)), 0.01f);
-            var middle = Quaternion.AngleAxis(RotateWithHand.k_DeadZone * 1.5f, Vector3.up);
-            Assert.AreEqual(RotateWithHand.k_DeadZone, Quaternion.Angle(Quaternion.identity, RotateWithHand.DeadZoned(middle)), 0.1f);
-            var big = Quaternion.AngleAxis(90f, Vector3.forward);
-            Assert.AreEqual(0f, Quaternion.Angle(big, RotateWithHand.DeadZoned(big)), 0.1f);
-        }
-
-        [Test]
-        public void ADegenerateHandHasNoFrame()
-        {
-            Assert.IsNull(RotateWithHand.HandFrame(Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero));
-        }
     }
 }

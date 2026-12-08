@@ -33,10 +33,15 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Cull: 2
+    - _Cutoff: 0
     - _Gloss: 0
+    - _MeshUV: 0
     - _ReflectionYaw: 0
     - _Roughness: 4
+    - _Sway: 0
     - _Tiling: 1
+    - _VertexLit: 0
     m_Colors:
     - _Ambient: {r: 0.09999997, g: 0.079999976, b: 0.06999998, a: 1}
     - _Color: {r: 0, g: 0, b: 0, a: 1}

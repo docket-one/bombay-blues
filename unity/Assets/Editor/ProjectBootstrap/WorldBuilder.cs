@@ -14,6 +14,9 @@ namespace ProjectBootstrap
         internal const string ArtFolder = "Assets/BombayBlues/Art";
         internal const string PanoFolder = ArtFolder + "/Pano";
         internal const string TilesFolder = ArtFolder + "/Tiles";
+        // CC0 furniture, plants and objects from Poly Haven (THIRD_PARTY_NOTICES): each in its own folder
+        // as <id>/<id>.fbx with 8-bit colour textures <name>_diff.jpg (or .png with alpha for cut-outs).
+        internal const string PropsFolder = ArtFolder + "/Props";
         // Eye height above the floor: between seated and standing, as Home is used either way in 3DoF.
         internal const float EyeHeight = 1.35f;
 
@@ -105,6 +108,8 @@ namespace ProjectBootstrap
         static void Quiet(GameObject go)
         {
             var renderer = go.GetComponent<MeshRenderer>();
+            if (renderer == null)
+                return;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
@@ -219,6 +224,257 @@ namespace ProjectBootstrap
             Object.DestroyImmediate(top);
             Object.DestroyImmediate(bottom);
             return mesh;
+        }
+
+        // How a prop's surfaces take the light: a little reflection for leather, more for brass and glass.
+        internal struct Finish
+        {
+            public float Gloss;
+            public float Roughness;
+            public Color Tint;
+            public Color Emission;
+            // Material names (or parts of them) that glow instead: a lamp's globe, a candle's flame.
+            public string[] Glowing;
+            // Parts left out (meshes whose materials all match): the glass over a frame's artwork.
+            public string[] Hide;
+            // Leaves sway (BombayBlues/Warm _Sway).
+            public float Sway;
+            // A texture of ours in place of one of the prop's, by material name: a frame's artwork.
+            public (string material, Texture texture)? Replace;
+
+            public static Finish Matte => new() { Roughness = 6f, Tint = Color.white };
+        }
+
+        static readonly Dictionary<string, Material> s_PropMaterials = new();
+        static int s_PropTriangles;
+
+        // The props placed since the scene began, for its budget line (design.md 3.2a).
+        internal static void BeginScene()
+        {
+            s_PropMaterials.Clear();
+            s_PropTriangles = 0;
+        }
+
+        internal static int PropTriangles => s_PropTriangles;
+
+        // A prop from Art/Props placed at a position, turned to face `facing` degrees (0: its front away
+        // from the seat, 180: toward it), scaled, with BombayBlues/Warm materials made from its own colour
+        // textures and lit by the room's lamps. Meshes over maxTriangles (the whole prop) are reduced
+        // once with UnityMeshSimplifier (MIT) and kept beside the model (Art/Props/<id>/Reduced), so the
+        // room fits design.md 3.2a's budget. Logs its size and triangles. localBounds: its extent in its
+        // own frame (before turning), for placing things on it.
+        internal static GameObject Prop(string id, Transform parent, string folder, Vector3 position, float facing,
+            out Bounds localBounds, float scale = 1f, Finish? finish = null, int maxTriangles = 8000)
+        {
+            var look = finish ?? Finish.Matte;
+            var modelPath = $"{PropsFolder}/{id}/{id}.fbx";
+            localBounds = default;
+            var model = ImportProp(modelPath);
+            if (model == null)
+            {
+                Debug.LogError($"[WorldBuilder] Missing prop {modelPath}");
+                return null;
+            }
+            // Placed through a holder of ours: the model's own root keeps the turn and scale its file
+            // gives it (Z-up and centimetre files carry them there).
+            var instance = new GameObject(id);
+            instance.transform.SetParent(parent, false);
+            instance.transform.localPosition = position;
+            instance.transform.localScale = Vector3.one * scale;
+            Object.Instantiate(model, instance.transform, false).name = model.name;
+
+            var source = 0;
+            foreach (var filter in instance.GetComponentsInChildren<MeshFilter>())
+                source += Triangles(filter.sharedMesh);
+            var triangles = 0;
+            var mapping = new List<string>();
+            foreach (var renderer in instance.GetComponentsInChildren<MeshRenderer>())
+            {
+                var originals = renderer.sharedMaterials;
+                if (look.Hide != null && System.Array.TrueForAll(originals, m => m != null && Matches(m.name, look.Hide)))
+                {
+                    Object.DestroyImmediate(renderer.gameObject);
+                    continue;
+                }
+                var filter = renderer.GetComponent<MeshFilter>();
+                if (source > maxTriangles)
+                    filter.sharedMesh = Reduced(id, filter.sharedMesh, maxTriangles / (float)source);
+                triangles += Triangles(filter.sharedMesh);
+                var materials = new Material[originals.Length];
+                for (var i = 0; i < originals.Length; i++)
+                    materials[i] = PropMaterial(id, originals[i] != null ? originals[i].name : id, folder, look, mapping);
+                renderer.sharedMaterials = materials;
+                Quiet(renderer.gameObject);
+            }
+            s_PropTriangles += triangles;
+
+            var bounds = new Bounds(position, Vector3.zero);
+            foreach (var renderer in instance.GetComponentsInChildren<Renderer>())
+                bounds.Encapsulate(parent.InverseTransformPoint(renderer.bounds.min));
+            foreach (var renderer in instance.GetComponentsInChildren<Renderer>())
+                bounds.Encapsulate(parent.InverseTransformPoint(renderer.bounds.max));
+            localBounds = new Bounds(bounds.center - position, bounds.size);
+            instance.transform.localRotation = Quaternion.Euler(0f, facing, 0f);
+            Debug.Log($"[World] {id}: {bounds.size.x:F2} x {bounds.size.y:F2} x {bounds.size.z:F2} m, " +
+                      $"{triangles:N0} triangles{(source > triangles ? $" (from {source:N0})" : "")}; {string.Join(", ", mapping)}");
+            return instance;
+        }
+
+        internal static GameObject Prop(string id, Transform parent, string folder, Vector3 position, float facing,
+            float scale = 1f, Finish? finish = null, int maxTriangles = 8000) =>
+            Prop(id, parent, folder, position, facing, out _, scale, finish, maxTriangles);
+
+        // The model, imported as a prop: no animation, cameras or lights, the file's own units.
+        static GameObject ImportProp(string modelPath)
+        {
+            if (AssetImporter.GetAtPath(modelPath) is not ModelImporter importer)
+                return null;
+            if (importer.importAnimation || importer.importCameras || importer.isReadable || !Mathf.Approximately(importer.globalScale, 1f))
+            {
+                importer.importAnimation = false;
+                importer.importCameras = false;
+                importer.importLights = false;
+                importer.animationType = ModelImporterAnimationType.None;
+                // The editor reads it to reduce it anyway; the app keeps no CPU copy.
+                importer.isReadable = false;
+                importer.globalScale = 1f;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
+        }
+
+        static int Triangles(Mesh mesh)
+        {
+            var count = 0;
+            if (mesh != null)
+                for (var s = 0; s < mesh.subMeshCount; s++)
+                    count += (int)mesh.GetIndexCount(s) / 3;
+            return count;
+        }
+
+        // One of a prop's meshes reduced to `quality` of its triangles, made once and kept as an asset.
+        static Mesh Reduced(string id, Mesh mesh, float quality)
+        {
+            var percent = Mathf.Clamp(Mathf.CeilToInt(quality * 100f), 1, 100);
+            var folder = $"{PropsFolder}/{id}/Reduced";
+            var path = $"{folder}/{SafeName(mesh.name)} {percent}.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (existing != null)
+                return existing;
+            var simplifier = new UnityMeshSimplifier.MeshSimplifier
+            {
+                SimplificationOptions = new UnityMeshSimplifier.SimplificationOptions
+                {
+                    // Outlines and UV fold-overs are kept so leaves and labels keep their shape; seams
+                    // may merge, or modelled leaves (thousands of triangles each) couldn't be reduced.
+                    PreserveBorderEdges = false,
+                    PreserveUVSeamEdges = false,
+                    PreserveUVFoldoverEdges = true,
+                    PreserveSurfaceCurvature = false,
+                    EnableSmartLink = true,
+                    VertexLinkDistance = double.Epsilon,
+                    MaxIterationCount = 100,
+                    Agressiveness = 7.0,
+                },
+            };
+            simplifier.Initialize(mesh);
+            simplifier.SimplifyMesh(percent / 100f);
+            var reduced = simplifier.ToMesh();
+            reduced.name = $"{mesh.name} {percent}";
+            reduced.RecalculateBounds();
+            StereoBuilder.EnsureFolder(folder);
+            AssetDatabase.CreateAsset(reduced, path);
+            return reduced;
+        }
+
+        static bool Matches(string materialName, string[] parts)
+        {
+            var name = materialName.ToLowerInvariant();
+            return System.Array.Exists(parts, p => name.Contains(p));
+        }
+
+        static Material PropMaterial(string id, string materialName, string folder, Finish look, List<string> mapping)
+        {
+            var key = $"{id}/{materialName}";
+            if (s_PropMaterials.TryGetValue(key, out var cached))
+                return cached;
+            var texture = look.Replace is { } replace && materialName.Contains(replace.material)
+                ? replace.texture
+                : PropTexture(id, materialName);
+            var glows = look.Glowing != null && Matches(materialName, look.Glowing);
+            var material = new Material(Shader.Find("BombayBlues/Warm")) { name = $"{id} {materialName}" };
+            material.SetColor("_Color", look.Tint == default ? Color.white : look.Tint);
+            material.SetTexture("_MainTex", texture);
+            material.SetFloat("_MeshUV", 1f);
+            // Lamps per vertex: props are dense meshes, and the phone's GPU is the limit (BombayBlues/Warm).
+            material.SetFloat("_VertexLit", 1f);
+            material.SetFloat("_Gloss", glows ? 0f : look.Gloss);
+            material.SetFloat("_Roughness", look.Roughness);
+            material.SetColor("_Emission", glows ? (look.Emission == default ? new Color(1f, 0.72f, 0.4f) : look.Emission) : Color.black);
+            // A part's own texture with alpha cuts out (leaves, labels, a flame); the prop's main texture
+            // is drawn solid, as its alpha is glass to see through, which an opaque shader can't.
+            var path = texture != null ? AssetDatabase.GetAssetPath(texture) : "";
+            var cutout = path.EndsWith(".png") && System.IO.Path.GetFileNameWithoutExtension(path) != $"{id}_diff";
+            if (cutout)
+            {
+                material.SetFloat("_Cutoff", 0.45f);
+                material.SetFloat("_Cull", 0f);
+                material.SetFloat("_Sway", look.Sway);
+                material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+            }
+            StereoBuilder.EnsureFolder($"{folder}/Props");
+            StereoBuilder.SaveAsset(material, $"{folder}/Props/{id} {SafeName(materialName)}.mat");
+            s_PropMaterials[key] = material;
+            mapping.Add($"{materialName} -> {(texture != null ? System.IO.Path.GetFileName(path) : "none")}{(cutout ? " (cut-out)" : "")}{(glows ? " (glows)" : "")}");
+            return material;
+        }
+
+        static string SafeName(string name)
+        {
+            foreach (var c in System.IO.Path.GetInvalidFileNameChars())
+                name = name.Replace(c, '_');
+            return name;
+        }
+
+        // The prop's colour texture for one of its materials: the one sharing most name parts with it
+        // (wine_bottles_01_clearwater -> wine_bottles_01_label_clearwater_crystals_01), fewest extra.
+        static Texture2D PropTexture(string id, string materialName)
+        {
+            var folder = $"{PropsFolder}/{id}";
+            var wanted = new HashSet<string>(materialName.ToLowerInvariant().Replace(".001", "").Split('_', ' ', '.'));
+            string best = null;
+            var bestScore = int.MinValue;
+            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { folder }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var name = System.IO.Path.GetFileNameWithoutExtension(path).ToLowerInvariant();
+                if (!name.EndsWith("_diff"))
+                    continue;
+                var parts = name.Substring(0, name.Length - "_diff".Length).Split('_');
+                var shared = 0;
+                foreach (var part in parts)
+                    if (wanted.Contains(part))
+                        shared++;
+                var score = shared * 10 - (parts.Length - shared);
+                if (score > bestScore)
+                {
+                    best = path;
+                    bestScore = score;
+                }
+            }
+            if (best == null)
+                return null;
+            if (AssetImporter.GetAtPath(best) is TextureImporter importer && importer.maxTextureSize != 1024)
+            {
+                importer.maxTextureSize = 1024;
+                importer.mipmapEnabled = true;
+                importer.filterMode = FilterMode.Trilinear;
+                importer.anisoLevel = 2;
+                importer.alphaIsTransparency = best.EndsWith(".png");
+                importer.textureCompression = TextureImporterCompression.CompressedHQ;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(best);
         }
 
         internal static Vector3 At(float yaw, float radius, float y) =>

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace BombayBlues.World
 {
-    // The lamps that light a BombayBlues/Warm scene: up to four points, each a colour and a range,
+    // The lamps that light a BombayBlues/Warm scene: up to six points, each a colour and a range,
     // handed to the shader as globals. No real-time lights, so the room costs the phone nothing extra
     // per lamp. Each lamp's transform is its position; a gentle flicker makes flame-like ones live.
     public class BBLamps : MonoBehaviour
@@ -16,7 +16,7 @@ namespace BombayBlues.World
             [Range(0f, 0.2f)] public float Flicker;
         }
 
-        public const int k_Max = 4;
+        public const int k_Max = 6;
 
         static readonly int s_Positions = Shader.PropertyToID("_BBLampPos");
         static readonly int s_Colors = Shader.PropertyToID("_BBLampColor");
@@ -43,7 +43,10 @@ namespace BombayBlues.World
             Shader.SetGlobalVectorArray(s_Colors, m_ColorValues);
         }
 
-        void LateUpdate()
+        void LateUpdate() => Apply();
+
+        // Hands the lamps to the shader now: each frame, and from the editor's environment shots.
+        public void Apply()
         {
             var t = Time.time;
             for (var i = 0; i < k_Max; i++)

@@ -10,7 +10,6 @@
         "UnityEngine.UI",
         "Unity.XR.Hands",
         "Unity.InputSystem",
-        "Unity.XR.Interaction.Toolkit",
         "Unity.XR.CoreUtils",
         "BombayBlues.UI",
         "Unity.TextMeshPro"

@@ -22,12 +22,6 @@ using UnityEngine.UI;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
 using UnityEngine.XR.Hands;
-using UnityEngine.XR.Interaction.Toolkit;
-using UnityEngine.XR.Interaction.Toolkit.Attachment;
-using UnityEngine.XR.Interaction.Toolkit.Inputs.Readers;
-using UnityEngine.XR.Interaction.Toolkit.Interactables;
-using UnityEngine.XR.Interaction.Toolkit.Interactors;
-using UnityEngine.XR.Interaction.Toolkit.Interactors.Casters;
 
 namespace ProjectBootstrap
 {
@@ -55,7 +49,6 @@ namespace ProjectBootstrap
         // about a third as much, but tracked and pinched too poorly and saw hands that weren't there.
         const string HandDetectorPath = "Assets/_Project/Hands/Models/hand_detector.onnx";
         const string HandLandmarkerPath = "Assets/_Project/Hands/Models/hand_landmarks_detector.onnx";
-        const string UnlitShaderName = "Universal Render Pipeline/Unlit";
 
         // Detected surfaces render on their own layer, so the AR debug view can draw only them.
         const int BoundaryLayer = 30;
@@ -190,7 +183,6 @@ namespace ProjectBootstrap
             var reticleShader = AssetDatabase.LoadAssetAtPath<Shader>(ReticleShaderPath);
             var boundaryShader = AssetDatabase.LoadAssetAtPath<Shader>(BoundaryShaderPath);
             var passthroughShader = AssetDatabase.LoadAssetAtPath<Shader>(PassthroughShaderPath);
-            var unlit = Shader.Find(UnlitShaderName);
             var catalog = AssetDatabase.LoadAssetAtPath<DemoCatalog>(DemoScenes.CatalogPath);
             if (catalog == null)
             {
@@ -198,10 +190,10 @@ namespace ProjectBootstrap
                 EditorApplication.Exit(1);
                 return null;
             }
-            if (distortionShader == null || reticleShader == null || boundaryShader == null || passthroughShader == null || unlit == null)
+            if (distortionShader == null || reticleShader == null || boundaryShader == null || passthroughShader == null)
             {
                 Debug.LogError($"[StereoBuilder] Missing shader: {DistortionShaderPath}, {ReticleShaderPath}, " +
-                               $"{BoundaryShaderPath}, {PassthroughShaderPath} or {UnlitShaderName}.");
+                               $"{BoundaryShaderPath} or {PassthroughShaderPath}.");
                 EditorApplication.Exit(1);
                 return null;
             }
@@ -232,8 +224,7 @@ namespace ProjectBootstrap
             var serializedBoundary = new SerializedObject(boundary);
             serializedBoundary.FindProperty("m_Passthrough").objectReferenceValue = passthrough;
             serializedBoundary.ApplyModifiedPropertiesWithoutUndo();
-            BuildAnchors(origin, fusion, unlit);
-            BuildHands(origin, fusion, poseSource, arCamera, passthrough, unlit);
+            BuildHands(origin, fusion, poseSource, arCamera, passthrough);
             BuildArDebugView(origin, rig, fusion, boundary, arCamera, arViewOnly);
             BuildPassthrough(passthrough, fusion, rig, arCamera, passthroughShader);
             BuildLighting(origin, fusion, passthrough, arCamera);
@@ -329,10 +320,8 @@ namespace ProjectBootstrap
             serializedCore.FindProperty("m_Rig").objectReferenceValue = rig;
             serializedCore.FindProperty("m_Passthrough").objectReferenceValue = passthrough;
             serializedCore.FindProperty("m_Boundary").objectReferenceValue = boundary;
-            serializedCore.FindProperty("m_Placer").objectReferenceValue = origin.GetComponent<AnchorPlacer>();
             serializedCore.FindProperty("m_Gaze").objectReferenceValue = fusion.GetComponent<GazePointer>();
             serializedCore.FindProperty("m_HandTracker").objectReferenceValue = origin.GetComponent<HandTracker>();
-            serializedCore.FindProperty("m_HandRig").objectReferenceValue = origin.GetComponent<HandInteractorRig>();
             serializedCore.FindProperty("m_Demos").objectReferenceValue = demos;
             serializedCore.ApplyModifiedPropertiesWithoutUndo();
 
@@ -357,13 +346,12 @@ namespace ProjectBootstrap
         }
 
         // Plane detection for 6DoF: RoomBoundary lines the virtual floor up with the real one and
-        // shows a grid on real surfaces within reach. The planes' box colliders let the gaze and the
-        // hand's ray place objects on them.
+        // shows a grid on real surfaces within reach, glowing where the cursor meets them (SurfaceGlow).
         static RoomBoundary BuildRoomBoundary(GameObject origin, HeadPoseFusion fusion, Shader boundaryShader)
         {
             var material = SaveAsset(new Material(boundaryShader) { name = "Boundary" }, $"{GeneratedFolder}/Boundary.mat");
             var planeObject = new GameObject("Boundary Plane", typeof(ARPlane), typeof(SurfaceMesh),
-                typeof(MeshFilter), typeof(MeshRenderer), typeof(BoxCollider), typeof(PlaneCollider), typeof(PlacementSurface));
+                typeof(MeshFilter), typeof(MeshRenderer), typeof(BoxCollider), typeof(PlaneCollider), typeof(SurfaceGlow));
             planeObject.layer = BoundaryLayer;
             var planeRenderer = planeObject.GetComponent<MeshRenderer>();
             // Two passes over the one mesh: shadows darkening the camera image, then the marks.
@@ -393,71 +381,10 @@ namespace ProjectBootstrap
             return boundary;
         }
 
-        // Tap-to-place on detected surfaces: a 10 cm cube, anchored with ARCore where the gaze meets
-        // the surface. It lightens under the gaze, and tapping it removes it.
-        static void BuildAnchors(GameObject origin, HeadPoseFusion fusion, Shader unlit)
-        {
-            // Lit, by the room's light in passthrough (PassthroughLighting), and casting shadows onto
-            // the surfaces it's on.
-            var material = CreateMaterial("Placed Cube", Shader.Find(LitShaderName), new Color(1f, 0.75f, 0.2f), null);
-            material.SetFloat("_Smoothness", 0.3f);
-            var cube = CreatePrimitive(PrimitiveType.Cube, "Placed Cube", null, material, keepCollider: true);
-            cube.transform.localScale = Vector3.one * 0.1f;
-            var cubeRenderer = cube.GetComponent<MeshRenderer>();
-            cubeRenderer.shadowCastingMode = ShadowCastingMode.On;
-            cubeRenderer.receiveShadows = true;
-            cube.AddComponent<GazeHighlight>();
-            cube.AddComponent<PlacedObject>();
-            // Real physics while free: it falls, bounces off other cubes and lands on detected surfaces;
-            // held, XRI carries it as a kinematic body that still knocks free cubes aside, and opening
-            // the fingers throws it. CubePhysics freezes it instead if the hand is lost, and anchors it
-            // where it comes to rest.
-            var body = cube.AddComponent<Rigidbody>();
-            body.isKinematic = false;
-            body.useGravity = true;
-            body.mass = 0.3f;
-            body.angularDamping = 0.3f;
-            body.interpolation = RigidbodyInterpolation.Interpolate;
-            // Thin surface colliders and quick throws: no passing through.
-            body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
-            var bounce = SaveAsset(new PhysicsMaterial("Cube") { bounciness = 0.2f, dynamicFriction = 0.5f, staticFriction = 0.6f },
-                $"{GeneratedFolder}/Cube.physicMaterial");
-            cube.GetComponent<BoxCollider>().sharedMaterial = bounce;
-            var grab = cube.AddComponent<XRGrabInteractable>();
-            grab.movementType = XRBaseInteractable.MovementType.Kinematic;
-            grab.trackRotation = false;
-            grab.useDynamicAttach = true;
-            grab.throwOnDetach = true;
-            // Stronger than the hand's measured speed, over a short window: tracking at ~20-30 Hz smooths a
-            // flick, and throws at 1x and 0.15 s carried cubes only 6-49 cm.
-            grab.throwSmoothingDuration = 0.1f;
-            grab.throwVelocityScale = 1.8f;
-            grab.throwAngularVelocityScale = 0.5f;
-            cube.AddComponent<CubePhysics>();
-            // XRI carries it; this turns it with the hand.
-            cube.AddComponent<RotateWithHand>();
-            // Turns it cyan while the hand could take it, since passthrough can't show how near it is.
-            cube.AddComponent<GrabCue>();
-            var prefabPath = $"{GeneratedFolder}/Placed Cube.prefab";
-            AssetDatabase.DeleteAsset(prefabPath);
-            var prefab = PrefabUtility.SaveAsPrefabAsset(cube, prefabPath);
-            Object.DestroyImmediate(cube);
-
-            var anchors = origin.AddComponent<ARAnchorManager>();
-            // AnchorPlacer turns it on in 6DoF.
-            anchors.enabled = false;
-            var placer = origin.AddComponent<AnchorPlacer>();
-            var serialized = new SerializedObject(placer);
-            serialized.FindProperty("m_Fusion").objectReferenceValue = fusion;
-            serialized.FindProperty("m_Anchors").objectReferenceValue = anchors;
-            serialized.FindProperty("m_ObjectPrefab").objectReferenceValue = prefab;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-        }
-
         // Camera-based hand tracking in 6DoF, shown as dots on the joints. In passthrough the camera
         // image moves to the tracked hand's distance.
         static void BuildHands(GameObject origin, HeadPoseFusion fusion, ArPoseSource poseSource, Camera arCamera,
-            PassthroughController passthrough, Shader unlit)
+            PassthroughController passthrough)
         {
             var detector = AssetDatabase.LoadAssetAtPath<ModelAsset>(HandDetectorPath);
             var landmarker = AssetDatabase.LoadAssetAtPath<ModelAsset>(HandLandmarkerPath);
@@ -485,16 +412,9 @@ namespace ProjectBootstrap
             serializedFeed.FindProperty("m_Eyes").objectReferenceValue = gaze.transform;
             serializedFeed.ApplyModifiedPropertiesWithoutUndo();
 
-            // The gaze aims and a pinch clicks; the hand's own ray picks things up.
-            var (rig, interactor) = BuildHandInteraction(origin, trackingSpace, tracker, feed, gaze);
-
-            // A dot on whatever the hand could take, so it's clear before pinching.
-            var rayView = new GameObject("Hand Ray").AddComponent<HandRayView>();
-            var serializedRay = new SerializedObject(rayView);
-            serializedRay.FindProperty("m_Rig").objectReferenceValue = rig;
-            serializedRay.FindProperty("m_Interactor").objectReferenceValue = interactor;
-            serializedRay.FindProperty("m_Material").objectReferenceValue = CreateMaterial("Hand Ray", unlit, Color.white, null);
-            serializedRay.ApplyModifiedPropertiesWithoutUndo();
+            // The interaction engine (design.md 6): gestures for both hands, grabbing and throwing, and the
+            // cursor hand's pinch routed in PinchRouter's one order.
+            BuildInteraction(origin, tracker, feed, gaze);
 
             // The hand itself: XR Hands' rigged hand mesh, driven by the subsystem the feed supplies.
             BuildHandMeshes(trackingSpace, feed);
@@ -624,74 +544,34 @@ namespace ProjectBootstrap
             return reticle;
         }
 
-        // Picking things up with the tracked hand through the XR Interaction Toolkit: an interactor
-        // whose sphere and ray both work from a point between the fingertips, which HandInteractorRig
-        // keeps there and aims along the line from the eyes, with the pinch as its select. Clicking
-        // doesn't go through XRI at all — the gaze pointer does that, as it does for a screen tap — so
-        // the interactor leaves UI alone, and the two ways of reaching things never overlap: the hand
-        // only ever picks things up, the gaze only ever clicks.
-        // The attach controller's extras for controllers (smoothing, speed-scaled far movement,
-        // momentum) are off: the tracked hand is already smoothed.
-        // There is no hand ray and no poke interactor. The hand reaches the app about 140 ms late and
-        // has to stay inside the camera's 68 by 42 degrees, so aiming with it was worse than aiming
-        // with the head; a fingertip poke needs to be within a few centimeters of what it presses,
-        // which leaves almost nowhere both reachable and visible. Both proved impractical.
-        static (HandInteractorRig rig, NearFarInteractor interactor) BuildHandInteraction(GameObject origin,
-            Transform trackingSpace, HandTracker tracker, HandSubsystemFeed feed, GazePointer gaze)
+
+
+        // Bombay Blues' interaction engine on the tracked hands: BBGestures reads grip, fist, point,
+        // thumbs-up, swipes and double pinches from both hands; BBGrabber picks up BBGrabbables by grip or
+        // pinch and throws them; BBHandPinch sends the cursor hand's pinch through PinchRouter, which
+        // grabs through BBGrabber or clicks where the cursor is. All on the XR Origin.
+        static void BuildInteraction(GameObject origin, HandTracker tracker, HandSubsystemFeed feed, GazePointer gaze)
         {
-            new GameObject("XR Interaction Manager").AddComponent<XRInteractionManager>();
+            var gestures = origin.AddComponent<BBGestures>();
+            var serializedGestures = new SerializedObject(gestures);
+            serializedGestures.FindProperty("m_Tracker").objectReferenceValue = tracker;
+            serializedGestures.FindProperty("m_Feed").objectReferenceValue = feed;
+            serializedGestures.FindProperty("m_Eyes").objectReferenceValue = gaze.transform;
+            serializedGestures.ApplyModifiedPropertiesWithoutUndo();
 
-            // Everything the hand reaches with works from one point between its fingertips, aimed out
-            // along the line from the eyes: a sphere for what's beside them, a ray for what isn't.
-            var handPoint = new GameObject("Hand Point").transform;
-            handPoint.SetParent(trackingSpace, false);
+            var grabber = origin.AddComponent<BBGrabber>();
+            var serializedGrabber = new SerializedObject(grabber);
+            serializedGrabber.FindProperty("m_Gestures").objectReferenceValue = gestures;
+            serializedGrabber.ApplyModifiedPropertiesWithoutUndo();
 
-            var interactorObject = new GameObject("Hand Interactor");
-            interactorObject.transform.SetParent(trackingSpace, false);
-            var near = interactorObject.AddComponent<SphereInteractionCaster>();
-            near.castOrigin = handPoint;
-            near.enableStabilization = false;
-            near.castRadius = 0.08f;
-            var far = interactorObject.AddComponent<CurveInteractionCaster>();
-            far.castOrigin = handPoint;
-            far.enableStabilization = false;
-            far.castDistance = 20f;
-            // Detected surfaces are left out of the ray: nothing on them can be picked up, and a table
-            // between the hand and a cube would otherwise stop the ray short of it. The gaze has the
-            // same rule (GazePointer.RealSurfaceMask), for the same reason.
-            far.raycastMask = Physics.DefaultRaycastLayers & ~(1 << BoundaryLayer);
-            var attach = interactorObject.AddComponent<InteractionAttachController>();
-            var serializedAttach = new SerializedObject(attach);
-            // What's held follows the hand that took it, near or far.
-            serializedAttach.FindProperty("m_TransformToFollow").objectReferenceValue = handPoint;
-            // Never.
-            serializedAttach.FindProperty("m_MotionStabilizationMode").enumValueIndex = 0;
-            serializedAttach.FindProperty("m_UseDistanceBasedVelocityScaling").boolValue = false;
-            serializedAttach.FindProperty("m_UseMomentum").boolValue = false;
-            serializedAttach.ApplyModifiedPropertiesWithoutUndo();
-            var interactor = interactorObject.AddComponent<NearFarInteractor>();
-            // Something out of arm's reach is taken along the ray, and stays out there while it's held.
-            interactor.farAttachMode = InteractorFarAttachMode.Far;
-            // The gaze pointer presses UI, for a pinch as for a screen tap, so XRI leaves it alone.
-            interactor.enableUIInteraction = false;
-            interactorObject.SetActive(false);
-
-            var rig = origin.AddComponent<HandInteractorRig>();
-            var serializedRig = new SerializedObject(rig);
-            serializedRig.FindProperty("m_Tracker").objectReferenceValue = tracker;
-            serializedRig.FindProperty("m_Feed").objectReferenceValue = feed;
-            serializedRig.FindProperty("m_Gaze").objectReferenceValue = gaze;
-            serializedRig.FindProperty("m_Interactor").objectReferenceValue = interactor;
-            serializedRig.FindProperty("m_HandPoint").objectReferenceValue = handPoint;
-            serializedRig.ApplyModifiedPropertiesWithoutUndo();
-
-            // A pinch selects, but only one the rig decided is taking hold of something.
-            interactor.selectInput.inputSourceMode = XRInputButtonReader.InputSourceMode.ObjectReference;
-            interactor.selectInput.SetObjectReference(rig);
-            EditorUtility.SetDirty(interactor);
-            return (rig, interactor);
+            var pinch = origin.AddComponent<BBHandPinch>();
+            var serializedPinch = new SerializedObject(pinch);
+            serializedPinch.FindProperty("m_Tracker").objectReferenceValue = tracker;
+            serializedPinch.FindProperty("m_Feed").objectReferenceValue = feed;
+            serializedPinch.FindProperty("m_Gaze").objectReferenceValue = gaze;
+            serializedPinch.FindProperty("m_Grabber").objectReferenceValue = grabber;
+            serializedPinch.ApplyModifiedPropertiesWithoutUndo();
         }
-
 
         // The "arView" launch option's debug view: the camera feed with the detected surfaces' grids.
         static void BuildArDebugView(GameObject origin, StereoRig rig, HeadPoseFusion fusion, RoomBoundary boundary,

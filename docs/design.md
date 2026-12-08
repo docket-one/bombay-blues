@@ -70,6 +70,20 @@ When something looks generic, fix this file first, then the build.
 - The **home is always built in front of you** at the zero frame. Recenter (palm hold, voice "recenter", or the dock button) re-runs a short 1-second version of this and rebuilds the frame.
 - Everything people read sits inside the **comfort cone**: ±35° yaw, 20° up, 40° down from the zero frame. Nothing important ever needs a head turn past that.
 
+### 3.2a Rich in every direction (founder rule, 8 Dec: "the penthouse looks empty … ensure that full 360 something is present")
+
+Every environment, Home and each experience, is furnished all the way around, not only ahead. Before a build ships, look in six directions from the seat: ahead, left, right, behind, up and down. Each must show something worth looking at:
+
+- **Up:** the ceiling has structure and light: beams or coffers, recessed downlights, a pendant or chandelier. A plain flat ceiling never ships.
+- **Down:** the floor has a rug with pattern, furniture feet, objects on low tables, reflections. A bare floor never ships.
+- **Ahead and to the sides:** furniture in layers at three depths: near (0.8–1.5 m: a table, things on it), middle (1.5–3 m: seating, lamps, plants), far (the view, a terrace, the skyline).
+- **Behind:** never a plain wall. Shelves with books and objects, art, a bar or console, a doorway, lamps or sconces.
+- **Light:** at least three warm sources in view from any direction, so no direction falls into a flat dark.
+- **Life:** something moves in every quarter: rain on the glass, city lights twinkling, candle flicker, plants that sway slightly. Motion stays small and slow (10, comfort).
+- **Budget:** richness must not cost frame rate. A whole environment stays at 60 fps on the G57 with the camera on: about 150k triangles, 60 draw calls, 1k textures (2k only for hero pieces), merged static meshes.
+- **Sources:** real-looking pieces come from CC0 libraries (Poly Haven) or our own art, restyled to our palette (4.2) and lit by our warm lamps; credited in THIRD_PARTY_NOTICES. No mismatched stock styles in one room.
+- **Each build report** says what is in every direction, with screenshots ahead, left, right, behind, up and down in `reports/screens/`.
+
 ### 3.3 The home layout
 
 **Version 2 (Bible V3 BB-01/BB-02), replacing the two-window layout below:**
@@ -381,6 +395,7 @@ Every UI sound is built from one sound: a **bubble**, a sine whose pitch rises a
 - [ ] Motion checked against 7.1: should it move? Is it interruptible? Do exits go somewhere? Nothing pops in or out?
 - [ ] Sound mapped to a `sound.event`, with a visual twin.
 - [ ] Inside the comfort cone, nothing nearer than 0.6 m, and no camera motion.
+- [ ] For an environment: rich in all six directions (3.2a), checked from the seat and screenshotted.
 - [ ] Holds full frame rate on the G57 (frame-time overlay), and checked with Reduce motion and Larger text.
 - [ ] Ends on a screen that says what happened and what's next.
 

@@ -22,8 +22,6 @@ namespace CardboardXR.Demos
         // Scan the whole room for surfaces on entering, not just for the floor as 6DoF does: for a
         // demo that puts things on tables and walls.
         public bool ScanSurfaces;
-        // Leave objects the demo placed on surfaces when leaving it, instead of removing them.
-        public bool KeepPlacedObjects;
     }
 
     // The Core capabilities a demo can switch.

@@ -5,9 +5,9 @@ using UnityEngine.XR.Hands.ProviderImplementation;
 
 namespace CardboardXR.Hands
 {
-    // Hands for XR Hands, and through it the XR Interaction Toolkit, from the camera-based tracking:
+    // Hands for XR Hands, from the camera-based tracking:
     // both hands HandTracker follows, each as the left or right hand, with the pointing, grip, pinch and
-    // poke poses and the pinch that XRI's hand interactors read through XRHandDevice. HandSubsystemFeed
+    // poke poses and the pinch, which XRHandDevice passes to input actions. HandSubsystemFeed
     // creates the subsystem and supplies the hand. No XR loader is involved: AR Foundation's is the
     // only one.
     public class CardboardHandProvider : XRHandSubsystemProvider

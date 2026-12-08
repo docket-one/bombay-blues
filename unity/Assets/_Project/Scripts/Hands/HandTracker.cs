@@ -27,8 +27,8 @@ namespace CardboardXR.Hands
     // The joints and the hand's depth are smoothed with One Euro filters, and every frame the joints
     // are moved on by the palm's speed for the time since their image (see PredictJoints), which makes up
     // for most of the camera's and the models' delay and keeps them moving between results. It runs
-    // before HandSubsystemFeed and HandInteractorRig, which use them, and XRI's interaction manager
-    // (−105), which uses the rig's poses. To keep the phone cool, the models don't run on every
+    // before HandSubsystemFeed and Bombay Blues' input (BBHandCursor, BBHandPinch, BBGestures,
+    // BBGrabber), which use them. To keep the phone cool, the models don't run on every
     // image: the palm detector runs at most every m_SearchInterval while no hand is tracked, and every
     // m_SecondHandInterval while one is. While one is, m_TrackInterval can hold the landmarker
     // back too, with prediction filling in between; by default it runs on every image, since at 10 a

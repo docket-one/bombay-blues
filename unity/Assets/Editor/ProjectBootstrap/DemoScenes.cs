@@ -17,7 +17,7 @@ namespace ProjectBootstrap
     {
         internal const string DemosFolder = "Assets/_Project/Demos";
         internal const string CatalogPath = DemosFolder + "/DemoCatalog.asset";
-        const string LobbyFolder = DemosFolder + "/Lobby";
+        internal const string LobbyFolder = DemosFolder + "/Lobby";
         const string LobbyScene = LobbyFolder + "/Lobby.unity";
 
         // A folder name, which is also a C# name and a log tag; and a short id for logs.
@@ -143,7 +143,6 @@ namespace ProjectBootstrap
             needs.FindPropertyRelative("Passthrough").enumValueIndex = (int)requirements.Passthrough;
             needs.FindPropertyRelative("Hands").enumValueIndex = (int)requirements.Hands;
             needs.FindPropertyRelative("ScanSurfaces").boolValue = requirements.ScanSurfaces;
-            needs.FindPropertyRelative("KeepPlacedObjects").boolValue = requirements.KeepPlacedObjects;
         }
 
         static void BuildScene(DemoSetup setup)

@@ -15,8 +15,8 @@ namespace CardboardXR.Hands
     // XR Hands updates the hands early in each frame and again just before rendering, and XRHandDevice
     // passes them on to input actions. The single-hand properties (IsPinching, PinchValue,
     // TrackedHandedness) are the primary hand's, the one that drives the cursor (HandTracker.Primary).
-    // Put it on the XR Origin. It runs after HandTracker and before HandInteractorRig and XRI's
-    // interaction manager, which use its pinch. Logs [Hands].
+    // Put it on the XR Origin. It runs after HandTracker and before BBHandPinch, BBGestures and
+    // BBGrabber, which use its pinch. Logs [Hands].
     [DefaultExecutionOrder(-115)]
     public class HandSubsystemFeed : MonoBehaviour
     {
@@ -32,7 +32,7 @@ namespace CardboardXR.Hands
         // leaving the camera's view, where most losses happen (0-10% from the edge in the logs; false
         // opens read at most 2%, so 3% holds back few real releases).
         const int k_OpenResults = 2;
-        // Longer than HandInteractorRig's m_LostSeconds (0.25 s).
+        // Longer than BBHandPinch's k_LostSeconds (0.25 s).
         const float k_PinchKeptSeconds = 0.3f;
         const float k_EdgeMargin = 0.03f;
 
@@ -204,7 +204,7 @@ namespace CardboardXR.Hands
                     Debug.Log($"[Hands] XR Hands lost the {hand.SideName} hand");
                 hand.HasHand = false;
                 // A pinch outlasts a brief miss: dropping it at once read as the fingers opening when the
-                // hand came back, which let go of (and threw) what it held. Past HandInteractorRig's grace
+                // hand came back, which let go of (and threw) what it held. Past BBHandPinch's grace
                 // the hand counts as lost, and the pinch goes.
                 if (hand.LostSince < 0f)
                     hand.LostSince = Time.unscaledTime;

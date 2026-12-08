@@ -13,9 +13,10 @@ PKG="${CARDBOARDXR_BUNDLE_ID:-com.bombayblues.vr}"
 LOGS="${TEMP:-/tmp}/bombayblues"
 mkdir -p "$LOGS"
 cd "$P" || exit 1
-# Only the Editor holds the project lock (Unity Hub's CLI helper is also called unity.exe).
-if powershell -NoProfile -Command "if (Get-Process Unity -ErrorAction SilentlyContinue | Where-Object { \$_.Path -like '*\\Editor\\Unity.exe' }) { exit 0 } else { exit 1 }"; then
-  echo "The Unity Editor is running; close it first"; exit 1
+# Only an Editor open on this project holds its lock (Unity Hub's CLI helper is also called unity.exe,
+# and editors on other worktrees don't block this one).
+if PROJ="$P" powershell -NoProfile -Command "\$p = \$env:PROJ.Replace('\\','/').TrimEnd('/').ToLower(); if (Get-CimInstance Win32_Process -Filter \"Name='Unity.exe'\" | Where-Object { \$_.ExecutablePath -like '*\\Editor\\Unity.exe' -and \$_.CommandLine -and \$_.CommandLine.Replace('\\','/').ToLower() -match ('-projectpath\\s+\"?' + [regex]::Escape(\$p) + '\"?(\\s|\$)') }) { exit 0 } else { exit 1 }"; then
+  echo "The Unity Editor has this project open; close it first"; exit 1
 fi
 
 if [ "${TESTS:-0}" = "1" ]; then

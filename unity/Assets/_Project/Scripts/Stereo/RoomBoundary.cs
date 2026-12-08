@@ -8,7 +8,7 @@ namespace CardboardXR.Stereo
 {
     // Uses ARCore's detected planes in 6DoF. It lines the virtual floor up with the real one, and
     // shows the surfaces it finds while scanning; between scans only the surface pointed at shows
-    // (PlacementSurface's highlight). m_WarnWhenNear adds a warning in VR between scans, like a
+    // (SurfaceGlow). m_WarnWhenNear adds a warning in VR between scans, like a
     // headset's guardian boundary: a grid on real surfaces within reach across the room, except at
     // floor level. The
     // planes' GameObjects live in ARCore's session space under this XR Origin, so the origin follows

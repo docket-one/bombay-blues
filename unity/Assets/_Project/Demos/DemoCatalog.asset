@@ -18,7 +18,6 @@ MonoBehaviour:
     Passthrough: 1
     Hands: 2
     ScanSurfaces: 0
-    KeepPlacedObjects: 0
   m_Demos:
   - Id: cinema
     Title: Cinema
@@ -34,7 +33,6 @@ MonoBehaviour:
       Passthrough: 1
       Hands: 2
       ScanSurfaces: 0
-      KeepPlacedObjects: 0
   - Id: skyline-pop
     Title: Skyline Pop
     Description: 'Balloons rise over Marine Drive at dusk. Touch the near ones, pinch the far ones: 60 seconds, combos up to x5.'
@@ -49,7 +47,6 @@ MonoBehaviour:
       Passthrough: 1
       Hands: 2
       ScanSurfaces: 0
-      KeepPlacedObjects: 0
   - Id: escape-monsoon
     Title: Monsoon Ghats
     Description: 'Monsoon Ghats: Western Ghats, Maharashtra. Waterfalls in the Sahyadri rain.'
@@ -64,7 +61,6 @@ MonoBehaviour:
       Passthrough: 1
       Hands: 2
       ScanSurfaces: 0
-      KeepPlacedObjects: 0
   - Id: escape-beach
     Title: Starlit Beach
     Description: 'Starlit Beach: Konkan coast at night. Waves under the Milky Way.'
@@ -79,7 +75,6 @@ MonoBehaviour:
       Passthrough: 1
       Hands: 2
       ScanSurfaces: 0
-      KeepPlacedObjects: 0
   - Id: escape-himalaya
     Title: Himalaya Sunrise
     Description: 'Himalaya Sunrise: The high Himalaya. Above the clouds at dawn.'
@@ -94,4 +89,3 @@ MonoBehaviour:
       Passthrough: 1
       Hands: 2
       ScanSurfaces: 0
-      KeepPlacedObjects: 0

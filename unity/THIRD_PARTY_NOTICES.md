@@ -82,3 +82,17 @@ the fonts).
 (c) copyright Blender Foundation | durian.blender.org, https://download.blender.org/durian/trailer/.
 Licensed under Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/).
 Shown in the library as "Sintel (trailer) · Blender Foundation, CC BY 3.0".
+
+## Poly Haven models (Home's furniture, plants and objects)
+
+- Source: https://polyhaven.com, licence CC0 1.0 (public domain; no attribution required, credited here anyway).
+- Used in `Assets/BombayBlues/Art/Props/`, with textures converted to 8-bit and meshes reduced for phones:
+  sofa_02, mid_century_lounge_chair, modern_arm_chair_01, Ottoman_01, modern_coffee_table_02,
+  coffee_table_round_01, side_table_tall_01, modern_wooden_cabinet, steel_frame_shelves_03,
+  modern_ceiling_lamp_01, brass_candleholders, potted_plant_01, potted_plant_02, potted_plant_04,
+  brass_vase_01, ceramic_vase_01, ceramic_vase_03, hanging_picture_frame_01, wine_bottles_01.
+
+## UnityMeshSimplifier (editor only)
+
+- https://github.com/Whinarn/UnityMeshSimplifier, v3.1.1, MIT licence, Copyright (c) 2017-2021 Mattias Edlund.
+- Reduces the props' meshes once in the editor (`WorldBuilder.Reduced`); nothing of it ships in the app.
