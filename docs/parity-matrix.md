@@ -42,7 +42,7 @@ Status today (8 Dec 2026): no Mac, iPhone or Apple developer account yet, so not
   - `NSMicrophoneUsageDescription` (voice, recording commentary);
   - `NSPhotoLibraryAddUsageDescription` (saving recordings).
 - **Orientation:** landscape only, locked in Info.plist.
-- **Minimum iOS version:** proposed iOS 16. Not yet decided; it depends on the hands and voice libraries.
+- **Minimum iOS version: iOS 16** (founder, 8 Dec).
 - **Distribution:** TestFlight for the beta (up to 10,000 testers, no 14-day closed-test rule like Google Play's). App Store review needs privacy "nutrition labels" and an age rating.
 
 ## Rules for code written now, so the iOS port stays a straight port
@@ -50,4 +50,4 @@ Status today (8 Dec 2026): no Mac, iPhone or Apple developer account yet, so not
 - Every Android-only feature has an iOS answer in this table before it ships: the same feature, a context-window substitute, or an honest "not on iPhone".
 - Recording, voice, hands and phone apps each sit behind their own interface, with an iOS stub that returns "unsupported" honestly until the Swift side exists.
 - Store text and the website never promise phone apps on iPhone.
-- **Launch order (recommended, not yet decided):** Android first, because the headline phone-apps feature works there. iOS follows as the "VR world" version: every feature except phone apps, said plainly on its store page.
+- **Launch order (founder, 8 Dec): Android first, because the headline phone-apps feature works there. iOS follows as the "VR world" version: every feature except phone apps, said plainly on its store page.

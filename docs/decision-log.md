@@ -3,6 +3,10 @@
 Founder decisions and the facts behind them, newest first. A decision changes here (and in `docs/design.md`
 when it's a design rule) before the code does.
 
+## 2026-12-08 — iOS: minimum version and launch order
+Founder: "ok to both". Android launches first (the phone-apps headline works there); iOS follows as the
+VR-world version without phone apps, said plainly on its store page. Minimum iOS version: iOS 16.
+
 ## 2026-12-08 — Wake word, Home tracking, artwork
 - Wake word: **"Hey Bombay"** (on-device). Every feature is reachable by voice (founder: "100% of our features should be accessible with voice").
 - Home runs in **3DoF**; 6DoF (ARCore) only in experiences that need walking or room surfaces. Reason: in the first build ARCore barely tracked and took the camera and CPU from the hands.
