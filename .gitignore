@@ -30,3 +30,6 @@ third_party/downloads/
 
 # Models that ship inside the Unity app are committed
 !unity/Assets/**/*.onnx
+
+# Headless Chrome profiles left by design renders
+.render-profile/
