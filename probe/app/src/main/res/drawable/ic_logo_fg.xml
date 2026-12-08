@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Placeholder logo: a pair of headset lenses on a wave. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M30,40 h48 a8,8 0 0 1 8,8 v12 a8,8 0 0 1 -8,8 h-14 l-6,-7 h-8 l-6,7 h-14 a8,8 0 0 1 -8,-8 v-12 a8,8 0 0 1 8,-8 z" />
+    <path android:fillColor="#2B3FD6"
+        android:pathData="M41,54 m-7,0 a7,7 0 1 0 14,0 a7,7 0 1 0 -14,0" />
+    <path android:fillColor="#2B3FD6"
+        android:pathData="M67,54 m-7,0 a7,7 0 1 0 14,0 a7,7 0 1 0 -14,0" />
+    <path android:strokeColor="#7FB2FF" android:strokeWidth="3" android:strokeLineCap="round"
+        android:pathData="M30,78 q6,-5 12,0 t12,0 t12,0 t12,0" />
+</vector>

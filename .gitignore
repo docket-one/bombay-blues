@@ -1,0 +1,27 @@
+# Build outputs
+build/
+.gradle/
+.cxx/
+.externalNativeBuild/
+*.apk
+*.aab
+*.ap_
+captures/
+# Local machine files
+local.properties
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+# Secrets
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+GoogleService-Info.plist
+.env
+# Downloaded third-party binaries and models (fetched by scripts, not committed)
+third_party/downloads/
+*.task
+*.onnx
+*.tflite
