@@ -1,4 +1,4 @@
-using CardboardXR.UI;
+using BombayBlues.UI;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR.ARFoundation;
@@ -68,8 +68,6 @@ namespace CardboardXR.Stereo
         [SerializeField] float m_MinFloorArea = 0.5f;
         [Tooltip("How far below the eyes the floor must be, so tables and beds don't count.")]
         [SerializeField] float m_MinFloorDepth = 0.9f;
-        [Tooltip("Optional: the settings panel's Scan Room, shown in 6DoF and selected while scanning.")]
-        [SerializeField] M3Button m_ScanButton;
         [Tooltip("The longest a scan runs, in seconds.")]
         [SerializeField] float m_MaxScanSeconds = 60f;
         [Tooltip("Optional: with passthrough on the room can be seen, so surfaces don't warn.")]
@@ -116,10 +114,10 @@ namespace CardboardXR.Stereo
         public float SurfaceArea => m_SurfaceArea;
         public bool HasFloor => m_Floor.HasValue;
 
-        // Whether hand tracking should pause, leaving the CPU to plane detection: at the start of a scan,
-        // for at most k_HandPauseSeconds of tracking. A floor scan with the floor never in view paused
-        // the hands for a whole minute, which looked like hand tracking failing.
-        public bool PausesHands => m_Scanning && m_ScanTime < k_HandPauseSeconds;
+        // Whether hand tracking should pause, leaving the CPU to plane detection: at the start of a room
+        // scan (ScanRoom), for at most k_HandPauseSeconds of tracking. Never for the floor scan every 6DoF
+        // start runs: in Bombay Blues the hand is the cursor, and Home appears right as 6DoF starts.
+        public bool PausesHands => m_Scanning && !m_StopWhenFloorFound && m_ScanTime < k_HandPauseSeconds;
 
         // Whether a room scan (ScanRoom) has run its course since 6DoF began, so another isn't needed.
         public bool HasScannedRoom { get; private set; }
@@ -154,13 +152,6 @@ namespace CardboardXR.Stereo
                     StartScan(true);
             }
             UpdateScan(sixDof);
-            if (m_ScanButton != null)
-            {
-                if (m_ScanButton.gameObject.activeSelf != sixDof)
-                    m_ScanButton.gameObject.SetActive(sixDof);
-                if (m_ScanButton.Selected != m_Scanning)
-                    m_ScanButton.Selected = m_Scanning;
-            }
             if (!sixDof)
             {
                 m_ScanShown = 0f;

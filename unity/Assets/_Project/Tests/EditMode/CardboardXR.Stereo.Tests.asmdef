@@ -12,7 +12,7 @@
         "CardboardXR.Tests.Support",
         "UnityEngine.UI",
         "Unity.XR.Hands",
-        "CardboardXR.UI",
+        "BombayBlues.UI",
         "Unity.TextMeshPro"
     ],
     "includePlatforms": [

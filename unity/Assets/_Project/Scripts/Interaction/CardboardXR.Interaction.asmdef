@@ -5,7 +5,7 @@
         "CardboardXR.Stereo",
         "Unity.InputSystem",
         "UnityEngine.UI",
-        "CardboardXR.UI",
+        "BombayBlues.UI",
         "Unity.TextMeshPro"
     ],
     "includePlatforms": [],

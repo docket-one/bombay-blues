@@ -119,12 +119,22 @@ What "Apple-like" does **not** mean: we don't copy Apple's assets. San Francisco
 
 Every input answers on the **next frame**, with the same three layers: **visual** (hover lift, press), **sound** (`select`), and **feedback where the hand is** (a ripple at the pinch point).
 
+**The hand is the cursor (founder rule, 8 Dec 2026).** Menus are never navigated by turning the head while a hand is seen. Raise a hand and a cursor appears on the windows; move the hand to move it, pinch to click, pinch and hold to drag or scroll. Head-aim exists only as the automatic fallback when no hand is seen (see the table). The cursor must feel steady and exact, so these rules are fixed (values in `interaction.*`):
+
+- **Ray:** from a virtual shoulder point through the pinch point (midway between thumb and index tips), never the fingertip, because the pinch point barely moves as fingers close.
+- **Smoothing:** a One Euro filter: heavy smoothing when the hand is slow (no jitter on a button), light when it moves fast (no lag on big moves).
+- **Pinch lock:** when a pinch starts, the click uses the cursor position from `interaction.pinchLockFrames` frames earlier, so closing the fingers never drags the click off its target.
+- **Sticky targets:** within `interaction.stickyDeg` (2°) of a control, the cursor eases onto it, and leaving needs a little more movement than arriving.
+- **Low effort:** cursor gain `interaction.cursorGain`, so a small hand movement covers a whole window and the elbow can rest near the body. When the hand drops out of view, the cursor holds its last place for `interaction.lostHandMs` before the fallback.
+- **Hand zone:** the camera sees about 68° × 42°. In onboarding a soft glow shows this zone. When the hand nears its edge, the cursor fades a little, which warns before it is lost.
+
 | Input | Hover / aim | Press | Release / done |
 |---|---|---|---|
-| **Hand ray + pinch** | Soft ray, brightening as it nears a target; the target lifts 6 dp and glows | On pinch-start: the target scales to 0.96 (press 100 ms), a ripple appears at the hit point, and the `tap` sound plays | On pinch-end over the target: the action fires. Dragging off cancels with no action and no sound |
-| **Gaze dwell (fallback)** | Small reticle; the target lifts after 150 ms of steady gaze | A ring fills around the reticle, linear over 1,000 ms | When the ring closes: press and action together, with the `tap` sound. Looking away resets the ring smoothly (it drains, it doesn't snap) |
+| **Hand cursor + pinch (primary)** | A 10 dp dot with a thin ring; it grows to 14 dp over a target. The target lifts 6 dp and glows | On pinch-start: the dot fills with accent, the target scales to 0.96 (press 100 ms), a ripple appears at the hit point, and the `tap` sound plays | On pinch-end over the target: the action fires. Holding the pinch and moving turns into drag or scroll (the ring widens). Dragging off a button cancels with no action and no sound |
+| **Head-aim + tap (automatic fallback)** | Shown only after no hand has been seen for 0.5 s, with the toast "Hand not seen: look and tap". A small reticle at view centre; the target lifts after 150 ms | Screen tap or the headset button | The action fires. When a hand is seen again the reticle fades and the hand cursor returns by itself |
+| **Gaze dwell (accessibility option, off by default)** | Small reticle; the target lifts after 150 ms of steady gaze | A ring fills around the reticle, linear over 1,000 ms | When the ring closes: press and action together, with the `tap` sound. Looking away resets the ring smoothly (it drains, it doesn't snap) |
 | **Voice** | Listening: a small orb at the bottom of the view breathes (the only ambient loop in system UI) | Words appear under the orb as they are heard | The command happens and the orb shows a check. If not understood, the orb shakes slightly and offers "Try: Home, Back, Recenter" |
-| **Headset touch button** | — | Acts as a pinch on whatever the gaze is on | Same as pinch |
+| **Headset touch button / screen tap** | — | Acts as a pinch on whatever the active cursor is on (hand cursor if seen, else the head reticle) | Same as pinch |
 
 - **Click guard:** a panel's buttons ignore input for 350 ms after it appears. A pinch already under way must not land on a button that appeared under it; CardboardXR saw this happen at 0.13 s.
 - **Hands look good:** a soft, glowing hand outline (never a skeleton in production). Fingertips brighten as a pinch closes, so people learn the gesture by seeing it. Sparks on a successful pinch are only for onboarding and games.

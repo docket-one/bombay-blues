@@ -1,6 +1,6 @@
 using CardboardXR.Tracking;
 using UnityEngine;
-using CardboardXR.UI;
+using BombayBlues.UI;
 
 namespace CardboardXR.Stereo
 {
@@ -51,8 +51,6 @@ namespace CardboardXR.Stereo
         [SerializeField] Vector3 m_CameraToEyes = new(0.062f, -0.02f, -0.066f);
         [Tooltip("How long the eyes take to move onto the camera, or back, when EyesAtCamera changes.")]
         [SerializeField] float m_EyeShiftSeconds = 0.5f;
-        [Tooltip("The panel's 6DoF toggle, shown selected in 6DoF.")]
-        [SerializeField] M3Button m_ModeToggle;
         [Tooltip("The virtual floor's height in world space. In 6DoF a detected real floor is lined up with it.")]
         [SerializeField] float m_VirtualFloorHeight = -1.6f;
 
@@ -193,8 +191,6 @@ namespace CardboardXR.Stereo
                 m_Tracker.Recenter();
             }
 
-            if (m_ModeToggle != null)
-                m_ModeToggle.Selected = sixDof;
             Debug.Log(sixDof
                 ? "[Pose] 6DoF: ARCore on. Android limits the display to 60 Hz while the camera runs."
                 : "[Pose] 3DoF: ARCore off");

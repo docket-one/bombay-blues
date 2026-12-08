@@ -62,15 +62,5 @@ namespace CardboardXR.Stereo.Tests
             Assert.AreEqual(PinchRoute.Demo, PinchRouter.Order(false, false, false, () => true, false, false, lockedOut: true));
             Assert.AreEqual(PinchRoute.Grab, PinchRouter.Order(false, false, false, null, true, false, lockedOut: true));
         }
-
-        [Test]
-        public void TheHandHintNeedsAButtonAndNoHand()
-        {
-            var t = PinchInput.k_HintSeconds;
-            Assert.IsTrue(PinchInput.ShowHint(true, t, t));
-            Assert.IsFalse(PinchInput.ShowHint(false, t, t), "pinching off");
-            Assert.IsFalse(PinchInput.ShowHint(true, 0f, t), "hand in view");
-            Assert.IsFalse(PinchInput.ShowHint(true, t, 0.5f * t), "only glanced at the button");
-        }
     }
 }

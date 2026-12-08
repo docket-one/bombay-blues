@@ -1,20 +1,20 @@
 using CardboardXR.Interaction;
-using CardboardXR.UI;
+using BombayBlues.UI;
 using UnityEngine;
 
 namespace CardboardXR.Demos
 {
-    // Helpers for demos that build their panels at runtime with the Material kit (CardboardXR.UI.M3):
+    // Helpers for demos that build their panels at runtime with the Material kit (BombayBlues.UI.BB):
     // a panel the gaze pointer works (look, then pinch or tap the screen), laid out in dp, and where
     // to put it.
     public static class WorldUi
     {
-        // A Material panel the gaze works, laid out in dp at its distance (see M3Canvas): a rounded surface
+        // A Material panel the gaze works, laid out in dp at its distance (see BBCanvas): a rounded surface
         // that stops the gaze, the surface container by default. Seen from the front, as GazeCanvas expects.
         public static RectTransform Panel(string name, Transform parent, Vector2 sizeDp, float distance, Color? color = null,
-            float radius = M3Theme.k_ShapePanel)
+            float radius = BBTheme.k_ShapePanel)
         {
-            var panel = M3.Canvas(name, parent, sizeDp, distance, color ?? M3Theme.SurfaceContainer, radius);
+            var panel = BB.Canvas(name, parent, sizeDp, distance, color ?? BBTheme.SurfaceContainer, radius);
             panel.gameObject.AddComponent<GazeCanvas>();
             return panel;
         }
@@ -30,6 +30,6 @@ namespace CardboardXR.Demos
         }
 
         // An empty area to group elements, such as one page of a panel.
-        public static RectTransform CreateGroup(string name, RectTransform parent) => M3.Group(name, parent);
+        public static RectTransform CreateGroup(string name, RectTransform parent) => BB.Group(name, parent);
     }
 }

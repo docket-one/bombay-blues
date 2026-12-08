@@ -20,8 +20,6 @@ namespace CardboardXR.Demos
         [SerializeField] PinchInput m_PinchInput;
         [SerializeField] HandInteractorRig m_HandRig;
         [SerializeField] DemoManager m_Demos;
-        [Tooltip("The app's settings panel, summoned by looking at a palm and pinching.")]
-        [SerializeField] SettingsSummoner m_Settings;
 
         public static CoreServices Instance { get; private set; }
 
@@ -36,7 +34,6 @@ namespace CardboardXR.Demos
         // Hand grabbing and pinch clicks in 6DoF; a demo takes pinches through PinchRouter.Handler.
         public HandInteractorRig HandRig => m_HandRig;
         public DemoManager Demos => m_Demos;
-        public SettingsSummoner Settings => m_Settings;
         // The head: where the user is and which way they look.
         public Transform Head => m_Fusion.transform;
 

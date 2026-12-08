@@ -25,7 +25,7 @@ namespace CardboardXR.Hands
     // image: while no hand is tracked the palm detector runs at most every m_SearchInterval, since
     // most of the time there's no hand to find. While one is, m_TrackInterval can hold the landmarker
     // back too, with prediction filling in between; by default it runs on every image, since at 10 a
-    // second tracking felt laggy. Tracking pauses while RoomBoundary scans for surfaces, which
+    // second tracking felt laggy. Tracking pauses at the start of a RoomBoundary room scan, which
     // leaves the CPU to ARCore's plane finding; the hand isn't needed then. Logs [Hands]. The
     // "handAxes" launch option (1 to 8) overrides how the camera image's axes lie on the screen.
     [DefaultExecutionOrder(-120)]

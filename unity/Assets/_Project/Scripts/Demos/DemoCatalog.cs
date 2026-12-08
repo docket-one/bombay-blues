@@ -18,7 +18,7 @@ namespace CardboardXR.Demos
             [TextArea] public string Description;
             [Tooltip("One line, shown in the app library while the app is looked at.")]
             public string Tagline;
-            [Tooltip("The app library icon: a Material icon name (see M3Icons).")]
+            [Tooltip("The app library icon: a Material icon name (see BBIcons).")]
             public string Icon = "apps";
             [Tooltip("The app library icon's tile color.")]
             public Color Tint = new(0.29f, 0.36f, 0.54f);
@@ -36,9 +36,9 @@ namespace CardboardXR.Demos
 
         [Tooltip("The lobby scene's path.")]
         [SerializeField] string m_LobbyScenePath = "Assets/_Project/Demos/Lobby/Lobby.unity";
-        [Tooltip("What the lobby switches on when the app starts: 6DoF and passthrough, so the room can be scanned " +
-                 "there (LobbyFlow) and demos start with tracking running and surfaces found.")]
-        [SerializeField] DemoRequirements m_LobbyRequirements = new() { SixDof = Need.On, Passthrough = Need.On, Hands = Need.On };
+        [Tooltip("What Home (the lobby scene, Bombay Night) switches on at start: 6DoF where AR tracks (HeadPoseFusion " +
+                 "falls back to 3DoF by itself), hands for the hand cursor, and no passthrough.")]
+        [SerializeField] DemoRequirements m_LobbyRequirements = new() { SixDof = Need.On, Passthrough = Need.Off, Hands = Need.On };
         [SerializeField] List<Entry> m_Demos = new();
 
         public string LobbyScenePath => m_LobbyScenePath;

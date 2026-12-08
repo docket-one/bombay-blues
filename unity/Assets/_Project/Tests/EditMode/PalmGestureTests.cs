@@ -1,3 +1,4 @@
+using BombayBlues.UI;
 using CardboardXR.Hands;
 using NUnit.Framework;
 using UnityEngine;
@@ -79,21 +80,21 @@ namespace CardboardXR.Stereo.Tests
             var speed = 0f;
             const float deadZone = 33f;
             // Looking at a button near its edge: the panel stays put.
-            Assert.AreEqual(0f, SettingsSummoner.FollowYaw(0f, 25f, deadZone, ref following, ref speed, 0.1f));
+            Assert.AreEqual(0f, BBFollow.Yaw(0f, 25f, deadZone, ref following, ref speed, 0.1f));
             Assert.IsFalse(following);
             // Past the dead zone it starts turning, gently: a frame in, it has moved only a little.
-            var yaw = SettingsSummoner.FollowYaw(0f, 40f, deadZone, ref following, ref speed, 1f / 60f);
+            var yaw = BBFollow.Yaw(0f, 40f, deadZone, ref following, ref speed, 1f / 60f);
             Assert.IsTrue(following);
             Assert.That(yaw, Is.InRange(0.01f, 3f));
             // It gets there in about a second, and stops.
             for (var i = 0; i < 120; i++)
-                yaw = SettingsSummoner.FollowYaw(yaw, 40f, deadZone, ref following, ref speed, 1f / 60f);
+                yaw = BBFollow.Yaw(yaw, 40f, deadZone, ref following, ref speed, 1f / 60f);
             Assert.AreEqual(40f, yaw, 1f);
             Assert.IsFalse(following);
             // Across north, the short way round.
             following = false;
             speed = 0f;
-            yaw = SettingsSummoner.FollowYaw(350f, 30f, deadZone, ref following, ref speed, 0.1f);
+            yaw = BBFollow.Yaw(350f, 30f, deadZone, ref following, ref speed, 0.1f);
             Assert.That(Mathf.DeltaAngle(350f, yaw), Is.GreaterThan(0f));
         }
     

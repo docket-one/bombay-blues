@@ -183,9 +183,14 @@ namespace ProjectBootstrap
             var skyShader = Shader.Find("BombayBlues/BombayNightSky");
             if (skyShader == null)
                 Debug.LogError("[DemoScenes] Missing shader BombayBlues/BombayNightSky");
-            var sky = new Material(skyShader) { name = "Bombay Night" };
-            sky.SetFloat("_GroundY", -DemoAssets.EyeHeight);
-            AssetDatabase.CreateAsset(sky, k_SkyMaterial);
+            // The sky's look is tuned by hand in its material, so an existing one is kept.
+            var sky = AssetDatabase.LoadAssetAtPath<Material>(k_SkyMaterial);
+            if (sky == null)
+            {
+                sky = new Material(skyShader) { name = "Bombay Night" };
+                sky.SetFloat("_GroundY", -DemoAssets.EyeHeight);
+                AssetDatabase.CreateAsset(sky, k_SkyMaterial);
+            }
             var dome = StereoBuilder.CreatePrimitive(PrimitiveType.Sphere, "Bombay Night", environment.transform, sky);
             // Well inside the far clip; the shader draws by direction, so the size doesn't show.
             dome.transform.localScale = Vector3.one * 200f;
@@ -197,9 +202,6 @@ namespace ProjectBootstrap
             BuildRoom(environment.transform, null, null, null);
             foreach (var wall in environment.transform.Find("Checker Room").GetComponentsInChildren<MeshRenderer>())
                 wall.enabled = false;
-
-            // Not part of the environment: the hint stays in passthrough.
-            new GameObject("Lobby Hint").AddComponent<LobbyHint>();
 
             EditorSceneManager.SaveScene(scene, LobbyScene);
             Debug.Log($"[DemoScenes] Made {LobbyScene}");

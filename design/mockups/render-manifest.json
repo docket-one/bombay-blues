@@ -1,0 +1,86 @@
+[
+  {
+    "name": "welcome",
+    "title": "A little phone. A whole new world.",
+    "width": 1080,
+    "height": 2400
+  },
+  {
+    "name": "language",
+    "title": "Make it yours.",
+    "width": 1080,
+    "height": 2400
+  },
+  {
+    "name": "age-terms",
+    "title": "Before we begin.",
+    "width": 1080,
+    "height": 2400
+  },
+  {
+    "name": "device-check",
+    "title": "Ready for VR",
+    "width": 1080,
+    "height": 2400
+  },
+  {
+    "name": "permission-camera",
+    "title": "Your hands are the controller.",
+    "width": 1080,
+    "height": 2400
+  },
+  {
+    "name": "camera-denied",
+    "title": "Camera access is off.",
+    "width": 1080,
+    "height": 2400
+  },
+  {
+    "name": "headset-qr",
+    "title": "Match your headset.",
+    "width": 1080,
+    "height": 2400
+  },
+  {
+    "name": "slot-phone",
+    "title": "You\u2019re nearly there.",
+    "width": 1080,
+    "height": 2400
+  },
+  {
+    "name": "home",
+    "title": "Home",
+    "width": 1200,
+    "height": 1080
+  },
+  {
+    "name": "countdown",
+    "title": "Look straight ahead",
+    "width": 1200,
+    "height": 1080
+  },
+  {
+    "name": "hand-tutorial",
+    "title": "Pinch the light",
+    "width": 1200,
+    "height": 1080
+  },
+  {
+    "name": "quick-settings",
+    "title": "Quick settings",
+    "width": 1200,
+    "height": 1080
+  },
+  {
+    "name": "app-blocked",
+    "title": "This app blocks VR",
+    "width": 1200,
+    "height": 1080
+  },
+  {
+    "name": "hand-not-seen",
+    "title": "Hand not seen: look and tap",
+    "width": 1200,
+    "height": 1080
+  }
+]

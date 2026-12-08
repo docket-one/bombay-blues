@@ -1,4 +1,4 @@
-using CardboardXR.UI;
+using BombayBlues.UI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -10,8 +10,8 @@ using UnityEngine.XR.ARFoundation;
 namespace CardboardXR.Stereo
 {
     // Lets the user pick their viewer by scanning the QR code printed on it, like the Cardboard apps'
-    // "switch viewer" flow, and remembers it between launches. A button at the top right, where
-    // Cardboard apps put their settings gear, opens a full-screen camera view. The stereo view is
+    // "switch viewer" flow, and remembers it between launches. Bombay Blues starts it from onboarding
+    // and Settings > Headset (StartScan); it shows a full-screen camera view. The stereo view is
     // paused while scanning, and the AR session and camera are switched on for it, then put back as
     // they were: off, unless ArPoseSource is tracking with them.
     public class ViewerSetupController : MonoBehaviour
@@ -26,12 +26,6 @@ namespace CardboardXR.Stereo
         [SerializeField] ARCameraManager m_CameraManager;
         [SerializeField] ViewerQrScanner m_Scanner;
 
-        // The corner's settings button, and the menu it opens.
-        GameObject m_SettingsButton;
-        GameObject m_Menu;
-        float m_MenuCloseTime;
-        M3Button m_View;
-        bool m_ShownMono;
         GameObject m_ScanPanel;
         RawImage m_Preview;
         AspectRatioFitter m_PreviewFitter;
@@ -63,15 +57,8 @@ namespace CardboardXR.Stereo
                 m_PreviewFitter.aspectRatio = m_Scanner.Preview.width / (float)m_Scanner.Preview.height;
             }
 
-            if (M3Fade.IsShown(m_Snackbar) && Time.unscaledTime > m_ToastHideTime)
-                M3Fade.Hide(m_Snackbar);
-            if (M3Fade.IsShown(m_Menu) && Time.unscaledTime > m_MenuCloseTime)
-                M3Fade.Hide(m_Menu);
-
-            // The rig reads the "mono" launch option after this UI is built, and the view can change
-            // from elsewhere, so the label follows it rather than only the button's own presses.
-            if (m_ShownMono != m_Rig.IsMono)
-                UpdateViewLabel();
+            if (BBFade.IsShown(m_Snackbar) && Time.unscaledTime > m_ToastHideTime)
+                BBFade.Hide(m_Snackbar);
         }
 
         void LoadSavedViewer()
@@ -107,47 +94,12 @@ namespace CardboardXR.Stereo
             m_Scanner.enabled = scanning;
         }
 
-        void ToggleView()
-        {
-            M3Fade.Hide(m_Menu);
-            m_Rig.ToggleMono();
-            UpdateViewLabel();
-        }
-
-        void ToggleMenu()
-        {
-            M3Fade.SetShown(m_Menu, !M3Fade.IsShown(m_Menu));
-            m_MenuCloseTime = Time.unscaledTime + k_MenuSeconds;
-        }
-
-        void ChooseOpenSettings()
-        {
-            M3Fade.Hide(m_Menu);
-            SettingsPanelHub.Open();
-        }
-
-        void ChooseSetViewer()
-        {
-            M3Fade.Hide(m_Menu);
-            SetScanning(true);
-        }
-
-        // The button says which view it would switch to, not which one it's in.
-        void UpdateViewLabel()
-        {
-            m_ShownMono = m_Rig.IsMono;
-            if (m_View != null)
-            {
-                m_View.Text = m_ShownMono ? "Viewer view" : "Phone view";
-                m_View.Icon = m_ShownMono ? "view_agenda" : "smartphone";
-            }
-        }
+        // Scans the viewer's QR code, from Bombay Blues' Settings page.
+        public void StartScan() => SetScanning(true);
 
         void ShowScanPanel(bool show)
         {
             m_ScanPanel.SetActive(show);
-            m_SettingsButton.SetActive(!show);
-            M3Fade.Hide(m_Menu);
             m_Rig.enabled = !show;
             m_Status.text = k_ScanPrompt;
         }
@@ -202,7 +154,7 @@ namespace CardboardXR.Stereo
         void ShowToast(string message)
         {
             m_Toast.text = message;
-            M3Fade.Show(m_Snackbar);
+            BBFade.Show(m_Snackbar);
             m_ToastHideTime = Time.unscaledTime + k_ToastSeconds;
         }
 
@@ -212,8 +164,8 @@ namespace CardboardXR.Stereo
                 new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
         }
 
-        // The phone-screen UI, for use with the phone in hand: Material tonal buttons at the top right,
-        // the QR scanner's screen, and a snackbar for messages. Laid out in dp inside a frame scaled to
+        // The phone-screen UI, for use with the phone in hand: the QR scanner's screen and a snackbar
+        // for messages. Laid out in dp inside a frame scaled to
         // the screen (k_DpOnScreen reference pixels each), so it's sized as Material sizes phone UI.
         void BuildUi()
         {
@@ -228,33 +180,10 @@ namespace CardboardXR.Stereo
             scaler.matchWidthOrHeight = 1f;
             var root = (RectTransform)canvasObject.transform;
 
-            // One small settings button in the corner, clear of the alignment marker at the bottom
-            // center and covering as little of the view as it can: with the phone in a viewer it's
-            // all that's left on screen. It opens a menu below it with Set viewer and the switch between
-            // the viewer's two eye views and one view filling the screen. Both are here rather than on
-            // the gaze panel because they're pressed with the phone in hand, out of the viewer, where a
-            // world-space panel can't be reached.
-            var corner = Frame("Corner", root, new Vector2(1f, 1f), new Vector2(-12f, -12f), new Vector2(40f, 40f));
-            m_SettingsButton = M3.IconButton("Settings", corner, "settings", M3Button.Variant.Tonal, Vector2.zero, ToggleMenu, 40f).gameObject;
-            var menuFrame = Frame("Menu Frame", root, new Vector2(1f, 1f), new Vector2(-12f, -60f), new Vector2(200f, 188f));
-            var menu = M3.Surface("Menu", menuFrame, Vector2.zero, new Vector2(200f, 188f), M3Theme.SurfaceContainer, M3Theme.k_ShapeSmall);
-            M3.Button("Set viewer", menu.rectTransform, "Set viewer", M3Button.Variant.Text, new Vector2(0f, 60f), ChooseSetViewer,
-                "qr_code_scanner", 184f);
-            m_View = M3.Button("View", menu.rectTransform, "Phone view", M3Button.Variant.Text, new Vector2(0f, 0f), ToggleView,
-                "smartphone", 184f);
-            // The settings panel is summoned by looking at a palm and pinching; this is for when there's
-            // no hand to do it with.
-            M3.Button("Open settings", menu.rectTransform, "Open settings", M3Button.Variant.Text, new Vector2(0f, -60f),
-                ChooseOpenSettings, "settings", 184f);
-            m_Menu = menuFrame.gameObject;
-            m_Menu.AddComponent<M3Fade>();
-            m_Menu.SetActive(false);
-            UpdateViewLabel();
-
             m_ScanPanel = new GameObject("Scan Panel", typeof(Image));
             m_ScanPanel.transform.SetParent(root, false);
             Stretch((RectTransform)m_ScanPanel.transform);
-            m_ScanPanel.GetComponent<Image>().color = M3Theme.Surface;
+            m_ScanPanel.GetComponent<Image>().color = BBTheme.Surface;
 
             var previewObject = new GameObject("Camera Preview", typeof(RawImage), typeof(AspectRatioFitter));
             previewObject.transform.SetParent(m_ScanPanel.transform, false);
@@ -266,26 +195,23 @@ namespace CardboardXR.Stereo
 
             var scanRect = (RectTransform)m_ScanPanel.transform;
             var top = Frame("Top", scanRect, new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(600f, 64f));
-            var statusBar = M3.Surface("Status Bar", top, Vector2.zero, new Vector2(600f, 64f), M3Theme.SurfaceContainerHigh,
-                M3Theme.k_ShapeLarge);
-            m_Status = M3.Text("Status", statusBar.rectTransform, "", M3Theme.Type.BodyLarge, Vector2.zero, new Vector2(568f, 56f));
+            var statusBar = BB.Surface("Status Bar", top, Vector2.zero, new Vector2(600f, 64f), BBTheme.SurfaceContainerHigh,
+                BBTheme.k_ShapeLarge);
+            m_Status = BB.Text("Status", statusBar.rectTransform, "", BBTheme.Type.BodyLarge, Vector2.zero, new Vector2(568f, 56f));
             var actions = Frame("Actions", scanRect, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(420f, 56f));
-            M3.Button("Cancel", actions, "Cancel", M3Button.Variant.Tonal, new Vector2(-110f, 0f), () => SetScanning(false), "close", 180f);
-            M3.Button("Use Cardboard v1", actions, "Use Cardboard v1", M3Button.Variant.Filled, new Vector2(100f, 0f), UseCardboardV1,
+            BB.Button("Cancel", actions, "Cancel", BBButton.Variant.Tonal, new Vector2(-110f, 0f), () => SetScanning(false), "close", 180f);
+            BB.Button("Use Cardboard v1", actions, "Use Cardboard v1", BBButton.Variant.Filled, new Vector2(100f, 0f), UseCardboardV1,
                 null, 210f);
 
             // A Material snackbar: inverse colors, low on the screen.
             var bottom = Frame("Snackbar Frame", root, new Vector2(0.5f, 0f), new Vector2(0f, 72f), new Vector2(560f, 56f));
-            var snackbar = M3.Surface("Snackbar", bottom, Vector2.zero, new Vector2(560f, 56f), M3Theme.InverseSurface, 4f);
-            m_Toast = M3.Text("Message", snackbar.rectTransform, "", M3Theme.Type.BodyMedium, Vector2.zero, new Vector2(528f, 48f),
-                M3Theme.InverseOnSurface, TextAlignmentOptions.Left);
+            var snackbar = BB.Surface("Snackbar", bottom, Vector2.zero, new Vector2(560f, 56f), BBTheme.InverseSurface, 4f);
+            m_Toast = BB.Text("Message", snackbar.rectTransform, "", BBTheme.Type.BodyMedium, Vector2.zero, new Vector2(528f, 48f),
+                BBTheme.InverseOnSurface, TextAlignmentOptions.Left);
             m_Snackbar = snackbar.gameObject;
-            m_Snackbar.AddComponent<M3Fade>();
+            m_Snackbar.AddComponent<BBFade>();
             m_Snackbar.SetActive(false);
         }
-
-        // How long the menu stays open without a choice, in seconds.
-        const float k_MenuSeconds = 6f;
 
         // Reference pixels per dp: the canvas is 1080 tall, about 412 dp on a phone held sideways.
         const float k_DpOnScreen = 2.6f;

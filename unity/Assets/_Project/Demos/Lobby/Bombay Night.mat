@@ -27,7 +27,7 @@ Material:
     m_Floats:
     - _GridSpacing: 1
     - _GroundY: -1.6
-    - _StarDensity: 0.06
+    - _StarDensity: 0.09
     m_Colors:
     - _City: {r: 1, g: 0.7216, b: 0.41959998, a: 1}
     - _Glow: {r: 0.101999976, g: 0.14509997, b: 0.32159996, a: 1}

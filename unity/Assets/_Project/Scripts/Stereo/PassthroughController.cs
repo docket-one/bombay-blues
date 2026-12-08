@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.Rendering;
-using CardboardXR.UI;
+using BombayBlues.UI;
 using UnityEngine.XR.ARFoundation;
 
 namespace CardboardXR.Stereo
@@ -40,8 +40,6 @@ namespace CardboardXR.Stereo
         [SerializeField] Camera m_ArCamera;
         [Tooltip("A unit quad, a child of the AR camera, that shows the camera image.")]
         [SerializeField] Renderer m_Screen;
-        [Tooltip("The panel's toggle, shown selected while passthrough is on.")]
-        [SerializeField] M3Button m_Toggle;
         [Tooltip("How far in front of the camera the image is shown without a focus. It's one flat image, so everything in it appears at this depth.")]
         [SerializeField] float m_Distance = 2f;
         [Tooltip("Height of the passthrough texture in pixels; its width follows the camera image's shape.")]
@@ -143,8 +141,6 @@ namespace CardboardXR.Stereo
             // Shown once the first image has arrived.
             m_Screen.enabled = on && m_HasImage;
             VirtualEnvironment.SetAllHidden(on);
-            if (m_Toggle != null)
-                m_Toggle.Selected = on;
             Debug.Log(on ? "[Passthrough] On" : "[Passthrough] Off");
         }
 

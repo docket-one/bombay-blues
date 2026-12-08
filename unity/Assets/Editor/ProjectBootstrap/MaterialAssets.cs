@@ -1,6 +1,6 @@
 using System.IO;
 using System.Linq;
-using CardboardXR.UI;
+using BombayBlues.UI;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
@@ -10,7 +10,7 @@ namespace ProjectBootstrap
 {
     // Makes what the Material UI needs, when it's missing: TextMesh Pro's essential resources (its
     // shaders and settings, imported from the ugui package, offline), SDF font assets from the
-    // bundled Roboto and Material Icons fonts, the rounded sprite, and the M3Assets that runtime UI
+    // bundled Roboto and Material Icons fonts, the rounded sprite, and the BBAssets that runtime UI
     // finds them through. Runs before Core is built (StereoBuilder.BuildScenes).
     public static class MaterialAssets
     {
@@ -25,8 +25,8 @@ namespace ProjectBootstrap
         {
             EnsureTmpResources();
             StereoBuilder.EnsureFolder(ResourcesFolder);
-            var path = $"{ResourcesFolder}/{M3Assets.k_ResourcePath}.asset";
-            var assets = AssetDatabase.LoadAssetAtPath<M3Assets>(path);
+            var path = $"{ResourcesFolder}/{BBAssets.k_ResourcePath}.asset";
+            var assets = AssetDatabase.LoadAssetAtPath<BBAssets>(path);
             // Remade when the fonts or shapes change (Roboto/Material became Inter and continuous corners).
             if (assets != null && assets.Regular != null && assets.Medium != null && assets.Icons != null && assets.Round != null
                 && assets.Squircle != null && assets.Regular.name == k_Regular)
@@ -38,12 +38,12 @@ namespace ProjectBootstrap
             var regular = FontAsset("Inter-Regular.ttf", k_Regular, null);
             // The "medium" role (titles, labels, buttons) is set in SemiBold, as Apple sets headlines.
             var medium = FontAsset("Inter-SemiBold.ttf", "Inter SemiBold SDF", null);
-            var icons = FontAsset("MaterialIconsRound-Regular.otf", "Material Icons SDF", M3Icons.AllGlyphs());
+            var icons = FontAsset("MaterialIconsRound-Regular.otf", "Material Icons SDF", BBIcons.AllGlyphs());
             var round = RoundSprite();
             var squircle = SquircleSprite();
             if (assets == null)
             {
-                assets = ScriptableObject.CreateInstance<M3Assets>();
+                assets = ScriptableObject.CreateInstance<BBAssets>();
                 AssetDatabase.CreateAsset(assets, path);
             }
             assets.Set(regular, medium, icons, round, squircle);
@@ -178,7 +178,7 @@ namespace ProjectBootstrap
         {
             var missing = new System.Text.StringBuilder();
             var count = 0;
-            foreach (var codepoint in M3Icons.Codepoints.Values)
+            foreach (var codepoint in BBIcons.Codepoints.Values)
             {
                 if (icons.characterLookupTable.ContainsKey((uint)codepoint))
                     continue;
@@ -197,11 +197,11 @@ namespace ProjectBootstrap
 
         static Sprite RoundSprite()
         {
-            var path = $"{UiFolder}/M3 Round.asset";
+            var path = $"{UiFolder}/BB Round.asset";
             var existing = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Sprite>().FirstOrDefault();
             if (existing != null)
                 return existing;
-            var sprite = M3Shapes.CreateRound();
+            var sprite = BBShapes.CreateRound();
             AssetDatabase.CreateAsset(sprite.texture, path);
             AssetDatabase.AddObjectToAsset(sprite, sprite.texture);
             return sprite;
@@ -213,7 +213,7 @@ namespace ProjectBootstrap
             var existing = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Sprite>().FirstOrDefault();
             if (existing != null)
                 return existing;
-            var sprite = M3Shapes.Squircle;
+            var sprite = BBShapes.Squircle;
             sprite.hideFlags = sprite.texture.hideFlags = HideFlags.None;
             AssetDatabase.CreateAsset(sprite.texture, path);
             AssetDatabase.AddObjectToAsset(sprite, sprite.texture);

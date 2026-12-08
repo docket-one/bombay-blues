@@ -9,8 +9,8 @@ set -u
 export MSYS_NO_PATHCONV=1
 P="$(cd "$(dirname "$0")/.." && pwd -W)"
 U="${UNITY:-C:/Program Files/Unity/Hub/Editor/6000.6.8f1/Editor/Unity.exe}"
-PKG="${CARDBOARDXR_BUNDLE_ID:-com.brenpoly.cardboardxr}"
-LOGS="${TEMP:-/tmp}/cardboardxr"
+PKG="${CARDBOARDXR_BUNDLE_ID:-com.bombayblues.vr}"
+LOGS="${TEMP:-/tmp}/bombayblues"
 mkdir -p "$LOGS"
 cd "$P" || exit 1
 # Only the Editor holds the project lock (Unity Hub's CLI helper is also called unity.exe).
@@ -35,13 +35,13 @@ grep -q "Build Succeeded" "$LOGS/build.log" || { echo "Build failed; full log: $
 echo "== install"
 adb start-server >/dev/null 2>&1
 adb shell am force-stop "$PKG"
-INSTALL=$(adb install -r Builds/CardboardXR.apk 2>&1 | tail -1)
+INSTALL=$(adb install -r Builds/BombayBlues.apk 2>&1 | tail -1)
 echo "$INSTALL"
 case "$INSTALL" in *Success*) ;; *) echo "Install failed; not launching."; exit 1 ;; esac
 adb logcat -c
 adb shell am start -W -n "$PKG/com.unity3d.player.UnityPlayerGameActivity" "$@" | grep -E "Status|LaunchState"
 sleep 32
-adb logcat -d -s Unity:V AndroidRuntime:E | grep -E "\[Demos\]|\[AR\]|\[Pose\]|\[Hands\]|\[Pinch\]|\[Perf\]|\[Frames\]|\[Hitch\]|\[Stereo\] (Head|Preferred)|Exception|FATAL" | grep -v AssetPackManager | cut -c1-300 | head -40
+adb logcat -d -s Unity:V AndroidRuntime:E | grep -E "\[Shell\]|\[Home\]|\[Cursor\]|\[Palm\]|\[Toast\]|\[Quick\]|\[Branding\]|\[Demos\]|\[AR\]|\[Pose\]|\[Hands\]|\[Pinch\]|\[Perf\]|\[Frames\]|\[Hitch\]|\[Stereo\] (Head|Preferred)|Exception|FATAL" | grep -v AssetPackManager | cut -c1-300 | head -40
 echo "== display votes"
 adb shell dumpsys display 2>/dev/null | grep -A14 "mVotesByDisplay" | grep -E "PRIORITY" | cut -c1-160 | head -10
 echo "== temperatures"

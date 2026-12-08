@@ -92,6 +92,16 @@ namespace CardboardXR.Interaction
             m_Reticle.SetTarget(TargetDistance, IsInteractive(m_Target));
         }
 
+        // What a ray would hit, without changing the target: the hand cursor tries rays around its own
+        // to find a nearby control to settle on (sticky targets).
+        public bool Peek(Ray ray, out GameObject target, out float distance)
+        {
+            var found = Raycast(ray, out var result);
+            target = found ? result.gameObject : null;
+            distance = found ? result.distance : m_MaxDistance;
+            return found;
+        }
+
         // Presses the target, as the viewer's button touching the screen does.
         public void TriggerDown()
         {
@@ -282,7 +292,7 @@ namespace CardboardXR.Interaction
         }
 
         // Whether clicking the target would do something, which grows the reticle into a ring.
-        static bool IsInteractive(GameObject target)
+        public static bool IsInteractive(GameObject target)
         {
             if (target == null)
                 return false;

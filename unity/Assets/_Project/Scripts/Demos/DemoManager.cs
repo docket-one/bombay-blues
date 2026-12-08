@@ -41,6 +41,9 @@ namespace CardboardXR.Demos
         // A demo (or the lobby, null) finished loading.
         public event System.Action<DemoCatalog.Entry> Loaded;
 
+        // The scene shown now is about to be left: overlays opened for it close (Bombay Blues' shell).
+        public event System.Action Leaving;
+
         // Each demo's own log lines ([Video] and so on: its scene's name) go to the session log too,
         // so a new demo's do without listing its tag anywhere.
         void Awake()
@@ -185,9 +188,7 @@ namespace CardboardXR.Demos
         // restore: put back what was on before the demo being left; not when another demo follows.
         IEnumerator Unload(bool restore)
         {
-            // The settings panel was opened for the scene being left.
-            if (m_Core.Settings != null)
-                m_Core.Settings.Close();
+            Leaving?.Invoke();
             if (m_LoadedScene == null)
                 yield break;
 

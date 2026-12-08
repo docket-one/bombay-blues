@@ -1,7 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using TMPro;
-using CardboardXR.UI;
+using BombayBlues.UI;
 using UnityEngine;
 using UnityEngine.Video;
 
@@ -51,13 +51,13 @@ namespace CardboardXR.Demos.Video
         TMP_Text m_Title;
         TMP_Text m_FormatLine;
         TMP_Text m_Time;
-        M3Button m_Play;
-        M3Slider m_Seek;
+        BBButton m_Play;
+        BBSlider m_Seek;
         TMP_Text m_PageLabel;
-        M3Button m_PreviousPage;
-        M3Button m_NextPage;
+        BBButton m_PreviousPage;
+        BBButton m_NextPage;
         TMP_Text m_EmptyMessage;
-        readonly List<(M3Button item, TMP_Text supporting)> m_EntryButtons = new();
+        readonly List<(BBButton item, TMP_Text supporting)> m_EntryButtons = new();
         int m_Page;
         bool m_ShowingLibrary;
         bool m_ControlsShown;
@@ -276,7 +276,7 @@ namespace CardboardXR.Demos.Video
         {
             m_ShowingLibrary = false;
             m_ControlsShown = false;
-            M3Fade.Hide(m_Panel.gameObject);
+            BBFade.Hide(m_Panel.gameObject);
         }
 
         // In front of where the head faces, at a pitch, turned to face it. It stays there until it's
@@ -285,7 +285,7 @@ namespace CardboardXR.Demos.Video
         {
             WorldUi.PlaceInFront(m_Panel, m_Core.Head, k_PanelDistance, pitch);
             m_Panel.sizeDelta = size;
-            M3Fade.Show(m_Panel.gameObject);
+            BBFade.Show(m_Panel.gameObject);
         }
 
         void UpdateControls()
@@ -336,9 +336,9 @@ namespace CardboardXR.Demos.Video
 
             // The library: a list of videos, a page at a time.
             m_LibraryPage = WorldUi.CreateGroup("Library", m_Panel);
-            M3.Text("Header", m_LibraryPage, "Videos", M3Theme.Type.TitleLarge, new Vector2(-60f, 220f), new Vector2(432f, 32f),
+            BB.Text("Header", m_LibraryPage, "Videos", BBTheme.Type.TitleLarge, new Vector2(-60f, 220f), new Vector2(432f, 32f),
                 alignment: TextAlignmentOptions.Left);
-            M3.IconButton("Refresh", m_LibraryPage, "refresh", M3Button.Variant.Text, new Vector2(248f, 220f), () =>
+            BB.IconButton("Refresh", m_LibraryPage, "refresh", BBButton.Variant.Text, new Vector2(248f, 220f), () =>
             {
                 Refresh();
                 UpdateLibraryLabels();
@@ -346,48 +346,48 @@ namespace CardboardXR.Demos.Video
             for (var i = 0; i < k_EntriesPerPage; i++)
             {
                 var slot = i;
-                m_EntryButtons.Add(M3.ListItem($"Entry {i}", m_LibraryPage, "movie", new Vector2(0f, 152f - i * 68f), 552f,
+                m_EntryButtons.Add(BB.ListItem($"Entry {i}", m_LibraryPage, "movie", new Vector2(0f, 152f - i * 68f), 552f,
                     () => Play(m_Page * k_EntriesPerPage + slot)));
             }
             var folder = Application.platform == RuntimePlatform.IPhonePlayer
                 ? "On a Mac, open the iPhone in Finder, then Files > CardboardXR > Videos, and drag videos in."
                 : $"Copy videos with: adb push video.mp4 {VideoLibrary.VideoFolder}";
-            m_EmptyMessage = M3.Text("Empty", m_LibraryPage, "No videos yet.\n\n" + folder +
+            m_EmptyMessage = BB.Text("Empty", m_LibraryPage, "No videos yet.\n\n" + folder +
                 "\n\nName tags set the format: _360, _180, _sbs, _tb. For Google Drive, list share links in videos.txt in that folder.",
-                M3Theme.Type.BodyMedium, new Vector2(0f, 16f), new Vector2(520f, 300f), M3Theme.OnSurfaceVariant);
-            m_PreviousPage = M3.IconButton("Previous page", m_LibraryPage, "chevron_left", M3Button.Variant.Text, new Vector2(-84f, -212f),
+                BBTheme.Type.BodyMedium, new Vector2(0f, 16f), new Vector2(520f, 300f), BBTheme.OnSurfaceVariant);
+            m_PreviousPage = BB.IconButton("Previous page", m_LibraryPage, "chevron_left", BBButton.Variant.Text, new Vector2(-84f, -212f),
                 () => Page(-1));
-            m_PageLabel = M3.Text("Page", m_LibraryPage, "", M3Theme.Type.BodyMedium, new Vector2(0f, -212f), new Vector2(100f, 24f),
-                M3Theme.OnSurfaceVariant);
-            m_NextPage = M3.IconButton("Next page", m_LibraryPage, "chevron_right", M3Button.Variant.Text, new Vector2(84f, -212f),
+            m_PageLabel = BB.Text("Page", m_LibraryPage, "", BBTheme.Type.BodyMedium, new Vector2(0f, -212f), new Vector2(100f, 24f),
+                BBTheme.OnSurfaceVariant);
+            m_NextPage = BB.IconButton("Next page", m_LibraryPage, "chevron_right", BBButton.Variant.Text, new Vector2(84f, -212f),
                 () => Page(1));
 
             // The controls: what's playing, a seek slider, transport, then the rest.
             m_ControlsPage = WorldUi.CreateGroup("Controls", m_Panel);
-            m_Title = M3.Text("Title", m_ControlsPage, "", M3Theme.Type.TitleMedium, new Vector2(0f, 140f), new Vector2(552f, 24f));
+            m_Title = BB.Text("Title", m_ControlsPage, "", BBTheme.Type.TitleMedium, new Vector2(0f, 140f), new Vector2(552f, 24f));
             m_Title.textWrappingMode = TextWrappingModes.NoWrap;
-            m_FormatLine = M3.Text("Format", m_ControlsPage, "", M3Theme.Type.BodyMedium, new Vector2(0f, 116f), new Vector2(552f, 20f),
-                M3Theme.OnSurfaceVariant);
-            m_Seek = M3.Slider("Seek", m_ControlsPage, new Vector2(0f, 76f), 552f);
+            m_FormatLine = BB.Text("Format", m_ControlsPage, "", BBTheme.Type.BodyMedium, new Vector2(0f, 116f), new Vector2(552f, 20f),
+                BBTheme.OnSurfaceVariant);
+            m_Seek = BB.Slider("Seek", m_ControlsPage, new Vector2(0f, 76f), 552f);
             m_Seek.Clicked += fraction =>
             {
                 if (m_Current >= 0 && m_Player.isPrepared)
                     SeekTo(fraction * m_Player.length);
             };
-            m_Time = M3.Text("Time", m_ControlsPage, "", M3Theme.Type.BodyMedium, new Vector2(0f, 46f), new Vector2(552f, 20f),
-                M3Theme.OnSurfaceVariant);
+            m_Time = BB.Text("Time", m_ControlsPage, "", BBTheme.Type.BodyMedium, new Vector2(0f, 46f), new Vector2(552f, 20f),
+                BBTheme.OnSurfaceVariant);
 
-            M3.IconButton("Back 10 s", m_ControlsPage, "replay_10", M3Button.Variant.Tonal, new Vector2(-100f, -20f),
+            BB.IconButton("Back 10 s", m_ControlsPage, "replay_10", BBButton.Variant.Tonal, new Vector2(-100f, -20f),
                 () => Skip(-k_SkipSeconds));
-            m_Play = M3.IconButton("Play", m_ControlsPage, "play_arrow", M3Button.Variant.Filled, new Vector2(0f, -20f), TogglePlay, 80f);
-            M3.IconButton("Ahead 10 s", m_ControlsPage, "forward_10", M3Button.Variant.Tonal, new Vector2(100f, -20f),
+            m_Play = BB.IconButton("Play", m_ControlsPage, "play_arrow", BBButton.Variant.Filled, new Vector2(0f, -20f), TogglePlay, 80f);
+            BB.IconButton("Ahead 10 s", m_ControlsPage, "forward_10", BBButton.Variant.Tonal, new Vector2(100f, -20f),
                 () => Skip(k_SkipSeconds));
 
             const float width = 168f;
-            M3.Button("Library", m_ControlsPage, "Library", M3Button.Variant.Tonal, new Vector2(-176f, -128f), ShowLibrary, "video_library",
+            BB.Button("Library", m_ControlsPage, "Library", BBButton.Variant.Tonal, new Vector2(-176f, -128f), ShowLibrary, "video_library",
                 width);
-            M3.Button("Next video", m_ControlsPage, "Next", M3Button.Variant.Tonal, new Vector2(0f, -128f), Next, "skip_next", width);
-            M3.Button("Format", m_ControlsPage, "Format", M3Button.Variant.Tonal, new Vector2(176f, -128f), CycleFormat, "aspect_ratio",
+            BB.Button("Next video", m_ControlsPage, "Next", BBButton.Variant.Tonal, new Vector2(0f, -128f), Next, "skip_next", width);
+            BB.Button("Format", m_ControlsPage, "Format", BBButton.Variant.Tonal, new Vector2(176f, -128f), CycleFormat, "aspect_ratio",
                 width);
         }
 

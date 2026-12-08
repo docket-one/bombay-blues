@@ -6,7 +6,7 @@
         "CardboardXR.Hands",
         "CardboardXR.Interaction",
         "UnityEngine.UI",
-        "CardboardXR.UI",
+        "BombayBlues.UI",
         "Unity.TextMeshPro"
     ],
     "includePlatforms": [],

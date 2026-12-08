@@ -17,7 +17,7 @@ Shader "BombayBlues/BombayNightSky"
         _GridColor ("Floor Grid", Color) = (0.24, 0.36, 0.78, 1)
         _GroundY ("Floor Height (world m)", Float) = -1.6
         _GridSpacing ("Grid Spacing (m)", Float) = 1
-        _StarDensity ("Star Density", Range(0, 1)) = 0.06
+        _StarDensity ("Star Density", Range(0, 1)) = 0.09
     }
 
     SubShader
@@ -77,7 +77,8 @@ Shader "BombayBlues/BombayNightSky"
                     return 0;
                 float2 offset = float2(Hash(cell + 7.1), Hash(cell + 3.7)) - 0.5;
                 float d = length(local - offset * 0.7);
-                float brightness = 0.35 + 0.65 * Hash(cell + 1.3);
+                // Mostly faint, a few bright: real skies have far more dim stars than bright ones.
+                float brightness = 0.15 + 0.85 * pow(Hash(cell + 1.3), 5);
                 return brightness * saturate(1 - d / size);
             }
 
@@ -94,17 +95,21 @@ Shader "BombayBlues/BombayNightSky"
                     // Sky: navy horizon deepening to near-black overhead, with a glow hugging the horizon.
                     color = lerp(_Horizon.rgb, _Zenith.rgb, saturate(pow(max(y, 1e-5), 0.6)));
                     color += _Glow.rgb * exp(-y * 14) * 0.9;
-                    // Stars, fewer and fainter toward the horizon haze.
-                    float2 starUV = float2(azimuth * 260, y * 90);
-                    float stars = Points(starUV, _StarDensity, 0.18);
-                    color += stars * saturate(y * 6) * 0.85;
+                    // Stars, laid out by a stereographic projection of the direction (even across the
+                    // sky, unlike azimuth/elevation, which crowds them overhead), fading into the haze.
+                    float2 starUV = dir.xz / (y + 1) * 140;
+                    float starSeed = Hash(floor(starUV) + 9.2);
+                    float stars = Points(starUV, _StarDensity, 0.16);
+                    // A hint of colour: some faintly blue, some faintly warm.
+                    half3 starColor = lerp(half3(0.80, 0.87, 1.0), half3(1.0, 0.92, 0.82), starSeed);
+                    color += starColor * stars * saturate(y * 5) * 0.9;
                     // The city: a thin band of warm lights at the horizon, densest at the bottom.
                     float band = saturate(1 - y / 0.035);
                     float2 cityUV = float2(azimuth * 900, y * 1400);
                     float lights = Points(cityUV, 0.35 * band, 0.35);
                     color += _City.rgb * lights * band * 1.4;
                     // And the warm haze the city throws up into the sky.
-                    color += _City.rgb * exp(-y * 40) * 0.06;
+                    color += _City.rgb * exp(-y * 40) * 0.08;
                 }
                 else
                 {
@@ -117,8 +122,12 @@ Shader "BombayBlues/BombayNightSky"
                     float2 w = fwidth(g);
                     float2 line2 = 1 - saturate(abs(frac(g - 0.5) - 0.5) / max(w * 1.2, 1e-4));
                     float grid = max(line2.x, line2.y);
-                    float fade = saturate(1 - t / 14) * saturate(-y * 8);
-                    color += _GridColor.rgb * grid * fade * 0.22;
+                    // Barely there: enough to ground you and show scale, never a "synthwave" floor.
+                    float fade = saturate(1 - t / 9) * saturate(-y * 8);
+                    color += _GridColor.rgb * grid * fade * 0.07;
+                    // A soft pool of light where you stand, like a lamp on a rooftop at night.
+                    float fromYou = length(p.xz - _WorldSpaceCameraPos.xz);
+                    color += _Glow.rgb * exp(-fromYou / 2.2) * 0.35;
                 }
                 return half4(color, 1);
             }

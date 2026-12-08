@@ -36,7 +36,7 @@ namespace CardboardXR.Hands
     }
 
     // Every pinch in every scene, from either source, goes through here in one order:
-    //   1. the palm's settings gear, while it shows, opens the settings panel;
+    //   1. the palm's menu button, while it shows, opens the menu (PalmButtonTakesPinch);
     //   2. a button under the gaze is clicked, so panels work in every demo whatever it does with
     //      pinches (Orb Rush takes all of them during a round, and was swallowing the panel's);
     //   3. the scene's demo (Handler) is asked, unless the settings panel is open;
@@ -54,6 +54,12 @@ namespace CardboardXR.Hands
 
         static IPinchHandler s_Claimed;
         static float s_LastClick = float.NegativeInfinity;
+
+        // Bombay Blues' shell: whether the palm's menu button is showing, in which case the pinch opens
+        // the menu and is taken, and whether an overlay (quick settings) is open, during which demos
+        // don't take pinches.
+        public static System.Func<bool> PalmButtonTakesPinch;
+        public static System.Func<bool> OverlayOpen;
 
         // The current scene's taker of pinches, or null. Demos set it on entering and DemoManager
         // clears it on leaving.
@@ -79,14 +85,20 @@ namespace CardboardXR.Hands
 
         // A pinch closed. canGrab: whether the hand's interactor is on something it can pick up, which
         // the caller then does when this returns Grab.
+        // Raised as a pinch closes, before its target is read: the hand cursor (BBHandCursor) moves the
+        // pointer back to where it aimed before the fingers closed, so the click lands there.
+        public static event System.Action<PinchSource, GazePointer> Beginning;
+
         public static PinchRoute Begin(PinchSource source, GazePointer gaze, bool canGrab)
         {
             End();
+            Beginning?.Invoke(source, gaze);
             var target = gaze.Target;
             var handler = Handler;
             var now = Time.unscaledTime;
             var lockedOut = now - s_LastClick < k_ClickLockoutSeconds;
-            var route = Order(!lockedOut && SettingsSummoner.TryConsumePinch(), SettingsSummoner.IsPanelOpen, IsButton(target),
+            var route = Order(!lockedOut && PalmButtonTakesPinch != null && PalmButtonTakesPinch(), OverlayOpen != null && OverlayOpen(),
+                IsButton(target),
                 handler != null ? () => handler.TryBeginPinch(target, source) : null,
                 canGrab, source == PinchSource.Hand && target != null && target.GetComponentInParent<PlacedObject>() != null, lockedOut);
             if (route is PinchRoute.Settings or PinchRoute.Button or PinchRoute.Click)

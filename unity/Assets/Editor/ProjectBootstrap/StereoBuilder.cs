@@ -1,8 +1,10 @@
+using BombayBlues.Input;
+using BombayBlues.Shell;
 using CardboardXR.Demos;
 using CardboardXR.Hands;
 using CardboardXR.Interaction;
 using CardboardXR.Stereo;
-using CardboardXR.UI;
+using BombayBlues.UI;
 using Unity.InferenceEngine;
 using TMPro;
 using Unity.XR.CoreUtils;
@@ -36,7 +38,7 @@ namespace ProjectBootstrap
         const string ScenesFolder = "Assets/_Project/Scenes";
         const string GeneratedFolder = "Assets/_Project/Stereo/Generated";
         const string CoreScene = ScenesFolder + "/Core.unity";
-        const string AndroidApk = "Builds/CardboardXR.apk";
+        const string AndroidApk = "Builds/BombayBlues.apk";
         // Xcode projects are folders, and Xcode builds and signs them from there.
         const string XcodeProject = "Builds/iOS";
         const string DistortionShaderPath = "Assets/_Project/Shaders/Distortion.shader";
@@ -158,6 +160,7 @@ namespace ProjectBootstrap
         // Core first, since it's the scene the app starts in, then the lobby and the demos.
         internal static string[] BuildScenes()
         {
+            BBBranding.Ensure();
             MaterialAssets.Ensure();
             if (!DemoScenes.EnsureAll())
             {
@@ -216,33 +219,23 @@ namespace ProjectBootstrap
             var passthrough = origin.AddComponent<PassthroughController>();
             var demosObject = new GameObject("Demos");
             var demos = demosObject.AddComponent<DemoManager>();
-            var (toolbar, panel) = BuildToolbar(fusion, passthrough, demos);
-            var modeToggle = toolbar[2];
-            var passthroughToggle = toolbar[3];
             var serializedFusion = new SerializedObject(fusion);
             serializedFusion.FindProperty("m_Tracker").objectReferenceValue = tracker;
             serializedFusion.FindProperty("m_ArPose").objectReferenceValue = poseSource;
-            serializedFusion.FindProperty("m_ModeToggle").objectReferenceValue = modeToggle;
             serializedFusion.ApplyModifiedPropertiesWithoutUndo();
             BuildGaze(head, fusion, reticleShader);
             BuildFade(head, demos);
             var boundary = BuildRoomBoundary(origin, fusion, boundaryShader);
-            // Shown in 6DoF only (RoomBoundary), where there's AR to scan with.
-            var scanButton = ToolbarItem(panel, "Scan", "radar", "Scan Room", boundary.ToggleScan);
-            toolbar[4] = scanButton;
             var serializedBoundary = new SerializedObject(boundary);
-            serializedBoundary.FindProperty("m_ScanButton").objectReferenceValue = scanButton;
             serializedBoundary.FindProperty("m_Passthrough").objectReferenceValue = passthrough;
             serializedBoundary.ApplyModifiedPropertiesWithoutUndo();
             BuildAnchors(origin, fusion, unlit);
             BuildHands(origin, fusion, poseSource, arCamera, passthrough, unlit);
-            ArrangeToolbar(panel, toolbar);
-            var settings = BuildSettings(origin, fusion, panel);
-            BuildLibrary(panel, demos, settings, toolbar[0], catalog);
             BuildArDebugView(origin, rig, fusion, boundary, arCamera, arViewOnly);
-            BuildPassthrough(passthrough, fusion, rig, arCamera, passthroughToggle, passthroughShader);
+            BuildPassthrough(passthrough, fusion, rig, arCamera, passthroughShader);
             BuildLighting(origin, fusion, passthrough, arCamera);
-            BuildDemos(demosObject, demos, catalog, fusion, rig, passthrough, boundary, origin, settings);
+            var core = BuildDemos(demosObject, demos, catalog, fusion, rig, passthrough, boundary, origin);
+            BuildShell(core, origin);
 
             EditorSceneManager.SaveScene(scene, CoreScene);
             return catalog;
@@ -324,8 +317,8 @@ namespace ProjectBootstrap
         }
 
         // What the lobby and demo scenes reach Core through, and what loads them.
-        static void BuildDemos(GameObject demosObject, DemoManager demos, DemoCatalog catalog, HeadPoseFusion fusion,
-            StereoRig rig, PassthroughController passthrough, RoomBoundary boundary, GameObject origin, SettingsSummoner settings)
+        static CoreServices BuildDemos(GameObject demosObject, DemoManager demos, DemoCatalog catalog, HeadPoseFusion fusion,
+            StereoRig rig, PassthroughController passthrough, RoomBoundary boundary, GameObject origin)
         {
             var core = demosObject.AddComponent<CoreServices>();
             var serializedCore = new SerializedObject(core);
@@ -339,7 +332,6 @@ namespace ProjectBootstrap
             serializedCore.FindProperty("m_PinchInput").objectReferenceValue = origin.GetComponent<PinchInput>();
             serializedCore.FindProperty("m_HandRig").objectReferenceValue = origin.GetComponent<HandInteractorRig>();
             serializedCore.FindProperty("m_Demos").objectReferenceValue = demos;
-            serializedCore.FindProperty("m_Settings").objectReferenceValue = settings;
             serializedCore.ApplyModifiedPropertiesWithoutUndo();
 
             var serializedDemos = new SerializedObject(demos);
@@ -347,12 +339,20 @@ namespace ProjectBootstrap
             serializedDemos.FindProperty("m_Core").objectReferenceValue = core;
             serializedDemos.ApplyModifiedPropertiesWithoutUndo();
 
-            // The lobby's first visit scans the room, then every visit opens the app library.
-            var flow = demosObject.AddComponent<LobbyFlow>();
-            var serializedFlow = new SerializedObject(flow);
-            serializedFlow.FindProperty("m_Core").objectReferenceValue = core;
-            serializedFlow.FindProperty("m_Library").objectReferenceValue = demosObject.GetComponent<AppLibrary>();
-            serializedFlow.ApplyModifiedPropertiesWithoutUndo();
+            return core;
+        }
+
+        // Bombay Blues' shell (BBShell): the intro, countdown, Home's windows, dock, palm menu, quick
+        // settings and toasts, all built at runtime from code in BombayBlues/Scripts/Shell.
+        static void BuildShell(CoreServices core, GameObject origin)
+        {
+            var shell = new GameObject("Bombay Blues Shell").AddComponent<BBShell>();
+            var serialized = new SerializedObject(shell);
+            serialized.FindProperty("m_Core").objectReferenceValue = core;
+            serialized.FindProperty("m_Cursor").objectReferenceValue = Object.FindAnyObjectByType<BBHandCursor>();
+            serialized.FindProperty("m_Sensor").objectReferenceValue = origin.GetComponent<PinchSensor>();
+            serialized.FindProperty("m_Viewer").objectReferenceValue = Object.FindAnyObjectByType<ViewerSetupController>();
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         // Plane detection for 6DoF: RoomBoundary lines the virtual floor up with the real one and
@@ -526,14 +526,47 @@ namespace ProjectBootstrap
             serializedInput.FindProperty("m_Sensor").objectReferenceValue = pinchSensor;
             serializedInput.FindProperty("m_Tracker").objectReferenceValue = tracker;
             serializedInput.FindProperty("m_Gaze").objectReferenceValue = gaze;
-            serializedInput.FindProperty("m_HandHint").objectReferenceValue = BuildHandHint(fusion.transform);
             serializedInput.ApplyModifiedPropertiesWithoutUndo();
+
+            BuildHandCursor(fusion, tracker, pinchSensor, feed, gaze);
 
             var focus = origin.AddComponent<PassthroughHandFocus>();
             var serializedFocus = new SerializedObject(focus);
             serializedFocus.FindProperty("m_Tracker").objectReferenceValue = tracker;
             serializedFocus.FindProperty("m_Passthrough").objectReferenceValue = passthrough;
             serializedFocus.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // The hand as the cursor (BBHandCursor): a second reticle, on a pivot the cursor turns along the
+        // hand's ray, shown while a hand is seen; the head's reticle shows otherwise.
+        static void BuildHandCursor(HeadPoseFusion fusion, HandTracker tracker, PinchSensor sensor, HandSubsystemFeed feed,
+            GazePointer gaze)
+        {
+            var cursorObject = new GameObject("Hand Cursor");
+            var pivot = new GameObject("Pivot").transform;
+            pivot.SetParent(cursorObject.transform, false);
+            var material = AssetDatabase.LoadAssetAtPath<Material>($"{GeneratedFolder}/Reticle.mat");
+            var dot = CreatePrimitive(PrimitiveType.Quad, "Cursor", pivot, material);
+            var renderer = dot.GetComponent<MeshRenderer>();
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            var reticle = dot.AddComponent<GazeReticle>();
+            // tokens: interaction.cursorDotDp, about a degree at the windows' distance.
+            var serializedReticle = new SerializedObject(reticle);
+            serializedReticle.FindProperty("m_DotDegrees").floatValue = 0.7f;
+            serializedReticle.FindProperty("m_GrowthDegrees").floatValue = 1.2f;
+            serializedReticle.ApplyModifiedPropertiesWithoutUndo();
+            dot.SetActive(false);
+
+            var cursor = cursorObject.AddComponent<BBHandCursor>();
+            var serialized = new SerializedObject(cursor);
+            serialized.FindProperty("m_Fusion").objectReferenceValue = fusion;
+            serialized.FindProperty("m_Tracker").objectReferenceValue = tracker;
+            serialized.FindProperty("m_Sensor").objectReferenceValue = sensor;
+            serialized.FindProperty("m_Feed").objectReferenceValue = feed;
+            serialized.FindProperty("m_Gaze").objectReferenceValue = gaze;
+            serialized.FindProperty("m_Cursor").objectReferenceValue = reticle;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         // Picking things up with the tracked hand through the XR Interaction Toolkit: an interactor
@@ -626,7 +659,7 @@ namespace ProjectBootstrap
         // front of the AR camera that both eyes see. Its shader draws it first, ignoring depth and
         // writing none, so virtual things always draw over it, however near or far they are.
         static void BuildPassthrough(PassthroughController passthrough, HeadPoseFusion fusion, StereoRig rig,
-            Camera arCamera, M3Button toggle, Shader passthroughShader)
+            Camera arCamera, Shader passthroughShader)
         {
             var material = SaveAsset(new Material(passthroughShader) { name = "Passthrough" }, $"{GeneratedFolder}/Passthrough.mat");
             var screen = CreatePrimitive(PrimitiveType.Quad, "Passthrough Screen", arCamera.transform, material);
@@ -641,26 +674,7 @@ namespace ProjectBootstrap
             serialized.FindProperty("m_Rig").objectReferenceValue = rig;
             serialized.FindProperty("m_ArCamera").objectReferenceValue = arCamera;
             serialized.FindProperty("m_Screen").objectReferenceValue = screenRenderer;
-            serialized.FindProperty("m_Toggle").objectReferenceValue = toggle;
             serialized.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        // Why a pinch isn't registering, when it isn't: an M3 plain tooltip under the reticle, held with
-        // the head and nearer than any panel (PinchInput shows it). Hidden to start.
-        static GameObject BuildHandHint(Transform head)
-        {
-            const float distance = 1f;
-            const float below = 7f;
-            var size = new Vector2(320f, 40f);
-            var hint = M3.Canvas("Hand Hint", head, size, distance, M3Theme.InverseSurface, M3Theme.k_ShapeSmall);
-            var direction = Quaternion.Euler(below, 0f, 0f) * Vector3.forward;
-            hint.localPosition = direction * distance;
-            hint.localRotation = Quaternion.LookRotation(direction, Vector3.up);
-            M3.Icon("Icon", hint, "pinch", 20f, new Vector2(-size.x / 2f + 12f + 10f, 0f), M3Theme.InverseOnSurface);
-            M3.Text("Label", hint, "Raise your hand into view to pinch", M3Theme.Type.BodyMedium, new Vector2(16f, 0f),
-                new Vector2(size.x - 56f, 24f), M3Theme.InverseOnSurface);
-            hint.gameObject.SetActive(false);
-            return hint.gameObject;
         }
 
         // The one light, which PassthroughLighting points and colors like the room's in passthrough,
@@ -773,123 +787,6 @@ namespace ProjectBootstrap
             serializedPointer.FindProperty("m_RealSurfaceMask").intValue = 1 << BoundaryLayer;
             serializedPointer.ApplyModifiedPropertiesWithoutUndo();
             UnityEventTools.AddPersistentListener(pointer.OnHold, fusion.Recenter);
-        }
-
-        // Core's controls, as a Material floating toolbar: icon-and-label items on a pill-shaped surface,
-        // in three groups split by dividers: Apps, which shows the app library above it; the actions,
-        // Recenter and Scan Room (6DoF only); and the toggles, 6DoF and Passthrough, shown selected
-        // while on. (Pinching is always on: see PinchInput.) M3Toolbar lays out only the items
-        // showing. Scan Room is added once the room boundary exists, then ArrangeToolbar finishes it.
-        // Returns the items (Apps, Recenter, 6DoF, Passthrough, then one empty for Scan Room) and the panel.
-        static (M3Button[] items, RectTransform panel) BuildToolbar(HeadPoseFusion fusion,
-            PassthroughController passthrough, DemoManager demos)
-        {
-            // Low, out of the way, until SettingsSummoner opens it in front of the user.
-            const float pitch = -30f;
-            var panel = M3.Canvas("Gaze Panel", null, new Vector2(600f, k_ToolbarHeight), M3Theme.k_OverlayDistance,
-                M3Theme.SurfaceContainerHigh, M3Theme.k_ShapeFull);
-            panel.gameObject.AddComponent<GazeCanvas>();
-            // In front of the origin, where the head starts, tilted to face it.
-            var direction = Quaternion.Euler(-pitch, 0f, 0f) * Vector3.forward;
-            panel.SetPositionAndRotation(direction * M3Theme.k_OverlayDistance, Quaternion.LookRotation(direction, Vector3.up));
-
-            // The view switch isn't here: it's on the screen itself, in the settings menu, since it's
-            // pressed with the phone in hand where this panel can't be reached.
-            var items = new M3Button[5];
-            // Apps shows the app library above the panel (BuildLibrary), the way to the lobby and
-            // between demos.
-            var library = demos.gameObject.AddComponent<AppLibrary>();
-            items[0] = ToolbarItem(panel, "Apps", "apps", "Apps", library.Toggle);
-            items[1] = ToolbarItem(panel, "Recenter", "my_location", "Recenter", fusion.Recenter);
-            items[2] = ToolbarItem(panel, "Tracking Mode", "view_in_ar", "6DoF", fusion.ToggleMode);
-            items[3] = ToolbarItem(panel, "Passthrough", "visibility", "Passthrough", passthrough.Toggle);
-            return (items, panel);
-        }
-
-        const float k_ToolbarItemWidth = 92f;
-        const float k_ToolbarPadding = 12f;
-        const float k_ToolbarItemY = 0f;
-        // The items' 76 dp and the padding around them.
-        const float k_ToolbarHeight = 76f + 2f * k_ToolbarPadding;
-
-        static M3Button ToolbarItem(RectTransform panel, string name, string icon, string label, UnityAction onClick) =>
-            M3.ToolbarItem(name, panel, icon, label, new Vector2(0f, k_ToolbarItemY), k_ToolbarItemWidth, onClick);
-
-        // The toolbar as the app's settings panel, summoned anywhere (SettingsSummoner): a round gear
-        // button that appears between thumb and index finger while a palm faces the user, and a round
-        // X under the panel to close it.
-        static SettingsSummoner BuildSettings(GameObject origin, HeadPoseFusion fusion, RectTransform panel)
-        {
-            var summoner = origin.AddComponent<SettingsSummoner>();
-            // Shown by hand, not looked at, so it has no GazeCanvas. At arm's length, sized for there.
-            var button = M3.Canvas("Settings Button", null, new Vector2(48f, 48f), 0.4f);
-            M3.IconButton("Gear", button, "settings", M3Button.Variant.Filled, Vector2.zero, null, 48f);
-            // Orbiter distance under the panel.
-            var close = M3.IconButton("Close", panel, "close", M3Button.Variant.Tonal,
-                new Vector2(0f, -(k_ToolbarHeight / 2f + 20f + M3Theme.k_Target / 2f)), summoner.Close);
-            close.Button.navigation = new Navigation { mode = Navigation.Mode.None };
-
-            var serialized = new SerializedObject(summoner);
-            serialized.FindProperty("m_Fusion").objectReferenceValue = fusion;
-            serialized.FindProperty("m_Tracker").objectReferenceValue = origin.GetComponent<HandTracker>();
-            serialized.FindProperty("m_Sensor").objectReferenceValue = origin.GetComponent<PinchSensor>();
-            serialized.FindProperty("m_Panel").objectReferenceValue = panel;
-            serialized.FindProperty("m_Button").objectReferenceValue = button;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-            return summoner;
-        }
-
-        // The app library: a surface above the settings panel, part of it, so it follows and closes
-        // with it, hidden until Apps shows it. AppLibrary puts the tiles in at runtime, from the catalog.
-        // How opaque the library's surface is: enough to keep the names readable over a busy room.
-        const float k_LibraryOpacity = 0.6f;
-
-        static void BuildLibrary(RectTransform panel, DemoManager demos, SettingsSummoner settings, M3Button appsButton,
-            DemoCatalog catalog)
-        {
-            var size = AppLibrary.Size(catalog.Demos.Count + 1);
-            // Translucent, like visionOS's glass: the room (or scene) shows through behind the icons. Part
-            // of the panel, but placed by SettingsSummoner at eye level, upright, with the panel below.
-            var root = M3.Surface("App Library", panel, Vector2.zero, size, M3Theme.WithAlpha(M3Theme.SurfaceContainer, k_LibraryOpacity),
-                M3Theme.k_ShapePanel, raycastTarget: true).rectTransform;
-            root.gameObject.AddComponent<M3Fade>();
-            var grid = M3.Group("Grid", root, Vector2.zero, size);
-            var tagline = M3.Text("Tagline", root, "", M3Theme.Type.BodyMedium, new Vector2(0f, -size.y / 2f + 16f + 14f),
-                new Vector2(size.x - 32f, 28f), M3Theme.OnSurfaceVariant);
-            root.gameObject.SetActive(false);
-
-            var serializedSettings = new SerializedObject(settings);
-            serializedSettings.FindProperty("m_Above").objectReferenceValue = root;
-            serializedSettings.ApplyModifiedPropertiesWithoutUndo();
-
-            var library = demos.GetComponent<AppLibrary>();
-            var serialized = new SerializedObject(library);
-            serialized.FindProperty("m_Demos").objectReferenceValue = demos;
-            serialized.FindProperty("m_Settings").objectReferenceValue = settings;
-            serialized.FindProperty("m_AppsButton").objectReferenceValue = appsButton;
-            serialized.FindProperty("m_Root").objectReferenceValue = root;
-            serialized.FindProperty("m_Grid").objectReferenceValue = grid;
-            serialized.FindProperty("m_Tagline").objectReferenceValue = tagline;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        // Orders the items into their groups, with a divider before each group after the first.
-        static void ArrangeToolbar(RectTransform panel, M3Button[] items)
-        {
-            // Apps | Recenter, Scan Room | 6DoF, Passthrough.
-            var order = new[] { items[0], items[1], items[4], items[2], items[3] };
-            var groups = new[] { 0, 1, 1, 2, 2 };
-            var dividers = new Image[3];
-            for (var g = 1; g < dividers.Length; g++)
-            {
-                dividers[g] = M3.Surface($"Divider {g}", panel, Vector2.zero, new Vector2(1f, M3Toolbar.k_DividerHeight),
-                    M3Theme.OutlineVariant, 0f);
-            }
-            var rects = new RectTransform[order.Length];
-            for (var i = 0; i < order.Length; i++)
-                rects[i] = (RectTransform)order[i].transform;
-            panel.gameObject.AddComponent<M3Toolbar>().Initialize(rects, groups, dividers, new RectTransform[0], k_ToolbarItemWidth,
-                k_ToolbarPadding, k_ToolbarItemY);
         }
 
         internal static GameObject CreatePrimitive(PrimitiveType type, string name, Transform parent, Material material, bool keepCollider = false)

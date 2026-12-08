@@ -1,5 +1,5 @@
 using CardboardXR.Stereo;
-using CardboardXR.UI;
+using BombayBlues.UI;
 using TMPro;
 using UnityEngine;
 
@@ -113,10 +113,10 @@ namespace CardboardXR.Hands
         void CreatePrompt()
         {
             const float distance = 1.2f;
-            var panel = M3.Canvas("Pinch Study Prompt", m_Head, new Vector2(480f, 128f), distance,
-                M3Theme.WithAlpha(M3Theme.SurfaceContainer, 0.9f));
+            var panel = BB.Canvas("Pinch Study Prompt", m_Head, new Vector2(480f, 128f), distance,
+                BBTheme.WithAlpha(BBTheme.SurfaceContainer, 0.9f));
             panel.localPosition = new Vector3(0f, 0.12f, distance);
-            m_Prompt = M3.Text("Text", panel, "", M3Theme.Type.TitleLarge, Vector2.zero, new Vector2(440f, 104f));
+            m_Prompt = BB.Text("Text", panel, "", BBTheme.Type.TitleLarge, Vector2.zero, new Vector2(440f, 104f));
         }
     }
 }
