@@ -14,8 +14,9 @@ namespace CardboardXR.UI
     [DisallowMultipleComponent]
     public class M3Fade : MonoBehaviour
     {
-        public const float k_InSeconds = 0.18f;
-        public const float k_OutSeconds = 0.12f;
+        // Bombay Blues' panel timing (tokens motion.duration.panelIn / panelOut).
+        public const float k_InSeconds = 0.25f;
+        public const float k_OutSeconds = 0.18f;
         // The panel grows from this much of its size as it fades in.
         const float k_StartScale = 0.96f;
         public const float k_ClickGuardSeconds = 0.35f;
@@ -75,8 +76,9 @@ namespace CardboardXR.UI
 
         void Apply()
         {
-            // Decelerating: quick at first, settling into place.
-            var eased = 1f - (1f - m_Value) * (1f - m_Value);
+            // Bombay Blues' easeOut: quick at first, settling into place. The same mapping run backwards
+            // starts a fade out gently and speeds up, and a reversal mid-way doesn't jump.
+            var eased = BBEase.EaseOut(m_Value);
             m_Group.alpha = eased;
             m_Group.blocksRaycasts = !m_Hiding;
             transform.localScale = m_BaseScale * Mathf.Lerp(k_StartScale, 1f, eased);
@@ -85,6 +87,8 @@ namespace CardboardXR.UI
         // Shows an object, fading it in if it can; cancels a fade out.
         public static void Show(GameObject target)
         {
+            if (!target.activeSelf || target.TryGetComponent<M3Fade>(out var shown) && shown.m_Hiding)
+                BBSound.Play(BBSound.Event.PanelOpen, target.transform.position);
             if (target.TryGetComponent<M3Fade>(out var fade) && fade.m_Hiding)
             {
                 fade.m_Hiding = false;
@@ -104,6 +108,8 @@ namespace CardboardXR.UI
                 target.SetActive(false);
                 return;
             }
+            if (!fade.m_Hiding)
+                BBSound.Play(BBSound.Event.PanelClose, target.transform.position);
             fade.m_Hiding = true;
             fade.Apply();
         }

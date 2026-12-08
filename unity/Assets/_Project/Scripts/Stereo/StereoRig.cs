@@ -91,6 +91,10 @@ namespace CardboardXR.Stereo
 
         void OnEnable()
         {
+            // The head hears: UI sounds and demo audio are placed in the world, so the listener moves
+            // with the head. No scene had one, so nothing was audible.
+            if (FindAnyObjectByType<AudioListener>() == null)
+                gameObject.AddComponent<AudioListener>();
             var frameRate = LaunchOptions.GetInt("fps", m_TargetFrameRate);
             Application.targetFrameRate = frameRate;
             // Both cost fill rate and bandwidth, which is heat: they're launch options so a run can be

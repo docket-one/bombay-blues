@@ -13,6 +13,28 @@ namespace CardboardXR.UI
         public const float k_Radius = k_Size / 2f;
 
         static Sprite s_Round;
+        static Sprite s_Squircle;
+
+        // Superellipse exponent for panels and cards: Apple-style continuous corners, where the curve
+        // eases into the straight edge instead of meeting it at a hard tangent (a circle is 2).
+        const float k_SquircleExponent = 5f;
+
+        // Continuous-corner version of Round, for rounded rectangles; pills and circles stay true
+        // circles (Apply picks).
+        public static Sprite Squircle
+        {
+            get
+            {
+                if (s_Squircle != null)
+                    return s_Squircle;
+                var assets = M3Assets.Instance;
+                if (assets != null && assets.Squircle != null)
+                    return s_Squircle = assets.Squircle;
+                s_Squircle = CreateRound(k_SquircleExponent);
+                s_Squircle.hideFlags = s_Squircle.texture.hideFlags = HideFlags.DontSave;
+                return s_Squircle;
+            }
+        }
 
         public static Sprite Round
         {
@@ -29,11 +51,14 @@ namespace CardboardXR.UI
             }
         }
 
-        public static Sprite CreateRound()
+        public static Sprite CreateRound() => CreateRound(2f);
+
+        public static Sprite CreateRound(float exponent)
         {
+            var name = exponent == 2f ? "M3 Round" : "BB Squircle";
             var texture = new Texture2D(k_Size, k_Size, TextureFormat.RGBA32, true)
             {
-                name = "M3 Round",
+                name = name,
                 wrapMode = TextureWrapMode.Clamp,
                 filterMode = FilterMode.Trilinear,
             };
@@ -44,7 +69,8 @@ namespace CardboardXR.UI
                 {
                     var dx = x + 0.5f - k_Radius;
                     var dy = y + 0.5f - k_Radius;
-                    var coverage = Mathf.Clamp01(k_Radius - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f);
+                    var distance = Mathf.Pow(Mathf.Pow(Mathf.Abs(dx), exponent) + Mathf.Pow(Mathf.Abs(dy), exponent), 1f / exponent);
+                    var coverage = Mathf.Clamp01(k_Radius - distance + 0.5f);
                     pixels[y * k_Size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(coverage * 255f));
                 }
             }
@@ -52,7 +78,7 @@ namespace CardboardXR.UI
             texture.Apply(true);
             var sprite = Sprite.Create(texture, new Rect(0, 0, k_Size, k_Size), new Vector2(0.5f, 0.5f), 100f, 0,
                 SpriteMeshType.FullRect, new Vector4(k_Radius, k_Radius, k_Radius, k_Radius));
-            sprite.name = "M3 Round";
+            sprite.name = name;
             return sprite;
         }
 
@@ -63,8 +89,14 @@ namespace CardboardXR.UI
             var size = image.rectTransform.rect.size;
             if (size.x <= 0f || size.y <= 0f)
             size = image.rectTransform.sizeDelta;
-            var clamped = Mathf.Max(0.01f, Mathf.Min(radius, Mathf.Min(size.x, size.y) / 2f));
-            image.sprite = Round;
+            var half = Mathf.Min(size.x, size.y) / 2f;
+            var clamped = Mathf.Max(0.01f, Mathf.Min(radius, half));
+            // A pill or circle keeps true round ends; anything with straight sides between its corners
+            // gets continuous corners, drawn a little larger so the visible curve matches the radius.
+            var pill = clamped >= half - 0.5f;
+            if (!pill)
+                clamped = Mathf.Min(clamped * 1.25f, half);
+            image.sprite = pill ? Round : Squircle;
             image.type = Image.Type.Sliced;
             image.fillCenter = true;
             // The canvas's reference pixels per unit (100) and the sprite's (100) cancel, so the corner,

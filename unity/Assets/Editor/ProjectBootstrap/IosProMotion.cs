@@ -1,3 +1,6 @@
+// Only compiled when the active build target is iOS: UnityEditor.iOS exists only with iOS Build
+// Support installed, which Windows Android builds don't need.
+#if UNITY_IOS
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
@@ -42,3 +45,4 @@ namespace ProjectBootstrap
         }
     }
 }
+#endif

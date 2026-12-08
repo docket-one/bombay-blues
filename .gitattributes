@@ -9,3 +9,11 @@ gradlew text eol=lf
 *.ogg binary
 *.ttf binary
 *.otf binary
+# Unity writes its YAML with LF; keep it so rebuilds do not churn every line
+*.unity text eol=lf
+*.asset text eol=lf
+*.meta text eol=lf
+*.mat text eol=lf
+*.prefab text eol=lf
+*.physicMaterial text eol=lf
+*.shader text eol=lf

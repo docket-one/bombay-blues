@@ -13,7 +13,10 @@ PKG="${CARDBOARDXR_BUNDLE_ID:-com.brenpoly.cardboardxr}"
 LOGS="${TEMP:-/tmp}/cardboardxr"
 mkdir -p "$LOGS"
 cd "$P" || exit 1
-if tasklist //FI "IMAGENAME eq Unity.exe" 2>/dev/null | grep -qi "Unity.exe"; then echo "Unity is running; close it first"; exit 1; fi
+# Only the Editor holds the project lock (Unity Hub's CLI helper is also called unity.exe).
+if powershell -NoProfile -Command "if (Get-Process Unity -ErrorAction SilentlyContinue | Where-Object { \$_.Path -like '*\\Editor\\Unity.exe' }) { exit 0 } else { exit 1 }"; then
+  echo "The Unity Editor is running; close it first"; exit 1
+fi
 
 if [ "${TESTS:-0}" = "1" ]; then
   echo "== EditMode tests"

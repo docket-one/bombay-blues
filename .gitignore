@@ -1,6 +1,6 @@
 # Build outputs
 /build/
-probe/build/
+probe/**/build/
 android/**/build/
 .gradle/
 .cxx/

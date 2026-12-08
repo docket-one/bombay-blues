@@ -27,24 +27,30 @@ namespace CardboardXR.UI
 
         public static float DpToMeters(float dp, float distance) => dp * k_DpToDmm * 1e-3f * distance * CardboardScale;
 
-        // Baseline dark scheme.
-        public static readonly Color Primary = Hex(0xD0BCFF);
-        public static readonly Color OnPrimary = Hex(0x381E72);
-        public static readonly Color PrimaryContainer = Hex(0x4F378B);
-        public static readonly Color OnPrimaryContainer = Hex(0xEADDFF);
-        public static readonly Color SecondaryContainer = Hex(0x4A4458);
-        public static readonly Color OnSecondaryContainer = Hex(0xE8DEF8);
-        public static readonly Color Surface = Hex(0x141218);
-        public static readonly Color SurfaceContainer = Hex(0x211F26);
-        public static readonly Color SurfaceContainerHigh = Hex(0x2B2930);
-        public static readonly Color SurfaceContainerHighest = Hex(0x36343B);
-        public static readonly Color OnSurface = Hex(0xE6E0E9);
-        public static readonly Color OnSurfaceVariant = Hex(0xCAC4D0);
-        public static readonly Color Outline = Hex(0x938F99);
-        public static readonly Color OutlineVariant = Hex(0x49454F);
-        public static readonly Color Error = Hex(0xF2B8B5);
-        public static readonly Color InverseSurface = Hex(0xE6E0E9);
-        public static readonly Color InverseOnSurface = Hex(0x322F35);
+        // Bombay Blues' premium dark glass scheme (docs/design.md section 4, design/tokens.json "color"),
+        // replacing Material's baseline purple. The Material role names are kept so every screen built
+        // with M3 picks it up; what each role now holds is noted where it differs.
+        public static readonly Color Primary = Hex(0x2F66E8);              // accent.fill "Bombay Blue"
+        public static readonly Color OnPrimary = Hex(0xFFFFFF);
+        public static readonly Color AccentText = Hex(0x6E9BFF);           // accent.text: links, rings, text buttons
+        public static readonly Color PrimaryContainer = Hex(0x23304F);
+        public static readonly Color OnPrimaryContainer = Hex(0xDCE6FF);
+        public static readonly Color SecondaryContainer = Hex(0x3A3B42);   // glass.thin: chips, selected rows
+        public static readonly Color OnSecondaryContainer = Hex(0xF5F5F7);
+        public static readonly Color Surface = HexA(0x1C1D22, 0.94f);      // glass.thick
+        public static readonly Color SurfaceContainer = HexA(0x26272D, 0.88f); // glass.regular: windows
+        public static readonly Color SurfaceContainerHigh = Hex(0x2E2F36);
+        public static readonly Color SurfaceContainerHighest = Hex(0x3A3B42);
+        public static readonly Color OnSurface = Hex(0xF5F5F7);            // label.primary
+        public static readonly Color OnSurfaceVariant = Hex(0xA1A1AA);     // label.secondary
+        public static readonly Color Outline = HexA(0xFFFFFF, 0.22f);
+        public static readonly Color OutlineVariant = HexA(0xFFFFFF, 0.10f); // separator
+        public static readonly Color Rim = HexA(0xFFFFFF, 0.22f);          // glass.rim, brightest at the top
+        public static readonly Color Error = Hex(0xFF6B6B);
+        public static readonly Color Success = Hex(0x3DD68C);
+        public static readonly Color Warning = Hex(0xFFB340);
+        public static readonly Color InverseSurface = Hex(0xF5F5F7);
+        public static readonly Color InverseOnSurface = Hex(0x1C1D22);
 
         // State layers: the content color at these opacities over the container. Twice Material's 8% and
         // 10%: through a phone in a viewer, at about half a headset's pixels per degree, those were
@@ -58,10 +64,10 @@ namespace CardboardXR.UI
         // Corner radii, in dp. Full rounds a shape's shorter side.
         public const float k_ShapeFull = 1000f;
         public const float k_ShapePanel = 32f;
-        public const float k_ShapeDialog = 28f;
-        public const float k_ShapeLarge = 16f;
-        public const float k_ShapeCard = 12f;
-        public const float k_ShapeSmall = 8f;
+        public const float k_ShapeDialog = 32f;
+        public const float k_ShapeLarge = 20f;
+        public const float k_ShapeCard = 16f;
+        public const float k_ShapeSmall = 12f;
 
         // Spatial elevation, in dp toward the viewer.
         public const float k_ElevationOrbiter = 16f;
@@ -82,11 +88,12 @@ namespace CardboardXR.UI
             LabelLarge,
         }
 
-        // Size in dp, and whether it's set in the medium weight. Nothing under 14 dp, XR's minimum.
+        // Size in dp, and whether it's set in the medium (Inter SemiBold) weight. Nothing under 14 dp, XR's
+        // minimum. Titles are SemiBold, as Apple sets them: weight, not size or colour, shows hierarchy.
         public static (float size, bool medium) Style(Type type) => type switch
         {
-            Type.HeadlineSmall => (24f, false),
-            Type.TitleLarge => (22f, false),
+            Type.HeadlineSmall => (24f, true),
+            Type.TitleLarge => (22f, true),
             Type.TitleMedium => (16f, true),
             Type.BodyLarge => (16f, false),
             Type.BodyMedium => (14f, false),
@@ -107,7 +114,13 @@ namespace CardboardXR.UI
             return 0.2126f * Channel(c.r) + 0.7152f * Channel(c.g) + 0.0722f * Channel(c.b);
         }
 
+        // Inter's optical tracking: tighter as text gets bigger, untouched at reading sizes, where through a
+        // phone viewer every bit of space helps legibility. TMP units: hundredths of an em.
+        public static float Tracking(float sizeDp) => sizeDp >= 22f ? -1.5f : sizeDp >= 18f ? -0.8f : 0f;
+
         public static Color WithAlpha(Color color, float alpha) => new(color.r, color.g, color.b, alpha);
+
+        static Color HexA(int rgb, float alpha) => WithAlpha(Hex(rgb), alpha);
 
         static Color Hex(int rgb) => new(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, 1f);
     }

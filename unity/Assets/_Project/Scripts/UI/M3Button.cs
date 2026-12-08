@@ -134,8 +134,8 @@ namespace CardboardXR.UI
                     : (M3Theme.SecondaryContainer, Color.clear, M3Theme.OnSecondaryContainer),
                 Variant.Outlined => selected
                     ? (M3Theme.InverseSurface, Color.clear, M3Theme.InverseOnSurface)
-                    : (Color.clear, M3Theme.Outline, M3Theme.Primary),
-                Variant.Text => (Color.clear, Color.clear, M3Theme.Primary),
+                    : (Color.clear, M3Theme.Outline, M3Theme.AccentText),
+                Variant.Text => (Color.clear, Color.clear, M3Theme.AccentText),
                 Variant.Toolbar => selected
                     ? (M3Theme.SecondaryContainer, Color.clear, M3Theme.OnSecondaryContainer)
                     : (Color.clear, Color.clear, M3Theme.OnSurfaceVariant),

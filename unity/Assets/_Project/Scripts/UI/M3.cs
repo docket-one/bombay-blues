@@ -38,6 +38,16 @@ namespace CardboardXR.UI
                 var image = canvasObject.AddComponent<Image>();
                 image.color = surface.Value;
                 M3Shapes.Apply(image, radius);
+                // Glass: a top-lit rim on every panel (docs/design.md 4.1); pills stay plain.
+                if (radius < Mathf.Min(size.x, size.y) / 2f)
+                {
+                    var rim = NewRect("Rim", rect);
+                    rim.anchorMin = Vector2.zero;
+                    rim.anchorMax = Vector2.one;
+                    rim.sizeDelta = Vector2.zero;
+                    rim.gameObject.AddComponent<Image>().color = M3Theme.Rim;
+                    rim.gameObject.AddComponent<BBRim>().SetRadius(radius);
+                }
             }
             return rect;
         }
@@ -87,6 +97,7 @@ namespace CardboardXR.UI
             if (assets != null)
                 text.font = medium && assets.Medium != null ? assets.Medium : assets.Regular;
             text.fontSize = fontSize;
+            text.characterSpacing = M3Theme.Tracking(fontSize);
             text.color = color ?? M3Theme.OnSurface;
             text.alignment = alignment;
             text.textWrappingMode = TextWrappingModes.Normal;
@@ -291,7 +302,9 @@ namespace CardboardXR.UI
             // Over the container, under the content.
             stateImage.transform.SetSiblingIndex(container.transform.GetSiblingIndex() + 1);
             var state = root.gameObject.AddComponent<M3StateLayer>();
-            state.Initialize(stateImage, button, Color.white);
+            // Wide rows change color only: 4% of a wide surface reads as a jump (docs/design.md 7).
+            var wide = variant == M3Button.Variant.ListItem || variant == M3Button.Variant.Segment;
+            state.Initialize(stateImage, button, Color.white, lift: !wide, pressScale: !wide);
             var m3 = root.gameObject.AddComponent<M3Button>();
             m3.Initialize(variant, button, container, outline, label, icon, state, swatch);
             if (onClick != null)

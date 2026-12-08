@@ -166,26 +166,37 @@ namespace ProjectBootstrap
             Debug.Log($"[DemoScenes] Made {setup.ScenePath}");
         }
 
-        // The checkerboard room with its colored markers, which passthrough hides, and the demo cards.
-        // Straight checker edges should look straight through the viewer.
+        // Bombay Blues' home: the "Bombay Night" environment (docs/design.md 4.2), which passthrough hides.
+        // It replaced CardboardXR's checkerboard test room and colored marker cubes; the room's walls
+        // stay as invisible colliders, so the gaze reticle still rests at a sensible distance.
+        // Remade when the scene predates Bombay Night.
+        const string k_SkyMaterial = LobbyFolder + "/Bombay Night.mat";
+
         static void EnsureLobby()
         {
-            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(LobbyScene) != null)
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(LobbyScene) != null && AssetDatabase.LoadAssetAtPath<Material>(k_SkyMaterial) != null)
                 return;
             StereoBuilder.EnsureFolder(LobbyFolder);
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var unlit = DemoAssets.Unlit;
 
             var environment = DemoAssets.Environment();
-            // Two checks per texture repeat, so one check is one meter. The tinted floor and ceiling
-            // make a sideways or upside-down view obvious.
-            var checker = DemoAssets.CreateCheckerTexture(LobbyFolder);
-            var tiling = DemoAssets.RoomSize / 2f;
-            BuildRoom(environment.transform,
-                StereoBuilder.CreateMaterial("Checker Walls", unlit, Color.white, checker, tiling, LobbyFolder),
-                StereoBuilder.CreateMaterial("Checker Floor", unlit, new Color(0.55f, 0.75f, 1f), checker, tiling, LobbyFolder),
-                StereoBuilder.CreateMaterial("Checker Ceiling", unlit, new Color(1f, 0.8f, 0.55f), checker, tiling, LobbyFolder));
-            BuildMarkers(environment.transform, unlit);
+            var skyShader = Shader.Find("BombayBlues/BombayNightSky");
+            if (skyShader == null)
+                Debug.LogError("[DemoScenes] Missing shader BombayBlues/BombayNightSky");
+            var sky = new Material(skyShader) { name = "Bombay Night" };
+            sky.SetFloat("_GroundY", -DemoAssets.EyeHeight);
+            AssetDatabase.CreateAsset(sky, k_SkyMaterial);
+            var dome = StereoBuilder.CreatePrimitive(PrimitiveType.Sphere, "Bombay Night", environment.transform, sky);
+            // Well inside the far clip; the shader draws by direction, so the size doesn't show.
+            dome.transform.localScale = Vector3.one * 200f;
+            var shadows = dome.GetComponent<MeshRenderer>();
+            shadows.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            shadows.receiveShadows = false;
+
+            // No materials: the walls are never drawn, only hit.
+            BuildRoom(environment.transform, null, null, null);
+            foreach (var wall in environment.transform.Find("Checker Room").GetComponentsInChildren<MeshRenderer>())
+                wall.enabled = false;
 
             // Not part of the environment: the hint stays in passthrough.
             new GameObject("Lobby Hint").AddComponent<LobbyHint>();

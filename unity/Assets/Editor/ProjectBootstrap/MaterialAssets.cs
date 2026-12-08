@@ -18,6 +18,7 @@ namespace ProjectBootstrap
         const string FontsFolder = UiFolder + "/Fonts";
         const string ResourcesFolder = UiFolder + "/Resources";
         const string TmpSettingsPath = "Assets/TextMesh Pro/Resources/TMP Settings.asset";
+        const string k_Regular = "Inter Regular SDF";
         const string MobileSdfShader = "TextMeshPro/Mobile/Distance Field";
 
         public static void Ensure()
@@ -26,22 +27,26 @@ namespace ProjectBootstrap
             StereoBuilder.EnsureFolder(ResourcesFolder);
             var path = $"{ResourcesFolder}/{M3Assets.k_ResourcePath}.asset";
             var assets = AssetDatabase.LoadAssetAtPath<M3Assets>(path);
-            if (assets != null && assets.Regular != null && assets.Medium != null && assets.Icons != null && assets.Round != null)
+            // Remade when the fonts or shapes change (Roboto/Material became Inter and continuous corners).
+            if (assets != null && assets.Regular != null && assets.Medium != null && assets.Icons != null && assets.Round != null
+                && assets.Squircle != null && assets.Regular.name == k_Regular)
             {
                 AddMissingIcons(assets.Icons);
                 return;
             }
 
-            var regular = FontAsset("Roboto-Regular.ttf", "Roboto Regular SDF", null);
-            var medium = FontAsset("Roboto-Medium.ttf", "Roboto Medium SDF", null);
+            var regular = FontAsset("Inter-Regular.ttf", k_Regular, null);
+            // The "medium" role (titles, labels, buttons) is set in SemiBold, as Apple sets headlines.
+            var medium = FontAsset("Inter-SemiBold.ttf", "Inter SemiBold SDF", null);
             var icons = FontAsset("MaterialIconsRound-Regular.otf", "Material Icons SDF", M3Icons.AllGlyphs());
             var round = RoundSprite();
+            var squircle = SquircleSprite();
             if (assets == null)
             {
                 assets = ScriptableObject.CreateInstance<M3Assets>();
                 AssetDatabase.CreateAsset(assets, path);
             }
-            assets.Set(regular, medium, icons, round);
+            assets.Set(regular, medium, icons, round, squircle);
             EditorUtility.SetDirty(assets);
             AssetDatabase.SaveAssets();
             Debug.Log("[MaterialAssets] Made the Material UI's fonts and shapes");
@@ -197,6 +202,19 @@ namespace ProjectBootstrap
             if (existing != null)
                 return existing;
             var sprite = M3Shapes.CreateRound();
+            AssetDatabase.CreateAsset(sprite.texture, path);
+            AssetDatabase.AddObjectToAsset(sprite, sprite.texture);
+            return sprite;
+        }
+
+        static Sprite SquircleSprite()
+        {
+            var path = $"{UiFolder}/BB Squircle.asset";
+            var existing = AssetDatabase.LoadAllAssetsAtPath(path).OfType<Sprite>().FirstOrDefault();
+            if (existing != null)
+                return existing;
+            var sprite = M3Shapes.Squircle;
+            sprite.hideFlags = sprite.texture.hideFlags = HideFlags.None;
             AssetDatabase.CreateAsset(sprite.texture, path);
             AssetDatabase.AddObjectToAsset(sprite, sprite.texture);
             return sprite;
