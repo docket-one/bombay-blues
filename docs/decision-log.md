@@ -8,7 +8,14 @@ when it's a design rule) before the code does.
 - Home runs in **3DoF**; 6DoF (ARCore) only in experiences that need walking or room surfaces. Reason: in the first build ARCore barely tracked and took the camera and CPU from the hands.
 - All artwork is made by Codex to our brief (founder: "this should never be a question"). No sparkle/AI star, no default icons.
 
-## 2026-12-08 — Phone apps window: how our view stays on top (OPEN, founder to decide)
+## 2026-12-08 — Phone apps window: how our view stays on top (DECIDED: Accessibility)
+**Decision (founder, 8 Dec): "ok accessibility is fine for android".** Android uses option A: one guided
+Accessibility switch gives both See (our VR view drawn over the shared app) and Touch (pinch taps and
+scrolls the app). The Play accessibility declaration is required. iOS has no equivalent (no drawing over
+other apps, whole-screen capture only, no input into other apps), so on iPhone the right window is the
+context window and there is no phone-apps feature.
+
+Background:
 **Fact found while porting the probe:** a shared app only draws while it is in front, so opening it puts
 Android's window for that app above Bombay Blues, and Unity stops drawing once its own screen is covered.
 On the G57 the mirror worked because the probe drew the VR view from an **accessibility overlay** above
