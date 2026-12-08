@@ -3,6 +3,11 @@
 Founder decisions and the facts behind them, newest first. A decision changes here (and in `docs/design.md`
 when it's a design rule) before the code does.
 
+## 2026-12-08 — Wake word, Home tracking, artwork
+- Wake word: **"Hey Bombay"** (on-device). Every feature is reachable by voice (founder: "100% of our features should be accessible with voice").
+- Home runs in **3DoF**; 6DoF (ARCore) only in experiences that need walking or room surfaces. Reason: in the first build ARCore barely tracked and took the camera and CPU from the hands.
+- All artwork is made by Codex to our brief (founder: "this should never be a question"). No sparkle/AI star, no default icons.
+
 ## 2026-12-08 — Phone apps window: how our view stays on top (OPEN, founder to decide)
 **Fact found while porting the probe:** a shared app only draws while it is in front, so opening it puts
 Android's window for that app above Bombay Blues, and Unity stops drawing once its own screen is covered.
