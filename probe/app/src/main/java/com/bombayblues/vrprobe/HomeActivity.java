@@ -69,6 +69,10 @@ public class HomeActivity extends Activity implements SensorEventListener {
         }
         // Test-only: start one-eye cinema for any package (lets us check placement with a non-blocked app).
         if (intent.hasExtra("cinema_pkg") && Probe.a11y != null) Probe.a11y.openCinema(intent.getStringExtra("cinema_pkg"));
+        // Day-1 test: start the hand-camera service while this screen is visible.
+        if (intent.hasExtra("camtest")) {
+            startForegroundService(new Intent(this, CamTestService.class).putExtra("stop", !intent.getBooleanExtra("camtest", true)));
+        }
     }
 
     @Override protected void onResume() {
