@@ -1,5 +1,7 @@
 # Build outputs
-build/
+/build/
+probe/build/
+android/**/build/
 .gradle/
 .cxx/
 .externalNativeBuild/
@@ -25,3 +27,6 @@ third_party/downloads/
 *.task
 *.onnx
 *.tflite
+
+# Models that ship inside the Unity app are committed
+!unity/Assets/**/*.onnx
