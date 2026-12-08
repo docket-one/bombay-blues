@@ -26,6 +26,8 @@ if [ "${TESTS:-0}" = "1" ]; then
   grep -o 'total="[0-9]*" passed="[0-9]*" failed="[0-9]*"' "$LOGS/tests.xml" | head -1
 fi
 
+bash Tools/fetch_models.sh || { echo "Couldn't fetch the models"; exit 1; }
+
 echo "== build"
 rm -f "$LOGS/build.log"
 "$U" -batchmode -projectPath "$P" -buildTarget Android -executeMethod ProjectBootstrap.StereoBuilder.BuildAndroid -logFile "$LOGS/build.log"
@@ -41,7 +43,7 @@ case "$INSTALL" in *Success*) ;; *) echo "Install failed; not launching."; exit 
 adb logcat -c
 adb shell am start -W -n "$PKG/com.unity3d.player.UnityPlayerGameActivity" "$@" | grep -E "Status|LaunchState"
 sleep 32
-adb logcat -d -s Unity:V AndroidRuntime:E | grep -E "\[Shell\]|\[Home\]|\[Cursor\]|\[Palm\]|\[Toast\]|\[Quick\]|\[Branding\]|\[Demos\]|\[AR\]|\[Pose\]|\[Hands\]|\[Pinch\]|\[Perf\]|\[Frames\]|\[Hitch\]|\[Stereo\] (Head|Preferred)|Exception|FATAL" | grep -v AssetPackManager | cut -c1-300 | head -40
+adb logcat -d -s Unity:V AndroidRuntime:E | grep -E "\[Shell\]|\[Launcher\]|\[Escape\]|\[SkylinePop\]|\[Cinema\]|\[Media\]|\[BBIcons\]|\[BBArt\]|\[Home\]|\[Cursor\]|\[Palm\]|\[Toast\]|\[Quick\]|\[Branding\]|\[Demos\]|\[AR\]|\[Pose\]|\[Hands\]|\[Pinch\]|\[Perf\]|\[Frames\]|\[Hitch\]|\[Stereo\] (Head|Preferred)|Exception|FATAL" | grep -v AssetPackManager | cut -c1-300 | head -40
 echo "== display votes"
 adb shell dumpsys display 2>/dev/null | grep -A14 "mVotesByDisplay" | grep -E "PRIORITY" | cut -c1-160 | head -10
 echo "== temperatures"

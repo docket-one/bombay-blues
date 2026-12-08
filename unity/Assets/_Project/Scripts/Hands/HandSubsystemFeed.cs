@@ -6,23 +6,35 @@ using UnityEngine.XR.Hands.ProviderImplementation;
 
 namespace CardboardXR.Hands
 {
-    // Runs the XR Hands subsystem for the camera-tracked hand (CardboardHandProvider) and supplies it:
-    // HandTracker's joints in the XR Origin's tracking space, where XR Hands' poses are, as the left or
-    // right hand by the landmarker's handedness; the pointing ray, from the eyes through the point
-    // between the thumb and index fingertips, as the aim pose; and the pinch. XR Hands updates the
-    // hand early in each frame and again just before rendering, and XRHandDevice passes it on to
-    // input actions. Put it on the XR Origin. It runs after HandTracker and before HandInteractorRig
-    // and XRI's interaction manager, which use its pinch. Logs [Hands].
+    // Runs the XR Hands subsystem for the camera-tracked hands (CardboardHandProvider) and supplies it.
+    // For each of HandTracker's two hands:
+    //   - its joints in the XR Origin's tracking space, where XR Hands' poses are;
+    //   - its side (left or right): the landmarker's handedness, smoothed, and never both hands on one side;
+    //   - its pointing ray (from the eyes through the point between thumb and index fingertips) as the aim pose;
+    //   - its own pinch.
+    // XR Hands updates the hands early in each frame and again just before rendering, and XRHandDevice
+    // passes them on to input actions. The single-hand properties (IsPinching, PinchValue,
+    // TrackedHandedness) are the primary hand's, the one that drives the cursor (HandTracker.Primary).
+    // Put it on the XR Origin. It runs after HandTracker and before HandInteractorRig and XRI's
+    // interaction manager, which use its pinch. Logs [Hands].
     [DefaultExecutionOrder(-115)]
     public class HandSubsystemFeed : MonoBehaviour
     {
         internal enum PoseKind { Aim, Grip, Pinch, Poke }
 
-        // The handedness is smoothed over results, and the hand only changes sides when the smoothed
+        // The handedness is smoothed over results, and a hand only changes sides when the smoothed
         // chance of a right hand is this far past even, so a wavering reading doesn't swap it.
         const float k_HandednessRate = 0.3f;
         const float k_SideChangeMargin = 0.2f;
         const float k_StatusSeconds = 5f;
+        // A pinch only ends on k_OpenResults tracker results in a row that read the fingers open, with
+        // the hand at least k_EdgeMargin of the image from its edge: telling letting go from the hand
+        // leaving the camera's view, where most losses happen (0-10% from the edge in the logs; false
+        // opens read at most 2%, so 3% holds back few real releases).
+        const int k_OpenResults = 2;
+        // Longer than HandInteractorRig's m_LostSeconds (0.25 s).
+        const float k_PinchKeptSeconds = 0.3f;
+        const float k_EdgeMargin = 0.03f;
 
         [SerializeField] HandTracker m_Tracker;
         [Tooltip("The XR Origin's camera offset, which XR Hands' poses are relative to; this object if unset.")]
@@ -41,58 +53,84 @@ namespace CardboardXR.Hands
                  "1.8 to 2.1 open.")]
         [SerializeField] float m_OpenRatio = 1f;
 
-        // Frames where the image gap read open while the fitting 3D shape held the pinch, for the
-        // status line.
-        int m_IgnoredOpens;
+        // One tracked hand's side, pinch and joints as XR Hands sees them.
+        sealed class Hand
+        {
+            public TrackedHand Tracked;
+            public PinchDetector Pinch;
+            public readonly HandTurnGate Turn = new();
+            public readonly Vector3[] Landmarks = new Vector3[HandGeometry.JointCount];
+            public readonly Pose[] Joints = new Pose[HandSkeleton.JointCount];
+            public bool HasHand;
+            public bool IsRight;
+            // The smoothed chance that the hand is a right hand.
+            public float RightChance;
+            public int LastResult = -1;
+            public int PinchResult = -1;
+            public float LostSince = -1f;
+            public int OpenResults;
+            public bool LoggedEdge;
+            // Whether a pinch was held back during this turn, to log it once.
+            public bool LoggedTurn;
+            // When its pinch last started (unscaled time), so the cursor can go to the hand that pinched last.
+            public float PinchedAt = float.NegativeInfinity;
+
+            public Handedness Side => !HasHand ? Handedness.Invalid : IsRight ? Handedness.Right : Handedness.Left;
+            public string SideName => IsRight ? "right" : "left";
+        }
 
         static readonly List<XRHandSubsystemDescriptor> s_Descriptors = new();
 
         XRHandSubsystem m_Subsystem;
         XRHandProviderUtility.SubsystemUpdater m_Updater;
-        PinchDetector m_Pinch;
-        readonly HandTurnGate m_Turn = new();
-        // A pinch only ends on k_OpenResults tracker results in a row that read the fingers open, with
-        // the hand at least k_EdgeMargin of the image from its edge: telling letting go from the hand
-        // leaving the camera's view, where most losses happen (0-10% from the edge in the logs; false
-        // opens read at most 2%, so 3% holds back few real releases).
-        const int k_OpenResults = 2;
-        // Longer than HandInteractorRig's m_LostSeconds (0.25 s).
-        const float k_PinchKeptSeconds = 0.3f;
-        float m_LostSince = -1f;
-        const float k_EdgeMargin = 0.03f;
-        int m_OpenResults;
-        int m_PinchResult = -1;
-        bool m_LoggedEdge;
-        // Whether a pinch was held back during this turn, to log it once.
-        bool m_LoggedTurn;
-        readonly Vector3[] m_Landmarks = new Vector3[HandGeometry.JointCount];
-        readonly Pose[] m_Joints = new Pose[HandSkeleton.JointCount];
-        bool m_HasHand;
-        bool m_IsRight;
-        // The smoothed chance that the hand is a right hand.
-        float m_RightChance;
-        int m_LastResult;
+        Hand[] m_Hands;
+        // Frames where the image gap read open while the fitting 3D shape held the pinch, for the status line.
+        int m_IgnoredOpens;
         float m_StatusStart;
         // XR Hands' updates since the last status line, early in the frame and just before rendering.
         int m_EarlyUpdates;
         int m_BeforeRenderUpdates;
 
+        Hand PrimaryHand => m_Hands[m_Tracker.Primary.Index];
 
-        // Which hand is being reported, or Invalid while none is.
-        public Handedness TrackedHandedness => !m_HasHand ? Handedness.Invalid : m_IsRight ? Handedness.Right : Handedness.Left;
+        // Which side the primary hand is reported as, or Invalid while it isn't tracked.
+        public Handedness TrackedHandedness => PrimaryHand.Side;
 
-        public bool IsPinching => m_Pinch != null && m_Pinch.IsPinched;
+        public bool IsPinching => PrimaryHand.Pinch.IsPinched;
 
         // From 0 with the fingertips open to 1 once they pinch; 0 while there's no hand.
-        public float PinchValue => !m_HasHand ? 0f
-            : IsPinching ? 1f
-            : Mathf.InverseLerp(m_OpenDistance, m_PinchDistance, m_Tracker.PinchDistance);
+        public float PinchValue => PinchValueOf(m_Tracker.Primary.Index);
+
+        // Per hand (HandTracker.Hands' index): whether it pinches, how far, which side, and when its
+        // pinch last started.
+        public bool IsPinchingHand(int index) => m_Hands[index].Pinch.IsPinched;
+
+        public float PinchValueOf(int index)
+        {
+            var hand = m_Hands[index];
+            return !hand.HasHand ? 0f
+                : hand.Pinch.IsPinched ? 1f
+                : Mathf.InverseLerp(m_OpenDistance, m_PinchDistance, hand.Tracked.PinchDistance);
+        }
+
+        public Handedness SideOf(int index) => m_Hands[index].Side;
+
+        public float PinchStartedAt(int index) => m_Hands[index].PinchedAt;
+
+        // The pinch value of the hand on this side (its mesh's glow), 0 while none is there.
+        public float PinchValueOn(Handedness side)
+        {
+            var hand = OnSide(side);
+            return hand == null ? 0f : PinchValueOf(hand.Tracked.Index);
+        }
 
         Transform TrackingSpace => m_TrackingSpace != null ? m_TrackingSpace : transform;
 
         void Awake()
         {
-            m_Pinch = new PinchDetector(m_PinchDistance, m_ReleaseDistance);
+            m_Hands = new Hand[m_Tracker.Hands.Length];
+            for (var i = 0; i < m_Hands.Length; i++)
+                m_Hands[i] = new Hand { Tracked = m_Tracker.Hands[i], Pinch = new PinchDetector(m_PinchDistance, m_ReleaseDistance) };
             SubsystemManager.GetSubsystemDescriptors(s_Descriptors);
             foreach (var descriptor in s_Descriptors)
             {
@@ -138,7 +176,8 @@ namespace CardboardXR.Hands
             m_Subsystem.Stop();
             if (CardboardHandProvider.Feed == this)
                 CardboardHandProvider.Feed = null;
-            m_HasHand = false;
+            foreach (var hand in m_Hands)
+                hand.HasHand = false;
         }
 
         void OnDestroy()
@@ -150,33 +189,44 @@ namespace CardboardXR.Hands
 
         void Update()
         {
-            if (!m_Tracker.IsTracking)
+            foreach (var hand in m_Hands)
+                UpdateHand(hand);
+            KeepSidesApart();
+            LogStatus();
+        }
+
+        void UpdateHand(Hand hand)
+        {
+            var tracked = hand.Tracked;
+            if (!tracked.IsTracking)
             {
-                if (m_HasHand)
-                    Debug.Log($"[Hands] XR Hands lost the {SideName} hand");
-                m_HasHand = false;
+                if (hand.HasHand)
+                    Debug.Log($"[Hands] XR Hands lost the {hand.SideName} hand");
+                hand.HasHand = false;
                 // A pinch outlasts a brief miss: dropping it at once read as the fingers opening when the
                 // hand came back, which let go of (and threw) what it held. Past HandInteractorRig's grace
                 // the hand counts as lost, and the pinch goes.
-                if (m_LostSince < 0f)
-                    m_LostSince = Time.unscaledTime;
-                if (Time.unscaledTime - m_LostSince > k_PinchKeptSeconds)
-                    m_Pinch.Reset();
-                m_Turn.Reset();
+                if (hand.LostSince < 0f)
+                    hand.LostSince = Time.unscaledTime;
+                if (Time.unscaledTime - hand.LostSince > k_PinchKeptSeconds)
+                    hand.Pinch.Reset();
+                hand.Turn.Reset();
                 return;
             }
-            m_LostSince = -1f;
+            hand.LostSince = -1f;
 
-            if (m_Tracker.ResultCount != m_LastResult)
+            if (tracked.ResultCount != hand.LastResult)
             {
-                m_LastResult = m_Tracker.ResultCount;
-                UpdateSide();
-                var landmarks = m_Tracker.ImageLandmarks;
-                m_Turn.Update(PalmGesture.Facing(landmarks[PalmGesture.k_Wrist], landmarks[PalmGesture.k_IndexKnuckle],
-                    landmarks[PalmGesture.k_PinkyKnuckle], m_Tracker.HandednessScore >= 0.5f), Time.unscaledTime);
+                hand.LastResult = tracked.ResultCount;
+                UpdateSide(hand);
+                var landmarks = tracked.ImageLandmarks;
+                hand.Turn.Update(PalmGesture.Facing(landmarks[PalmGesture.k_Wrist], landmarks[PalmGesture.k_IndexKnuckle],
+                    landmarks[PalmGesture.k_PinkyKnuckle], tracked.HandednessScore >= 0.5f), Time.unscaledTime);
             }
-            UpdatePinch();
-            LogStatus();
+            var wasPinched = hand.Pinch.IsPinched;
+            UpdatePinch(hand);
+            if (!wasPinched && hand.Pinch.IsPinched)
+                hand.PinchedAt = Time.unscaledTime;
         }
 
         // The fingertips' gap in the model's 3D hand shape decides the pinch, except that closed
@@ -193,122 +243,157 @@ namespace CardboardXR.Hands
         //
         // A pinch doesn't start while the hand is turning over (HandTurnGate): passing edge-on, the
         // shape squeezes the fingertips together for a few frames.
-        void UpdatePinch()
+        void UpdatePinch(Hand hand)
         {
-            var newResult = m_Tracker.ResultCount != m_PinchResult;
-            m_PinchResult = m_Tracker.ResultCount;
-            if (!m_Pinch.IsPinched)
+            var tracked = hand.Tracked;
+            var newResult = tracked.ResultCount != hand.PinchResult;
+            hand.PinchResult = tracked.ResultCount;
+            if (!hand.Pinch.IsPinched)
             {
-                m_OpenResults = 0;
-                if (!m_Tracker.ShapeFits)
+                hand.OpenResults = 0;
+                if (!tracked.ShapeFits)
                     return;
-                var wouldClose = m_Tracker.PinchDistance < m_PinchDistance;
-                if (wouldClose && m_Turn.IsTurning)
+                var wouldClose = tracked.PinchDistance < m_PinchDistance;
+                if (wouldClose && hand.Turn.IsTurning)
                 {
-                    if (!m_LoggedTurn)
-                        Debug.Log($"[Hands] Fingertips {m_Tracker.PinchDistance * 100f:F1} cm apart while the hand turned over; not a pinch");
-                    m_LoggedTurn = true;
+                    if (!hand.LoggedTurn)
+                        Debug.Log($"[Hands] Fingertips {tracked.PinchDistance * 100f:F1} cm apart while the {hand.SideName} hand turned over; not a pinch");
+                    hand.LoggedTurn = true;
                 }
                 else
                 {
-                    m_Pinch.Update(m_Tracker.PinchDistance);
+                    hand.Pinch.Update(tracked.PinchDistance);
                 }
-                if (!m_Turn.IsTurning)
-                    m_LoggedTurn = false;
+                if (!hand.Turn.IsTurning)
+                    hand.LoggedTurn = false;
                 return;
             }
 
             // Pinched: whether this result says the fingers have opened, by the 3D shape while it fits,
             // by the image's gap once it has collapsed.
-            var opens = m_Tracker.ShapeFits ? m_Tracker.PinchDistance > m_ReleaseDistance : m_Tracker.PinchRatio > m_OpenRatio;
-            if (m_Tracker.ShapeFits && !opens && m_Tracker.PinchRatio > m_OpenRatio)
+            var opens = tracked.ShapeFits ? tracked.PinchDistance > m_ReleaseDistance : tracked.PinchRatio > m_OpenRatio;
+            if (tracked.ShapeFits && !opens && tracked.PinchRatio > m_OpenRatio)
                 m_IgnoredOpens++;
             if (!opens)
             {
-                m_OpenResults = 0;
-                m_LoggedEdge = false;
+                hand.OpenResults = 0;
+                hand.LoggedEdge = false;
                 return;
             }
             if (!newResult)
                 return;
             // Near the image's edge the fingers are often partly out of view, and read open as the hand
             // leaves it: that's a hand being lost, not let go, so the pinch holds. Either the hand comes
-            // back into view or it's lost (and what it held stays where it was: CubePhysics).
-            var edge = m_Tracker.EdgeDistance;
+            // back into view or it's lost (and what it held stays where it was).
+            var edge = tracked.EdgeDistance;
             if (edge < k_EdgeMargin)
             {
-                if (!m_LoggedEdge)
+                if (!hand.LoggedEdge)
                     Debug.Log($"[Hands] Fingers read open {edge * 100f:F0}% from the image's edge; holding the pinch");
-                m_LoggedEdge = true;
-                m_OpenResults = 0;
+                hand.LoggedEdge = true;
+                hand.OpenResults = 0;
                 return;
             }
             // And only once it lasts: a single result can be a glitch.
-            if (++m_OpenResults < k_OpenResults)
+            if (++hand.OpenResults < k_OpenResults)
                 return;
-            if (!m_Tracker.ShapeFits)
-                Debug.Log($"[Hands] Fingers opened to {m_Tracker.PinchRatio:F2} of the palm's width; ending the pinch, " +
+            if (!tracked.ShapeFits)
+                Debug.Log($"[Hands] Fingers opened to {tracked.PinchRatio:F2} of the palm's width; ending the pinch, " +
                           "whose 3D shape had collapsed");
-            m_Pinch.Reset();
-            m_OpenResults = 0;
+            hand.Pinch.Reset();
+            hand.OpenResults = 0;
         }
 
-        void UpdateSide()
+        void UpdateSide(Hand hand)
         {
             // MediaPipe documents its handedness as if the image were mirrored, as a selfie camera's
             // is, which would swap the rear camera's hands. On the phone it reads them the right way
             // round: swapping them put the other hand's mesh, turned over, on the real hand.
-            var right = m_Tracker.HandednessScore;
-            if (!m_HasHand)
+            var right = hand.Tracked.HandednessScore;
+            if (!hand.HasHand)
             {
-                m_HasHand = true;
-                m_RightChance = right;
-                m_IsRight = right >= 0.5f;
-                Debug.Log($"[Hands] XR Hands found a {SideName} hand (chance of a right hand {right:F2})");
+                hand.HasHand = true;
+                hand.RightChance = right;
+                hand.IsRight = right >= 0.5f;
+                Debug.Log($"[Hands] XR Hands found a {hand.SideName} hand (chance of a right hand {right:F2})");
                 return;
             }
-            m_RightChance = Mathf.Lerp(m_RightChance, right, k_HandednessRate);
-            if (m_IsRight ? m_RightChance < 0.5f - k_SideChangeMargin : m_RightChance > 0.5f + k_SideChangeMargin)
+            hand.RightChance = Mathf.Lerp(hand.RightChance, right, k_HandednessRate);
+            if (hand.IsRight ? hand.RightChance < 0.5f - k_SideChangeMargin : hand.RightChance > 0.5f + k_SideChangeMargin)
             {
-                m_IsRight = !m_IsRight;
-                Debug.Log($"[Hands] XR Hands now reads it as a {SideName} hand (chance of a right hand {m_RightChance:F2})");
+                hand.IsRight = !hand.IsRight;
+                Debug.Log($"[Hands] XR Hands now reads it as a {hand.SideName} hand (chance of a right hand {hand.RightChance:F2})");
             }
         }
 
-        string SideName => m_IsRight ? "right" : "left";
-
-        // The hand's joints in the tracking space, for the provider; false while there's no hand.
-        internal bool TryGetJoints(out Handedness handedness, out Pose[] joints)
+        // Two hands are never on the same side. When the landmarker reads both as one side, the one it
+        // is less sure of goes to the other; if it's as sure of both, the one more to the left in the
+        // image is the left hand.
+        void KeepSidesApart()
         {
-            handedness = TrackedHandedness;
-            joints = m_Joints;
-            if (!m_HasHand || !m_Tracker.IsTracking)
+            if (m_Hands.Length < 2 || !m_Hands[0].HasHand || !m_Hands[1].HasHand || m_Hands[0].IsRight != m_Hands[1].IsRight)
+                return;
+            var a = m_Hands[0];
+            var b = m_Hands[1];
+            var sureA = Mathf.Abs(a.RightChance - 0.5f);
+            var sureB = Mathf.Abs(b.RightChance - 0.5f);
+            Hand flip;
+            if (Mathf.Abs(sureA - sureB) > 0.05f)
+                flip = sureA < sureB ? a : b;
+            else
+            {
+                var aLeft = a.Tracked.ImagePalm.x < b.Tracked.ImagePalm.x;
+                // Both read right: the left one in the image becomes the left hand; both left: the right one becomes right.
+                flip = a.IsRight ? (aLeft ? a : b) : (aLeft ? b : a);
+            }
+            flip.IsRight = !flip.IsRight;
+            Debug.Log($"[Hands] Two hands read as one side; the less certain is now the {flip.SideName} hand");
+        }
+
+        Hand OnSide(Handedness side)
+        {
+            foreach (var hand in m_Hands)
+            {
+                if (hand.HasHand && hand.Side == side)
+                    return hand;
+            }
+            return null;
+        }
+
+        // The joints of the hand on this side in the tracking space, for the provider; false while there's none.
+        internal bool TryGetJoints(Handedness side, out Pose[] joints)
+        {
+            joints = null;
+            var hand = OnSide(side);
+            if (hand == null || !hand.Tracked.IsTracking)
                 return false;
             var space = TrackingSpace;
-            var world = m_Tracker.Joints;
-            for (var i = 0; i < m_Landmarks.Length; i++)
-                m_Landmarks[i] = space.InverseTransformPoint(world[i]);
-            HandSkeleton.Build(m_Landmarks, m_IsRight, m_Joints);
+            var world = hand.Tracked.Joints;
+            for (var i = 0; i < hand.Landmarks.Length; i++)
+                hand.Landmarks[i] = space.InverseTransformPoint(world[i]);
+            HandSkeleton.Build(hand.Landmarks, hand.IsRight, hand.Joints);
+            joints = hand.Joints;
             return true;
         }
 
         // The provider asks for these after the joints (TryGetJoints), in the same update.
-        internal bool TryGetPose(Handedness handedness, PoseKind kind, out Pose pose)
+        internal bool TryGetPose(Handedness side, PoseKind kind, out Pose pose)
         {
             pose = Pose.identity;
-            if (!m_HasHand || handedness != TrackedHandedness)
+            var hand = OnSide(side);
+            if (hand == null)
                 return false;
             switch (kind)
             {
                 case PoseKind.Grip:
-                    pose = m_Joints[HandSkeleton.Palm];
+                    pose = hand.Joints[HandSkeleton.Palm];
                     break;
                 case PoseKind.Poke:
-                    pose = m_Joints[HandSkeleton.IndexTip];
+                    pose = hand.Joints[HandSkeleton.IndexTip];
                     break;
                 default:
                     var space = TrackingSpace;
-                    var fingertips = (m_Landmarks[HandGeometry.ThumbTip] + m_Landmarks[HandGeometry.IndexTip]) / 2f;
+                    var fingertips = (hand.Landmarks[HandGeometry.ThumbTip] + hand.Landmarks[HandGeometry.IndexTip]) / 2f;
                     var eyes = space.InverseTransformPoint(m_Eyes.position);
                     pose = new Pose(fingertips, Quaternion.LookRotation(fingertips - eyes, space.InverseTransformDirection(m_Eyes.up)));
                     break;
@@ -317,41 +402,43 @@ namespace CardboardXR.Hands
         }
 
         // The pinch value runs from 0 with the fingertips open to 1 once they pinch.
-        internal bool TryGetPinch(Handedness handedness, out float value, out bool pinched)
+        internal bool TryGetPinch(Handedness side, out float value, out bool pinched)
         {
             value = 0f;
             pinched = false;
-            if (!m_HasHand || handedness != TrackedHandedness)
+            var hand = OnSide(side);
+            if (hand == null)
                 return false;
-            pinched = m_Pinch.IsPinched;
-            value = PinchValue;
+            pinched = hand.Pinch.IsPinched;
+            value = PinchValueOf(hand.Tracked.Index);
             return true;
         }
 
-        // What XR Hands and its input device report, to check them against the tracker.
+        // What XR Hands and its input device report for the primary hand, to check them against the tracker.
         void LogStatus()
         {
             if (Time.unscaledTime - m_StatusStart < k_StatusSeconds)
                 return;
             m_StatusStart = Time.unscaledTime;
-            var hand = m_IsRight ? m_Subsystem.rightHand : m_Subsystem.leftHand;
-            var common = m_IsRight ? m_Subsystem.rightHandCommonGestures : m_Subsystem.leftHandCommonGestures;
-            var device = m_IsRight ? XRHandDevice.rightHand : XRHandDevice.leftHand;
-            var wrist = TrackingSpace.TransformPoint(hand.rootPose.position);
-            var wristOff = Vector3.Distance(wrist, m_Tracker.Joints[0]);
-            // The aim at each step on its way to input actions: this feed, XR Hands, its input device.
-            var feedAim = TryGetPose(TrackedHandedness, PoseKind.Aim, out var aim) ? $"{aim.rotation.eulerAngles:F0}" : "none";
-            var subsystemAim = common != null && common.TryGetAimPose(out var commonAim) ? $"{commonAim.rotation.eulerAngles:F0}" : "none";
-            var status = $"[Hands] XR Hands {SideName} hand: tracked {hand.isTracked}, wrist {wristOff * 100f:F1} cm from the tracker's, " +
-                         $"chance of a right hand {m_RightChance:F2}; {m_EarlyUpdates} early and {m_BeforeRenderUpdates} before-render " +
-                         $"updates; aim from the feed {feedAim}, in XR Hands {subsystemAim}";
-            if (device != null)
-                status += $", on the device {device.aimRotation.ReadValue().eulerAngles:F0} (tracking {device.aimTrackingState.ReadValue()}, " +
-                          $"device tracked {device.isTracked.isPressed}); device pinch {device.pinchValue.ReadValue():F2} " +
-                          $"(touched {device.pinchTouched.isPressed})";
-            else
-                status += "; no XRHandDevice";
-            status += $"; {m_IgnoredOpens} frames the image read open fingers while the 3D shape held the pinch";
+            var primary = PrimaryHand;
+            var status = $"[Hands] XR Hands: {m_Tracker.TrackedCount} hands tracked";
+            foreach (var hand in m_Hands)
+            {
+                if (hand.HasHand)
+                    status += $", {hand.SideName}{(hand == primary ? " (cursor)" : "")} chance of right {hand.RightChance:F2}" +
+                              $"{(hand.Pinch.IsPinched ? " pinching" : "")}";
+            }
+            if (primary.HasHand)
+            {
+                var xrHand = primary.IsRight ? m_Subsystem.rightHand : m_Subsystem.leftHand;
+                var wrist = TrackingSpace.TransformPoint(xrHand.rootPose.position);
+                status += $"; cursor hand's wrist {Vector3.Distance(wrist, primary.Tracked.Joints[0]) * 100f:F1} cm from the tracker's";
+                var device = primary.IsRight ? XRHandDevice.rightHand : XRHandDevice.leftHand;
+                if (device != null)
+                    status += $", device pinch {device.pinchValue.ReadValue():F2} (touched {device.pinchTouched.isPressed})";
+            }
+            status += $"; {m_EarlyUpdates} early and {m_BeforeRenderUpdates} before-render updates; {m_IgnoredOpens} frames " +
+                      "the image read open fingers while the 3D shape held the pinch";
             Debug.Log(status);
             m_EarlyUpdates = m_BeforeRenderUpdates = m_IgnoredOpens = 0;
         }

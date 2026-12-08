@@ -101,7 +101,7 @@ namespace CardboardXR.Stereo
         public Mode CurrentMode => m_Mode;
 
         // Just before switching to a mode, while the old one still runs: what else uses the camera
-        // (PinchSensor) must let go of it before the AR session starts.
+        // (HandTracker's phone camera) must let go of it before the AR session starts.
         public event System.Action<Mode> ModeChanging;
 
         // Whether ARCore is tracking the phone in 6DoF right now.
@@ -125,6 +125,11 @@ namespace CardboardXR.Stereo
         // with virtual things locked to it, as in an ordinary AR app (PassthroughController). It has
         // the image's own delay, which doesn't matter in a hand-held view as it does in a viewer.
         public Transform FollowPose { get; set; }
+
+        // Where the rear camera sits from the eyes, in the head's frame (x right, y up, z forward), for
+        // placing what it sees in 3DoF, and how far ahead the shown head rotation is predicted.
+        public Vector3 CameraFromEyes => -m_CameraToEyes;
+        public float PredictionSeconds => m_Tracker != null ? m_Tracker.PredictionSeconds : 0f;
 
         Vector3 CameraToEyes => Vector3.Lerp(m_CameraToEyes, Vector3.zero, m_EyesAtCameraAmount);
 

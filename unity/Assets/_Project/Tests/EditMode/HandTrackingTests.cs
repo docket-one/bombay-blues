@@ -38,7 +38,9 @@ namespace CardboardXR.Stereo.Tests
             boxes[o + 5] = 19.2f;
             boxes[o + 9] = -19.2f;
 
-            Assert.IsTrue(PalmDecoder.TryDecodeBest(boxes, scores, anchors, 0.5f, out var palm));
+            var palms = new Palm[2];
+            Assert.AreEqual(1, PalmDecoder.Decode(boxes, scores, anchors, 0.5f, palms));
+            var palm = palms[0];
             Assert.AreEqual(PalmDecoder.Sigmoid(3f), palm.score, 1e-5f);
             AssertClose(anchors[best] + new Vector2(0.05f, -0.1f), palm.center);
             AssertClose(new Vector2(0.2f, 0.1f), palm.size);
@@ -46,7 +48,29 @@ namespace CardboardXR.Stereo.Tests
             AssertClose(anchors[best] + new Vector2(0f, -0.1f), palm.middleKnuckle);
 
             scores[best] = -1f;
-            Assert.IsFalse(PalmDecoder.TryDecodeBest(boxes, scores, anchors, 0.5f, out _));
+            Assert.AreEqual(0, PalmDecoder.Decode(boxes, scores, anchors, 0.5f, palms));
+        }
+
+        [Test]
+        public void TwoHands_AreTwoPalms_AndOneHandsAnchorsAreOne()
+        {
+            var anchors = PalmDecoder.CreateAnchors();
+            var boxes = new float[PalmDecoder.AnchorCount * PalmDecoder.ValuesPerAnchor];
+            var scores = Enumerable.Repeat(-10f, PalmDecoder.AnchorCount).ToArray();
+            void Hand(int anchor, float score)
+            {
+                scores[anchor] = score;
+                boxes[anchor * PalmDecoder.ValuesPerAnchor + 2] = 38.4f;
+                boxes[anchor * PalmDecoder.ValuesPerAnchor + 3] = 38.4f;
+            }
+            // Two anchors of one hand in the fine grid's top-left (side by side), and one far away.
+            Hand(0, 3f);
+            Hand(2, 2f);
+            Hand(1100, 1.5f);
+            var palms = new Palm[2];
+            Assert.AreEqual(2, PalmDecoder.Decode(boxes, scores, anchors, 0.5f, palms));
+            Assert.AreEqual(PalmDecoder.Sigmoid(3f), palms[0].score, 1e-5f, "the best first");
+            AssertClose(anchors[1100], palms[1].center, "the second hand, not the first hand's other anchor");
         }
 
         [Test]

@@ -4,8 +4,9 @@ using UnityEngine;
 
 namespace CardboardXR.Demos
 {
-    // The demos the app offers, in the order the app library shows them (after the lobby). The "demo" launch option picks
-    // one by its index here. The build includes each entry's scene after Core and the lobby.
+    // The experiences the app offers, in launcher order (Home is the lobby scene). Rebuilt from code on
+    // every build (ProjectBootstrap.DemoScenes). The "demo" launch option picks one by its index here.
+    // The build includes each entry's scene after Core and Home.
     [CreateAssetMenu(menuName = "CardboardXR/Demo Catalog")]
     public class DemoCatalog : ScriptableObject
     {
@@ -18,8 +19,12 @@ namespace CardboardXR.Demos
             [TextArea] public string Description;
             [Tooltip("One line, shown in the app library while the app is looked at.")]
             public string Tagline;
-            [Tooltip("The app library icon: a Material icon name (see BBIcons).")]
+            [Tooltip("An icon from our family (BBIcons), for lists and toasts.")]
             public string Icon = "apps";
+            [Tooltip("Which launcher tile lists it: cinema, arcade, escape or memories.")]
+            public string Category;
+            [Tooltip("Its tile artwork (BombayBlues/Art/Tiles).")]
+            public Sprite Art;
             [Tooltip("The app library icon's tile color.")]
             public Color Tint = new(0.29f, 0.36f, 0.54f);
             [Tooltip("The scene's path, such as Assets/_Project/Demos/Video/Video.unity.")]
@@ -36,10 +41,12 @@ namespace CardboardXR.Demos
 
         [Tooltip("The lobby scene's path.")]
         [SerializeField] string m_LobbyScenePath = "Assets/_Project/Demos/Lobby/Lobby.unity";
-        [Tooltip("What Home (the lobby scene, Bombay Night) switches on at start: 6DoF where AR tracks (HeadPoseFusion " +
-                 "falls back to 3DoF by itself), hands for the hand cursor, and no passthrough.")]
-        [SerializeField] DemoRequirements m_LobbyRequirements = new() { SixDof = Need.On, Passthrough = Need.Off, Hands = Need.On };
+        [Tooltip("What Home (the lobby scene) switches on: 3DoF (founder, 8 Dec: Home needs no position, and the AR " +
+                 "session took the hands' camera and CPU), hands for the hand cursor, and no passthrough.")]
+        [SerializeField] DemoRequirements m_LobbyRequirements = HomeRequirements;
         [SerializeField] List<Entry> m_Demos = new();
+
+        public static DemoRequirements HomeRequirements => new() { SixDof = Need.Off, Passthrough = Need.Off, Hands = Need.On };
 
         public string LobbyScenePath => m_LobbyScenePath;
         public DemoRequirements LobbyRequirements => m_LobbyRequirements;

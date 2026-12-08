@@ -47,32 +47,74 @@ namespace CardboardXR.Hands
             return anchors;
         }
 
-        // The highest-scoring palm, if its score reaches minScore. boxes holds AnchorCount *
-        // ValuesPerAnchor values and scores AnchorCount logits.
-        public static bool TryDecodeBest(float[] boxes, float[] scores, Vector2[] anchors, float minScore, out Palm palm)
+        // The best palms, up to palms.Length of them, highest score first, each reaching minScore. Many
+        // anchors fire on one hand, so an anchor whose palm centre lies inside a palm already taken (within
+        // half its box) is the same hand and is passed over: a non-maximum suppression on centres, which
+        // is all two hands need. boxes holds AnchorCount * ValuesPerAnchor values and scores AnchorCount
+        // logits. Returns how many were found.
+        public static int Decode(float[] boxes, float[] scores, Vector2[] anchors, float minScore, Palm[] palms)
         {
-            palm = default;
-            var best = 0;
-            for (var i = 1; i < AnchorCount; i++)
+            var logit = Mathf.Log(minScore / (1f - minScore));
+            var count = 0;
+            // Few anchors pass the threshold, so picking the best remaining each round is cheap.
+            s_Taken.Clear();
+            for (var round = 0; round < 8 && count < palms.Length; round++)
             {
-                if (scores[i] > scores[best])
-                    best = i;
+                var best = -1;
+                for (var i = 0; i < AnchorCount; i++)
+                {
+                    if (scores[i] >= logit && (best < 0 || scores[i] > scores[best]) && !IsTaken(i))
+                        best = i;
+                }
+                if (best < 0)
+                    break;
+                Take(best);
+                var palm = Read(boxes, scores, anchors, best);
+                var same = false;
+                for (var k = 0; k < count && !same; k++)
+                {
+                    var half = Mathf.Max(palms[k].size.x, palms[k].size.y) / 2f;
+                    same = Vector2.Distance(palm.center, palms[k].center) < half;
+                }
+                if (!same)
+                    palms[count++] = palm;
+                // Every anchor of a hand already found is passed over too.
+                for (var i = 0; i < AnchorCount; i++)
+                {
+                    if (scores[i] < logit || IsTaken(i))
+                        continue;
+                    var center = anchors[i] + new Vector2(boxes[i * ValuesPerAnchor], boxes[i * ValuesPerAnchor + 1]) / InputSize;
+                    for (var k = 0; k < count; k++)
+                    {
+                        if (Vector2.Distance(center, palms[k].center) < Mathf.Max(palms[k].size.x, palms[k].size.y) / 2f)
+                        {
+                            Take(i);
+                            break;
+                        }
+                    }
+                }
             }
-            var score = Sigmoid(scores[best]);
-            if (score < minScore)
-                return false;
+            return count;
 
-            var anchor = anchors[best];
-            var o = best * ValuesPerAnchor;
-            palm = new Palm
+            bool IsTaken(int i) => s_Taken.Contains(i);
+            void Take(int i) => s_Taken.Add(i);
+        }
+
+        // Anchors already used by Decode (main thread only).
+        static readonly System.Collections.Generic.HashSet<int> s_Taken = new();
+
+        static Palm Read(float[] boxes, float[] scores, Vector2[] anchors, int index)
+        {
+            var anchor = anchors[index];
+            var o = index * ValuesPerAnchor;
+            return new Palm
             {
-                score = score,
+                score = Sigmoid(scores[index]),
                 center = anchor + new Vector2(boxes[o], boxes[o + 1]) / InputSize,
                 size = new Vector2(boxes[o + 2], boxes[o + 3]) / InputSize,
                 wrist = anchor + new Vector2(boxes[o + k_WristOffset], boxes[o + k_WristOffset + 1]) / InputSize,
                 middleKnuckle = anchor + new Vector2(boxes[o + k_MiddleKnuckleOffset], boxes[o + k_MiddleKnuckleOffset + 1]) / InputSize,
             };
-            return true;
         }
 
         public static float Sigmoid(float x) => 1f / (1f + Mathf.Exp(-x));

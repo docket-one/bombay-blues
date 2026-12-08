@@ -1,0 +1,289 @@
+package com.bombayblues.bridge;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.graphics.ImageFormat;
+import android.graphics.Rect;
+import android.hardware.camera2.CameraAccessException;
+import android.hardware.camera2.CameraCaptureSession;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraDevice;
+import android.hardware.camera2.CameraManager;
+import android.hardware.camera2.CameraMetadata;
+import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.params.StreamConfigurationMap;
+import android.media.Image;
+import android.media.ImageReader;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.SystemClock;
+import android.util.Log;
+import android.util.Range;
+import android.util.Size;
+import android.util.SizeF;
+import android.view.Surface;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.Collections;
+
+/**
+ * The rear camera for hand tracking, through Camera2, at a steady frame rate. Unity's WebCamTexture
+ * asks for a rate but lets auto-exposure stretch each frame in dim rooms (15 fps measured on the G57
+ * indoors), which halved how often the hand updated. Here auto-exposure is held to a fixed range
+ * (30-30 where the camera offers it), so frames come 30 times a second and dim scenes just come out
+ * darker, which the hand models handle.
+ *
+ * <p>Each frame is converted from YUV to RGBA (top row first, in the sensor's orientation) on the
+ * camera's own thread into one of three direct buffers. {@link #latest()} names the newest finished
+ * buffer; Unity copies it out by its address. Three buffers mean the one Unity reads is never the one
+ * being written, even when a frame lands mid-copy.
+ */
+public final class BBCamera {
+    private static final String TAG = "BBCamera";
+
+    private final Context context;
+    private final HandlerThread thread;
+    private final Handler handler;
+    private CameraDevice device;
+    private CameraCaptureSession session;
+    private ImageReader reader;
+    private final ByteBuffer[] frames = new ByteBuffer[3];
+    private final long[] stamps = new long[3];
+    private volatile int published = -1;
+    private volatile int count;
+    private int width, height;
+    private float fx, fy, cx, cy;
+    private int rotation;
+    private String description = "";
+    private volatile String error;
+    private long clockOffsetNs;
+    private int[] fpsRange = {30, 30};
+    private volatile long convertNanos;
+
+    public BBCamera(Activity activity, int wantWidth, int wantHeight, int wantFps) {
+        context = activity.getApplicationContext();
+        thread = new HandlerThread("BBCamera");
+        thread.start();
+        handler = new Handler(thread.getLooper());
+        if (context.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            error = "no camera permission";
+            return;
+        }
+        try {
+            open(activity, wantWidth, wantHeight, wantFps);
+        } catch (Throwable t) {
+            error = t.toString();
+            Log.e(TAG, "Couldn't open the camera", t);
+        }
+    }
+
+    private void open(Activity activity, int wantWidth, int wantHeight, int wantFps) throws CameraAccessException {
+        CameraManager manager = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
+        String id = null;
+        CameraCharacteristics chars = null;
+        for (String candidate : manager.getCameraIdList()) {
+            CameraCharacteristics c = manager.getCameraCharacteristics(candidate);
+            Integer facing = c.get(CameraCharacteristics.LENS_FACING);
+            if (facing != null && facing == CameraCharacteristics.LENS_FACING_BACK) {
+                id = candidate;
+                chars = c;
+                break;
+            }
+        }
+        if (id == null) throw new IllegalStateException("no rear camera");
+
+        StreamConfigurationMap map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+        Size best = null;
+        for (Size s : map.getOutputSizes(ImageFormat.YUV_420_888)) {
+            // The wanted size, or the smallest 4:3 at least as wide.
+            if (s.getWidth() * 3 != s.getHeight() * 4 || s.getWidth() < wantWidth) continue;
+            if (best == null || s.getWidth() < best.getWidth()) best = s;
+        }
+        if (best == null) best = new Size(wantWidth, wantHeight);
+        width = best.getWidth();
+        height = best.getHeight();
+
+        Range<Integer>[] ranges = chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
+        Range<Integer> chosen = null;
+        if (ranges != null) {
+            for (Range<Integer> r : ranges) {
+                if (r.getLower() == wantFps && r.getUpper() == wantFps) chosen = r;
+            }
+            if (chosen == null) {
+                for (Range<Integer> r : ranges) {
+                    if (r.getUpper() == wantFps && (chosen == null || r.getLower() > chosen.getLower())) chosen = r;
+                }
+            }
+        }
+        if (chosen != null) fpsRange = new int[] {chosen.getLower(), chosen.getUpper()};
+
+        Rect active = chars.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+        // The output is the largest centred region of the active array with its aspect, scaled.
+        float cropW = active.width(), cropH = active.height();
+        if (cropW / cropH > (float) width / height) cropW = cropH * width / height; else cropH = cropW * height / width;
+        float scale = width / cropW;
+        float left = (active.width() - cropW) / 2f, top = (active.height() - cropH) / 2f;
+        float[] cal = chars.get(CameraCharacteristics.LENS_INTRINSIC_CALIBRATION);
+        String intrinsicsFrom;
+        if (cal != null && cal[0] > 0 && cal[1] > 0) {
+            fx = cal[0] * scale; fy = cal[1] * scale;
+            cx = (cal[2] - left) * scale; cy = (cal[3] - top) * scale;
+            intrinsicsFrom = "calibration";
+        } else {
+            float[] focal = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
+            SizeF physical = chars.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
+            Size pixels = chars.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE);
+            float pixelsPerMm = pixels.getWidth() / physical.getWidth();
+            fx = fy = focal[0] * pixelsPerMm * scale;
+            cx = width / 2f; cy = height / 2f;
+            intrinsicsFrom = "focal length";
+        }
+
+        Integer sensor = chars.get(CameraCharacteristics.SENSOR_ORIENTATION);
+        int display;
+        switch (activity.getWindowManager().getDefaultDisplay().getRotation()) {
+            case Surface.ROTATION_90: display = 90; break;
+            case Surface.ROTATION_180: display = 180; break;
+            case Surface.ROTATION_270: display = 270; break;
+            default: display = 0;
+        }
+        rotation = ((sensor == null ? 90 : sensor) - display + 360) % 360;
+
+        Integer source = chars.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE);
+        boolean realtime = source != null && source == CameraMetadata.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME;
+        // Stamps on the boot-time clock, as the motion sensors' are, so a frame finds its head pose.
+        clockOffsetNs = realtime ? 0 : SystemClock.elapsedRealtimeNanos() - System.nanoTime();
+
+        for (int i = 0; i < frames.length; i++) {
+            frames[i] = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.nativeOrder());
+        }
+        description = String.format(java.util.Locale.US,
+                "Camera2 %s %dx%d at %d-%d fps (AE held), focal %.1f/%.1f px (%s), centre %.1f,%.1f, image turned %d deg, clock %s",
+                id, width, height, fpsRange[0], fpsRange[1], fx, fy, intrinsicsFrom, cx, cy, rotation, realtime ? "boot time" : "monotonic, offset");
+
+        reader = ImageReader.newInstance(width, height, ImageFormat.YUV_420_888, 3);
+        reader.setOnImageAvailableListener(this::onImage, handler);
+        manager.openCamera(id, new CameraDevice.StateCallback() {
+            @Override public void onOpened(CameraDevice camera) { device = camera; startSession(); }
+            @Override public void onDisconnected(CameraDevice camera) { camera.close(); device = null; error = "camera disconnected"; }
+            @Override public void onError(CameraDevice camera, int code) { camera.close(); device = null; error = "camera error " + code; }
+        }, handler);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void startSession() {
+        try {
+            final CaptureRequest.Builder request = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
+            request.addTarget(reader.getSurface());
+            request.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new Range<>(fpsRange[0], fpsRange[1]));
+            request.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
+            request.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF);
+            request.set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_FAST);
+            request.set(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_FAST);
+            device.createCaptureSession(Collections.singletonList(reader.getSurface()), new CameraCaptureSession.StateCallback() {
+                @Override public void onConfigured(CameraCaptureSession s) {
+                    session = s;
+                    try { s.setRepeatingRequest(request.build(), null, handler); }
+                    catch (Throwable t) { error = t.toString(); }
+                }
+                @Override public void onConfigureFailed(CameraCaptureSession s) { error = "capture session failed"; }
+            }, handler);
+        } catch (Throwable t) {
+            error = t.toString();
+            Log.e(TAG, "Couldn't start the capture", t);
+        }
+    }
+
+    private void onImage(ImageReader r) {
+        Image image = r.acquireLatestImage();
+        if (image == null) return;
+        try {
+            long start = SystemClock.elapsedRealtimeNanos();
+            int target = (published + 1 + 3) % 3;
+            convert(image, frames[target]);
+            stamps[target] = image.getTimestamp() + clockOffsetNs;
+            published = target;
+            count++;
+            convertNanos = SystemClock.elapsedRealtimeNanos() - start;
+        } finally {
+            image.close();
+        }
+    }
+
+    // BT.601 limited range, the camera's YUV, to RGBA bytes.
+    private void convert(Image image, ByteBuffer out) {
+        Image.Plane[] planes = image.getPlanes();
+        ByteBuffer y = planes[0].getBuffer(), u = planes[1].getBuffer(), v = planes[2].getBuffer();
+        int yRow = planes[0].getRowStride(), yPix = planes[0].getPixelStride();
+        int uvRow = planes[1].getRowStride(), uvPix = planes[1].getPixelStride();
+        // Bulk copies first: reading a direct buffer a byte at a time is several times slower.
+        yBytes = fill(y, yBytes);
+        uBytes = fill(u, uBytes);
+        vBytes = fill(v, vBytes);
+        byte[] ya = yBytes, ua = uBytes, va = vBytes;
+        out.clear();
+        int w = width, h = height;
+        byte[] row = rowBytes.length == w * 4 ? rowBytes : (rowBytes = new byte[w * 4]);
+        for (int j = 0; j < h; j++) {
+            int yBase = j * yRow, uvBase = (j >> 1) * uvRow;
+            for (int i = 0; i < w; i++) {
+                int yy = (ya[yBase + i * yPix] & 0xff) - 16;
+                int uvIndex = uvBase + (i >> 1) * uvPix;
+                int uu = (ua[uvIndex] & 0xff) - 128;
+                int vv = (va[uvIndex] & 0xff) - 128;
+                int c = 1192 * (yy < 0 ? 0 : yy);
+                int rr = (c + 1634 * vv) >> 10;
+                int gg = (c - 833 * vv - 400 * uu) >> 10;
+                int bb = (c + 2066 * uu) >> 10;
+                int o = i * 4;
+                row[o] = (byte) (rr < 0 ? 0 : rr > 255 ? 255 : rr);
+                row[o + 1] = (byte) (gg < 0 ? 0 : gg > 255 ? 255 : gg);
+                row[o + 2] = (byte) (bb < 0 ? 0 : bb > 255 ? 255 : bb);
+                row[o + 3] = (byte) 255;
+            }
+            out.put(row);
+        }
+    }
+
+    private byte[] yBytes = new byte[0], uBytes = new byte[0], vBytes = new byte[0], rowBytes = new byte[0];
+
+    private static byte[] fill(ByteBuffer plane, byte[] into) {
+        plane.rewind();
+        int n = plane.remaining();
+        // The chroma planes' last row can be one byte short of a full stride; pad so indexing is safe.
+        byte[] bytes = into.length >= n + 2 ? into : new byte[n + 2];
+        plane.get(bytes, 0, n);
+        return bytes;
+    }
+
+    /** Null while all is well; otherwise why there are no frames. */
+    public String error() { return error; }
+
+    public String describe() { return description; }
+
+    public int width() { return width; }
+    public int height() { return height; }
+    public float[] intrinsics() { return new float[] {fx, fy, cx, cy}; }
+    /** Clockwise degrees the image is turned from upright on the screen: 0 or 180 in landscape. */
+    public int rotation() { return rotation; }
+    public int frameCount() { return count; }
+    public float convertMs() { return convertNanos / 1e6f; }
+
+    /** The newest finished frame's buffer index, or -1 before the first. */
+    public int latest() { return published; }
+    public ByteBuffer frame(int index) { return frames[index]; }
+    public long stamp(int index) { return stamps[index]; }
+
+    public void close() {
+        handler.post(() -> {
+            try { if (session != null) session.close(); } catch (Throwable ignored) { }
+            if (device != null) device.close();
+            if (reader != null) reader.close();
+            session = null; device = null; reader = null;
+        });
+        thread.quitSafely();
+    }
+}

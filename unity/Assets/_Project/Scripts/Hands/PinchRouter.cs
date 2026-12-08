@@ -46,8 +46,7 @@ namespace CardboardXR.Hands
     // A pinch that would click (or open settings) within k_ClickLockoutSeconds of the last click does
     // nothing: both sources sometimes see one pinch as two, opening and closing again 0.1-0.3 s apart,
     // which clicked a button two or three times (cycling the video format through three settings).
-    // Demo pinches and grabs aren't locked out. Only one source runs at a time (PinchInput hands the
-    // camera over between modes). Logs [Pinch].
+    // Demo pinches and grabs aren't locked out. HandTracker is the one camera source, in 3DoF and 6DoF. Logs [Pinch].
     public static class PinchRouter
     {
         public const float k_ClickLockoutSeconds = 0.35f;

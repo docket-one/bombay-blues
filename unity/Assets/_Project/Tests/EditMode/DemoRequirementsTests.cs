@@ -23,10 +23,10 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
-        public void HandsTurnSixDofOn()
+        public void HandsRunInThreeDof()
         {
             var state = CoreState.Resolve(new CoreState(false, false, false), new DemoRequirements { Hands = Need.On });
-            Assert.AreEqual(new CoreState(true, false, true), state);
+            Assert.AreEqual(new CoreState(false, false, true), state);
         }
 
         [Test]

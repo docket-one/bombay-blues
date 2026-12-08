@@ -21,6 +21,7 @@ using UnityEngine.Rendering;
 using UnityEngine.UI;
 using UnityEngine.XR.ARFoundation;
 using UnityEngine.XR.ARSubsystems;
+using UnityEngine.XR.Hands;
 using UnityEngine.XR.Interaction.Toolkit;
 using UnityEngine.XR.Interaction.Toolkit.Attachment;
 using UnityEngine.XR.Interaction.Toolkit.Inputs.Readers;
@@ -110,8 +111,10 @@ namespace ProjectBootstrap
             PlayerSettings.Android.keyaliasName = "";
 
             var summary = report.summary;
+            // The APK's size on disk: summary.totalSize counts the uncompressed build (1.4 GB against a 164 MB APK).
+            var apk = System.IO.File.Exists(outputPath) ? new System.IO.FileInfo(outputPath).Length / 1e6 : 0;
             Debug.Log($"[Build] {(development ? "Development build" : "Build")} {summary.result}: {outputPath} " +
-                      $"({summary.totalSize / 1e6:F1} MB, {summary.totalTime}, {summary.totalErrors} errors)");
+                      $"({apk:F1} MB, {summary.totalTime}, {summary.totalErrors} errors)");
             EditorApplication.Exit(summary.result == BuildResult.Succeeded ? 0 : 1);
         }
 
@@ -329,7 +332,6 @@ namespace ProjectBootstrap
             serializedCore.FindProperty("m_Placer").objectReferenceValue = origin.GetComponent<AnchorPlacer>();
             serializedCore.FindProperty("m_Gaze").objectReferenceValue = fusion.GetComponent<GazePointer>();
             serializedCore.FindProperty("m_HandTracker").objectReferenceValue = origin.GetComponent<HandTracker>();
-            serializedCore.FindProperty("m_PinchInput").objectReferenceValue = origin.GetComponent<PinchInput>();
             serializedCore.FindProperty("m_HandRig").objectReferenceValue = origin.GetComponent<HandInteractorRig>();
             serializedCore.FindProperty("m_Demos").objectReferenceValue = demos;
             serializedCore.ApplyModifiedPropertiesWithoutUndo();
@@ -350,7 +352,6 @@ namespace ProjectBootstrap
             var serialized = new SerializedObject(shell);
             serialized.FindProperty("m_Core").objectReferenceValue = core;
             serialized.FindProperty("m_Cursor").objectReferenceValue = Object.FindAnyObjectByType<BBHandCursor>();
-            serialized.FindProperty("m_Sensor").objectReferenceValue = origin.GetComponent<PinchSensor>();
             serialized.FindProperty("m_Viewer").objectReferenceValue = Object.FindAnyObjectByType<ViewerSetupController>();
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
@@ -495,40 +496,10 @@ namespace ProjectBootstrap
             serializedRay.FindProperty("m_Material").objectReferenceValue = CreateMaterial("Hand Ray", unlit, Color.white, null);
             serializedRay.ApplyModifiedPropertiesWithoutUndo();
 
-            // The "pinchStudy" launch option's prompted run for tuning pinch detection.
-            var study = origin.AddComponent<PinchStudy>();
-            var serializedStudy = new SerializedObject(study);
-            serializedStudy.FindProperty("m_Tracker").objectReferenceValue = tracker;
-            serializedStudy.FindProperty("m_HandInput").objectReferenceValue = rig;
-            serializedStudy.FindProperty("m_Head").objectReferenceValue = fusion.transform;
-            serializedStudy.ApplyModifiedPropertiesWithoutUndo();
+            // The hand itself: XR Hands' rigged hand mesh, driven by the subsystem the feed supplies.
+            BuildHandMeshes(trackingSpace, feed);
 
-            var view = new GameObject("Hand Joints").AddComponent<HandJointsView>();
-            var serializedView = new SerializedObject(view);
-            serializedView.FindProperty("m_Tracker").objectReferenceValue = tracker;
-            serializedView.FindProperty("m_Feed").objectReferenceValue = feed;
-            serializedView.FindProperty("m_Passthrough").objectReferenceValue = passthrough;
-            serializedView.FindProperty("m_Material").objectReferenceValue = CreateMaterial("Hand Joint", unlit, Color.white, null);
-            serializedView.ApplyModifiedPropertiesWithoutUndo();
-
-            // Pinch-to-click in 3DoF from a plain camera feed, which PinchInput runs whenever in 3DoF.
-            var pinchSensor = origin.AddComponent<PinchSensor>();
-            var serializedPinch = new SerializedObject(pinchSensor);
-            serializedPinch.FindProperty("m_Fusion").objectReferenceValue = fusion;
-            serializedPinch.FindProperty("m_Gaze").objectReferenceValue = gaze;
-            serializedPinch.FindProperty("m_Detector").objectReferenceValue = detector;
-            serializedPinch.FindProperty("m_Landmarker").objectReferenceValue = landmarker;
-            serializedPinch.ApplyModifiedPropertiesWithoutUndo();
-            pinchSensor.enabled = false;
-            var pinchInput = origin.AddComponent<PinchInput>();
-            var serializedInput = new SerializedObject(pinchInput);
-            serializedInput.FindProperty("m_Fusion").objectReferenceValue = fusion;
-            serializedInput.FindProperty("m_Sensor").objectReferenceValue = pinchSensor;
-            serializedInput.FindProperty("m_Tracker").objectReferenceValue = tracker;
-            serializedInput.FindProperty("m_Gaze").objectReferenceValue = gaze;
-            serializedInput.ApplyModifiedPropertiesWithoutUndo();
-
-            BuildHandCursor(fusion, tracker, pinchSensor, feed, gaze);
+            BuildHandCursor(fusion, tracker, feed, gaze);
 
             var focus = origin.AddComponent<PassthroughHandFocus>();
             var serializedFocus = new SerializedObject(focus);
@@ -537,36 +508,120 @@ namespace ProjectBootstrap
             serializedFocus.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        // The hand as the cursor (BBHandCursor): a second reticle, on a pivot the cursor turns along the
-        // hand's ray, shown while a hand is seen; the head's reticle shows otherwise.
-        static void BuildHandCursor(HeadPoseFusion fusion, HandTracker tracker, PinchSensor sensor, HandSubsystemFeed feed,
-            GazePointer gaze)
+        // The tracked hand as a soft translucent hand (founder, 8 Dec: "like meta hand", not joints and
+        // lines): XR Hands' sample hand models (Unity Package Distribution License, copied to
+        // BombayBlues/Art/Hands), posed by XR Hands' skeleton driver from the subsystem HandSubsystemFeed
+        // supplies, shown only while tracked, drawn with BombayBlues/Hand.
+        static void BuildHandMeshes(Transform trackingSpace, HandSubsystemFeed feed)
+        {
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>("Assets/BombayBlues/Art/Hands/BBHand.shader");
+            var material = SaveAsset(new Material(shader) { name = "Hand" }, $"{GeneratedFolder}/Hand.mat");
+            foreach (var side in new[] { Handedness.Left, Handedness.Right })
+            {
+                var prefix = side == Handedness.Left ? "L" : "R";
+                var model = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/BombayBlues/Art/Hands/{side}Hand.fbx");
+                var root = new GameObject($"{side} Hand");
+                root.transform.SetParent(trackingSpace, false);
+                var events = root.AddComponent<XRHandTrackingEvents>();
+                events.handedness = side;
+                var instance = (GameObject)PrefabUtility.InstantiatePrefab(model, root.transform);
+                var renderer = instance.GetComponentInChildren<SkinnedMeshRenderer>();
+                renderer.sharedMaterial = material;
+                renderer.shadowCastingMode = ShadowCastingMode.Off;
+                renderer.receiveShadows = false;
+                renderer.updateWhenOffscreen = true;
+                var driver = root.AddComponent<XRHandSkeletonDriver>();
+                driver.handTrackingEvents = events;
+                driver.rootTransform = FindChild(instance.transform, $"{prefix}_Wrist");
+                driver.jointTransformReferences = new System.Collections.Generic.List<JointToTransformReference>();
+                var missing = new System.Collections.Generic.List<string>();
+                driver.FindJointsFromRoot(missing);
+                if (missing.Count > 0)
+                    Debug.LogError($"[Build] {side} hand model is missing joints: {string.Join(", ", missing)}");
+                var mesh = root.AddComponent<XRHandMeshController>();
+                mesh.handTrackingEvents = events;
+                mesh.handMeshRenderer = renderer;
+                mesh.showMeshWhenTrackingIsAcquired = true;
+                mesh.hideMeshWhenTrackingIsLost = true;
+                renderer.enabled = false;
+                var look = root.AddComponent<BBHandLook>();
+                var serializedLook = new SerializedObject(look);
+                serializedLook.FindProperty("m_Renderer").objectReferenceValue = renderer;
+                serializedLook.FindProperty("m_Wrist").objectReferenceValue = driver.rootTransform;
+                serializedLook.FindProperty("m_MiddleKnuckle").objectReferenceValue = FindChild(instance.transform, $"{prefix}_MiddleProximal");
+                serializedLook.FindProperty("m_Feed").objectReferenceValue = feed;
+                serializedLook.FindProperty("m_Side").enumValueIndex = (int)side;
+                serializedLook.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
+        static Transform FindChild(Transform parent, string name)
+        {
+            foreach (var child in parent.GetComponentsInChildren<Transform>(true))
+            {
+                if (child.name == name)
+                    return child;
+            }
+            throw new System.InvalidOperationException($"No {name} under {parent.name}");
+        }
+
+        // The hand as the cursor (BBHandCursor, design.md 6): the cursor hand's reticle and a thin ray to
+        // it, and the other hand's faint dot, each on a pivot the cursor turns along its hand's ray; shown
+        // while a hand is seen, the head's reticle otherwise.
+        static void BuildHandCursor(HeadPoseFusion fusion, HandTracker tracker, HandSubsystemFeed feed, GazePointer gaze)
         {
             var cursorObject = new GameObject("Hand Cursor");
-            var pivot = new GameObject("Pivot").transform;
-            pivot.SetParent(cursorObject.transform, false);
             var material = AssetDatabase.LoadAssetAtPath<Material>($"{GeneratedFolder}/Reticle.mat");
-            var dot = CreatePrimitive(PrimitiveType.Quad, "Cursor", pivot, material);
-            var renderer = dot.GetComponent<MeshRenderer>();
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            var reticle = dot.AddComponent<GazeReticle>();
-            // tokens: interaction.cursorDotDp, about a degree at the windows' distance.
-            var serializedReticle = new SerializedObject(reticle);
-            serializedReticle.FindProperty("m_DotDegrees").floatValue = 0.7f;
-            serializedReticle.FindProperty("m_GrowthDegrees").floatValue = 1.2f;
-            serializedReticle.ApplyModifiedPropertiesWithoutUndo();
-            dot.SetActive(false);
+            // tokens: interaction.cursorDotDp, about a degree at the windows' distance; the other hand's
+            // dot is smaller and never grows.
+            var reticle = HandReticle("Cursor", cursorObject.transform, material, 0.7f, 1.2f);
+            var other = HandReticle("Other Hand", cursorObject.transform, material, 0.5f, 0f);
+
+            // tokens: interaction.rayWidthMm; warm white, fading out along the way (design.md 6).
+            var rayObject = new GameObject("Cursor Ray");
+            rayObject.transform.SetParent(cursorObject.transform, false);
+            var line = rayObject.AddComponent<LineRenderer>();
+            line.sharedMaterial = SaveAsset(new Material(Shader.Find("Sprites/Default")) { name = "Cursor Ray" }, $"{GeneratedFolder}/Cursor Ray.mat");
+            line.positionCount = 2;
+            line.useWorldSpace = true;
+            line.widthCurve = new AnimationCurve(new Keyframe(0f, 0.0015f), new Keyframe(1f, 0.001f));
+            var warm = new Color(1f, 0.957f, 0.902f);
+            line.colorGradient = new Gradient
+            {
+                colorKeys = new[] { new GradientColorKey(warm, 0f), new GradientColorKey(warm, 1f) },
+                alphaKeys = new[] { new GradientAlphaKey(0.55f, 0f), new GradientAlphaKey(0f, 1f) },
+            };
+            line.shadowCastingMode = ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            line.enabled = false;
 
             var cursor = cursorObject.AddComponent<BBHandCursor>();
             var serialized = new SerializedObject(cursor);
             serialized.FindProperty("m_Fusion").objectReferenceValue = fusion;
             serialized.FindProperty("m_Tracker").objectReferenceValue = tracker;
-            serialized.FindProperty("m_Sensor").objectReferenceValue = sensor;
             serialized.FindProperty("m_Feed").objectReferenceValue = feed;
             serialized.FindProperty("m_Gaze").objectReferenceValue = gaze;
             serialized.FindProperty("m_Cursor").objectReferenceValue = reticle;
+            serialized.FindProperty("m_OtherCursor").objectReferenceValue = other;
+            serialized.FindProperty("m_RayLine").objectReferenceValue = line;
             serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static GazeReticle HandReticle(string name, Transform parent, Material material, float dotDegrees, float growthDegrees)
+        {
+            var pivot = new GameObject($"{name} Pivot").transform;
+            pivot.SetParent(parent, false);
+            var dot = CreatePrimitive(PrimitiveType.Quad, name, pivot, material);
+            var renderer = dot.GetComponent<MeshRenderer>();
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            var reticle = dot.AddComponent<GazeReticle>();
+            var serializedReticle = new SerializedObject(reticle);
+            serializedReticle.FindProperty("m_DotDegrees").floatValue = dotDegrees;
+            serializedReticle.FindProperty("m_GrowthDegrees").floatValue = growthDegrees;
+            serializedReticle.ApplyModifiedPropertiesWithoutUndo();
+            dot.SetActive(false);
+            return reticle;
         }
 
         // Picking things up with the tracked hand through the XR Interaction Toolkit: an interactor

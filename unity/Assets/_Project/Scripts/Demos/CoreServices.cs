@@ -16,8 +16,6 @@ namespace CardboardXR.Demos
         [SerializeField] AnchorPlacer m_Placer;
         [SerializeField] GazePointer m_Gaze;
         [SerializeField] HandTracker m_HandTracker;
-        [Tooltip("Runs pinch-to-click in 3DoF (see PinchSensor), and holds the user's switch for it.")]
-        [SerializeField] PinchInput m_PinchInput;
         [SerializeField] HandInteractorRig m_HandRig;
         [SerializeField] DemoManager m_Demos;
 
@@ -30,8 +28,7 @@ namespace CardboardXR.Demos
         public AnchorPlacer Placer => m_Placer;
         public GazePointer Gaze => m_Gaze;
         public HandTracker HandTracker => m_HandTracker;
-        public PinchInput PinchInput => m_PinchInput;
-        // Hand grabbing and pinch clicks in 6DoF; a demo takes pinches through PinchRouter.Handler.
+        // Hand grabbing and pinch clicks; a demo takes pinches through PinchRouter.Handler.
         public HandInteractorRig HandRig => m_HandRig;
         public DemoManager Demos => m_Demos;
         // The head: where the user is and which way they look.

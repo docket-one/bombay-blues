@@ -7,8 +7,8 @@ namespace BombayBlues.Shell
 {
     // Quick settings (plan M1 31-35): an overlay at 1.25 m, nearer than the windows so it never cuts
     // through them, opened in front of the user by the palm menu or the dock. Home and Recenter first
-    // (the home invariant: both always one deliberate action away), then the switches: hands, UI sounds
-    // and Peek (see your room through the camera), and the battery and heat. Logs [Quick].
+    // (the home invariant: both always one deliberate action away), then the switches: hands, interface
+    // sounds and Your room (see your room through the camera), and the battery. Logs [Quick].
     public class BBQuickSettings : MonoBehaviour
     {
         const float k_Distance = BBTheme.k_OverlayDistance;
@@ -36,26 +36,26 @@ namespace BombayBlues.Shell
             m_Canvas = BB.Canvas("Quick Settings", transform, k_Size, k_Distance, BBTheme.Surface, BBTheme.k_ShapeDialog);
             m_Canvas.gameObject.AddComponent<GazeCanvas>();
             var top = k_Size.y / 2f - 32f;
-            BB.Text("Title", m_Canvas, "Quick settings", BBTheme.Type.TitleMedium, new Vector2(-k_Size.x / 2f + k_Padding + 80f, top),
+            BB.Text("Title", m_Canvas, "Quick settings", BBTheme.Type.Headline, new Vector2(-k_Size.x / 2f + k_Padding + 80f, top),
                 new Vector2(160f, 28f), alignment: TextAlignmentOptions.Left);
             BB.IconButton("Close", m_Canvas, "close", BBButton.Variant.Text, new Vector2(k_Size.x / 2f - k_Padding - 28f, top), Close);
 
             var y = top - 64f;
             BB.Button("Home", m_Canvas, "Home", BBButton.Variant.Filled, new Vector2(-84f, y), () => { Close(); home(); }, "home", 156f);
             BB.Button("Recenter", m_Canvas, "Recenter", BBButton.Variant.Tonal, new Vector2(84f, y), () => { Close(); recenter(); },
-                "my_location", 156f);
+                "recenter", 156f);
 
             y -= 66f;
-            m_HandsState = Switch("Hands", "back_hand", new Vector2(-112f, y), () => { toggleHands(); Refresh(); });
-            m_SoundsState = Switch("UI sounds", "volume_up", new Vector2(0f, y), () =>
+            m_HandsState = Switch("Hands", "hand", new Vector2(-112f, y), () => { toggleHands(); Refresh(); });
+            m_SoundsState = Switch("Sounds", "volume", new Vector2(0f, y), () =>
             {
                 BBSound.Enabled = !BBSound.Enabled;
                 BBSound.Play(BBSound.Enabled ? BBSound.Event.ToggleOn : BBSound.Event.ToggleOff);
                 Refresh();
             });
-            m_PeekState = Switch("Peek", "visibility", new Vector2(112f, y), () => { togglePeek(); Refresh(); });
+            m_PeekState = Switch("Your room", "room", new Vector2(112f, y), () => { togglePeek(); Refresh(); });
 
-            m_Status = BB.Text("Status", m_Canvas, "", BBTheme.Type.BodyMedium, new Vector2(0f, -k_Size.y / 2f + 28f),
+            m_Status = BB.Text("Status", m_Canvas, "", BBTheme.Type.Caption, new Vector2(0f, -k_Size.y / 2f + 28f),
                 new Vector2(k_Size.x - 2f * k_Padding, 22f), BBTheme.OnSurfaceVariant);
             m_Canvas.gameObject.SetActive(false);
         }
@@ -64,8 +64,8 @@ namespace BombayBlues.Shell
         TMP_Text Switch(string label, string icon, Vector2 position, UnityEngine.Events.UnityAction toggle)
         {
             BB.IconButton(label, m_Canvas, icon, BBButton.Variant.Tonal, position + new Vector2(0f, 14f), toggle);
-            BB.Text(label + " Label", m_Canvas, label, BBTheme.Type.LabelLarge, position + new Vector2(0f, -28f), new Vector2(104f, 20f));
-            return BB.Text(label + " State", m_Canvas, "", BBTheme.Type.BodyMedium, position + new Vector2(0f, -48f), new Vector2(104f, 20f),
+            BB.Text(label + " Label", m_Canvas, label, BBTheme.Type.Callout, position + new Vector2(0f, -28f), new Vector2(104f, 20f));
+            return BB.Text(label + " State", m_Canvas, "", BBTheme.Type.Caption, position + new Vector2(0f, -48f), new Vector2(104f, 20f),
                 BBTheme.OnSurfaceVariant);
         }
 

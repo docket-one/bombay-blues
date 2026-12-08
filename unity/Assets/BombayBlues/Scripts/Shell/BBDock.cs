@@ -5,14 +5,14 @@ using UnityEngine;
 
 namespace BombayBlues.Shell
 {
-    // The dock (design.md 3.3): a thin glass pill 28 degrees below eye level at 1.1 m, always there when
+    // The dock (design.md 3.3): a thin glass pill 26 degrees below eye level at 1.1 m, always there when
     // you glance down. It follows your heading lazily, only once you've looked more than k_DeadZone
-    // away for a moment, so it never swims while you look around. Home · Library · Explore · Phone apps
-    // · Quick settings, then the clock and battery.
+    // away for a moment, so it never swims while you look around. Home · Launcher · Recenter · Quick
+    // controls, then the time and battery.
     public class BBDock : MonoBehaviour
     {
         const float k_Distance = 1.1f;
-        const float k_Pitch = -28f;
+        const float k_Pitch = -26f;
         const float k_DeadZone = 30f;
         const float k_Button = 56f;
         const float k_Gap = 8f;
@@ -32,7 +32,7 @@ namespace BombayBlues.Shell
         {
             m_Head = head;
             var width = k_Padding * 2f + buttons.Length * k_Button + (buttons.Length - 1) * k_Gap + k_Gap * 2f + k_StatusWidth;
-            m_Canvas = BB.Canvas("Dock", transform, new Vector2(width, k_Button + k_Padding), k_Distance, BBTheme.Surface,
+            m_Canvas = BB.Canvas("Dock", transform, new Vector2(width, k_Button + k_Padding), k_Distance, BBTheme.SecondaryContainer,
                 BBTheme.k_ShapeFull);
             m_Canvas.gameObject.AddComponent<GazeCanvas>();
             var x = -width / 2f + k_Padding + k_Button / 2f;
@@ -45,8 +45,8 @@ namespace BombayBlues.Shell
             var statusX = width / 2f - k_Padding - k_StatusWidth / 2f;
             BB.Surface("Divider", m_Canvas, new Vector2(statusX - k_StatusWidth / 2f - k_Gap, 0f), new Vector2(1f, 32f),
                 BBTheme.OutlineVariant, 0f);
-            m_Clock = BB.Text("Clock", m_Canvas, "", BBTheme.Type.LabelLarge, new Vector2(statusX - 24f, 0f), new Vector2(60f, 24f));
-            m_Battery = BB.Text("Battery", m_Canvas, "", BBTheme.Type.BodyMedium, new Vector2(statusX + 32f, 0f), new Vector2(52f, 24f),
+            m_Clock = BB.Text("Clock", m_Canvas, "", BBTheme.Type.Callout, new Vector2(statusX - 24f, 0f), new Vector2(60f, 24f));
+            m_Battery = BB.Text("Battery", m_Canvas, "", BBTheme.Type.Caption, new Vector2(statusX + 32f, 0f), new Vector2(52f, 24f),
                 BBTheme.OnSurfaceVariant);
             m_Clock.fontStyle = FontStyles.Normal;
             m_Canvas.gameObject.SetActive(false);

@@ -1,0 +1,25 @@
+{
+    "name": "BombayBlues.Experiences",
+    "rootNamespace": "BombayBlues.Experiences",
+    "references": [
+        "CardboardXR.Demos",
+        "CardboardXR.Stereo",
+        "CardboardXR.Interaction",
+        "CardboardXR.Hands",
+        "BombayBlues.UI",
+        "BombayBlues.World",
+        "BombayBlues.Input",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI",
+        "BombayBlues.Platform"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

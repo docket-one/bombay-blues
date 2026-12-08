@@ -4,7 +4,8 @@
     "references": [
         "CardboardXR.Stereo",
         "CardboardXR.Interaction",
-        "CardboardXR.Hands"
+        "CardboardXR.Hands",
+        "Unity.XR.Hands"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

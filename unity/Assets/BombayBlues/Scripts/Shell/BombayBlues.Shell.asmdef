@@ -9,7 +9,8 @@
         "BombayBlues.UI",
         "BombayBlues.Input",
         "Unity.TextMeshPro",
-        "UnityEngine.UI"
+        "UnityEngine.UI",
+        "BombayBlues.World"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

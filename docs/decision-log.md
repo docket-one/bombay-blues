@@ -55,3 +55,30 @@ camera is off.
 ## 2026-12-08 — Design artifacts from Codex
 Founder: "use codex for design artifact for the app". Logo, icon, mockups and illustrations are made by
 Codex, briefed with design.md (`docs/codex-prompts/`).
+
+## 2026-12-08 — Home is the monsoon penthouse (Bible V3)
+Founder: "i am expecting a major change in the app", with the Visual Product Bible V3. Home is now a warm
+penthouse lounge with a curved rain-streaked window onto Marine Drive at night (Codex panorama, upscaled to
+4096 x 2048), a 4 x 2 launcher of Codex tiles at 2 m, a clock on the wall and the dock. Built from code on
+every build (HomeScene), so fixes always reach the next build. The old "Bombay Night" sky and the two
+windows are deleted.
+
+## 2026-12-08 — Hands: LiteRT on the GPU, Camera2 at 30 fps, in 3DoF too
+Measured on the G57: the palm detector and landmarker run in about 11 ms each on LiteRT's GPU delegate
+(37 ms on 4 CPU threads, 50 ms in Unity Inference). The phone camera runs through our own Camera2 bridge
+held at 30 fps (WebCamTexture gave about 15 in dim light). Home is 3DoF, so hands now run in 3DoF from the
+phone camera and in 6DoF from ARCore's images, one pipeline. Hands no longer force 6DoF on.
+
+## 2026-12-08 — Meta-style hands
+Founder: "hand should be like meta hand". Hands are drawn as the XR Hands sample's skinned hand mesh with
+our shader (soft fill, bright rim, fading at the wrist, amber on pinch), replacing the joint lines.
+
+## 2026-12-08 — Two-hand interaction engine, multitasking windows (Revision 3)
+Founder asked for strong two-hand interaction (gestures, touching and holding screens, game props like a
+sword or blaster), multiple screens with a focus mode at least 1.5x larger, per-window controls (volume,
+minimise, close) and throwing a window away to end it. Planned as R8 (BB Interaction engine) and R9
+(BBWindow); see the plan.
+
+## 2026-12-08 — Sound made in code
+Rain, the city, surf, wind, balloon pops: synthesised as they play (BBAmbience, SkylinePop), so there are
+no audio files to license, download or ship.

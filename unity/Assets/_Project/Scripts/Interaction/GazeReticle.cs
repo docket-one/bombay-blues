@@ -25,10 +25,10 @@ namespace CardboardXR.Interaction
         [Tooltip("Closer than this, the eyes can't comfortably converge on the reticle.")]
         [SerializeField] float m_MinDistance = 0.3f;
         [SerializeField] Color m_Color = new(1f, 1f, 1f, 0.9f);
-        [Tooltip("While the camera sees a hand, so a pinch will click.")]
-        [SerializeField] Color m_HandColor = new(0.45f, 0.85f, 1f, 0.95f);
-        [Tooltip("While a pinch is held: the hand cursor fills with the accent (design.md section 6).")]
-        [SerializeField] Color m_PressedColor = new(0.184f, 0.4f, 0.91f, 1f);
+        [Tooltip("While the camera sees a hand, so a pinch will click: warm white (design.md 4).")]
+        [SerializeField] Color m_HandColor = new(1f, 0.957f, 0.902f, 0.95f);
+        [Tooltip("While a pinch is held: the hand cursor fills with the accent, Necklace Amber #E9A23B (design.md section 6).")]
+        [SerializeField] Color m_PressedColor = new(0.914f, 0.635f, 0.231f, 1f);
 
         MeshRenderer m_Renderer;
         MaterialPropertyBlock m_Block;
@@ -43,6 +43,9 @@ namespace CardboardXR.Interaction
 
         // Whether a pinch is held on this cursor.
         public bool Pressed { get; set; }
+
+        // Multiplies the colour's alpha: the other hand's faint dot (design.md section 6, two hands).
+        public float Alpha { get; set; } = 1f;
 
         public void SetTarget(float distance, bool interactive)
         {
@@ -72,7 +75,9 @@ namespace CardboardXR.Interaction
             m_Block.SetFloat(k_Inner, inner / quadRadius);
             m_Block.SetFloat(k_Outer, outer / quadRadius);
             m_Block.SetFloat(k_Outline, outline / quadRadius);
-            m_Block.SetColor(k_Color, Pressed ? m_PressedColor : HandSeen ? m_HandColor : m_Color);
+            var color = Pressed ? m_PressedColor : HandSeen ? m_HandColor : m_Color;
+            color.a *= Alpha;
+            m_Block.SetColor(k_Color, color);
             m_Renderer.SetPropertyBlock(m_Block);
         }
 

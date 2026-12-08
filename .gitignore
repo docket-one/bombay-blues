@@ -33,3 +33,5 @@ third_party/downloads/
 
 # Headless Chrome profiles left by design renders
 .render-profile/
+
+third_party/tools/

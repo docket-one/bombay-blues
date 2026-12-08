@@ -6,6 +6,7 @@ Licence key: ✅ MIT/Apache/Unlicense (can ship in a paid closed app, keep notic
 | v1 piece | Base we adapt | Licence | Fresh? | What we change |
 |---|---|---|---|---|
 | VR app core: stereo, lens warp, viewer QR, 6DoF, passthrough, hands (pinch/grab/ray), heat governor, app library | **brenpoly/CardboardXR** → `unity/` | ✅ Apache-2.0 | 2026-12 | Mid-range tuning (120 Hz, stutters, lighter hands), Bombay home, two windows, onboarding, branding |
+| Hand models runtime (Android) | **LiteRT 1.4.2** (`com.google.ai.edge.litert:litert` + `litert-gpu`) running MediaPipe Hand Landmarker's two models (`hand_landmarker.task`, float16), via our `BBBridge.androidlib` `BBModel` | ✅ Apache-2.0 (runtime and models) | 2026-12 | Replaces Unity Inference's CPU backend for hands (about 50 ms a model on the G57). **Rejected: MediaPipe Tasks 1.x**, because `TasksStatsLoggerFactory` always builds `TasksStatsProtoLogger` → `RemoteLoggingClient`, which sends app package, version, device info and usage events to Google over DataTransport, with no opt-out. Also rejected: LiteRT 2.x, which pulls in a Play AI-delivery alpha and coroutines. iOS later: the LiteRT/TFLite iOS runtime or Apple Vision. |
 | Phone-apps window (share one app → live panel, taps) | **our probe** (`probe/`): MirrorView, ProjectionService, VrA11yService | ours | 2026-12 | Hand-off from Unity to native overlay; nothing open-source does same-phone app mirroring |
 | Android capture ↔ Unity texture pattern | t-34400/QuestMediaProjection | ✅ MIT | 2026-04 | Reuse its Unity↔MediaProjection plugin pattern for spectator clips / mirror texture |
 | Wake word + voice commands (offline) | **EitanWong/com.eitan.sherpa-onnx-unity** (alt: xue-fei/sherpa-onnx-unity) | ✅ Apache-2.0 | 2026-11 | Keyword spotting + command grammar per language |
@@ -27,3 +28,8 @@ Licence key: ✅ MIT/Apache/Unlicense (can ship in a paid closed app, keep notic
 Avoid: Meta/Oculus SDK samples (Meta platform licence), anything GPL (ArcCreate, 3D-Chess-Unity, unity-carrom), repos with no licence.
 
 Still to search: Ludo with a licence, onboarding/tutorial kits, Hindi/Arabic TextMesh Pro shaping, Play Billing for Unity (Unity IAP), install-referrer plugin.
+| Hand mesh (the "Meta-style" hand) | Unity XR Hands 1.9 sample LeftHand/RightHand.fbx | ✅ Unity Package Distribution License (LICENSE-xr-hands.md beside them) | 2026-12 | Skinned by XRHandSkeletonDriver, our BBHand shader |
+| Hand models on the GPU | Google LiteRT 1.4.2 + GPU delegate (MediaPipe's hand detector and landmarker .tflite) | ✅ Apache-2.0 | 2026-12 | BBModel.java, LiteRtHandModel.cs |
+| Phone camera at 30 fps | Android Camera2 (platform API) | ✅ platform | — | BBCamera.java, AndroidHandCamera.cs |
+| UI fonts | Fraunces (display), Instrument Sans (UI) | ✅ OFL-1.1 | 2026 | Instanced with fontTools; OFL texts in Art/Fonts |
+| Artwork: panoramas, tiles, icons | Codex image generation, to our brief (docs/codex-prompts/v3-art-brief.md) | ✅ ours | 2026-12 | design/art, design/icons; export_art.py |

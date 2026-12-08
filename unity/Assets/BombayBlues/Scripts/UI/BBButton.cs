@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace BombayBlues.UI
 {
-    // A Material 3 button: pill-shaped, colored by its variant, with a state layer for hover and press
+    // A Bombay Blues button (design.md 6.4), built on Material 3's button model: pill-shaped, colored by its variant, with a state layer for hover and press
     // and Material's disabled look. A toggle shows "selected". The variants:
     //   Filled, Tonal, Outlined, Text: Material's common buttons, label and optional leading icon.
     //   Toolbar: a navigation-bar item for an orbiter toolbar, an icon in a pill indicator over a
@@ -37,7 +37,7 @@ namespace BombayBlues.UI
         [Tooltip("Drawn behind the container, a dp larger: an outlined button's line, a swatch's ring.")]
         [SerializeField] Image m_Outline;
         [SerializeField] TMP_Text m_Label;
-        [SerializeField] TMP_Text m_Icon;
+        [SerializeField] Image m_Icon;
         [SerializeField] BBStateLayer m_StateLayer;
         [SerializeField] Color m_SwatchColor = Color.white;
 
@@ -83,11 +83,11 @@ namespace BombayBlues.UI
             set
             {
                 if (m_Icon != null)
-                    m_Icon.text = BBIcons.Glyph(value);
+                    m_Icon.sprite = BBIcons.Get(value);
             }
         }
 
-        public void Initialize(Variant variant, Button button, Image container, Image outline, TMP_Text label, TMP_Text icon,
+        public void Initialize(Variant variant, Button button, Image container, Image outline, TMP_Text label, Image icon,
             BBStateLayer stateLayer, Color swatchColor)
         {
             m_Variant = variant;

@@ -51,6 +51,39 @@ namespace BombayBlues.UI
             }
         }
 
+        static Sprite s_FadeUp;
+
+        // White, opaque at the bottom and clear at the top, eased: the scrim under a tile's title.
+        public static Sprite FadeUp
+        {
+            get
+            {
+                if (s_FadeUp != null)
+                    return s_FadeUp;
+                const int height = 64;
+                var texture = new Texture2D(4, height, TextureFormat.RGBA32, false)
+                {
+                    name = "BB Fade Up",
+                    wrapMode = TextureWrapMode.Clamp,
+                    filterMode = FilterMode.Bilinear,
+                    hideFlags = HideFlags.DontSave,
+                };
+                var pixels = new Color32[4 * height];
+                for (var y = 0; y < height; y++)
+                {
+                    var t = 1f - y / (height - 1f);
+                    var alpha = (byte)Mathf.RoundToInt(255f * t * t * (3f - 2f * t));
+                    for (var x = 0; x < 4; x++)
+                        pixels[y * 4 + x] = new Color32(255, 255, 255, alpha);
+                }
+                texture.SetPixels32(pixels);
+                texture.Apply(false, true);
+                s_FadeUp = Sprite.Create(texture, new Rect(0, 0, 4, height), new Vector2(0.5f, 0.5f), 100f);
+                s_FadeUp.hideFlags = HideFlags.DontSave;
+                return s_FadeUp;
+            }
+        }
+
         public static Sprite CreateRound() => CreateRound(2f);
 
         public static Sprite CreateRound(float exponent)

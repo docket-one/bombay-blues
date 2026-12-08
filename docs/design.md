@@ -1,6 +1,8 @@
 # Bombay Blues — Design system (UI/UX rules)
 
-Version 1 · 8 Dec 2026 · Owner: founder. Changes go through this file first, then code.
+Version 2 · 8 Dec 2026 · Owner: founder. Changes go through this file first, then code.
+
+Version 2 follows the founder's *Visual Product Bible V3* (8 Dec): the room is the interface, a monsoon-lit Marine Drive penthouse; and the founder's anti-slop rule ("avoid slop", "don't use the AI star"). Where an older line below disagrees with section 1.1 or 4.2, 1.1 and 4.2 win.
 
 **Values live in [`design/tokens.json`](../design/tokens.json).** This file says *how and when* to use them. If a value here and in the tokens ever disagree, the tokens win and this file gets fixed. Code never hard-codes a colour, size, duration, curve or sound that has a token.
 
@@ -18,7 +20,27 @@ The aim is **Apple-like**: it should feel calm, precise and physical. Someone on
 4. **Every action answers within one frame.** A pinch shows its press state on the next frame, with a sound and a ripple, even if the result takes longer.
 5. **Comfort is non-negotiable.** The world never moves unless your head moves it. No rule in this file outranks section 10.
 
-What "Apple-like" does **not** mean: we don't copy Apple's assets. San Francisco fonts and SF Symbols are licensed for Apple platforms only, so we use Inter and our own icon rules (section 5). We don't copy Apple's colours either, and our accent is our own *Bombay Blue*. We take the *qualities*: restraint, depth, springs, sound design and polish.
+What "Apple-like" does **not** mean: we don't copy Apple's or Meta's assets, and we don't look like a template. We take the *qualities*: restraint, depth, springs, sound design and polish. Our identity is our own (sections 4.2 and 5):
+
+- **The look:** *Monsoon Penthouse*. Warm amber light inside (lamps, coves, candle glass), cool blue-hour navy outside, rain on the glass. Photographic environments, smoked warm glass UI.
+- **The accent:** *Necklace Amber* `#E9A23B`, after Marine Drive's street lights, with dark text on it.
+- **The type:** *Fraunces* SemiBold for display (titles, the clock, hero lines) and *Instrument Sans* for UI. Both OFL.
+- **The icons:** our own family, drawn by Codex (`design/icons/`).
+
+### 1.1 Do not use (anti-slop, founder 8 Dec 2026)
+
+These read as generic AI-made UI. A build that shows any of them is wrong, whatever else it gets right.
+
+- No sparkle / "AI star" glyphs, magic wands or twinkles anywhere: logo, titles, buttons, empty states.
+- No default blue or indigo accent (`#2F66E8`, `#4F46E5`, `#6366F1` and their kin), no blue-to-purple gradients, no gradient hero banners.
+- No Inter, Roboto, Arial or system default fonts in our UI. No Material Symbols, SF Symbols, Lucide or other stock icon sets.
+- No glassmorphism for its own sake: glass is used only where something floats over the world (4.1), never as decoration on decoration.
+- No neon-void backgrounds (a dark grid or starfield standing in for a place). Every screen sits in a real environment.
+- No emoji as icons, no placeholder art, no "Coming soon" tiles in the launcher (Bible V3: hide what isn't complete).
+- No big uniform corner radii on everything; radii follow `radius.*`.
+- No hand skeletons, joints or coloured lines in production: the hand is a soft hand (6).
+
+When something looks generic, fix this file first, then the build.
 
 ## 2. Where this comes from (resources and how we converted them)
 
@@ -26,9 +48,10 @@ What "Apple-like" does **not** mean: we don't copy Apple's assets. San Francisco
 |---|---|---|---|
 | CardboardXR M3 UI (`unity/Assets/_Project/Scripts/UI/`) | Apache-2.0 | XR sizing (dp per mm at distance, Cardboard scale 1.6×), panel distances, 56 dp targets, doubled hover visibility, 350 ms click guard, fade-in-with-grow | Numbers kept in `tokens.json` (`space3d`, `target`, `motion.duration.clickGuard`). Material 3 colours/shapes replaced by our glass system. `M3*` classes will be re-skinned as `BB*` reading tokens |
 | Our probe (`probe/.../HomePainter.java`) | ours | Night-sky home, floating dock pill, light/blue hover ring, kind badges | Used as a reference only. The night sky became the `bombayNight` environment tokens |
-| Inter (rsms/inter) | OFL-1.1 | UI typeface, closest open alternative to SF Pro | Imported as a TextMeshPro SDF asset when we re-skin; Noto Sans fallbacks for Devanagari/Arabic |
+| Fraunces (undercase type) and Instrument Sans (Instrument) | OFL-1.1 | Display and UI typefaces (v2, replacing Inter) | Static instances cut from the variable fonts, imported as TextMeshPro SDF assets; Noto Sans fallbacks for Devanagari/Arabic |
 | Noto Sans (Google) | OFL-1.1 | Hindi, Arabic and other scripts | Fallback chain in `type.family` |
-| Material Symbols Rounded (already in the project) | Apache-2.0 | System icons for v1 | Rules in section 5; brand icons drawn by Codex in our style |
+| Our icon family (Codex) | ours | All system icons (v2, replacing Material Symbols) | `design/icons/*.svg`, rendered to sprites (section 5.3) |
+| XR Hands sample hand models (Unity) | Unity Package Distribution License | The rigged hand mesh for the tracked hand | Copied to `unity/Assets/BombayBlues/Art/Hands`, drawn with our own shader |
 | LitMotion (annulusgames/LitMotion) | MIT | Zero-allocation timed tweens in Unity | Wrapped by `BBMotion` so every call takes a token, never a raw number |
 | PrimeTween | custom free licence | — | Not used: non-standard licence. LitMotion is MIT and was updated this week |
 | userinterface.wiki / Laws of UX / Disney's 12 principles (via the UX & animation skill) | reference | Timing table, curves, staging and stagger rules | Rewritten for VR in sections 7–8 |
@@ -49,6 +72,16 @@ What "Apple-like" does **not** mean: we don't copy Apple's assets. San Francisco
 
 ### 3.3 The home layout
 
+**Version 2 (Bible V3 BB-01/BB-02), replacing the two-window layout below:**
+
+- **Idle is the room.** Home is the Marine Drive penthouse at night in the monsoon: a shallow 3D foreground (sofa, low stone table, lamps, plants, polished dark floor, floor-to-ceiling glazing) with the city panorama behind the glass and rain on it. In idle, only the room, a small **dock** and a **clock-and-weather** widget show.
+- **The launcher** opens on Home (dock or voice "open apps") in the *current* forward direction: one curved panel of smoked glass, 42° wide at 2 m, 6° below eye level, with a 4 × 2 grid of large destination tiles in Codex art (Cinema, Arcade, Escape, Memories, Phone apps, Your room, Record, Settings). Each tile is at least 2° wide; labels under the art. The environment dims 35% behind it. Back or a second Home press returns to idle.
+- **Dock** (1.1 m, 26° down, follows yaw lazily): Home, Apps, Record, Voice, Quick controls, then time and battery.
+- **Clock and weather:** 2.6 m away, 28° right of forward, 14° up, world-locked, in Fraunces.
+- A destination opens through a fade to black (250–400 ms); the dock steps aside in experiences and comes back with the palm menu or voice "go home".
+
+*Version 1 layout, kept for reference until the phone-apps window moves into the launcher:*
+
 ```
                  [ toast lane — 12° up, 1.25 m ]
 
@@ -65,6 +98,44 @@ What "Apple-like" does **not** mean: we don't copy Apple's assets. San Francisco
 - **The dock** is a floating pill below the windows. It lazily follows your yaw (`spring.follow`) only after you've looked away for more than 1.5 s, so it is always there when you glance down but never swims while you look around.
 - **Toasts** appear in the toast lane, top-centre of your current view. They follow your view lazily too, so a notification is never behind you.
 - **Overlays** (quick settings, a confirmation) come in at 1.25 m, nearer than the windows, so they never cut through a window.
+
+### 3.3a Windows and multitasking (Revision 3, founder 8 Dec: "multi screen view and single focus mode")
+
+Two kinds of things open from the launcher:
+- **Experiences** fill the world: Escapes, games, the Cinema theatre. One at a time, through a fade to black.
+- **Windows** float in Home: a video, a phone app, photos, a game's scoreboard. Several can be open at once, each running its own session. A window can go full (Cinema's "Enter theatre"), and leaving the experience brings it back as a window.
+
+**Multi view (default)**
+- Up to **3 windows** side by side on an arc around the zero frame, **1.8 m** away, at the launcher's height.
+- Each is **30° wide** (16:9 unless its content says otherwise), with **4° gaps**.
+- A 4th window sends the window used longest ago to the dock (minimised, still running).
+- While windows are open, the launcher opens in front of them (1.25 m), not instead of them.
+
+**Focus mode (one window large)**
+- The **focus** button, or a double pinch on a window, makes that window **1.6× its multi-view size** (48° wide). It moves to the centre at 2.0 m. The founder asked for at least 1.5×.
+- The others **step back to 2.6 m, dim to 40% and move aside** to ±40°, still visible as a reminder.
+- Pinch a dimmed window to swap focus to it. Press focus again to return to multi view.
+- Moves take 400 ms (`motion.spatial`). Content inside never re-lays out mid-move: the window scales as one piece.
+
+**Each window's own bar** (below the window, 8 dp gap; visionOS-style)
+- Order: **grab handle** (a pill), **volume**, **minimise**, **focus**, **close**.
+- 56 dp targets, glass, with the full state model.
+- It shows when the hand cursor is on the window or near its lower edge, and fades 2 s after the cursor leaves. A window is never covered by its own controls.
+- **Volume** opens a short vertical slider above the button. Each window has its own volume. Its sound comes from where the window is.
+- **Minimise** shrinks the window into its dock icon along an arc (300 ms). It keeps running: music keeps playing, and a video pauses.
+- **Close** ends the session at once, with an undo toast (below).
+
+**Grab and throw** (founder: "grab and throw to end session")
+- Pinch and hold the grab handle (or the window's frame), and the window follows the hand's ray at its distance, always facing you.
+- Release puts it there. It stays inside the comfort cone and 1.0–3.5 m away; it eases back inside if dropped outside.
+- **Two hands** pinching the frame scale the window (0.6×–2×) and turn it about its vertical axis.
+- **Throw to close:** let go while the hand is moving faster than **1.2 m/s**, and the window flies on along the throw, shrinking and fading over 350 ms. Its session ends after 5 s.
+- A **toast** says "Closed <name>" with **Undo** for 5 s. Undo brings the window back where it was, playing from where it stopped.
+- A slow release never closes, so a careful move can't end a session by accident.
+
+**Sound across windows:** when a second video starts playing, the other windows' sound ducks to 20% over 400 ms (`duckMs`). The focused window always has full sound.
+
+**Saved place:** open windows, their positions, sizes and focus are saved, and restored after the app is killed (R1).
 
 ### 3.4 Depth instead of borders
 
@@ -85,18 +156,18 @@ What "Apple-like" does **not** mean: we don't copy Apple's assets. San Francisco
 
 - **Dark only** in v1. Headsets put the screen centimetres from the eye, so a white panel glares and shows lens flare. Light mode isn't planned.
 - Text uses three label levels. **Primary** is for content. **Secondary** is for supporting text. **Tertiary** is only for disabled or decorative elements, never information, because it fails contrast on purpose.
-- **Bombay Blue** (`accent.fill`) appears on **one element per view**: the primary action, or the selected state. Accent text (`accent.text`) is for links, focus rings and progress.
+- **Necklace Amber** (`accent.fill`, with `label.onAccent` dark text) appears on **one element per view**: the primary action, or the selected state. Accent text (`accent.text`) is for links, focus rings and progress.
   - Accent is always paired with weight, size or position, never colour alone.
   - Two accent-filled buttons in one view is a bug.
 - System colours carry meaning and nothing else: **success** = done or connected, **warning** = heat, battery or an attention step, **error** = failed or blocked. Every system colour comes with an icon and words.
 - **Contrast floor:** body text at 4.5:1 or better against its glass, and large text and icons at 3:1. These are checked in `tokens.json`; recheck when changing a colour.
-- **Environments set the mood, UI stays neutral.** The signature *Bombay Night* environment (navy sky, warm city lights, horizon glow) is the default home. UI colour never changes per environment, so the system reads the same everywhere.
+- **Environments set the mood, UI stays neutral.** The signature *Monsoon Penthouse* environment (warm interior, blue-hour Marine Drive, rain) is the default home. UI colour never changes per environment, so the system reads the same everywhere.
 
 ## 5. Typography and icons
 
 ### 5.1 Type
 
-- **Inter** for Latin scripts, with Noto Sans for Devanagari, Arabic and the rest. Tabular figures for every number that changes (clock, battery, scores, timers), so digits don't jitter.
+- **Fraunces SemiBold** for display (28 dp and up: titles, the clock, hero lines) and **Instrument Sans** for all UI text, with Noto Sans for Devanagari, Arabic and the rest. Tabular figures for every number that changes (clock, battery, scores, timers), so digits don't jitter.
 - The type scale is `type.scale`, with seven styles only. **Nothing below 14 dp**, because smaller text is unreadable through the lenses (CardboardXR's measurement).
 - **Weight does the work** that size and colour usually do. A headline is semibold at body size, and a title is bold. Negative tracking applies on large sizes only.
 - One idea per line. Panel text is left-aligned (right-aligned in Arabic), never justified, and at most about 60 characters per line.
@@ -110,7 +181,7 @@ What "Apple-like" does **not** mean: we don't copy Apple's assets. San Francisco
 
 ### 5.3 Icons
 
-- **Material Symbols Rounded** for v1 system icons. It is already in the project, Apache-2.0, and an SDF font, so it is crisp at any distance. Use weight 500 and the filled style for selected states.
+- **Our own icon family** (`design/icons/*.svg`, drawn by Codex, 24 × 24, 1.75 stroke, round caps): rendered to sprites at build time and tinted with label colours. Selected states use the accent, never a filled variant of a stock set. Material Symbols are no longer used (1.1).
 - Icons always sit inside a target of at least 56 dp, even when the glyph is 24 dp.
 - **Brand and app icons** (our launch bundle, environments) are drawn by Codex to one brief: rounded-square tile, single light source from the top-left, 2–3 colours, no text in the icon. The brief goes in `docs/codex-prompts/icons.md`.
 - Never thin line icons under 1.5 dp of stroke: they shimmer at phone-in-viewer resolution.
@@ -125,7 +196,18 @@ Every input answers on the **next frame**, with the same three layers: **visual*
 - **Smoothing:** a One Euro filter: heavy smoothing when the hand is slow (no jitter on a button), light when it moves fast (no lag on big moves).
 - **Pinch lock:** when a pinch starts, the click uses the cursor position from `interaction.pinchLockFrames` frames earlier, so closing the fingers never drags the click off its target.
 - **Sticky targets:** within `interaction.stickyDeg` (2°) of a control, the cursor eases onto it, and leaving needs a little more movement than arriving.
-- **Low effort:** cursor gain `interaction.cursorGain`, so a small hand movement covers a whole window and the elbow can rest near the body. When the hand drops out of view, the cursor holds its last place for `interaction.lostHandMs` before the fallback.
+- **Follows the hand (8 Dec, founder: "cursor also should follow hand properly"):** the cursor always lies on the hand's own ray, with no gain around a fixed direction. A gain around the zero frame pushed the cursor away from the hand whenever the head turned (head 40° right put the cursor at 64°), and that is removed. The shoulder sits about 15 cm below the eyes and 18 cm to that hand's side, and turns with the head's yaw. That point gives the leverage instead: a 10 cm hand move swings the cursor about 12°. The ray is tilted up `interaction.rayLiftDeg` (10°), so a relaxed hand at chest height points at the windows and the elbow can rest near the body.
+- **A visible link:** a thin ray (1.5 mm, warm white, fading to nothing over its first 60% from the hand) runs from the pinch point to the cursor, as on Quest. You always see which hand is pointing, and where.
+- **Lost hand:** when the hand drops out of view, the cursor holds its last place for `interaction.lostHandMs` before the fallback.
+
+**Two hands, one cursor (no conflicts):**
+- **One active cursor.** It belongs to one hand at a time, the *cursor hand*. Hover, sticky targets and clicks come only from it.
+- **The other hand shows where it points:** a faint dot (40% alpha, no ring, no hover effects) and no ray. Nothing reacts to it until it pinches.
+- **Pinch switches.** When the other hand pinches while the cursor hand is not pinching, it becomes the cursor hand on that pinch. The click lands where *that* hand pointed (its own pinch-lock history), and its dot becomes the cursor. So pinching with either hand clicks where that hand points, as on Quest.
+- **No stealing mid-action.** While the cursor hand holds a pinch (dragging, scrolling, holding a window), the other hand's pinch never takes the cursor. It becomes the second hand of a two-hand gesture on what is held (scale and rotate a window), or does nothing.
+- **Busy hands give up the cursor:** a hand that is palm-up (the palm menu), holding a prop, or close enough to touch a screen with its fingertip doesn't point. If the other hand is tracked, it becomes the cursor hand.
+- **Losing a hand:** if the cursor hand is lost and the other is tracked, the other takes over after `interaction.lostHandMs`, from where its own ray points. If neither is tracked, head-aim takes over (table below).
+- **Side:** the two hands are always one left and one right. When the model reads both as the same side, the one it is less sure of switches.
 - **Hand zone:** the camera sees about 68° × 42°. In onboarding a soft glow shows this zone. When the hand nears its edge, the cursor fades a little, which warns before it is lost.
 
 | Input | Hover / aim | Press | Release / done |
@@ -136,8 +218,35 @@ Every input answers on the **next frame**, with the same three layers: **visual*
 | **Voice** | Listening: a small orb at the bottom of the view breathes (the only ambient loop in system UI) | Words appear under the orb as they are heard | The command happens and the orb shows a check. If not understood, the orb shakes slightly and offers "Try: Home, Back, Recenter" |
 | **Headset touch button / screen tap** | — | Acts as a pinch on whatever the active cursor is on (hand cursor if seen, else the head reticle) | Same as pinch |
 
+**The hand interaction engine (Revision 3, founder: "interaction of objects with hands has to be very strong")**
+
+Gestures. Each is recognised per hand, every result, with hysteresis so it never flickers:
+
+| Gesture | How it's read | What it does |
+|---|---|---|
+| Pinch | thumb-index tips < 5 cm (ends > 7 cm) | Click; hold to drag or scroll |
+| Pinch-hold | pinch held 0.5 s without moving > 1.5° | Grab a window's frame or handle; context actions |
+| Double pinch | two pinches within 350 ms on one target | Focus or unfocus a window |
+| Two-hand pinch | both hands pinching on one window or object | Scale (distance between hands) and turn (angle between them) |
+| Grab (fist) | all four fingertips within 4.5 cm of the palm centre | Pick up a prop or a nearby object (within 12 cm of the palm) |
+| Throw | release (pinch or fist) while the hand moves > 1.2 m/s | Throw what was held; closes a window |
+| Point | index straight, the other three curled | Direct touch with the fingertip (below) |
+| Palm up | palm facing the eyes | The palm menu (cursor-busy, see two hands) |
+| Thumbs up | thumb extended up, fingers curled, held 0.4 s | "Yes" / like, e.g. confirm a dialog, rate a video |
+| Swipe | an open hand moving sideways > 0.8 m/s over 15 cm | Next/previous (library page, photo, track) |
+
+**Direct touch:** when a window or panel is within arm's reach (≤ 0.7 m), the pointing fingertip presses it. A press is the fingertip crossing the surface (2 cm press depth, 1 cm release, so it doesn't chatter). The cursor hand's ray hides and a soft fingertip glow shows on the surface, growing as the finger nears it. Near panels are where props, keyboards and games live; far windows keep the ray.
+
+**Props** (swords, blasters, balls, balloons):
+- A prop is held by a fist or a pinch. It snaps to the hand's grip pose over 80 ms and follows the hand with no smoothing lag (prediction already covers the camera's delay).
+- When let go, it keeps the hand's velocity: speed averaged over the last 100 ms, so a throw goes where it was aimed.
+- **Blaster:** the trigger is the index curling, or a pinch while held. It fires with recoil (5° kick, 120 ms back), a muzzle flash and a sound, and a haptic tick where the phone supports it.
+- **Sword:** the blade has a trail. A hit is the blade passing through a target faster than 1 m/s, with a slice sound, sparks and a haptic tick.
+- Every contact makes a sound. No silent interactions.
+
 - **Click guard:** a panel's buttons ignore input for 350 ms after it appears. A pinch already under way must not land on a button that appeared under it; CardboardXR saw this happen at 0.13 s.
-- **Hands look good:** a soft, glowing hand outline (never a skeleton in production). Fingertips brighten as a pinch closes, so people learn the gesture by seeing it. Sparks on a successful pinch are only for onboarding and games.
+- **Hands look good (founder, 8 Dec: "like meta hand"):** a whole soft hand, never a skeleton or lines. The tracked hand is drawn as a rigged 3D hand mesh (XR Hands' hand models) in translucent warm white, brighter at its silhouette, fading out up the wrist (`BombayBlues/Hand`). Its rim warms to Necklace Amber as a pinch closes, so people learn the gesture by seeing it. It fades in over 150 ms when the hand is found. Sparks on a successful pinch are only for onboarding and games.
+- **The camera is on from Home** (founder, 8 Dec: "i never see my hand - ever"): the hand shows wherever the camera can see it, in 3DoF and 6DoF alike.
 - Lost tracking is never silent. If the hand is lost for more than 0.5 s, its outline fades and a small "hand not seen" hint appears near the bottom of the view, explaining *why* (too dark, out of view).
 
 ## 7. Motion
@@ -277,9 +386,9 @@ Every UI sound is built from one sound: a **bubble**, a sine whose pitch rises a
 
 ## 12. Known downsides of these choices
 
-- **Inter is not San Francisco.** It is close, but a trained eye will tell. It is the best open option. If we ship iOS later, we could use SF Pro there, but we keep Inter on both for our 90% parity rule.
+- **Fraunces and Instrument Sans are our own choice, not the platform's.** They give the app a voice of its own; the cost is two more font atlases (about 1 MB).
 - **No live blur** (4.1). The fake frosted glass is cheaper but doesn't blur moving content behind it.
-- **Material Symbols** look like Google more than Apple. They are fine for v1. A custom icon set (by Codex) is a v1.1 task if we want a fully unified look.
+- **Our icons are outlines rendered to sprites**, so they're sharp at their drawn size but soften if scaled far up; each is rendered at 4× its largest use.
 - **Synthesised sounds** are clean and ours, but simpler than a sound designer's work. They are good enough for v1; a pro pass later can replace the files without code changes (same names).
 - **Dark-only** means no option for people who prefer light UI, which is deliberate for lens glare.
 - **Spring and tween code isn't written yet.** LitMotion's licence and activity are checked, but its integration with our spring needs (velocity carried on interrupt) will be confirmed when we re-skin the UI. If it falls short, `BBSpring` is a small piece of our own code.

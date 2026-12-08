@@ -1,0 +1,20 @@
+{
+    "name": "BombayBlues.Platform.Android",
+    "rootNamespace": "BombayBlues.Platform.Android",
+    "references": [
+        "CardboardXR.Stereo",
+        "CardboardXR.Hands",
+        "BombayBlues.Platform"
+    ],
+    "includePlatforms": [
+        "Android"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

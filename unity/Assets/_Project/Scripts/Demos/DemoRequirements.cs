@@ -40,8 +40,9 @@ namespace CardboardXR.Demos
             Hands = hands;
         }
 
-        // What to switch to for a demo, from what's on now. Passthrough and hands need the camera,
-        // so either one asked for turns 6DoF on; a demo that wants 6DoF off can have neither.
+        // What to switch to for a demo, from what's on now. Passthrough needs the AR camera, so asking
+        // for it turns 6DoF on, and a demo that wants 6DoF off can't have it. Hands run either way
+        // (the phone camera in 3DoF, AR's images in 6DoF).
         public static CoreState Resolve(CoreState current, DemoRequirements needs)
         {
             var passthrough = Pick(needs.Passthrough, current.Passthrough);
@@ -50,10 +51,9 @@ namespace CardboardXR.Demos
             if (needs.SixDof == Need.Off)
             {
                 passthrough = false;
-                // Hands only run in 6DoF; leaving them on means they're back with it.
                 sixDof = false;
             }
-            else if (needs.Passthrough == Need.On || needs.Hands == Need.On)
+            else if (needs.Passthrough == Need.On)
             {
                 sixDof = true;
             }

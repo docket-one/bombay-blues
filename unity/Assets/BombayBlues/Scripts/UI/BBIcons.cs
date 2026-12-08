@@ -1,93 +1,44 @@
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace BombayBlues.UI
 {
-    // The Material Icons (Round) the app uses, by name, with their codepoints from the font's
-    // codepoints file. The icon font asset is made with exactly these glyphs (MaterialAssets).
+    // Bombay Blues' own icon family (docs/design.md 5.3): one outline style drawn for us, kept as SVG in
+    // design/icons and rendered to white sprites in Art/Icons (design/icons/render_icons.py), tinted
+    // where they're used. Found by file name.
     public static class BBIcons
     {
-        public static readonly IReadOnlyDictionary<string, int> Codepoints = new Dictionary<string, int>
+        // Every icon the app may ask for. A test checks each has a sprite.
+        public static readonly string[] Names =
         {
-            ["home"] = 0xe88a,
-            ["my_location"] = 0xe55c,
-            ["view_in_ar"] = 0xe9fe,
-            ["visibility"] = 0xe8f4,
-            ["radar"] = 0xf04e,
-            ["pinch"] = 0xeb38,
-            ["qr_code_scanner"] = 0xf206,
-            ["smartphone"] = 0xe32c,
-            ["view_agenda"] = 0xe8e9,
-            ["replay_10"] = 0xe059,
-            ["forward_10"] = 0xe056,
-            ["play_arrow"] = 0xe037,
-            ["pause"] = 0xe034,
-            ["skip_next"] = 0xe044,
-            ["movie"] = 0xe02c,
-            ["cloud_download"] = 0xe2c0,
-            ["undo"] = 0xe166,
-            ["delete"] = 0xe872,
-            ["brush"] = 0xe3ae,
-            ["close"] = 0xe5cd,
-            ["refresh"] = 0xe5d5,
-            ["door_front"] = 0xeffd,
-            ["video_library"] = 0xe04a,
-            ["aspect_ratio"] = 0xe85b,
-            ["check"] = 0xe5ca,
-            ["replay"] = 0xe042,
-            ["360"] = 0xe577,
-            ["touch_app"] = 0xe913,
-            ["auto_awesome"] = 0xe65f,
-            ["palette"] = 0xe40a,
-            ["edit"] = 0xe3c9,
-            ["circle"] = 0xef4a,
-            ["line_weight"] = 0xe91a,
-            ["emoji_events"] = 0xea23,
-            ["stop"] = 0xe047,
-            ["timer"] = 0xe425,
-            ["settings"] = 0xe8b8,
-            ["chevron_left"] = 0xe5cb,
-            ["chevron_right"] = 0xe5cc,
-            ["open_with"] = 0xe89f,
-            ["restart_alt"] = 0xf053,
-            ["flag"] = 0xe153,
-            ["front_hand"] = 0xe769,
-            ["apps"] = 0xe5c3,
-            ["bolt"] = 0xea0b,
-            ["info"] = 0xe88e,
-            ["explore"] = 0xe87a,
-            ["tune"] = 0xe429,
-            ["battery_full"] = 0xe1a4,
-            ["wifi"] = 0xe63e,
-            ["device_thermostat"] = 0xe1ff,
-            ["sports_soccer"] = 0xea2f,
-            ["theaters"] = 0xe8da,
-            ["travel_explore"] = 0xe2db,
-            ["water_drop"] = 0xe798,
-            ["celebration"] = 0xea65,
-            ["arrow_back"] = 0xe5c4,
-            ["block"] = 0xe14b,
-            ["phone_android"] = 0xe324,
-            ["volume_up"] = 0xe050,
-            ["brightness_6"] = 0xe3ab,
-            ["back_hand"] = 0xe9e4,
-            ["lock"] = 0xe897,
-            ["schedule"] = 0xe8b5,
-            ["menu"] = 0xe5d2,
-            ["headset"] = 0xe310,
-            ["volume_off"] = 0xe04f,
+            "apps", "arcade", "back", "battery", "bell", "brightness", "captions", "check", "chevron-left", "chevron-right",
+            "cinema", "close", "escape", "eye", "hand", "home", "landscape-16x9", "memories", "mic", "mic-off", "moon",
+            "pause", "phone", "photo", "play", "plus", "portrait-9x16", "profile", "rain", "recenter", "record", "restart",
+            "room", "screen-size", "search", "settings", "skip-back-10", "skip-forward-10", "stop", "sun", "timer",
+            "trophy", "volume", "volume-off", "wake-voice", "wifi",
         };
 
-        // The icon's character, for a TMP text set in the icon font; empty for an unknown name.
-        public static string Glyph(string name) =>
-            name != null && Codepoints.TryGetValue(name, out var codepoint) ? char.ConvertFromUtf32(codepoint) : "";
+        static Dictionary<string, Sprite> s_Sprites;
 
-        // Every icon's character, for building the font asset.
-        public static string AllGlyphs()
+        // The icon's sprite, or null for an unknown name (logged once).
+        public static Sprite Get(string name)
         {
-            var text = new System.Text.StringBuilder();
-            foreach (var codepoint in Codepoints.Values)
-                text.Append(char.ConvertFromUtf32(codepoint));
-            return text.ToString();
+            if (string.IsNullOrEmpty(name))
+                return null;
+            if (s_Sprites == null || s_Sprites.Count == 0)
+            {
+                s_Sprites = new Dictionary<string, Sprite>();
+                var assets = BBAssets.Instance;
+                if (assets != null && assets.Icons != null)
+                    foreach (var sprite in assets.Icons)
+                        if (sprite != null)
+                            s_Sprites[sprite.name] = sprite;
+            }
+            if (s_Sprites.TryGetValue(name, out var found))
+                return found;
+            Debug.LogWarning($"[BBIcons] No icon named \"{name}\"");
+            s_Sprites[name] = null;
+            return null;
         }
     }
 }

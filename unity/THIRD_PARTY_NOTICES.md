@@ -62,10 +62,23 @@ licenses are in `vendor/LICENSES.txt` beside them.
 - `fflate.js`: fflate 0.8.3 (https://github.com/101arrowz/fflate), for writing the 3MF and zip files.
   MIT License.
 
-## Roboto and Material Icons
+## MediaPipe hand models (LiteRT)
 
-`Assets/_Project/UI/Fonts/Roboto-Regular.ttf` and `Roboto-Medium.ttf` are from
-https://github.com/googlefonts/roboto (`src/hinted/`), and `MaterialIconsRound-Regular.otf` with its
-`.codepoints` list from https://github.com/google/material-design-icons (`font/`), unmodified. The
-SDF font assets beside them are generated from these. Copyright Google LLC. Licensed under the
-Apache License 2.0.
+`Assets/Plugins/Android/BBBridge.androidlib/src/main/assets/bb_models/hand_detector.tflite` and
+`hand_landmarks_detector.tflite` are Google's MediaPipe Hand Landmarker models
+(https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker), run with LiteRT. Copyright
+Google LLC. Licensed under the Apache License 2.0.
+
+## Instrument Sans and Fraunces
+
+`Assets/BombayBlues/Art/Fonts/InstrumentSans-*.ttf` (https://github.com/Instrument/instrument-sans) and
+`Fraunces-SemiBold.ttf` (https://github.com/undercasetype/Fraunces), unmodified; the SDF font assets
+beside them are generated from these. Licensed under the SIL Open Font License 1.1 (`OFL-*.txt` beside
+the fonts).
+
+## Sintel (trailer)
+
+`Assets/StreamingAssets/Cinema/Sintel trailer.mp4`, the film bundled with Cinema: "Sintel" trailer,
+(c) copyright Blender Foundation | durian.blender.org, https://download.blender.org/durian/trailer/.
+Licensed under Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/).
+Shown in the library as "Sintel (trailer) · Blender Foundation, CC BY 3.0".

@@ -95,26 +95,24 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
-        public void IconsResolveToPrivateUseCharacters()
+        public void EveryIconHasASprite()
         {
-            foreach (var name in BBIcons.Codepoints.Keys)
-            {
-                var glyph = BBIcons.Glyph(name);
-                Assert.IsNotEmpty(glyph, name);
-                Assert.That(char.ConvertToUtf32(glyph, 0), Is.InRange(0xE000, 0xF8FF), name);
-            }
-            Assert.IsEmpty(BBIcons.Glyph("no_such_icon"));
+            var assets = BBAssets.Instance;
+            if (assets == null || assets.Icons == null || assets.Icons.Length == 0)
+                Assert.Ignore("The BB kit's assets haven't been made yet (they are with the first build)");
+            foreach (var name in BBIcons.Names)
+                Assert.IsNotNull(BBIcons.Get(name), name);
         }
 
         [Test]
-        public void TheIconFontHasEveryIcon()
+        public void EveryTextFaceHasAFont()
         {
             var assets = BBAssets.Instance;
-            if (assets == null || assets.Icons == null)
-                Assert.Ignore("The Material UI's assets haven't been made yet (they are with the first build)");
-            foreach (var codepoint in BBIcons.Codepoints.Values)
-                Assert.IsTrue(assets.Icons.characterLookupTable.ContainsKey((uint)codepoint), $"U+{codepoint:X4}");
+            if (assets == null || assets.Regular == null)
+                Assert.Ignore("The BB kit's assets haven't been made yet (they are with the first build)");
+            foreach (BBTheme.Face face in System.Enum.GetValues(typeof(BBTheme.Face)))
+                Assert.IsNotNull(assets.Font(face), face.ToString());
+            Assert.AreNotEqual(assets.Regular, assets.Display, "titles are set in the display face");
         }
-
     }
 }

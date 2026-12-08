@@ -1,0 +1,28 @@
+// Bombay Blues' Android bridge (IPlatform's Android side). Unity includes this folder as a Gradle
+// library module. Dependencies come from Google's Maven at build time; nothing binary is committed.
+apply plugin: 'com.android.library'
+
+dependencies {
+    // LiteRT (TensorFlow Lite) 1.4.2, Apache-2.0: runs MediaPipe's hand models. Chosen over MediaPipe
+    // Tasks, whose 1.x runtime sends usage stats to Google with no opt-out (docs/reuse-map.md).
+    implementation 'com.google.ai.edge.litert:litert:1.4.2'
+    implementation 'com.google.ai.edge.litert:litert-gpu:1.4.2'
+}
+
+android {
+    namespace "com.bombayblues.bridge"
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 29
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+}

@@ -92,12 +92,12 @@ namespace BombayBlues.UI
             rect.anchoredPosition = position;
             rect.sizeDelta = size;
             var text = rect.gameObject.AddComponent<TextMeshProUGUI>();
-            var (fontSize, medium) = BBTheme.Style(type);
+            var (fontSize, face) = BBTheme.Style(type);
             var assets = BBAssets.Instance;
             if (assets != null)
-                text.font = medium && assets.Medium != null ? assets.Medium : assets.Regular;
+                text.font = assets.Font(face);
             text.fontSize = fontSize;
-            text.characterSpacing = BBTheme.Tracking(fontSize);
+            text.characterSpacing = BBTheme.Tracking(type);
             text.color = color ?? BBTheme.OnSurface;
             text.alignment = alignment;
             text.textWrappingMode = TextWrappingModes.Normal;
@@ -107,24 +107,18 @@ namespace BombayBlues.UI
             return text;
         }
 
-        // A Material icon by name, size in dp.
-        public static TextMeshProUGUI Icon(string name, RectTransform parent, string icon, float size, Vector2 position, Color color)
+        // One of our icons by name (BBIcons), size in dp, tinted.
+        public static Image Icon(string name, RectTransform parent, string icon, float size, Vector2 position, Color color)
         {
             var rect = NewRect(name, parent);
             rect.anchoredPosition = position;
             rect.sizeDelta = new Vector2(size, size);
-            var text = rect.gameObject.AddComponent<TextMeshProUGUI>();
-            var assets = BBAssets.Instance;
-            if (assets != null)
-                text.font = assets.Icons;
-            text.fontSize = size;
-            text.color = color;
-            text.alignment = TextAlignmentOptions.Center;
-            text.textWrappingMode = TextWrappingModes.NoWrap;
-            text.overflowMode = TextOverflowModes.Overflow;
-            text.raycastTarget = false;
-            text.text = BBIcons.Glyph(icon);
-            return text;
+            var image = rect.gameObject.AddComponent<Image>();
+            image.sprite = BBIcons.Get(icon);
+            image.preserveAspect = true;
+            image.color = image.sprite != null ? color : Color.clear;
+            image.raycastTarget = false;
+            return image;
         }
 
         // How wide a button is for its label and icon, in dp.
@@ -134,8 +128,8 @@ namespace BombayBlues.UI
             var labelWidth = label.Length * 8.2f;
             if (assets != null && assets.Medium != null)
             {
-                var (size, _) = BBTheme.Style(BBTheme.Type.LabelLarge);
-                labelWidth = PreferredWidth(assets.Medium, label, size);
+                var (size, face) = BBTheme.Style(BBTheme.Type.Callout);
+                labelWidth = PreferredWidth(assets.Font(face), label, size);
             }
             return Mathf.Ceil(k_ButtonPadding * 2f + labelWidth + (string.IsNullOrEmpty(icon) ? 0f : k_IconSize + k_IconGap));
         }
@@ -150,13 +144,13 @@ namespace BombayBlues.UI
             var (root, button, container, outline) = ButtonBase(name, parent, position, size, BBTheme.k_ShapeFull,
                 variant == BBButton.Variant.Outlined);
             var contentWidth = string.IsNullOrEmpty(icon) ? 0f : k_IconSize + k_IconGap;
-            TMP_Text iconText = null;
+            Image iconText = null;
             if (!string.IsNullOrEmpty(icon))
             {
                 var labelWidth = width - k_ButtonPadding * 2f - contentWidth;
                 iconText = Icon("Icon", root, icon, k_IconSize, new Vector2(-(labelWidth + k_IconGap) / 2f, 0f), BBTheme.OnSurface);
             }
-            var labelText = Text("Label", root, label, BBTheme.Type.LabelLarge, new Vector2(contentWidth / 2f, 0f),
+            var labelText = Text("Label", root, label, BBTheme.Type.Callout, new Vector2(contentWidth / 2f, 0f),
                 new Vector2(width - k_ButtonPadding * 2f - contentWidth + 4f, k_ButtonHeight));
             return Finish(root, variant, button, container, outline, labelText, iconText, onClick, Color.white);
         }
@@ -196,7 +190,7 @@ namespace BombayBlues.UI
             var stateImage = Surface("State Layer", indicator.rectTransform, Vector2.zero, new Vector2(64f, 36f), Color.clear,
                 BBTheme.k_ShapeFull);
             var iconText = Icon("Icon", root, icon, 24f, new Vector2(0f, 14f), BBTheme.OnSurfaceVariant);
-            var labelText = Text("Label", root, label, BBTheme.Type.LabelLarge, new Vector2(0f, -22f), new Vector2(width, 24f));
+            var labelText = Text("Label", root, label, BBTheme.Type.Callout, new Vector2(0f, -22f), new Vector2(width, 24f));
             labelText.textWrappingMode = TextWrappingModes.NoWrap;
             labelText.overflowMode = TextOverflowModes.Overflow;
             var state = root.gameObject.AddComponent<BBStateLayer>();
@@ -222,7 +216,7 @@ namespace BombayBlues.UI
                 var x = -row.sizeDelta.x / 2f + segmentWidth / 2f + i * (segmentWidth + gap);
                 var size = new Vector2(segmentWidth, k_ButtonHeight);
                 var (root, button, container, outline) = ButtonBase(labels[i], row, new Vector2(x, 0f), size, BBTheme.k_ShapeFull, false);
-                var label = Text("Label", root, labels[i], BBTheme.Type.LabelLarge, Vector2.zero, size);
+                var label = Text("Label", root, labels[i], BBTheme.Type.Callout, Vector2.zero, size);
                 buttons[i] = Finish(root, BBButton.Variant.Segment, button, container, outline, label, null,
                     onPick != null ? () => onPick(index) : null, Color.white);
             }
@@ -242,10 +236,10 @@ namespace BombayBlues.UI
             var textLeft = padding + iconSize + padding;
             var textWidth = width - textLeft - padding;
             var textX = -width / 2f + textLeft + textWidth / 2f;
-            var headline = Text("Headline", root, "", BBTheme.Type.BodyLarge, new Vector2(textX, 11f), new Vector2(textWidth, 24f),
+            var headline = Text("Headline", root, "", BBTheme.Type.Body, new Vector2(textX, 11f), new Vector2(textWidth, 24f),
                 alignment: TextAlignmentOptions.Left);
             headline.textWrappingMode = TextWrappingModes.NoWrap;
-            var supporting = Text("Supporting", root, "", BBTheme.Type.BodyMedium, new Vector2(textX, -12f), new Vector2(textWidth, 20f),
+            var supporting = Text("Supporting", root, "", BBTheme.Type.Caption, new Vector2(textX, -12f), new Vector2(textWidth, 20f),
                 BBTheme.OnSurfaceVariant, TextAlignmentOptions.Left);
             supporting.textWrappingMode = TextWrappingModes.NoWrap;
             var m3 = Finish(root, BBButton.Variant.ListItem, button, container, outline, headline, iconText, onClick, Color.white,
@@ -304,7 +298,7 @@ namespace BombayBlues.UI
         }
 
         static BBButton Finish(RectTransform root, BBButton.Variant variant, Button button, Image container, Image outline, TMP_Text label,
-            TMP_Text icon, UnityAction onClick, Color swatch, float radius = BBTheme.k_ShapeFull)
+            Image icon, UnityAction onClick, Color swatch, float radius = BBTheme.k_ShapeFull)
         {
             var stateImage = Surface("State Layer", root, Vector2.zero, root.sizeDelta, Color.clear, radius);
             // Over the container, under the content.

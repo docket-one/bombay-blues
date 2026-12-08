@@ -3,21 +3,23 @@ using BombayBlues.Input;
 using BombayBlues.UI;
 using CardboardXR.Demos;
 using CardboardXR.Hands;
+using CardboardXR.Interaction;
 using CardboardXR.Stereo;
 using TMPro;
 using UnityEngine;
 
 namespace BombayBlues.Shell
 {
-    // Bombay Blues' shell: one state machine for what the user sees (plan M1).
-    //   Intro      the logo over Bombay Night, once the home scene has loaded under the fade;
+    // Bombay Blues' shell: one state machine for what the user sees (plan M1, Bible V3).
+    //   Intro      the logo in the penthouse, once Home has loaded under the fade;
     //   Countdown  "Look straight ahead" 3-2-1: at Go, forward becomes the zero frame (HeadPoseFusion
-    //              recenters) and Home builds in there;
-    //   Home       the two world-locked windows and the dock;
-    //   Experience something from the Library is open; Home and the dock step aside.
-    // Recenter (palm hold, quick settings, Settings page) re-runs a 1 s version and rebuilds Home at
-    // the new forward. The hand is the cursor (BBHandCursor); when it isn't seen, a toast says to look
-    // and tap. Logs [Shell].
+    //              recenters) and Home is placed there;
+    //   Home       the penthouse with the launcher open ahead, the clock and the dock; closing the
+    //              launcher leaves the room, the clock and the dock (idle);
+    //   Experience something from the launcher is open; the launcher and clock step aside, the dock stays.
+    // Recenter (palm hold, quick settings, Settings) re-runs a 1 s version and places Home at the new
+    // forward. The hand is the cursor (BBHandCursor); when it isn't seen, a toast says to look and tap.
+    // Logs [Shell].
     public class BBShell : MonoBehaviour
     {
         const float k_LogoDistance = 1.75f;
@@ -25,7 +27,6 @@ namespace BombayBlues.Shell
 
         [SerializeField] CoreServices m_Core;
         [SerializeField] BBHandCursor m_Cursor;
-        [SerializeField] PinchSensor m_Sensor;
         [SerializeField] ViewerSetupController m_Viewer;
 
         enum State
@@ -38,7 +39,8 @@ namespace BombayBlues.Shell
         }
 
         State m_State;
-        BBHome m_Home;
+        BBLauncher m_Launcher;
+        BBClock m_Clock;
         BBDock m_Dock;
         BBQuickSettings m_Quick;
         BBPalmMenu m_Palm;
@@ -47,33 +49,42 @@ namespace BombayBlues.Shell
         TMP_Text m_CountdownNumber;
         TMP_Text m_CountdownLabel;
         bool m_HandsOn = true;
+        bool m_YourRoom;
         bool m_Recentering;
+        Vector3 m_ZeroCenter;
+        float m_ZeroYaw;
 
         Transform Head => m_Core.Fusion.transform;
 
         void Start()
         {
             var head = Head;
-            m_Home = gameObject.AddComponent<BBHome>();
-            m_Home.Initialize(m_Core.Demos);
-            m_Home.RecenterRequested += () => Recenter();
-            m_Home.HeadsetSetupRequested += () => { if (m_Viewer != null) m_Viewer.StartScan(); };
+            m_Launcher = gameObject.AddComponent<BBLauncher>();
+            m_Launcher.Initialize(m_Core.Demos, TopLevelTiles());
+            m_Launcher.Recenter = () => Recenter();
+            m_Launcher.ScanHeadset = () => { if (m_Viewer != null) m_Viewer.StartScan(); };
+            m_Launcher.ToggleHands = ToggleHands;
+            m_Launcher.HandsOn = () => m_HandsOn;
+
+            m_Clock = gameObject.AddComponent<BBClock>();
+            m_Clock.Initialize();
 
             m_Quick = gameObject.AddComponent<BBQuickSettings>();
-            m_Quick.Initialize(head, GoHome, () => Recenter(), TogglePeek, () => m_Core.Passthrough.IsOn, ToggleHands, () => m_HandsOn);
+            m_Quick.Initialize(head, GoHome, () => Recenter(), ToggleYourRoom, () => m_YourRoom, ToggleHands, () => m_HandsOn);
             PinchRouter.OverlayOpen = () => m_Quick.IsOpen;
 
             m_Dock = gameObject.AddComponent<BBDock>();
             m_Dock.Initialize(head, new (string, System.Action)[]
             {
                 ("home", GoHome),
-                ("apps", () => m_Home.ShowPage(BBHome.Page.Library)),
-                ("explore", () => m_Home.ShowPage(BBHome.Page.Explore)),
-                ("tune", () => m_Quick.Open()),
+                ("apps", ToggleLauncher),
+                ("recenter", () => Recenter()),
+                ("brightness", () => m_Quick.Open()),
             });
 
             m_Palm = gameObject.AddComponent<BBPalmMenu>();
-            m_Palm.Initialize(m_Core.Fusion, m_Core.HandTracker, m_Sensor, () => m_Quick.Open(), () => Recenter());
+            m_Palm.Initialize(m_Core.Fusion, m_Core.HandTracker, () => GazePointer.IsInteractive(m_Core.Gaze.Target),
+                () => m_Quick.Open(), () => Recenter());
 
             gameObject.AddComponent<BBToasts>().Initialize(head);
             BuildLogo();
@@ -101,15 +112,16 @@ namespace BombayBlues.Shell
             if (entry != null)
             {
                 m_State = State.Experience;
-                m_Home.Hide();
-                m_Dock.Show(false);
+                m_Launcher.Close();
+                m_Clock.Show(false);
+                // The dock stays a glance down away in every experience: Home is always one action off.
+                m_Dock.Show(true);
                 Debug.Log($"[Shell] Experience: {entry.Title}");
             }
             else if (m_State == State.Experience)
             {
                 m_State = State.Home;
-                m_Home.Show(reveal: true);
-                m_Dock.Show(true);
+                ShowHome();
                 Debug.Log("[Shell] Back home");
             }
         }
@@ -136,7 +148,8 @@ namespace BombayBlues.Shell
             m_State = State.Countdown;
             m_Recentering = true;
             m_Quick.Close();
-            m_Home.Hide();
+            m_Launcher.Close();
+            m_Clock.Show(false);
             m_Dock.Show(false);
             m_CountdownLabel.text = seconds > 1 ? "Look straight ahead" : "Recentering: look straight ahead";
             BBFade.Show(m_Countdown.gameObject);
@@ -153,17 +166,17 @@ namespace BombayBlues.Shell
             yield return null;
             yield return null;
             var yaw = BBFollow.HeadingOf(Head, 0f);
-            BBHandCursor.ZeroYaw = yaw;
-            m_Home.PlaceAt(Head.position, yaw);
-            m_Dock.PlaceAt(Head.position, yaw);
+            m_ZeroCenter = Head.position;
+            m_ZeroYaw = yaw;
+            m_Clock.PlaceAt(m_ZeroCenter, yaw);
+            m_Dock.PlaceAt(m_ZeroCenter, yaw);
             Debug.Log($"[Shell] Zero frame set at heading {yaw:F0}");
             yield return new WaitForSecondsRealtime(0.35f);
             BBFade.Hide(m_Countdown.gameObject);
             if (m_Core.Demos.Current == null)
             {
-                m_Home.Show(reveal: true);
-                m_Dock.Show(true);
                 m_State = State.Home;
+                ShowHome();
             }
             else
             {
@@ -179,6 +192,14 @@ namespace BombayBlues.Shell
             StartCoroutine(Countdown(1));
         }
 
+        // Home: the launcher open ahead at the zero frame, the clock and the dock.
+        void ShowHome()
+        {
+            m_Launcher.Open(m_ZeroCenter, m_ZeroYaw);
+            m_Clock.Show(true);
+            m_Dock.Show(true);
+        }
+
         void GoHome()
         {
             m_Quick.Close();
@@ -187,20 +208,72 @@ namespace BombayBlues.Shell
                 m_Core.Demos.ExitToLobby();
                 return;
             }
-            m_Home.ShowPage(BBHome.Page.Library);
-            m_Home.Show(reveal: false);
+            m_Launcher.Open(m_ZeroCenter, m_ZeroYaw);
         }
 
-        void TogglePeek() => m_Core.Passthrough.Toggle();
+        // The dock's launcher button: opens it where you're looking now, or closes it to the idle room.
+        void ToggleLauncher()
+        {
+            if (m_State != State.Home)
+            {
+                GoHome();
+                return;
+            }
+            if (m_Launcher.IsOpen)
+                m_Launcher.Close();
+            else
+                m_Launcher.Open(Head.position, BBFollow.HeadingOf(Head, m_ZeroYaw));
+        }
+
+        // The launcher's top level (design.md 3.3). Categories with nothing in them stay hidden, and so
+        // do Phone apps, Memories and Record until they're built (design.md 1.1: no fake features).
+        BBLauncher.Tile[] TopLevelTiles()
+        {
+            var tiles = new System.Collections.Generic.List<BBLauncher.Tile>();
+            var launcher = m_Launcher;
+            void Category(string category, string title, string line, string art, bool page)
+            {
+                if (!launcher.HasCategory(category))
+                    return;
+                tiles.Add(new BBLauncher.Tile
+                {
+                    Title = title, Line = line, Art = BBArt.Tile(art),
+                    Open = page ? () => launcher.OpenCategory(category, title) : () => m_Core.Demos.Enter(launcher.First(category)),
+                });
+            }
+            Category("cinema", "Cinema", "Your videos, IMAX-size", "cinema", false);
+            Category("arcade", "Arcade", "Games you play with your hands", "arcade", true);
+            Category("escape", "Escape", "Monsoon, beach, mountains", "escape", true);
+            Category("memories", "Memories", "Your photos, life-size", "memories", false);
+            tiles.Add(new BBLauncher.Tile
+            {
+                Title = "Your room", Line = "See around you", Art = BBArt.Tile("your-room"), Open = ToggleYourRoom,
+            });
+            tiles.Add(new BBLauncher.Tile
+            {
+                Title = "Settings", Line = "Comfort and controls", Art = BBArt.Tile("settings"), Open = launcher.OpenSettings,
+            });
+            return tiles.ToArray();
+        }
+
+        // Your room: Home in passthrough, the penthouse giving way to the camera's view, which needs
+        // ARCore's 6DoF; off again puts the penthouse back in 3DoF.
+        void ToggleYourRoom()
+        {
+            m_YourRoom = !m_YourRoom;
+            m_Core.Apply(new CoreState(m_YourRoom, m_YourRoom, m_HandsOn));
+            BBToasts.Show(m_YourRoom ? "room" : "home", m_YourRoom ? "Your room: the penthouse steps aside" : "Back in the penthouse");
+            Debug.Log($"[Shell] Your room {(m_YourRoom ? "on" : "off")}");
+        }
 
         // Hands off frees the camera: no hand cursor or 6DoF, and the display goes back to 120 Hz
         // (Android holds 60 Hz while the camera runs). Clicking is then look and tap.
         void ToggleHands()
         {
             m_HandsOn = !m_HandsOn;
-            m_Core.PinchInput.SetOn(m_HandsOn);
-            m_Core.Apply(new CoreState(m_HandsOn, false, m_HandsOn));
-            BBToasts.Show(m_HandsOn ? "back_hand" : "touch_app",
+            var state = m_Core.State;
+            m_Core.Apply(new CoreState(state.SixDof, state.Passthrough, m_HandsOn));
+            BBToasts.Show(m_HandsOn ? "hand" : "eye",
                 m_HandsOn ? "Hands on: point and pinch" : "Hands off: look and tap to click, at 120 Hz");
             Debug.Log($"[Shell] Hands {(m_HandsOn ? "on" : "off")}");
         }
@@ -208,17 +281,16 @@ namespace BombayBlues.Shell
         void OnHandChanged(bool handIsCursor)
         {
             if (!handIsCursor && m_HandsOn && m_State == State.Home)
-                BBToasts.Show("back_hand", "Hand not seen: raise it in front of you, or look and tap");
+                BBToasts.Show("hand", "Hand not seen: raise it in front of you, or look and tap");
         }
 
-        // The wordmark and line, until Codex's logo replaces the type (design/brand).
+        // The wordmark in the display face and the line under it.
         void BuildLogo()
         {
             m_Logo = BB.Canvas("Logo", transform, new Vector2(520f, 160f), k_LogoDistance);
-            var name = BB.Text("Name", m_Logo, "Bombay Blues", BBTheme.Type.HeadlineSmall, new Vector2(0f, 24f), new Vector2(520f, 72f));
-            name.fontSize = 52f;
-            name.characterSpacing = -2f;
-            BB.Text("Line", m_Logo, "Your phone, all around you", BBTheme.Type.BodyLarge, new Vector2(0f, -36f), new Vector2(520f, 28f),
+            var name = BB.Text("Name", m_Logo, "Bombay Blues", BBTheme.Type.LargeTitle, new Vector2(0f, 24f), new Vector2(520f, 72f));
+            name.fontSize = 60f;
+            BB.Text("Line", m_Logo, "Your phone, all around you", BBTheme.Type.Body, new Vector2(0f, -36f), new Vector2(520f, 28f),
                 BBTheme.AccentText);
             m_Logo.gameObject.SetActive(false);
         }
@@ -226,9 +298,9 @@ namespace BombayBlues.Shell
         void BuildCountdown()
         {
             m_Countdown = BB.Canvas("Countdown", transform, new Vector2(360f, 220f), k_LogoDistance);
-            m_CountdownLabel = BB.Text("Label", m_Countdown, "Look straight ahead", BBTheme.Type.TitleLarge, new Vector2(0f, 64f),
+            m_CountdownLabel = BB.Text("Label", m_Countdown, "Look straight ahead", BBTheme.Type.Title2, new Vector2(0f, 64f),
                 new Vector2(360f, 32f));
-            m_CountdownNumber = BB.Text("Number", m_Countdown, "3", BBTheme.Type.HeadlineSmall, new Vector2(0f, -24f), new Vector2(200f, 120f));
+            m_CountdownNumber = BB.Text("Number", m_Countdown, "3", BBTheme.Type.LargeTitle, new Vector2(0f, -24f), new Vector2(200f, 120f));
             m_CountdownNumber.fontSize = 96f;
             m_Countdown.gameObject.SetActive(false);
         }

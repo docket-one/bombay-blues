@@ -13,18 +13,85 @@ MonoBehaviour:
   m_Name: DemoCatalog
   m_EditorClassIdentifier: CardboardXR.Demos::CardboardXR.Demos.DemoCatalog
   m_LobbyScenePath: Assets/_Project/Demos/Lobby/Lobby.unity
+  m_LobbyRequirements:
+    SixDof: 1
+    Passthrough: 1
+    Hands: 2
+    ScanSurfaces: 0
+    KeepPlacedObjects: 0
   m_Demos:
-  - Id: video
-    Title: 360 Video
-    Description: Watch 360 and VR180 videos, 2D or 3D, all around you. Tap the video for the controls. Plays videos copied to the phone or linked from Google Drive.
-    Tagline: 360 and VR180 videos all around you
-    Icon: 360
-    Tint: {r: 0.7, g: 0.25, b: 0.29, a: 1}
-    ScenePath: Assets/_Project/Demos/Video/Video.unity
+  - Id: cinema
+    Title: Cinema
+    Description: Your own videos on a curved IMAX-size screen in a private theatre, in 2D or 3D.
+    Tagline: Your videos, IMAX-size
+    Icon: cinema
+    Category: cinema
+    Art: {fileID: 21300000, guid: c279340cb0429cb46948b9cc60f56b1d, type: 3}
+    Tint: {r: 0.55, g: 0.25, b: 0.2, a: 1}
+    ScenePath: Assets/_Project/Demos/Cinema/Cinema.unity
     Requirements:
       SixDof: 1
       Passthrough: 1
-      Hands: 1
+      Hands: 2
       ScanSurfaces: 0
       KeepPlacedObjects: 0
-      HideCorePanel: 1
+  - Id: skyline-pop
+    Title: Skyline Pop
+    Description: 'Balloons rise over Marine Drive at dusk. Touch the near ones, pinch the far ones: 60 seconds, combos up to x5.'
+    Tagline: Pop balloons over the bay
+    Icon: arcade
+    Category: arcade
+    Art: {fileID: 21300000, guid: 5058598d66a54d24b9753af4dccef00c, type: 3}
+    Tint: {r: 0.95, g: 0.42, b: 0.36, a: 1}
+    ScenePath: Assets/_Project/Demos/SkylinePop/SkylinePop.unity
+    Requirements:
+      SixDof: 1
+      Passthrough: 1
+      Hands: 2
+      ScanSurfaces: 0
+      KeepPlacedObjects: 0
+  - Id: escape-monsoon
+    Title: Monsoon Ghats
+    Description: 'Monsoon Ghats: Western Ghats, Maharashtra. Waterfalls in the Sahyadri rain.'
+    Tagline: Waterfalls in the Sahyadri rain
+    Icon: escape
+    Category: escape
+    Art: {fileID: 21300000, guid: a18d204469ad4ae4c95437499c1638a7, type: 3}
+    Tint: {r: 0.2, g: 0.4, b: 0.35, a: 1}
+    ScenePath: Assets/_Project/Demos/EscapeMonsoon/EscapeMonsoon.unity
+    Requirements:
+      SixDof: 1
+      Passthrough: 1
+      Hands: 2
+      ScanSurfaces: 0
+      KeepPlacedObjects: 0
+  - Id: escape-beach
+    Title: Starlit Beach
+    Description: 'Starlit Beach: Konkan coast at night. Waves under the Milky Way.'
+    Tagline: Waves under the Milky Way
+    Icon: escape
+    Category: escape
+    Art: {fileID: 21300000, guid: 0fb2d583c3fa10b44a40179987caff15, type: 3}
+    Tint: {r: 0.2, g: 0.4, b: 0.35, a: 1}
+    ScenePath: Assets/_Project/Demos/EscapeBeach/EscapeBeach.unity
+    Requirements:
+      SixDof: 1
+      Passthrough: 1
+      Hands: 2
+      ScanSurfaces: 0
+      KeepPlacedObjects: 0
+  - Id: escape-himalaya
+    Title: Himalaya Sunrise
+    Description: 'Himalaya Sunrise: The high Himalaya. Above the clouds at dawn.'
+    Tagline: Above the clouds at dawn
+    Icon: escape
+    Category: escape
+    Art: {fileID: 21300000, guid: 411eefb86bef05b4fa0185bc89d47032, type: 3}
+    Tint: {r: 0.2, g: 0.4, b: 0.35, a: 1}
+    ScenePath: Assets/_Project/Demos/EscapeHimalaya/EscapeHimalaya.unity
+    Requirements:
+      SixDof: 1
+      Passthrough: 1
+      Hands: 2
+      ScanSurfaces: 0
+      KeepPlacedObjects: 0

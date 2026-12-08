@@ -197,7 +197,7 @@ namespace CardboardXR.Stereo
             var top = Frame("Top", scanRect, new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(600f, 64f));
             var statusBar = BB.Surface("Status Bar", top, Vector2.zero, new Vector2(600f, 64f), BBTheme.SurfaceContainerHigh,
                 BBTheme.k_ShapeLarge);
-            m_Status = BB.Text("Status", statusBar.rectTransform, "", BBTheme.Type.BodyLarge, Vector2.zero, new Vector2(568f, 56f));
+            m_Status = BB.Text("Status", statusBar.rectTransform, "", BBTheme.Type.Body, Vector2.zero, new Vector2(568f, 56f));
             var actions = Frame("Actions", scanRect, new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(420f, 56f));
             BB.Button("Cancel", actions, "Cancel", BBButton.Variant.Tonal, new Vector2(-110f, 0f), () => SetScanning(false), "close", 180f);
             BB.Button("Use Cardboard v1", actions, "Use Cardboard v1", BBButton.Variant.Filled, new Vector2(100f, 0f), UseCardboardV1,
@@ -206,7 +206,7 @@ namespace CardboardXR.Stereo
             // A Material snackbar: inverse colors, low on the screen.
             var bottom = Frame("Snackbar Frame", root, new Vector2(0.5f, 0f), new Vector2(0f, 72f), new Vector2(560f, 56f));
             var snackbar = BB.Surface("Snackbar", bottom, Vector2.zero, new Vector2(560f, 56f), BBTheme.InverseSurface, 4f);
-            m_Toast = BB.Text("Message", snackbar.rectTransform, "", BBTheme.Type.BodyMedium, Vector2.zero, new Vector2(528f, 48f),
+            m_Toast = BB.Text("Message", snackbar.rectTransform, "", BBTheme.Type.Caption, Vector2.zero, new Vector2(528f, 48f),
                 BBTheme.InverseOnSurface, TextAlignmentOptions.Left);
             m_Snackbar = snackbar.gameObject;
             m_Snackbar.AddComponent<BBFade>();

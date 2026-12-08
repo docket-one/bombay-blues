@@ -19,7 +19,7 @@ namespace BombayBlues.Shell
 
         Transform m_Head;
         RectTransform m_Canvas;
-        TextMeshProUGUI m_Icon;
+        UnityEngine.UI.Image m_Icon;
         TextMeshProUGUI m_Text;
         float m_Yaw;
         bool m_Following;
@@ -36,16 +36,16 @@ namespace BombayBlues.Shell
         {
             m_Head = head;
             s_Instance = this;
-            m_Canvas = BB.Canvas("Toast", transform, k_Size, k_Distance, BBTheme.Surface, BBTheme.k_ShapeFull);
-            m_Icon = BB.Icon("Icon", m_Canvas, "info", 22f, new Vector2(-k_Size.x / 2f + 32f, 0f), BBTheme.AccentText);
-            m_Text = BB.Text("Text", m_Canvas, "", BBTheme.Type.BodyLarge, new Vector2(16f, 0f), new Vector2(k_Size.x - 88f, 40f),
+            m_Canvas = BB.Canvas("Toast", transform, k_Size, k_Distance, BBTheme.SecondaryContainer, BBTheme.k_ShapeFull);
+            m_Icon = BB.Icon("Icon", m_Canvas, "bell", 22f, new Vector2(-k_Size.x / 2f + 32f, 0f), BBTheme.AccentText);
+            m_Text = BB.Text("Text", m_Canvas, "", BBTheme.Type.Body, new Vector2(16f, 0f), new Vector2(k_Size.x - 88f, 40f),
                 alignment: TextAlignmentOptions.Left);
             m_Canvas.gameObject.SetActive(false);
         }
 
         void ShowToast(string icon, string text)
         {
-            m_Icon.text = BBIcons.Glyph(icon);
+            m_Icon.sprite = BBIcons.Get(icon);
             m_Text.text = text;
             m_Yaw = BBFollow.HeadingOf(m_Head, m_Yaw);
             m_Following = false;
