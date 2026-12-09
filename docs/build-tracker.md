@@ -10,11 +10,30 @@ The source is the approved plan, which includes the founder's Revisions 2, 3 and
 - 🔨 Being built now.
 - ⬜ Not started.
 
-**Last updated:** 8 Dec 2026, 9 pm.
+**Last updated:** 9 Dec 2026, 2 am (lane A handover: Account 1 is switching accounts).
 
 > **Overall: about 38% of M1.** The new look, two-hand tracking, the hand cursor, Cinema, two games or experiences, the penthouse Home furnished in every direction, and the interaction engine (gestures, grab, throw, haptics) run on the phone. Multitasking, voice, the recorder, onboarding and the phone-apps window are not built yet.
 >
-> **On git (`main`):** the furnished Home and the interaction engine, on top of `f67a66c`. 171 EditMode tests pass. **Open:** Home drops from 60 to 45 fps once the phone runs hot (lane A is on it).
+> **On git (`main`):** the furnished Home and the interaction engine (`70c2286`). 171 EditMode tests pass. **Open:** Home drops from 60 to 45 fps once the phone runs hot.
+>
+> **On branch `lane/a-cursor-lessons` (pushed 9 Dec, not on `main` yet):** the 0.5× ultra-wide hand camera, faster hand re-finding, HDR off, Lantern Range, the new cursor ray and the hand lessons. See the lane A handover below.
+
+### Lane A handover (9 Dec, 2 am): where the next account picks up
+Branch `lane/a-cursor-lessons`, one commit on top of `main` holding two kinds of work:
+1. **In the verified phone build** (171/171 EditMode tests, APK built and ran on the G57 with no exceptions):
+   - hands use the 0.5× ultra-wide (camera 2, 96°), opened by id with fallback to the main camera (`BBCamera.java`);
+   - weak hand readings are ridden through, and a lost hand is searched for on every image for 1 s (`HandTracker`);
+   - eye cameras' HDR off (`StereoRig`);
+   - `BBHandCursor.TryGetAim`;
+   - **Lantern Range** (`LanternRange.cs`, `LanternRangeSetup.cs`). In the catalog, not yet played on the phone.
+2. **Not compiled yet** (written after that build; open Unity or run the tests first):
+   - **New cursor ray** (founder, 9 Dec: "its not predictable or linear for me to control - not sure what orientation of hand it works with"). Cause: the ray went from a guessed shoulder through the 3D pinch point, and with one camera the hand's distance is guessed from the palm's apparent size, so turning the hand swung the cursor. Now: from the camera (`TrackedHand.CameraPosition`) through the palm centre (`HandGeometry.PalmCentre`), lifted 15° (design.md 6 "Ray", tokens `rayLiftDeg` 15, shoulder tokens removed). `HandCursorTests` rewritten. A `[Cursor]` line every 10 s logs how often the hand pointed, handovers to the head, and still-hand shake.
+   - **Hand lessons** (design.md 8, step 9): `HandLessons.cs` (9 lessons, live detection, Skip/Leave), `BBGhostHand.cs` (the hand model posed in code: finger curls, thumb by CCD toward its target), `HandLessonsSetup.cs` (starlit beach, orb, drop ring), `BBHandEvents.cs` (palm shown / menu opened / recentred, raised by `BBPalmMenu`), and a Quick settings button "Show me the gestures" (`BBQuickSettings`, `BBShell`: hot file).
+   - `BBSparks` (shared sparks, moved out of `LanternRange`).
+   - `GhostHandShots.cs`: run `-executeMethod ProjectBootstrap.GhostHandShots.Render` and look at `reports/screens/lessons/` to check the ghost's finger curl direction, thumb and turns **before** a phone build. If a finger curls backwards, the palm-side sign in `BBGhostHand.Prepare` is the place.
+3. **Next steps, in order:** run the tests (fix compile errors); render the ghost shots and fix poses; build to the G57 (`TESTS=1 bash Tools/build_android_windows.sh`); ask the founder to try the cursor, then Quick settings → "Show me the gestures", then Lantern Range; read `[Cursor]`, `[Lessons]` and `[Hands]` lines; then a PR to `main`.
+4. **Still open in lane A:** Home at 45 fps when hot (HDR off was not enough: thermal status 3 still gives 45 fps; next try `renderScale` 0.85 or cutting Home's triangles); the 40-target and latency gates; direct touch (R8.3), which also unlocks the "point" lesson; two-hand scale/rotate; pinch ring (R8.5); sword; Codex tile art for Lantern Range.
+5. **Waiting on the founder:** merging lane B (`worktree-packs`); the two hosting decisions in `docs/marketplace/cloud-plan.md` section 0.
 
 ---
 
@@ -28,8 +47,8 @@ How to join (details in `CLAUDE.md`):
 
 | Lane | Scope (rows below) | Owner | Branch | Status | Notes |
 |---|---|---|---|---|---|
-| A | Interaction engine (R8), Home look and speed (R5.1a), hand camera and hand gates (R2), Cinema | Account 1 | `main` | 🔨 | Owns StereoBuilder, HomeScene and WorldBuilder edits for now. Next: 0.5× wide camera for hands, Home holding 60 fps when the phone is hot, direct touch, prop game |
-| B | Marketplace: packs, store, Calm and Space packs (R11) | Account 1, marketplace session | `worktree-packs` | 🔨 | Pack system (77 tests) and Calm logic (35 tests) ready; waiting for the founder's OK to merge |
+| A | Interaction engine (R8), Home look and speed (R5.1a), hand camera and hand gates (R2), Cinema, hand lessons | Account 1, **handing over 9 Dec** | `lane/a-cursor-lessons` | 🔨 | Read the lane A handover above. Hot files touched on the branch: `BBShell.cs` (Quick settings → lessons) |
+| B | Marketplace: packs, store, Calm and Space packs (R11) | Account 1, marketplace session | `worktree-packs` | 🔨 | Pack system, Calm logic, cloud scripts and store screen ready on worktree-packs (631faa3, 43ed553; 171 EditMode tests). Waiting for the founder's OK to merge, then a phone check. |
 | C | Multiplayer: rooms, presence, voice, VRverse (R12) | Account 1, multiplayer session | `multiplayer` | 🔨 | Design and foundation |
 | D | Multitasking windows: bars, focus mode, throw to close (R9.1–R9.4), Home "Windows" (shell 23) | **open** | | ⬜ | New code in `BombayBlues/Scripts/Windows/`; touches BBShell (hot file) |
 | E | Voice (R3: "Hey Bombay", `BBCommands` registry) and off-head / "Welcome back" / saved place (R1.1–R1.4) | **open** | | ⬜ | sherpa-onnx (Apache-2.0); ask before downloading the models |
@@ -65,8 +84,8 @@ Founder, 8 Dec: "not all apps have to be built on the device: they can be downlo
 | # | Item | Status |
 |---|---|---|
 | R11.1 | Pack system: apps and experiences download when you want them, signed and checked before they run | 🔨 Built in its own branch with 77 tests; waiting for your OK to merge |
-| R11.2 | Store in Home: browse, download (size shown first), update, remove | ⬜ |
-| R11.3 | First downloadable packs: Calm, then Space | 🔨 Being built in the marketplace session |
+| R11.2 | Store in Home: browse, download (size shown first), update, remove | 🟡 Store screen built and tested in its branch (browse, details, download with pause and resume, installed, offline states). Not on main or a phone yet; the launcher hook is lane A's. |
+| R11.3 | First downloadable packs: Calm, then Space | 🟡 Calm logic done (35 tests); its visuals are next. |
 | R12.1 | Multiplayer base: rooms, people's presence and voice, shared objects | 🔨 Being designed and built in its own session |
 | R12.2 | VRverse: a shared social space | ⬜ |
 | R12.3 | Hosting multiplayer games and apps | ⬜ |
@@ -78,9 +97,9 @@ Founder, 8 Dec: "not all apps have to be built on the device: they can be downlo
 | R8.1 | Two hands tracked at once (gate: both hands at 20 or more updates a second, one hand at 25 or more) | 🟡 Both hands tracked and shown (a hand model per hand, hand-over between them). With no hand in view the finder now looks 6–7 times a second (was 2). The speed gate is not measured with hands in view yet. |
 | R8.2 | Gestures for both hands: pinch, pinch-hold, pinch-drag, two-hand scale/rotate, grab (fist), throw, point, palm-up menu, palm-hold recenter, thumbs-up, swipe | 🔨 Grip, fist, point, thumbs-up, swipe and double pinch for both hands are now in the app; being checked on the G57. Pinch, pinch-drag and palm work. Two-hand scale/rotate is still to do. |
 | R8.3 | Direct touch: a fingertip presses a near screen; grab a screen's bar to hold and move it | ⬜ |
-| R8.4 | Props: `BBGrabbable` follows the hand and keeps its speed when let go; held sword or blaster; haptics and sound on every contact | 🔨 Grab (grip or pinch), hold, trigger and throw are in the app, with phone haptics. CardboardXR's grab rig, placed cubes and anchors are deleted (rule 5). The sword or blaster game is still to do. |
+| R8.4 | Props: `BBGrabbable` follows the hand and keeps its speed when let go; held sword or blaster; haptics and sound on every contact | 🔨 Grab (grip or pinch), hold, trigger and throw are in the app, with phone haptics. **Lantern Range** (blaster game, design.md 6) is on branch `lane/a-cursor-lessons` and in the phone build of 9 Dec, not yet played; its tile uses the Arcade art until Codex paints its own. The sword is still to do. |
 | R8.5 | Hands drawn like Meta's (soft outline, ray, pinch ring, glow on pinch) | 🟡 Both hands drawn, a thin ray to the cursor, the rim warms on pinch; the pinch ring is still to do |
-| R8.6 | Two hands, one cursor, no conflict: the cursor follows the hand from a virtual shoulder; the other hand shows a faint dot; a fresh pinch with the other hand takes the cursor | ✅ Built and on the phone; to be checked with hands in the headset |
+| R8.6 | Two hands, one cursor, no conflict: the cursor follows the hand; the other hand shows a faint dot; a fresh pinch with the other hand takes the cursor | 🔨 Built and on the phone. The ray changed on 9 Dec (founder: not predictable, depends on how the hand is turned): now camera through the palm centre, so only where the hand is in the image moves it. On the branch, not compiled yet |
 | R9.1 | Several windows at once: Cinema, Phone apps, a game panel, Memories | ⬜ |
 | R9.2 | Each window has its own bar: grab, volume, minimise, focus, close | ⬜ |
 | R9.3 | Focus mode: one window 1.6× larger, the others dim and step back | ⬜ |
@@ -97,11 +116,12 @@ Founder, 8 Dec: "not all apps have to be built on the device: they can be downlo
 | R1.4 | Palm-hold recenter made deliberate: a 2 s hold with a filling ring | ⬜ |
 | R1.5 | Home in 3DoF; ARCore only for experiences that need it | ✅ |
 | R2 | Hand speed: the camera at 30 fps and the hand models on the GPU | ✅ The camera runs at 30 fps and the models run on the GPU on the phone |
-| R2 gates | 25 or more updates a second, 100 ms or less from hand to cursor, over 95% of 40 targets hit | ⬜ Not measured with a hand in view yet |
+| R2 gates | 25 or more updates a second, 100 ms or less from hand to cursor, over 95% of 40 targets hit | 🟡 25–27 updates a second measured with a hand in view (9 Dec). Founder, 9 Dec: "it recognises hand very late", "hand cursor is not proper". Logs showed the hand dropped in plain view every few seconds and took 0.3–0.8 s to be found again, flipping the cursor to head-aim. Fixed in the 9 Dec build (ride through weak readings, re-search on every image for 1 s after a loss); the founder hasn't tried it yet. Founder, 9 Dec, later: \"its not predictable or linear for me to control - not sure what orientation of hand it works with\": cause and fix in R8.6. Latency and the 40-target test still to measure |
+| R2.1 | Hands through the 0.5× ultra-wide camera (founder, 9 Dec): about 96° × 80° instead of 69° × 54° | ✅ On the G57: the hands now use camera 2, the 1.64 mm ultra-wide (96° across, focal 287 px at 640×480), opened by id because the phone leaves it out of apps' camera list. Other phones: the widest rear lens, or the lowest zoom ratio; falls back to the main camera if refused. Downside: a hand appears smaller in the wider image, so very far hands (over about 0.6 m) may be found less often |
 | R3 | Voice: "Hey Bombay" wake word (sherpa-onnx), every action in a `BBCommands` registry, a build test that fails if any action has no phrase, voice orb, captions | ⬜ |
 | R4 | Screen recorder: MediaCodec to the Gallery, 16:9 or 9:16, 30/60 fps, mic on/off, no time limit | ⬜ |
 | R5.1 | Home that looks like a product: penthouse over Marine Drive at night, in the rain | ✅ |
-| R5.1a | Home rich in every direction (design.md 3.2a, founder 8 Dec): coffered ceiling with downlights, patterned rug, sofa, lounge chairs, coffee table, plants inside and on the terrace, shelves of books, a credenza with candles and framed art, globe pendants. Six-direction screenshots in `reports/screens/home/` | 🟡 Built and on git. 60 fps while the phone is cool, but 45 fps after about 3 minutes once it runs hot (thermal status 2–3, skin 45 °C). Being fixed |
+| R5.1a | Home rich in every direction (design.md 3.2a, founder 8 Dec): coffered ceiling with downlights, patterned rug, sofa, lounge chairs, coffee table, plants inside and on the terrace, shelves of books, a credenza with candles and framed art, globe pendants. Six-direction screenshots in `reports/screens/home/` | 🟡 Built and on git. 60 fps while the phone is cool, but 45 fps after about 3 minutes once it runs hot (thermal status 2–3, skin 45 °C). 9 Dec: HDR off on the eye cameras did not fix it (45 fps at thermal status 3). Next: `renderScale` 0.85 or fewer triangles |
 | R5.2 | Curved launcher with real artwork, clock, dock | ✅ |
 | R5.3 | Anti-slop rules in `design.md`, our own palette and typefaces | ✅ |
 | R5.4 | Environment picker (more Homes) | ⬜ |
@@ -128,7 +148,7 @@ Founder, 8 Dec: "not all apps have to be built on the device: they can be downlo
 | 1–6 | Name, app id, no Unity splash, icon, intro | ✅ |
 | 7–13 | Onboarding on the phone: welcome, language, age and terms, permissions asked just in time, device check, headset QR, "slot your phone" | ⬜ |
 | 14 | Countdown that sets "forward" | ✅ |
-| 15–17 | World build-in, hands tutorial (branched by what the phone can do), reward game | ⬜ |
+| 15–17 | World build-in, hands tutorial (branched by what the phone can do), reward game | 🔨 The gesture lessons are written (Hand lessons, on branch `lane/a-cursor-lessons`, not compiled yet): a ghost hand loops each gesture, then you practise it on a live target. They open from Quick settings → \"Show me the gestures\"; onboarding (lane G) runs the same lessons. Founder, 9 Dec: "the gestures are not clear to me". The tutorial must teach every gesture in design.md 6 (pinch, pinch-drag, grip and fist, point, palm up, palm hold, thumbs up, swipe, double pinch) with a looping hand animation of each, practised on a live target, before Home |
 | 18–19 | Environment and ambient sound | ✅ |
 | 20 | Our menu: Library, Explore, Settings | 🟡 Launcher and category pages work; the Settings pages are a short list; Explore is not built |
 | 21 | **Phone apps window** (Accessibility overlay, See + Touch, DRM hand-off) | ⬜ |
@@ -137,7 +157,7 @@ Founder, 8 Dec: "not all apps have to be built on the device: they can be downlo
 | 24 | Toasts | ✅ |
 | 24b | Recovery screens (camera denied, hand not seen, hot phone, offline…) | ⬜ |
 | 24c | Full state model on every control | 🟡 |
-| 25 | Hand cursor: One Euro filter, pinch lock, sticky targets | ✅ |
+| 25 | Hand cursor: One Euro filter, pinch lock, sticky targets | 🟡 Built, but the founder finds navigation hard (9 Dec). Two fixes on the branch: the hand found again faster (in the 9 Dec phone build), and a cursor ray that follows only where the hand is in the image (R8.6, not compiled yet). Then measure the 40-target test |
 | 26 | Hand not seen: switch to head-aim with a toast | 🟡 Head-aim works; the toast is missing |
 | 27 | Gaze-dwell as an accessibility option | ⬜ |
 | 28–29 | Palm menu, palm-hold recenter | ✅ (the hold is to be made deliberate: R1.4) |
@@ -149,7 +169,7 @@ Founder, 8 Dec: "not all apps have to be built on the device: they can be downlo
 
 ## Running in parallel
 - **Mini-app marketplace** (separate session). The evaluation is done (`docs/marketplace/`); only openly licensed, free content is used. You approved building: the pack system, then Calm, then Space, in its own branch. It hands back only work that is ready to merge and run. The pack system is ready (77 tests) and waits for your OK to merge.
-- **Multiplayer and VRverse** (separate session, Revision 4). It designs and builds the multiplayer base in its own branch.
+- **Multiplayer and VRverse** (separate session, Revision 4). It designs and builds the multiplayer base in its own branch. Paused on 9 Dec: that account reached its usage limit (resets 6 am).
 
 ## Build order from here
 1. ✅ Cinema into the app, old Video demo deleted, everything committed and pushed (`f67a66c`).
