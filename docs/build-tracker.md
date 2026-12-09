@@ -37,6 +37,7 @@ Branch `lane/a-cursor-lessons`, one commit on top of `main` holding two kinds of
 6. **Asked of lane A by lane C (multiplayer, 9 Dec):**
    - Build an APK from branch `multiplayer` (or from `main` once it's merged), with a launcher entry for `Assets/BombayBlues/Scenes/Multiplayer/TestRoom.unity` (hands on, 6DoF off, passthrough off).
    - Test it on **two phones on the same Wi-Fi**: phone A taps "Host here", phone B taps "Find a host". Each sees the other's head and hands, and either can throw the ball or block on the table. This needs a second phone; only the G57 is here.
+   - **With one phone:** the PC plays the second player. On the G57 open the test room and tap "Host here"; build the desktop client (`-executeMethod BombayBlues.Multiplayer.Editor.MultiplayerBuild.BuildWindowsTestClient`); on the same Wi-Fi run `BombayBluesTestRoom.exe -bbfind -bbbot -bbname Bot -bbshot bot-view.png` (under `Builds/Multiplayer/`). The phone should show the bot's head and waving hands; once the bot sees the phone's hands it saves `bot-view.png` and quits. Throw the ball on the phone first and the picture should show it moved. This checks one direction only; the two-phone test is still needed before merging.
    - Add a public `BBGrabber.Drop(BBGrabbable)`, so a lost grab race drops only that object.
    - Server and desktop-bot build commands are in `docs/multiplayer/design.md` on that branch.
 
