@@ -47,6 +47,20 @@ MonoBehaviour:
       Passthrough: 1
       Hands: 2
       ScanSurfaces: 0
+  - Id: lantern-range
+    Title: Lantern Range
+    Description: 'Sky lanterns drift up over Marine Drive at dusk. Pick up the blaster, aim with your hand and squeeze to light them up: 60 seconds, combos up to x5.'
+    Tagline: Light up the lanterns
+    Icon: arcade
+    Category: arcade
+    Art: {fileID: 21300000, guid: 172459306b2e4d64785950aa5be50359, type: 3}
+    Tint: {r: 0.95, g: 0.66, b: 0.24, a: 1}
+    ScenePath: Assets/_Project/Demos/LanternRange/LanternRange.unity
+    Requirements:
+      SixDof: 1
+      Passthrough: 1
+      Hands: 2
+      ScanSurfaces: 0
   - Id: escape-monsoon
     Title: Monsoon Ghats
     Description: 'Monsoon Ghats: Western Ghats, Maharashtra. Waterfalls in the Sahyadri rain.'

@@ -81,6 +81,7 @@ namespace BombayBlues.Shell
             ShowButton(false);
             m_Palm.Reset();
             m_OpenMenu?.Invoke();
+            BBHandEvents.RaisePalmMenuOpened();
             return true;
         }
 
@@ -102,6 +103,8 @@ namespace BombayBlues.Shell
             {
                 Debug.Log($"[Palm] Palm {(m_Palm.IsFacing ? "toward" : "away from")} the user (facing {facing:F2})");
                 ShowButton(m_Palm.IsFacing);
+                if (m_Palm.IsFacing)
+                    BBHandEvents.RaisePalmShown();
             }
 
             if (!m_ButtonShown)
@@ -126,6 +129,7 @@ namespace BombayBlues.Shell
                 ShowButton(false);
                 m_Palm.Reset();
                 m_Recenter?.Invoke();
+                BBHandEvents.RaiseRecentered();
             }
         }
 

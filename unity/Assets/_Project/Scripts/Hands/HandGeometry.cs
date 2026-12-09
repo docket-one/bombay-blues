@@ -14,6 +14,15 @@ namespace CardboardXR.Hands
         public const int IndexTip = 8;
         // The wrist and the four finger knuckles, which hold still relative to each other.
         public static readonly int[] Palm = { 0, 5, 9, 13, 17 };
+
+        // The middle of the Palm joints: the wrist and the four knuckles.
+        public static Vector3 PalmCentre(Vector3[] joints)
+        {
+            var sum = Vector3.zero;
+            foreach (var id in Palm)
+                sum += joints[id];
+            return sum / Palm.Length;
+        }
         public static readonly int[] All =
             { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20 };
 

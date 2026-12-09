@@ -16,6 +16,7 @@ import android.hardware.camera2.CaptureRequest;
 import android.hardware.camera2.params.StreamConfigurationMap;
 import android.media.Image;
 import android.media.ImageReader;
+import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.SystemClock;
@@ -36,6 +37,15 @@ import java.util.Collections;
  * (30-30 where the camera offers it), so frames come 30 times a second and dim scenes just come out
  * darker, which the hand models handle.
  *
+ * <p>It uses the widest rear lens (founder, 9 Dec: hands through the 0.5x camera; design.md 6, hand
+ * zone), so a hand resting low or out to the side stays in view: on the G57 that is the 1.64 mm
+ * ultra-wide (about 96 by 80 degrees) rather than the main camera (69 by 54). Phones that only expose
+ * one logical rear camera reach their ultra-wide through a zoom ratio below 1, which this asks for
+ * instead, scaling the calibration to match. Some phones leave the ultra-wide out of the camera list
+ * apps get but still open it by its id, so ids 0-7 are tried too; a camera that won't describe itself
+ * to us is one we may not use. One that then fails before its first frame is skipped for the rest of
+ * the session, and the hand tracker's reopen takes the next widest.
+ *
  * <p>Each frame is converted from YUV to RGBA (top row first, in the sensor's orientation) on the
  * camera's own thread into one of three direct buffers. {@link #latest()} names the newest finished
  * buffer; Unity copies it out by its address. Three buffers mean the one Unity reads is never the one
@@ -43,6 +53,8 @@ import java.util.Collections;
  */
 public final class BBCamera {
     private static final String TAG = "BBCamera";
+    // Cameras that failed to open or stream this session: skipped from then on.
+    private static final java.util.Set<String> failed = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
 
     private final Context context;
     private final HandlerThread thread;
@@ -61,7 +73,13 @@ public final class BBCamera {
     private volatile String error;
     private long clockOffsetNs;
     private int[] fpsRange = {30, 30};
+    // The zoom ratio asked for: below 1 on a logical camera that reaches its ultra-wide that way.
+    private float zoom = 1f;
+    // Whether the lens focuses: the G57's ultra-wide is fixed-focus (hyperfocal 1.8 m, so sharp from
+    // about 0.9 m; a hand at arm's length is slightly soft, which at 640x480 matters little).
+    private boolean continuousFocus;
     private volatile long convertNanos;
+    private String cameraId;
 
     public BBCamera(Activity activity, int wantWidth, int wantHeight, int wantFps) {
         context = activity.getApplicationContext();
@@ -82,18 +100,43 @@ public final class BBCamera {
 
     private void open(Activity activity, int wantWidth, int wantHeight, int wantFps) throws CameraAccessException {
         CameraManager manager = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
+        // The rear camera that sees the most across, counting a zoom ratio below 1 where one is offered.
         String id = null;
         CameraCharacteristics chars = null;
-        for (String candidate : manager.getCameraIdList()) {
-            CameraCharacteristics c = manager.getCameraCharacteristics(candidate);
+        double widest = 0;
+        java.util.LinkedHashSet<String> ids = new java.util.LinkedHashSet<>(java.util.Arrays.asList(manager.getCameraIdList()));
+        int listed = ids.size();
+        for (int i = 0; i < 8; i++) ids.add(Integer.toString(i));
+        int index = 0;
+        for (String candidate : ids) {
+            boolean unlisted = index++ >= listed;
+            if (failed.contains(candidate)) continue;
+            CameraCharacteristics c;
+            try {
+                c = manager.getCameraCharacteristics(candidate);
+            } catch (IllegalArgumentException | CameraAccessException | SecurityException e) {
+                continue;
+            }
             Integer facing = c.get(CameraCharacteristics.LENS_FACING);
-            if (facing != null && facing == CameraCharacteristics.LENS_FACING_BACK) {
+            if (facing == null || facing != CameraCharacteristics.LENS_FACING_BACK || !canStream(c)) continue;
+            double across = degreesAcross(c);
+            Log.i(TAG, String.format(java.util.Locale.US, "Rear camera %s%s sees %.0f degrees across", candidate,
+                    unlisted ? " (not in the camera list)" : "", across));
+            // Ties keep the first, the main camera.
+            if (id == null || across > widest + 1.0) {
                 id = candidate;
                 chars = c;
-                break;
+                widest = across;
             }
         }
         if (id == null) throw new IllegalStateException("no rear camera");
+        zoom = lowestZoom(chars);
+        int[] focusModes = chars.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
+        if (focusModes != null) {
+            for (int mode : focusModes) {
+                if (mode == CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_VIDEO) continuousFocus = true;
+            }
+        }
 
         StreamConfigurationMap map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
         Size best = null;
@@ -137,9 +180,17 @@ public final class BBCamera {
             SizeF physical = chars.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
             Size pixels = chars.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE);
             float pixelsPerMm = pixels.getWidth() / physical.getWidth();
-            fx = fy = focal[0] * pixelsPerMm * scale;
+            fx = fy = shortest(focal) * pixelsPerMm * scale;
             cx = width / 2f; cy = height / 2f;
             intrinsicsFrom = "focal length";
+        }
+        if (zoom < 1f) {
+            // Zoomed out about the image's centre: the calibration is for a ratio of 1. Close, not
+            // exact, since the camera switches to its ultra-wide lens to do it.
+            fx *= zoom; fy *= zoom;
+            cx = width / 2f + (cx - width / 2f) * zoom;
+            cy = height / 2f + (cy - height / 2f) * zoom;
+            intrinsicsFrom += String.format(java.util.Locale.US, ", zoom %.2f", zoom);
         }
 
         Integer sensor = chars.get(CameraCharacteristics.SENSOR_ORIENTATION);
@@ -161,16 +212,64 @@ public final class BBCamera {
             frames[i] = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.nativeOrder());
         }
         description = String.format(java.util.Locale.US,
-                "Camera2 %s %dx%d at %d-%d fps (AE held), focal %.1f/%.1f px (%s), centre %.1f,%.1f, image turned %d deg, clock %s",
-                id, width, height, fpsRange[0], fpsRange[1], fx, fy, intrinsicsFrom, cx, cy, rotation, realtime ? "boot time" : "monotonic, offset");
+                "Camera2 %s (%.0f deg across) %dx%d at %d-%d fps (AE held), focal %.1f/%.1f px (%s), centre %.1f,%.1f, image turned %d deg, clock %s",
+                id, widest, width, height, fpsRange[0], fpsRange[1], fx, fy, intrinsicsFrom, cx, cy, rotation, realtime ? "boot time" : "monotonic, offset");
 
         reader = ImageReader.newInstance(width, height, ImageFormat.YUV_420_888, 3);
         reader.setOnImageAvailableListener(this::onImage, handler);
-        manager.openCamera(id, new CameraDevice.StateCallback() {
-            @Override public void onOpened(CameraDevice camera) { device = camera; startSession(); }
-            @Override public void onDisconnected(CameraDevice camera) { camera.close(); device = null; error = "camera disconnected"; }
-            @Override public void onError(CameraDevice camera, int code) { camera.close(); device = null; error = "camera error " + code; }
-        }, handler);
+        final String opened = id;
+        try {
+            manager.openCamera(id, new CameraDevice.StateCallback() {
+                @Override public void onOpened(CameraDevice camera) { device = camera; startSession(); }
+                @Override public void onDisconnected(CameraDevice camera) { camera.close(); device = null; fail(opened, "camera disconnected"); }
+                @Override public void onError(CameraDevice camera, int code) { camera.close(); device = null; fail(opened, "camera error " + code); }
+            }, handler);
+        } catch (IllegalArgumentException | SecurityException e) {
+            failed.add(id);
+            throw e;
+        }
+        cameraId = id;
+    }
+
+    // A camera that fails before its first frame is one this phone won't let us use: skipped from now on.
+    private void fail(String id, String why) {
+        if (count == 0) {
+            failed.add(id);
+            Log.w(TAG, "Camera " + id + " failed before its first frame (" + why + "); the next one is tried on reopening");
+        }
+        error = why;
+    }
+
+    // Whether ordinary apps can stream from it: some phones list depth or monochrome sensors as cameras.
+    private static boolean canStream(CameraCharacteristics c) {
+        int[] capabilities = c.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES);
+        if (capabilities == null) return false;
+        for (int capability : capabilities) {
+            if (capability == CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_BACKWARD_COMPATIBLE) return true;
+        }
+        return false;
+    }
+
+    // How many degrees the sensor sees across its width through its shortest lens, at its lowest zoom.
+    private static double degreesAcross(CameraCharacteristics c) {
+        float[] focal = c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
+        SizeF physical = c.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
+        if (focal == null || focal.length == 0 || physical == null) return 0;
+        double halfWidth = physical.getWidth() / 2.0 / lowestZoom(c);
+        return Math.toDegrees(2 * Math.atan(halfWidth / shortest(focal)));
+    }
+
+    // The lowest zoom ratio the camera offers, at most 1 (Android 11 and later; 1 before).
+    private static float lowestZoom(CameraCharacteristics c) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return 1f;
+        Range<Float> range = c.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
+        return range == null ? 1f : Math.min(1f, Math.max(0.1f, range.getLower()));
+    }
+
+    private static float shortest(float[] focal) {
+        float min = focal[0];
+        for (float f : focal) min = Math.min(min, f);
+        return min;
     }
 
     @SuppressWarnings("deprecation")
@@ -179,7 +278,10 @@ public final class BBCamera {
             final CaptureRequest.Builder request = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
             request.addTarget(reader.getSurface());
             request.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new Range<>(fpsRange[0], fpsRange[1]));
-            request.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
+            if (zoom < 1f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+                request.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoom);
+            if (continuousFocus)
+                request.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
             request.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF);
             request.set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_FAST);
             request.set(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_FAST);
@@ -189,7 +291,7 @@ public final class BBCamera {
                     try { s.setRepeatingRequest(request.build(), null, handler); }
                     catch (Throwable t) { error = t.toString(); }
                 }
-                @Override public void onConfigureFailed(CameraCaptureSession s) { error = "capture session failed"; }
+                @Override public void onConfigureFailed(CameraCaptureSession s) { fail(cameraId, "capture session failed"); }
             }, handler);
         } catch (Throwable t) {
             error = t.toString();

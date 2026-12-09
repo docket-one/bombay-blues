@@ -2,7 +2,6 @@ using CardboardXR.Hands;
 using CardboardXR.Interaction;
 using CardboardXR.Stereo;
 using UnityEngine;
-using UnityEngine.XR.Hands;
 
 namespace BombayBlues.Input
 {
@@ -12,10 +11,13 @@ namespace BombayBlues.Input
     // for k_LostSeconds, the pointer goes back to the head and the reticle at the view's centre, with a
     // tap or the headset button to click; the hand takes over again by itself as soon as it's seen.
     //
-    // How each hand points (design.md 6, "Follows the hand"): from a virtual shoulder through the point
-    // between its thumb and index fingertips, tilted up k_LiftDegrees so a relaxed hand at chest height
-    // points at the windows; no gain around a fixed direction, so the cursor stays with the hand
-    // wherever the head turns. Smoothed with a One Euro filter (steady when slow, quick when fast).
+    // How each hand points (design.md 6, "Ray"): from the hand camera through the palm centre, tilted up
+    // k_LiftDegrees, so the cursor sits just above the hand as you see it and moves with it in a straight
+    // line. Only the hand's place in the camera image sets it, which the model reads precisely: not the
+    // hand's guessed distance (it jumps when the hand turns and the palm looks smaller), nor the
+    // fingertips (they move as the hand turns or pinches). No gain around a fixed direction, so the
+    // cursor stays with the hand wherever the head turns. Smoothed with a One Euro filter (steady when
+    // slow, quick when fast).
     //
     // Two hands, one cursor (design.md 6): the cursor hand is HandTracker.Primary. Only it hovers and
     // clicks; the other hand shows a faint dot where it points. When the other hand pinches while the
@@ -30,10 +32,8 @@ namespace BombayBlues.Input
     [DefaultExecutionOrder(-118)]
     public class BBHandCursor : MonoBehaviour
     {
-        // tokens: interaction.shoulderDropM, shoulderSideM, rayLiftDeg, otherHandDotAlpha, rayWidthMm.
-        const float k_ShoulderDrop = 0.15f;
-        const float k_ShoulderSide = 0.18f;
-        const float k_LiftDegrees = 10f;
+        // tokens: interaction.rayLiftDeg, otherHandDotAlpha, rayWidthMm.
+        const float k_LiftDegrees = 15f;
         const float k_OtherAlpha = 0.4f;
         // tokens: interaction.oneEuro, in degrees.
         const float k_MinCutoff = 1f;
@@ -90,11 +90,35 @@ namespace BombayBlues.Input
         float m_Return = 1f;
         GameObject m_Sticky;
 
+        // For the [Cursor] line every k_StatsSeconds: how long the hand pointed, how often the head took
+        // over, and how much the cursor shook while the hand was nearly still (under k_StillDegrees/s).
+        const float k_StatsSeconds = 10f;
+        const float k_StillDegrees = 4f;
+        float m_StatsStart = -1f;
+        float m_HandSeconds;
+        int m_Handovers;
+        double m_StillSquares;
+        int m_StillFrames;
+        Vector3 m_LastShown;
+
         // Whether the hand is the pointer right now (false: the head and a tap are).
         public bool IsActive => m_Active;
 
         // Which of HandTracker.Hands is the cursor hand, or -1 while no hand points.
         public int CursorHand => m_Active ? m_Hand : -1;
+
+        // A hand's own filtered aim (camera through its palm centre, lifted), whether or not it holds the
+        // cursor: a held prop aims with it (design.md 6, props), since the wrist's turn is too noisy.
+        public bool TryGetAim(int hand, out Ray ray)
+        {
+            if (hand >= 0 && hand < m_Aims.Length && m_Aims[hand].Has)
+            {
+                ray = m_Aims[hand].Ray;
+                return true;
+            }
+            ray = default;
+            return false;
+        }
 
         // The hand became the pointer (true), or was lost and the head took over (false).
         public event System.Action<bool> ActiveChanged;
@@ -113,6 +137,7 @@ namespace BombayBlues.Input
 
         void Update()
         {
+            LogStats();
             var now = Time.unscaledTime;
             var eyes = m_Gaze.transform;
             var tracking = m_Tracker != null && m_Tracker.isActiveAndEnabled;
@@ -165,6 +190,44 @@ namespace BombayBlues.Input
             }
             // The cursor keeps its place for a moment while the hand is briefly lost.
             m_Gaze.RayOverride = shown;
+            Measure(shown.direction);
+        }
+
+        void Measure(Vector3 shown)
+        {
+            var dt = Time.unscaledDeltaTime;
+            m_HandSeconds += dt;
+            if (m_LastShown != Vector3.zero && dt > 0f)
+            {
+                var step = Vector3.Angle(m_LastShown, shown);
+                if (step / dt < k_StillDegrees)
+                {
+                    m_StillSquares += step * step;
+                    m_StillFrames++;
+                }
+            }
+            m_LastShown = shown;
+        }
+
+        void LogStats()
+        {
+            var now = Time.unscaledTime;
+            if (m_StatsStart < 0f)
+                m_StatsStart = now;
+            if (now - m_StatsStart < k_StatsSeconds)
+                return;
+            if (m_HandSeconds > 0f || m_Handovers > 0)
+            {
+                var shake = m_StillFrames > 0 ? System.Math.Sqrt(m_StillSquares / m_StillFrames) : 0.0;
+                Debug.Log($"[Cursor] The hand pointed {m_HandSeconds / (now - m_StatsStart) * 100f:F0}% of the last " +
+                          $"{now - m_StatsStart:F0} s; {m_Handovers} handovers to the head; still-hand shake " +
+                          $"{shake:F3} deg per frame over {m_StillFrames} frames");
+            }
+            m_StatsStart = now;
+            m_HandSeconds = 0f;
+            m_Handovers = 0;
+            m_StillSquares = 0;
+            m_StillFrames = 0;
         }
 
         void UpdateAim(int index, bool tracking, Transform eyes, float now)
@@ -181,29 +244,26 @@ namespace BombayBlues.Input
                 }
                 return;
             }
-            var side = m_Feed != null ? m_Feed.SideOf(index) : Handedness.Invalid;
-            var sign = side == Handedness.Right ? 1f : side == Handedness.Left ? -1f : 0f;
-            var direction = Aim(eyes.position, eyes.eulerAngles.y, hand.PinchPoint, sign);
+            var direction = Aim(hand.CameraPosition, hand.PalmCentre);
             var yaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
             var pitch = Mathf.Asin(Mathf.Clamp(direction.y, -1f, 1f)) * Mathf.Rad2Deg;
             // Kept continuous across north for the filter.
             yaw = aim.Has ? aim.LastYaw + Mathf.DeltaAngle(aim.LastYaw, yaw) : yaw;
             aim.LastYaw = yaw;
             var filtered = aim.Filter.Filter(new Vector3(yaw, pitch, 0f), now);
-            aim.Ray = new Ray(hand.PinchPoint, Direction(filtered.x, filtered.y));
+            aim.Ray = new Ray(eyes.position, Direction(filtered.x, filtered.y));
             aim.History.Add(now, aim.Ray);
             aim.Has = true;
         }
 
-        // A hand's pointing direction: from its shoulder (k_ShoulderDrop below the eyes and k_ShoulderSide
-        // to its side, turning with the head's yaw; side is +1 right, -1 left, 0 unknown) through its pinch
-        // point, tilted up k_LiftDegrees. Pure, for testing.
-        public static Vector3 Aim(Vector3 eyes, float headYawDegrees, Vector3 pinchPoint, float side)
+        // A hand's pointing direction: from the camera through its palm centre, tilted up k_LiftDegrees.
+        // The direction to a joint is its pixel's ray, so the hand's distance doesn't change it. Pure,
+        // for testing.
+        public static Vector3 Aim(Vector3 camera, Vector3 palmCentre)
         {
-            var shoulder = eyes + Quaternion.Euler(0f, headYawDegrees, 0f) * new Vector3(side * k_ShoulderSide, -k_ShoulderDrop, 0f);
-            var toHand = pinchPoint - shoulder;
+            var toHand = palmCentre - camera;
             if (toHand.sqrMagnitude < 1e-6f)
-                return Quaternion.Euler(0f, headYawDegrees, 0f) * Vector3.forward;
+                return Vector3.forward;
             toHand.Normalize();
             var yaw = Mathf.Atan2(toHand.x, toHand.z) * Mathf.Rad2Deg;
             var pitch = Mathf.Asin(Mathf.Clamp(toHand.y, -1f, 1f)) * Mathf.Rad2Deg;
@@ -365,6 +425,8 @@ namespace BombayBlues.Input
             m_Sticky = null;
             if (!active)
             {
+                m_Handovers++;
+                m_LastShown = Vector3.zero;
                 m_Hand = -1;
                 if (m_Gaze != null)
                     m_Gaze.RayOverride = null;
