@@ -3,6 +3,13 @@
 Founder decisions and the facts behind them, newest first. A decision changes here (and in `docs/design.md`
 when it's a design rule) before the code does.
 
+## 2026-12-10 — CardboardXR's 6DoF, XR and apps come back (Revision 5)
+Founder: "please check if this is integrated properly. It has a different mechanism of control and visuals from what we have built: 1. more accurate 6dof control - inertial slam over gyro 2. XR capability 3. multiple applications like games, hand sketch, interative cubes and all". The check found the 6DoF code in our app but off everywhere, the room features half kept, and four
+apps deleted in M1. Plan R13: a G57 spike first; then the XR foundation, and Air Paint, Cube Sandbox, Orb Rush and Portal
+rebuilt in our look and input (not restored as they were). "Home runs in 3DoF" (8 Dec) stands until the spike shows ARCore
+tracking in the viewer with hands at 25 updates a second or more and a steady 60 fps; then Home goes 6DoF, with 3DoF as the
+automatic fallback.
+
 ## 2026-12-08 — iOS: minimum version and launch order
 Founder: "ok to both". Android launches first (the phone-apps headline works there); iOS follows as the
 VR-world version without phone apps, said plainly on its store page. Minimum iOS version: iOS 16.

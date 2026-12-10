@@ -10,7 +10,7 @@ The source is the approved plan, which includes the founder's Revisions 2, 3 and
 - 🔨 Being built now.
 - ⬜ Not started.
 
-**Last updated:** 9 Dec 2026, 2 am (lane A handover: Account 1 is switching accounts).
+**Last updated:** 10 Dec 2026 (Revision 5 added: CardboardXR's 6DoF, XR and apps, lane I). Before that: 9 Dec, 2 am, lane A handover.
 
 > **Overall: about 38% of M1.** The new look, two-hand tracking, the hand cursor, Cinema, two games or experiences, the penthouse Home furnished in every direction, and the interaction engine (gestures, grab, throw, haptics) run on the phone. Multitasking, voice, the recorder, onboarding and the phone-apps window are not built yet.
 >
@@ -60,7 +60,8 @@ How to join (details in `CLAUDE.md`):
 | E | Voice (R3: "Hey Bombay", `BBCommands` registry) and off-head / "Welcome back" / saved place (R1.1–R1.4) | **open** | | ⬜ | sherpa-onnx (Apache-2.0); ask before downloading the models |
 | F | Screen recorder (R4) and the Phone apps window with the DRM hand-off (shell 21, R7) | **open** | | ⬜ | Mostly Java in `BBBridge.androidlib` behind `IPlatform` |
 | G | Onboarding on the phone and in the headset, recovery screens, Settings pages, hidden Diagnostics (shell 7–17, 24b, 26–27, 37–47) | **open** | | ⬜ | Recovery screens need the hands-not-seen and camera-denied states from lane A |
-| H | Content: Penalty Shootout, Memories, environment picker (R5.4), Portal and AR experiences (R6.2) | **open** | | ⬜ | Rooms must be rich in every direction (design.md 3.2a) |
+| H | Content: Penalty Shootout, Memories, environment picker (R5.4), AR experiences in your room (R6.2: Balloon Pop, wall cinema) | **open** | | ⬜ | Rooms must be rich in every direction (design.md 3.2a). Portal moved to lane I |
+| I | 6DoF, XR foundation and the CardboardXR apps: Air Paint, Cube Sandbox, Orb Rush, Portal (R13) | **open** | | ⬜ | Spike R13.1 on the G57 first. Touches `HeadPoseFusion` and lane A's hand camera (`HandCamera`, `BBCamera.java`): agree with lane A first. `StereoBuilder.cs` is a hot file |
 
 ---
 
@@ -84,7 +85,20 @@ How to join (details in `CLAUDE.md`):
 
 ---
 
-## Revision 4: marketplace and multiplayer (newest founder ask)
+## Revision 5: 6DoF, XR and the CardboardXR apps (newest founder ask)
+Founder, 10 Dec: "please check if this is integrated properly. It has a different mechanism of control and visuals from what we have built: 1. more accurate 6dof control - inertial slam over gyro 2. XR capability 3. multiple applications like games, hand sketch, interative cubes and all". The check: CardboardXR's 6DoF code is in our app but switched off in Home and every experience; its room features are half kept (passthrough, surfaces and boundary in, anchors deleted); four of its apps were deleted in M1. The comparison, the plan and the downsides are in `docs/build-plan.md`, Revision 5.
+
+| # | Item | Status |
+|---|---|---|
+| R13.1 | 6DoF spike on the G57: ARCore tracking inside the viewer, hands' camera alongside ARCore, hand rate, steady 60 fps and heat for 20 minutes. Decides whether Home goes 6DoF | ⬜ |
+| R13.2 | 6DoF by default wherever it tracks (Home included if R13.1 passes), automatic 3DoF fallback with a toast, seated or standing, boundary warning | ⬜ The 6DoF code (`HeadPoseFusion`, `ArPoseSource`, accelerometer) is in the app, off in Home and all six experiences |
+| R13.3 | XR foundation: room scan in our look, surfaces as colliders, anchored objects, passthrough with hands on real tables, LiDAR on iPhone Pro | 🟡 Passthrough, surfaces and the boundary code are in the app but unused; anchored objects were deleted in M1 (recover from `09340d6`) |
+| R13.4a | Air Paint (hand sketch): paint in the air, colours, brushes, size, undo, in your room or a VR room | ⬜ Recoverable from `09340d6`, to rebuild in our look and input |
+| R13.4b | Cube Sandbox (interactive objects): place, grab, throw and stack on real surfaces with physics, on the R8 engine | ⬜ Recoverable from `09340d6` |
+| R13.4c | Orb Rush (hand rhythm game): hit orbs at their rings with either hand, best score, haptics | ⬜ Recoverable from `09340d6` |
+| R13.4d | Portal (also R6.2): a doorway on your floor into Marine Drive | ⬜ Recoverable from `09340d6` |
+
+## Revision 4: marketplace and multiplayer
 Founder, 8 Dec: "not all apps have to be built on the device: they can be downloaded as required" and "we would be hosting multiplayer apps: VRverse, multiplayer games and apps". This replaces the original plan's "not in v1: online multiplayer and the marketplace". Third-party libraries are fine as long as they are free.
 
 | # | Item | Status |
@@ -132,7 +146,7 @@ Founder, 8 Dec: "not all apps have to be built on the device: they can be downlo
 | R5.3 | Anti-slop rules in `design.md`, our own palette and typefaces | ✅ |
 | R5.4 | Environment picker (more Homes) | ⬜ |
 | R6.1 | "Your room" Home (passthrough) | 🟡 A toggle exists; it needs ARCore 6DoF |
-| R6.2 | Portal into Marine Drive; Balloon Pop in your room; cinema screen pinned to your wall | ⬜ |
+| R6.2 | Portal into Marine Drive; Balloon Pop in your room; cinema screen pinned to your wall | ⬜ Portal is now R13.4d (lane I) |
 | R7 | OTT: a clean "watch on your phone" hand-off when an app blocks VR | ⬜ (comes with the phone-apps window) |
 
 ## M1 content and experiences
@@ -181,6 +195,7 @@ Founder, 8 Dec: "not all apps have to be built on the device: they can be downlo
 1. ✅ Cinema into the app, old Video demo deleted, everything committed and pushed (`f67a66c`).
 1a. 🟡 Home furnished in every direction (your feedback): built and committed; holding 60 fps when hot is still open.
 2. 🔨 R8: two hands, gestures, direct touch, props (with a prop game, e.g. sword or blaster). The engine is in the app; direct touch and the prop game are next.
+2a. R13.1: the 6DoF spike on the G57 (lane I). It decides whether Home goes 6DoF; then R13.3 (XR foundation) and the apps (R13.4), Air Paint and Cube Sandbox first.
 3. R9: windows with their own bars, focus mode, throw to close.
 4. R1: off-head detection and "Welcome back", deliberate recenter, saved place.
 5. R3: voice ("Hey Bombay" plus the `BBCommands` registry).
@@ -196,3 +211,4 @@ Founder, 8 Dec: "not all apps have to be built on the device: they can be downlo
 - Home has about 160k triangles, a little over its 150k budget; props are reduced from Poly Haven's originals (up to 176k triangles a plant). Frame rate on the G57 decides whether more is cut.
 - "Your room" needs ARCore.
 - With the camera on, the display runs at 60 Hz (an Android rule).
+- 6DoF (R13) shares the rear cameras with the hands: if the phone can't run both, hands in 6DoF use the narrower main camera and leave the view more often. It also adds CPU and heat. Measured in the R13.1 spike before any decision.

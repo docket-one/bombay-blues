@@ -2,6 +2,73 @@
      Change this file only for a founder decision, and say which revision it belongs to. -->
 # Bombay Blues v1: full build inventory and build order (on the Unity / CardboardXR base)
 
+## Revision 5 (10 Dec, founder): CardboardXR's 6DoF, XR and apps, in our look and input
+Founder, verbatim intent: "please check if this is integrated properly. It has a different mechanism of control and visuals from what we have built: 1. more accurate 6dof control - inertial slam over gyro 2. XR capability 3. multiple applications like games, hand sketch, interative cubes and all". This adds to Revision 4. Where it conflicts with the 8 Dec decision "Home runs in 3DoF",
+the G57 spike (R13.1) decides; until then that decision stands.
+
+**What the check found (10 Dec: our `unity/` against brenpoly/CardboardXR `2cb46a2`, upstream's latest, which we copied on 8 Dec):**
+
+| Capability | CardboardXR | Bombay Blues now |
+|---|---|---|
+| Stereo, lens distortion, viewer QR, gyro fusion | Yes | Kept and in use |
+| 6DoF: ARCore/ARKit visual-inertial tracking fused with the gyro, accelerometer in position (`HeadPoseFusion`, `ArPoseSource`, `NativeImu`) | On by default; the lobby starts in 6DoF with a room scan | Code kept, but **off everywhere**: Home and all six experiences ask for 3DoF (`DemoCatalog.HomeRequirements`, each `*Setup.cs`). Reason (decision log, 8 Dec): in the first G57 build ARCore barely tracked (0 Hz, 100 poses rejected) and took the camera and CPU from the hands. That failure was never root-caused |
+| Hands | BlazeHand on Unity Inference, from ARCore's camera images; gaze plus pinch | Our LiteRT GPU pipeline on our Camera2 bridge (the 0.5× ultra-wide since 9 Dec) in 3DoF; ARCore's images in 6DoF (`HandCamera`). Input is the hand cursor (founder, 8 Dec), not gaze |
+| Passthrough | Yes | Kept: the "Your room" toggle. Flat (one camera) |
+| Surfaces, floor, boundary warning (`RoomBoundary`, `SurfaceMesh`, `PlaneCollider`) | Yes | Kept, unused (nothing runs in 6DoF) |
+| Anchored objects (`AnchorPlacer`, `PlacedObject`, `PlacementSurface`) | Yes | Deleted in M1 |
+| iOS LiDAR teaches hand size (`DepthSampler`) | Yes | Kept |
+| Apps: 360 Video, Air Paint, Orb Rush, Portal, Cube Sandbox | Yes | 360 Video became Cinema. The other four were deleted in M1 (rule 5, `7379da0`); recoverable from `09340d6` |
+| Material 3 UI, checkerboard lobby, gear button | Yes | Replaced by the BB kit and the penthouse Home (founder decisions; they stay) |
+
+So the different control and visuals are ours by decision and stay. What is missing is the capability: 6DoF in use, the XR
+features, and the apps.
+
+**R13. 6DoF, XR and the CardboardXR apps, rebuilt as Bombay Blues**
+- **R13.1 6DoF spike on the G57, first** (about a day; it gates the rest of R13):
+  - ARCore tracking inside the viewer, lit room and dim room: tracking rate, time lost, drift over 10 minutes; find why
+    the first build got 0 Hz.
+  - Can the hands keep the 0.5× ultra-wide while ARCore holds the main camera (Android concurrent cameras, ARCore Shared
+    Camera)? If not, hands in 6DoF use ARCore's image of about 69° × 54°.
+  - Frame rate and heat with ARCore, both hands and Home for 20 minutes (gate: a steady 60 fps). Home already falls to
+    45 fps when hot in 3DoF.
+  - Hand updates a second in 6DoF (R2 gate: 25 or more).
+  - If it passes: **6DoF becomes the default wherever it tracks, Home included**, with 3DoF as the automatic fallback
+    (rule 6). The 8 Dec "Home in 3DoF" decision changes in the decision log and design.md first (rule 4). If it fails,
+    6DoF stays per experience and the numbers go to the founder.
+- **R13.2 6DoF by default** (after the spike): lean and move in Home and every experience; automatic 3DoF fallback with a
+  toast in the dark or when tracking is lost, and back by itself; recenter keeps working; a seated or standing choice; the
+  boundary warning (a grid on real surfaces within reach) whenever you may step.
+- **R13.3 XR foundation**: a room scan in our look (floor and tables, skippable, once a session); surfaces as colliders;
+  anchored objects that stay where you put them (`AnchorPlacer`, `PlacedObject`, `PlacementSurface` recovered and
+  converted to BB); passthrough "Your room" with hands grabbing on real tables; LiDAR on iPhone Pro. All through AR
+  Foundation, so ARCore and ARKit share it (rule 2).
+- **R13.4 The CardboardXR apps, rebuilt as ours**: recovered from `09340d6`, then given our names, Codex art, sound, hand
+  cursor, `BBGrabbable` and BB kit. Never the old demo look ("ship the product, not the base"). design.md gets each one
+  first; VR rooms are rich in every direction (design.md 3.2a); their EditMode tests come along.
+  - **Air Paint (hand sketch)**: pinch to paint strokes in the air, in your room or in a VR room; colours, brushes (Ink,
+    Tube, Glow), size, undo; the palette in the other hand.
+  - **Cube Sandbox (interactive objects)**: place objects on real tables and the floor; grab, throw and stack them, with
+    physics on real surfaces, on our R8 engine.
+  - **Orb Rush (hand rhythm game)**: orbs fly to rings and you hit them with either hand; best score; haptics on hits.
+  - **Portal** (R6.2): a doorway on your floor into Marine Drive; step through it.
+- Order: R13.1, then R13.3, then the apps (Air Paint and Cube Sandbox first: they show hands and the room best), then
+  R13.2 if the spike passed.
+
+**Shortcuts and downsides, said now:**
+- ARCore and the hand camera both need the rear cameras. If the G57 can't run both at once, 6DoF means hands on the
+  narrower main camera (about 69° × 54° instead of 96° × 80°), so hands leave the view more often (in CardboardXR's tests
+  4 of 8 cube drags lost the hand at the image's edge).
+- More CPU and heat: ARCore's tracking and surface finding on top of the hand models, while the 60 fps gate is already
+  missed when hot.
+- ARCore needs light and texture: in a dark room or facing a plain wall it falls back to 3DoF. Surfaces can take ARCore
+  minutes to find.
+- Passthrough is one flat image (one camera): no depth, so judging a hand against a real table is hard. Objects glow
+  when a pinch would grab them.
+- On Android a hand's distance is estimated from the palm's apparent size (no depth sensor), so 3D grabbing is less exact
+  than on an iPhone Pro.
+- Phones without Google Play Services for AR stay in 3DoF, with a guided install (rule 6).
+- Still not room-scale: Portal and Cube Sandbox need a step or two, with the boundary warning.
+
 ## Revision 4 (8 Dec night, founder): adds to Revision 3, overrides where they differ
 Founder, verbatim intent: "i dont have any issue with 3rd party libraries - it should be free thats all"; "build marketplace -
 not all apps have to built on the device - they can be downloaded as required"; "build multiplayer capability - we would be
