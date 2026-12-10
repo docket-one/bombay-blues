@@ -54,6 +54,32 @@ features, and the apps.
 - Order: R13.1, then R13.3, then the apps (Air Paint and Cube Sandbox first: they show hands and the room best), then
   R13.2 if the spike passed.
 
+**Findings so far (10 Dec, from code and the phone; the phone test is still to run):**
+- **Why 6DoF failed in the first build.** The first build's logs are gone (the phone keeps its last two sessions, both
+  3DoF runs of 9 Dec). The test phone is a **moto g57 power** (Android 17), which is **not on Google's certified ARCore
+  list** (it jumps from g56 5G to g62 5G), yet Google Play Services for AR 1.57 is installed and ARCore starts: "Your
+  room" showed the camera image, which comes through ARCore. So ARCore runs and then tracks badly. Likely causes, to
+  tell apart in the test:
+  1. No certification, so Google has no calibration for this phone's camera and motion sensors. If this is it, code
+     can't fix it, and 6DoF is reliable only on certified phones.
+  2. Light: the 9 Dec sessions ran around 1 am, and ARCore needs a lit room with texture.
+  3. CPU: in that first build the hand models ran on the CPU at 100–120 ms an update, which can starve ARCore's
+     tracking. Hands now run on the GPU.
+  4. **A bug found in our code** (later builds only): when 6DoF starts, `BBCamera.close()` posts the hand camera's
+     close to its own thread and returns at once, and `ArPoseSource` enables the AR session in the same frame, so ARCore
+     can try to open the camera before ours lets go. The fix: wait for the camera to close (or for ARCore's camera
+     frames) before counting 6DoF as started.
+- **Why "Your room" shows only the camera.** As built: passthrough hides the whole penthouse (everything under
+  `VirtualEnvironment`) and shows the camera image in both eyes. Nothing virtual is made for the room: every experience
+  asks for 3DoF, so opening one switches the camera off, and the room content (anchored objects, Portal, Balloon Pop in
+  your room) was deleted or never built. The launcher is built outside the hidden root and should stay, but that isn't
+  confirmed on the phone: switching to 6DoF moves the view onto ARCore's frame of reference, so if ARCore isn't tracking,
+  or its forward differs from Home's, the launcher can end up to the side or behind. "Your room" needs: the launcher and
+  dock kept in front, ARCore's forward aligned to Home's, and something virtual in the room (R13.3, R13.4).
+- **The test (about 5 minutes, no build):** launch the installed app with `--ei arView 1` (`ArDebugView`: ARCore on, its
+  `[AR]` and `[Pose]` lines log tracking rate, losses and camera errors) while someone holds the phone and looks around
+  a lit room; then open "Your room" and screenshot both eyes.
+
 **Shortcuts and downsides, said now:**
 - ARCore and the hand camera both need the rear cameras. If the G57 can't run both at once, 6DoF means hands on the
   narrower main camera (about 69° × 54° instead of 96° × 80°), so hands leave the view more often (in CardboardXR's tests

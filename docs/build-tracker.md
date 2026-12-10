@@ -10,7 +10,7 @@ The source is the approved plan, which includes the founder's Revisions 2, 3 and
 - 🔨 Being built now.
 - ⬜ Not started.
 
-**Last updated:** 10 Dec 2026 (Revision 5 added: CardboardXR's 6DoF, XR and apps, lane I). Before that: 9 Dec, 2 am, lane A handover.
+**Last updated:** 10 Dec 2026 (Revision 5: CardboardXR's 6DoF, XR and apps, lane I; then why 6DoF failed and why "Your room" shows only the camera, from code). Before that: 9 Dec, 2 am, lane A handover.
 
 > **Overall: about 38% of M1.** The new look, two-hand tracking, the hand cursor, Cinema, two games or experiences, the penthouse Home furnished in every direction, and the interaction engine (gestures, grab, throw, haptics) run on the phone. Multitasking, voice, the recorder, onboarding and the phone-apps window are not built yet.
 >
@@ -90,7 +90,7 @@ Founder, 10 Dec: "please check if this is integrated properly. It has a differen
 
 | # | Item | Status |
 |---|---|---|
-| R13.1 | 6DoF spike on the G57: ARCore tracking inside the viewer, hands' camera alongside ARCore, hand rate, steady 60 fps and heat for 20 minutes. Decides whether Home goes 6DoF | ⬜ |
+| R13.1 | 6DoF spike on the G57: ARCore tracking inside the viewer, hands' camera alongside ARCore, hand rate, steady 60 fps and heat for 20 minutes. Decides whether Home goes 6DoF | 🟡 Checked from code (10 Dec); the phone test is still to run (founder: not now). The G57 (moto g57 power) is not ARCore-certified, but ARCore starts on it. Four likely causes, one a bug in our code: `BBCamera.close()` doesn't wait, so ARCore can open the camera before the hand camera lets go. Details and the 5-minute test (`--ei arView 1`, no build) in build-plan.md, Revision 5 "Findings so far" |
 | R13.2 | 6DoF by default wherever it tracks (Home included if R13.1 passes), automatic 3DoF fallback with a toast, seated or standing, boundary warning | ⬜ The 6DoF code (`HeadPoseFusion`, `ArPoseSource`, accelerometer) is in the app, off in Home and all six experiences |
 | R13.3 | XR foundation: room scan in our look, surfaces as colliders, anchored objects, passthrough with hands on real tables, LiDAR on iPhone Pro | 🟡 Passthrough, surfaces and the boundary code are in the app but unused; anchored objects were deleted in M1 (recover from `09340d6`) |
 | R13.4a | Air Paint (hand sketch): paint in the air, colours, brushes, size, undo, in your room or a VR room | ⬜ Recoverable from `09340d6`, to rebuild in our look and input |
@@ -145,7 +145,7 @@ Founder, 8 Dec: "not all apps have to be built on the device: they can be downlo
 | R5.2 | Curved launcher with real artwork, clock, dock | ✅ |
 | R5.3 | Anti-slop rules in `design.md`, our own palette and typefaces | ✅ |
 | R5.4 | Environment picker (more Homes) | ⬜ |
-| R6.1 | "Your room" Home (passthrough) | 🟡 A toggle exists; it needs ARCore 6DoF |
+| R6.1 | "Your room" Home (passthrough) | 🟡 A toggle exists; it needs ARCore 6DoF. Founder, 10 Dec: "XR only opens camera - no VE". As built it hides the whole penthouse and shows only the camera, nothing virtual is made for the room, and the launcher may land off to the side when ARCore's forward differs from Home's (not yet checked on the phone). Fix with R13.3 |
 | R6.2 | Portal into Marine Drive; Balloon Pop in your room; cinema screen pinned to your wall | ⬜ Portal is now R13.4d (lane I) |
 | R7 | OTT: a clean "watch on your phone" hand-off when an app blocks VR | ⬜ (comes with the phone-apps window) |
 
