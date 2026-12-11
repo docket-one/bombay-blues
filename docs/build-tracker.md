@@ -10,7 +10,7 @@ The source is the approved plan, which includes the founder's Revisions 2, 3 and
 - 🔨 Being built now.
 - ⬜ Not started.
 
-**Last updated:** 11 Dec 2026 (G57 test: ARCore tracks, hands stop in 6DoF, "Your room" traps you; founder rule: hands in every mode). Before that: 9 Dec, 2 am, lane A handover.
+**Last updated:** 11 Dec 2026, midday (launcher resized to the old probe's sizes, missing Cinema/Arcade/Escape tiles fixed: R5.2). Earlier on 11 Dec: G57 test (ARCore tracks, hands stop in 6DoF, "Your room" traps you); founder rule: hands in every mode. Before that: 9 Dec, 2 am, lane A handover.
 
 > **Overall: about 38% of M1.** The new look, two-hand tracking, the hand cursor, Cinema, two games or experiences, the penthouse Home furnished in every direction, and the interaction engine (gestures, grab, throw, haptics) run on the phone. Multitasking, voice, the recorder, onboarding and the phone-apps window are not built yet.
 >
@@ -53,7 +53,7 @@ How to join (details in `CLAUDE.md`):
 
 | Lane | Scope (rows below) | Owner | Branch | Status | Notes |
 |---|---|---|---|---|---|
-| A | Interaction engine (R8), Home look and speed (R5.1a), hand camera and hand gates (R2), Cinema, hand lessons | Account 1, **handing over 9 Dec** | `lane/a-cursor-lessons` | 🔨 | Read the lane A handover above. Hot files touched on the branch: `BBShell.cs` (Quick settings → lessons) |
+| A | Interaction engine (R8), Home look and speed (R5.1a), hand camera and hand gates (R2), Cinema, hand lessons | Account 1, **handing over 9 Dec** | `lane/a-cursor-lessons` | 🔨 | Read the lane A handover above. Hot files touched on the branch: `BBShell.cs` (Quick settings → lessons; 11 Dec: launcher tiles built after the catalog) |
 | B | Marketplace: packs, store, Calm and Space packs (R11) | Account 1, marketplace session | `worktree-packs` | 🔨 | Pack system, Calm (logic and visuals), cloud scripts and store screen ready on worktree-packs (52b8c98; 187 EditMode tests). Not built as an APK. Waiting for the founder's OK to merge, then a phone check. |
 | C | Multiplayer: rooms, presence, voice, VRverse (R12) | Account 1, multiplayer session | `multiplayer` | 🟡 | Rooms, presence, head and hands sync, shared grab-and-throw objects, LAN host and test room on `multiplayer` (3dc0b33, on 70c2286); 215 EditMode tests pass. Not on a phone yet (needs main's APK build and a launcher entry). Not built: voice, encryption, sign-in, hosting |
 | D | Multitasking windows: bars, focus mode, throw to close (R9.1–R9.4), Home "Windows" (shell 23) | **open** | | ⬜ | New code in `BombayBlues/Scripts/Windows/`; touches BBShell (hot file) |
@@ -143,7 +143,7 @@ Founder, 8 Dec: "not all apps have to be built on the device: they can be downlo
 | R4 | Screen recorder: MediaCodec to the Gallery, 16:9 or 9:16, 30/60 fps, mic on/off, no time limit | ⬜ |
 | R5.1 | Home that looks like a product: penthouse over Marine Drive at night, in the rain | ✅ |
 | R5.1a | Home rich in every direction (design.md 3.2a, founder 8 Dec): coffered ceiling with downlights, patterned rug, sofa, lounge chairs, coffee table, plants inside and on the terrace, shelves of books, a credenza with candles and framed art, globe pendants. Six-direction screenshots in `reports/screens/home/` | 🟡 Built and on git. 60 fps while the phone is cool, but 45 fps after about 3 minutes once it runs hot (thermal status 2–3, skin 45 °C). 9 Dec: HDR off on the eye cameras did not fix it (45 fps at thermal status 3). Next: `renderScale` 0.85 or fewer triangles |
-| R5.2 | Curved launcher with real artwork, clock, dock | ✅ |
+| R5.2 | Curved launcher with real artwork, clock, dock | 🟡 Founder, 11 Dec: the old probe's screen "was much better - the overall size and icons size". Resized to the probe's on-screen sizes (design.md 3.3, tokens `space3d.launcher`, on main 874e13e): 64° of smoked glass behind the tiles (was 42° with no panel), wide 16:9 tiles about 15° × 8.3° with art cropped to fit, names 28 dp (was 17), greeting 44 dp, Home dimmed 50% (was 35%). Also fixed a bug from 8 Dec: Cinema, Arcade and Escape were missing from the launcher (the tile list was built before the launcher had the catalog); 5 tiles now show. Lane A branch, not committed yet; 172 EditMode tests pass, built and running on the G57 at ~60 fps with no exceptions. Not done: a screenshot of the open launcher on the phone (the phone was lying flat), the founder's look at it |
 | R5.3 | Anti-slop rules in `design.md`, our own palette and typefaces | ✅ |
 | R5.4 | Environment picker (more Homes) | ⬜ |
 | R6.1 | "Your room" Home (passthrough) | 🟡 A toggle exists; it needs ARCore 6DoF. Founder, 10 Dec: "XR only opens camera - no VE". As built it hides the whole penthouse and shows only the camera, nothing virtual is made for the room, and the launcher may land off to the side when ARCore's forward differs from Home's (not yet checked on the phone). Fix with R13.3 |
