@@ -3,6 +3,11 @@
 Founder decisions and the facts behind them, newest first. A decision changes here (and in `docs/design.md`
 when it's a design rule) before the code does.
 
+## 2026-12-11 — Hands in every mode, VR and XR
+Founder: "i should have hand gesture access in all modes, VR and XR". The hand cursor and every gesture work the same in
+3DoF, 6DoF, "Your room" and AR experiences (design.md 6). Found the same day on the G57: ARCore tracks in a lit room,
+but hands stop in 6DoF, so "Your room" can only be left by head-aim. Plan R13.5.
+
 ## 2026-12-10 — CardboardXR's 6DoF, XR and apps come back (Revision 5)
 Founder: "please check if this is integrated properly. It has a different mechanism of control and visuals from what we have built: 1. more accurate 6dof control - inertial slam over gyro 2. XR capability 3. multiple applications like games, hand sketch, interative cubes and all". The check found the 6DoF code in our app but off everywhere, the room features half kept, and four
 apps deleted in M1. Plan R13: a G57 spike first; then the XR foundation, and Air Paint, Cube Sandbox, Orb Rush and Portal

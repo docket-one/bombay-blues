@@ -10,7 +10,7 @@ The source is the approved plan, which includes the founder's Revisions 2, 3 and
 - 🔨 Being built now.
 - ⬜ Not started.
 
-**Last updated:** 10 Dec 2026 (Revision 5: CardboardXR's 6DoF, XR and apps, lane I; then why 6DoF failed and why "Your room" shows only the camera, from code). Before that: 9 Dec, 2 am, lane A handover.
+**Last updated:** 11 Dec 2026 (G57 test: ARCore tracks, hands stop in 6DoF, "Your room" traps you; founder rule: hands in every mode). Before that: 9 Dec, 2 am, lane A handover.
 
 > **Overall: about 38% of M1.** The new look, two-hand tracking, the hand cursor, Cinema, two games or experiences, the penthouse Home furnished in every direction, and the interaction engine (gestures, grab, throw, haptics) run on the phone. Multitasking, voice, the recorder, onboarding and the phone-apps window are not built yet.
 >
@@ -90,13 +90,14 @@ Founder, 10 Dec: "please check if this is integrated properly. It has a differen
 
 | # | Item | Status |
 |---|---|---|
-| R13.1 | 6DoF spike on the G57: ARCore tracking inside the viewer, hands' camera alongside ARCore, hand rate, steady 60 fps and heat for 20 minutes. Decides whether Home goes 6DoF | 🟡 Checked from code (10 Dec); the phone test is still to run (founder: not now). The G57 (moto g57 power) is not ARCore-certified, but ARCore starts on it. Four likely causes, one a bug in our code: `BBCamera.close()` doesn't wait, so ARCore can open the camera before the hand camera lets go. Details and the 5-minute test (`--ei arView 1`, no build) in build-plan.md, Revision 5 "Findings so far" |
+| R13.1 | 6DoF spike on the G57: ARCore tracking inside the viewer, hands' camera alongside ARCore, hand rate, steady 60 fps and heat for 20 minutes. Decides whether Home goes 6DoF | 🟡 Tested 11 Dec (lit room, phone in hand): **ARCore tracks on the G57**, 1.3 s to lock, 21–27 Hz fixes within 1–20 mm, 56–60 fps, 2 position jumps in the first 30 s. So the first build's failure was the dark or the CPU, not the phone. **Hands stop in 6DoF** (AR images dropped for want of a matching pose, then none at all). Still to do: a dim room, 20 minutes with hands, in a headset. Details: build-plan.md Revision 5 |
 | R13.2 | 6DoF by default wherever it tracks (Home included if R13.1 passes), automatic 3DoF fallback with a toast, seated or standing, boundary warning | ⬜ The 6DoF code (`HeadPoseFusion`, `ArPoseSource`, accelerometer) is in the app, off in Home and all six experiences |
 | R13.3 | XR foundation: room scan in our look, surfaces as colliders, anchored objects, passthrough with hands on real tables, LiDAR on iPhone Pro | 🟡 Passthrough, surfaces and the boundary code are in the app but unused; anchored objects were deleted in M1 (recover from `09340d6`) |
 | R13.4a | Air Paint (hand sketch): paint in the air, colours, brushes, size, undo, in your room or a VR room | ⬜ Recoverable from `09340d6`, to rebuild in our look and input |
 | R13.4b | Cube Sandbox (interactive objects): place, grab, throw and stack on real surfaces with physics, on the R8 engine | ⬜ Recoverable from `09340d6` |
 | R13.4c | Orb Rush (hand rhythm game): hit orbs at their rings with either hand, best score, haptics | ⬜ Recoverable from `09340d6` |
 | R13.4d | Portal (also R6.2): a doorway on your floor into Marine Drive | ⬜ Recoverable from `09340d6` |
+| R13.5 | Hands in every mode, VR and XR (founder, 11 Dec; design.md 6): hand cursor and gestures at 25 updates a second or more in 3DoF, 6DoF, "Your room" and AR experiences; "Your room" left by one deliberate action (dock Home or palm menu) | ⬜ Today hands work in 3DoF only; in 6DoF they stop (R13.1) |
 
 ## Revision 4: marketplace and multiplayer
 Founder, 8 Dec: "not all apps have to be built on the device: they can be downloaded as required" and "we would be hosting multiplayer apps: VRverse, multiplayer games and apps". This replaces the original plan's "not in v1: online multiplayer and the marketplace". Third-party libraries are fine as long as they are free.

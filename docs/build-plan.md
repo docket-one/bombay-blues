@@ -54,7 +54,7 @@ features, and the apps.
 - Order: R13.1, then R13.3, then the apps (Air Paint and Cube Sandbox first: they show hands and the room best), then
   R13.2 if the spike passed.
 
-**Findings so far (10 Dec, from code and the phone; the phone test is still to run):**
+**Findings (10 Dec from code; the G57 test on 11 Dec below):**
 - **Why 6DoF failed in the first build.** The first build's logs are gone (the phone keeps its last two sessions, both
   3DoF runs of 9 Dec). The test phone is a **moto g57 power** (Android 17), which is **not on Google's certified ARCore
   list** (it jumps from g56 5G to g62 5G), yet Google Play Services for AR 1.57 is installed and ARCore starts: "Your
@@ -76,9 +76,35 @@ features, and the apps.
   confirmed on the phone: switching to 6DoF moves the view onto ARCore's frame of reference, so if ARCore isn't tracking,
   or its forward differs from Home's, the launcher can end up to the side or behind. "Your room" needs: the launcher and
   dock kept in front, ARCore's forward aligned to Home's, and something virtual in the room (R13.3, R13.4).
-- **The test (about 5 minutes, no build):** launch the installed app with `--ei arView 1` (`ArDebugView`: ARCore on, its
-  `[AR]` and `[Pose]` lines log tracking rate, losses and camera errors) while someone holds the phone and looks around
-  a lit room; then open "Your room" and screenshot both eyes.
+- **The test that settles it:** open "Your room" with the phone held in a lit room, read the `[AR]`, `[Pose]` and
+  `[Hands]` lines from the session log, and screenshot both eyes. (`--ei arView 1` no longer works in our fork: Home's
+  3DoF requirement switches 6DoF straight back off. Fix or delete it, rule 5.)
+
+**G57 test (11 Dec, about 11:28, daytime lit room, phone held by hand without a headset, today's build of
+`lane/a-cursor-lessons`; 172 EditMode tests pass):**
+- **ARCore tracks on the G57.** "Tracking" 1.3 s after "Your room" opened; 6DoF fixes at 21–27 Hz (ARCore poses 23–30
+  Hz), matching our prediction within 1–20 mm rms. Two position jumps (32 cm and 12 cm) in the first 30 s while moving,
+  each re-anchored; the floor found after 22 s. ARCore has no profile for this phone ("Found nothing for mumba_gp/mumba")
+  and borrows another (`xnXIXH:16`), and it works with it. Our gyro heading drifted against ARCore's: the heading
+  correction reached −29° in a minute, which ARCore fixes. 56–60 fps at 60 Hz, CPU 1.7–2.3 cores (ARCore's tracking
+  about 0.25), thermal status 1–2 over 2 minutes.
+- **So the first build's 0 Hz was not the phone itself.** Left: the dark (those sessions ran around 1 am) and the CPU
+  (hands then ran on the CPU at 100–120 ms an update). To confirm: the same test in a dim room, and 20 minutes with
+  hands in view.
+- **Hands stop in 6DoF.** In the first 5 s of "Your room" hands got 0.6 images a second, and 79 AR images were thrown
+  away because no ARCore pose matched their time stamp (`HandCamera.TryTake` → `TryFindPose`); after that no image
+  reached the hand models for 90 s. The status line only prints when an image got through, so it went quiet instead of
+  saying so. Hand cursor and gestures don't work in XR at all. Founder rule (11 Dec, design.md 6): hands work in every
+  mode, VR and XR.
+- **"Your room" traps you.** The penthouse is hidden; the camera image is a flat 67° × 41° picture with a grey border
+  inside the 80° view; the dock follows you, but the launcher wasn't in front (it stays where Home's forward was). With
+  no hands, the only way out was to find the "Your room" tile by head-aim: the founder needed an app restart. The dock's
+  Home button reopens the launcher but doesn't leave "Your room". This breaks the Home invariant (24d: Home one
+  deliberate action away, no screen traps the user).
+- **Floor height went wrong after a re-anchor:** 1.44 m below the eyes at first, then 0.5–0.6 m ("kept from an earlier
+  check").
+- **Not seen in this run:** the `BBCamera.close()` race (the AR camera image came 0.8 s after the switch). The bug
+  stays on the list: it isn't safe, only lucky.
 
 **Shortcuts and downsides, said now:**
 - ARCore and the hand camera both need the rear cameras. If the G57 can't run both at once, 6DoF means hands on the
