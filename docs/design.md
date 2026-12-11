@@ -204,6 +204,8 @@ Two kinds of things open from the launcher:
 
 Every input answers on the **next frame**, with the same three layers: **visual** (hover lift, press), **sound** (`select`), and **feedback where the hand is** (a ripple at the pinch point).
 
+**Hands in every mode (founder rule, 11 Dec 2026: "i should have hand gesture access in all modes, VR and XR").** The hand cursor and every gesture in this section work the same in VR (3DoF and 6DoF) and in XR ("Your room", passthrough, AR experiences): pinch, drag, palm menu, grab, throw. No mode turns hands off or leaves only head-aim; head-aim stays the fallback only while no hand is seen. A mode that can't yet give hands at the R2 rate (25 updates a second or more) is not finished.
+
 **The hand is the cursor (founder rule, 8 Dec 2026).** Menus are never navigated by turning the head while a hand is seen. Raise a hand and a cursor appears on the windows; move the hand to move it, pinch to click, pinch and hold to drag or scroll. Head-aim exists only as the automatic fallback when no hand is seen (see the table). The cursor must feel steady and exact, so these rules are fixed (values in `interaction.*`):
 
 - **Ray:** from a virtual shoulder point through the pinch point (midway between thumb and index tips), never the fingertip, because the pinch point barely moves as fingers close.
