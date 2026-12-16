@@ -20,12 +20,7 @@ Phone VR for a Cardboard-style viewer. Open [unity/](unity/) in Unity 6000.6.8f1
 
 ## Android device check
 
-From the repository root in Windows Git Bash, close the Unity editor for this checkout, connect one authorized Android device and run the following. This installs the development APK over the existing package and launches it.
-
-```bash
-cd unity
-TESTS=1 bash Tools/build_android_windows.sh
-```
+From PowerShell at the repository root, run `.\unity\Tools\test_android.cmd`. The [Windows device test guide](docs/android-device-test.md) lists prerequisites, logs and hardware checks. The launcher installs a separate QA package.
 
 ## File conventions
 
