@@ -1,0 +1,372 @@
+# CLAUDE.md
+
+Instructions for the coding agent picking this up. Read it top to bottom, then work in the order
+given. Everything you need is in this file.
+
+---
+
+## 1. What this is
+
+A Unity project that builds an **Android app for a phone-in-shell VR headset** (Cardboard-class:
+3 degrees of freedom, no position tracking, no hand tracking, one button on the shell, plus a
+Bluetooth gamepad).
+
+You sit in a raked screening hall, in a recliner, rows of recliners ahead of you, and a film plays
+on a flat screen that fills the front wall. The screen's border reacts to the soundtrack. The room
+is lit by the picture: one point light at the screen whose colour is sampled from the video frame,
+plus a per-vertex spill term in the surface shader.
+
+**What it is not:** not a game, no locomotion, no teleport, no room scale, no hand or controller
+tracking beyond a gamepad, not URP, not multi-scene, not multiplayer. There is no gameplay to
+build. The product is "it feels like sitting in a cinema".
+
+**State of the code:** written in one pass from a specification by an agent that had no Unity
+install and no phone. It has **never been compiled and never run**. Assume it does not build, and
+assume each reason is small. The geometry and the arithmetic have been checked by hand and by a
+plot; the C# has not been through a compiler.
+
+Target device: an Android phone on a MediaTek Helio G99, inside a Cardboard shell, with a
+Bluetooth gamepad. 60 fps is the goal; a steady 45 fps is the floor.
+
+---
+
+## 2. Toolchain
+
+- **Unity 6000.0.58f2** or newer, with Android Build Support (SDK, NDK, OpenJDK). The project's
+  `ProjectSettings/ProjectVersion.txt` pins `6000.0.58f2`. The Cardboard package's own README sets
+  6000.0.58f2 as its floor.
+- **git installed and on PATH.** The Cardboard package is a git URL dependency:
+  `"com.google.xr.cardboard": "https://github.com/googlevr/cardboard-xr-plugin.git#v1.36.0"` in
+  `Packages/manifest.json`. Without git, package resolution fails on first open and nothing
+  compiles.
+- Other packages already in the manifest: `com.unity.inputsystem` 1.11.2, `com.unity.xr.management`
+  4.5.0, `com.unity.ugui` 2.0.0, `com.unity.xr.legacyinputhelpers` 2.1.11, and the built-in modules
+  for video, audio, UI, XR and UnityWebRequest.
+- The Cardboard plugin API this code uses, and nothing else: `Api.UpdateScreenParams()` (every
+  frame), `Api.Recenter()`, `Api.ScanDeviceParams()`, `Api.HasDeviceParams()`,
+  `Api.HasNewDeviceParams()`, `Api.ReloadDeviceParams()`, `Api.IsTriggerPressed`,
+  `Api.IsGearButtonPressed`, `Api.IsCloseButtonPressed`, `Api.IsTriggerHeldPressed`,
+  `Api.SetLowPassFilter(int)`.
+- **Free and open source only.** No paid assets, no Asset Store packages, no Unity Pro features.
+  Every texture in the room is generated in code (`Assets/Scripts/Hall/DetailTextures.cs`)
+  specifically so this stays true. Do not swap in a bought asset pack.
+
+---
+
+## 3. Two manual editor steps
+
+Do these before your first build. The first cannot be done by any script.
+
+1. **Project Settings > XR Plug-in Management > Android tab > tick Cardboard.** This setting lives
+   in a generated asset, so no editor script can set it reliably. Without it the app builds and
+   runs as a flat single-eye app with no head tracking, and the app logs a loud error and says so
+   on screen.
+2. **Player > Other Settings > Active Input Handling = Both.** The project sets this itself on
+   first open through `Assets/Editor/ProjectConfigurator.cs`, and Unity restarts the editor when
+   it changes; if it did not happen, set it by hand and restart. Both, not "Input System Package
+   (New)": the pad is read through the Input System, and the phone's back button only reaches a
+   script through the legacy manager (`Input.backButtonLeavesApp` plus `Escape`). With "New" alone,
+   pressing back closes the app mid-film.
+
+Everything else the project configures itself on first open (bundle id `com.bombayblues.cinema`,
+IL2CPP, ARM64, min SDK 26, target SDK 35, Landscape Left, Optimized Frame Pacing off, Linear colour
+space, GLES3 only, Application Entry Point = Activity, build scene, version 1.0.0). If a field has
+been renamed by a newer Unity, the script logs a warning naming the setting instead of failing;
+set that one by hand. Values it should have produced:
+
+| Setting | Value |
+|---|---|
+| Application Entry Point | Activity (not GameActivity) |
+| Scripting backend / arch | IL2CPP / ARM64 only |
+| API compatibility | .NET Standard 2.1 |
+| Min / target API level | 26 / 35 |
+| Default orientation | Landscape Left |
+| Optimized Frame Pacing | off |
+| Graphics API | OpenGLES3 only (remove Vulkan) |
+| Colour space | Linear |
+
+---
+
+## 4. Build to the phone and run it
+
+1. Open the project folder in Unity (the folder containing `Assets/`, not its parent).
+2. Let package resolution finish. If it fails, git is missing from PATH.
+3. Do the two manual steps above.
+4. File > Build Settings > Android > **Switch Platform**. `Assets/Scenes/Cinema.unity` should be
+   the only scene in the list.
+5. Phone: developer options on, USB debugging on, plugged in, accept the RSA prompt.
+6. **Build And Run.**
+7. First run: put the phone in the shell and press A on the pad. If the phone has never scanned
+   your shell's QR code, the app opens the Cardboard scanner on launch; the viewer's gear button
+   reopens it any time. The app also recentres itself once on the first valid pose.
+
+Logcat is where the answers are: `adb logcat -s Unity`. The app logs `[HALL]` dimensions and
+sight-line clearances at startup, `[XR]` whether the loader came up, `[FRAME]` p50/p95 GPU time,
+`[BENCH]` every 30 seconds, `[LIGHT]` if the frame readback falls back, `[SCREEN]` the video's UV
+rect, and `[SETUP]` what the configurator changed.
+
+The scene contains exactly one object, `Bootstrap`, with one component, `AppBootstrap`. It builds
+the hall, the rig, the camera and every system in code. There is no prefab hierarchy to inspect and
+nothing to wire in the inspector. Do not "tidy" this into a scene hierarchy; it is deliberate so
+the project has no asset GUID dependencies.
+
+---
+
+## 5. The order to fix things in
+
+Work in this order and stop at each step until it is clean. Fixing frame rate before stereo works
+is wasted effort.
+
+### 5.1 Compile errors
+
+Open the project and clear the console. Expect first-pass problems of these kinds, in this order of
+likelihood:
+
+- A missing `using` (the code uses `UnityEngine.Rendering`, `UnityEngine.UI`, `UnityEngine.XR`,
+  `UnityEngine.InputSystem`, `Google.XR.Cardboard`, `System.IO`, `System.Collections.Generic`).
+- An API renamed between Unity versions. The ones most at risk: `PlayerSettings.SetScriptingBackend`,
+  `PlayerSettings.SetApplicationIdentifier`, `PlayerSettings.SetUseDefaultGraphicsAPIs`,
+  `PrefabUtility.SaveAsPrefabAsset`, `Unwrapping`/`MeshUtility` if you add UV2 work,
+  `Object.FindFirstObjectByType` (newer) versus `FindObjectOfType` (older).
+- `Assets/Editor/*.cs` compile into the editor assembly and may use `UnityEditor`; nothing under
+  `Assets/Scripts/` may.
+- The editor scripts set some `ProjectSettings` fields through `SerializedObject` lookups by name
+  (`androidApplicationEntryPoint`, `activeInputHandler`). If a name is not found the script warns
+  and continues; that is not a compile error.
+
+There are no assembly definition files, on purpose: everything compiles into `Assembly-CSharp`, so
+a runtime script can see every other runtime script without an asmdef graph to maintain.
+
+### 5.2 Pink or missing materials
+
+If surfaces render magenta, a shader failed to load or a URP/built-in mismatch happened.
+
+- The hall's shaders live in `Assets/Resources/Shaders/` and are loaded by name through
+  `Resources.Load<Shader>("Shaders/…")` (`HallMaterials.Load`). They must stay under a `Resources`
+  folder or the build strips them.
+- `HallSurface.shader` is a **Standard surface shader** for the built-in render pipeline. If you
+  introduce URP without porting it, every hall surface goes pink. See section 7.
+- If a shader is missing, `HallMaterials.Load` logs `[HALL] shader not found: <name>` and falls
+  back to `Unlit/Color`, so you will see flat colour rather than magenta; magenta means a shader
+  exists but did not compile. Read its errors in the console.
+- If the room is black: `AppBootstrap.SetRoomEnvironment()` sets near-black ambient, and the room
+  is lit by `ScreenLight` plus the shader's spill emission. Check the point light exists (a
+  `ScreenLight` object under the hall), that `ScreenLight.RoomLight` is assigned, and that
+  `Shader.SetGlobalVector("_ScreenTint", …)` is running (it runs every frame from `ScreenLight`).
+
+### 5.3 Stereo and head tracking
+
+- Two eyes, correct separation, the world fixed in space when you turn your head.
+- If it is one eye: Cardboard is not ticked in XR Plug-in Management for the Android tab.
+- If the pose does not track: `[XR] NOT ACTIVE` in the log. Same cause. `AppBootstrap` waits up to
+  8 seconds for `XRSettings.isDeviceActive` and attaches the tracked pose driver itself
+  (`CameraRig.AttachPoseDriver()` builds an Input System `TrackedPoseDriver` in code, bound to
+  `<XRHMD>/centerEyePosition` and `/centerEyeRotation`).
+- If the view is upside down or mirrored: the viewer profile is wrong for the shell. Press the gear
+  button and rescan the QR code inside the shell.
+- If the horizon drifts: that is yaw drift, not a bug you can fix in code (3DoF integrates the gyro
+  with no absolute heading). Recentre is a first-class control: viewer button held, Select held
+  0.8 s, the menu's Recentre line, and automatically on resume. Do not try to correct drift with a
+  filter; a filter that is too strong makes the world lag the head, which is worse.
+- The camera sits in a seat at eye height, never floating in an aisle. Seat positions are front,
+  middle, back.
+
+### 5.4 Video playback
+
+- The app ships a 14-second test clip inside the APK (`Assets/StreamingAssets/test-clip.mp4`), so
+  the first run plays before any storage permission is granted. If that does not play, the problem
+  is the VideoPlayer path, not permissions.
+- `VideoLibrary` copies the bundled clip out of the APK into `Movies/BombayBlues` first, then scans
+  Movies, Download, DCIM and Pictures with `READ_MEDIA_VIDEO` on API 33+ (or `READ_EXTERNAL_STORAGE`
+  below that).
+- If the picture is black but audio plays: the video RenderTexture or the shader's `_MainTex`
+  assignment. `AppBootstrap.OnPrepared` sets `_MainTex` and `_UVRect` on the screen material; check
+  the `[SCREEN] uv rect` log line.
+- If the picture is upside down: `Settings.FlipPicture`, exposed in the menu as "Flip picture".
+- If it stretches: `ScreenAspect.FitRect` letterboxes; a wrong `_UVRect` means the aspect arrived
+  wrong from the VideoPlayer.
+- If a file plays in another app but not here: that is a decode path bug, not a limitation. Log its
+  codec and keep it as a test case.
+- If `file://` paths to shared storage are blocked on this Android version, the scan will find
+  files it cannot open; the error is shown on screen rather than a black picture. The better fix is
+  the Storage Access Framework picker (a small Java plugin); it is not implemented.
+- Audio and video sync: the test clip flashes and clicks once a second. If the click leads the
+  flash by more than about 100 ms, say so; `CinemaPlayer` corrects drift against the audio clock.
+
+### 5.5 Frame rate
+
+Measure, do not guess. Menu > Performance shows the eye buffer size, the display, the video size,
+and p50/p95 GPU time from `FrameTimingManager`; `[BENCH]` lines go to logcat every 30 seconds so a
+20-minute soak leaves a thermal trail. `FrameGuard` drops the app to a steady 45 fps if p95 GPU
+stays over 18 ms for ten seconds, and it never touches resolution because the SDK owns the eye
+buffer.
+
+Counts as built: about 67k triangles (55k of them the 252 recliners), 11 meshes with one material
+each, about 22 draw calls including the light's forward-add pass, 10 generated textures of about
+5 MB total generated in about 60 ms at startup, one point light with shadows off, no post effects.
+
+**If 60 fps does not hold, fill rate on the surface shader breaks first**, not geometry and not
+decode. Cut in this order:
+
+1. The realtime point light off (`AppBootstrap.BuildScreenLight`, delete or disable it). The
+   shader's per-vertex spill term keeps the room lit; you lose the light's modelling, roughly a
+   third of the shading.
+2. Seat triangles: `RoundedBox` to `Box` in `SharedHall.AddSeat` takes the hall from about 67k to
+   about 20k triangles.
+3. Normal maps off (`_BumpScale` to 0 on the surface materials): one less texture fetch, no tangent
+   space.
+4. The reflection probe interval from 3.5 s to 7 s, or off (`SharedHall.ProbeInterval`).
+
+Never claim a number you did not read off the device.
+
+---
+
+## 6. Dimensions that are fixed. Do not "improve" these.
+
+The user has already overruled one of these once and does not want it changed back. Each line has
+the reason.
+
+- **Screen 20.702 x 11.645 m, 16:9, subtending 96.0 degrees horizontally from the middle row.**
+  Because the user ruled: make it big, and it is fine if the picture leaves the field of view,
+  because turning your head to see the edges is the point. The top corners fall outside the view on
+  purpose. Do not shrink it to fit the shell.
+- **Screen bottom edge at 3.05 m above the front row's floor.** Because a seat must never block the
+  picture: the sight line from the back row's eye to the bottom edge clears the head one row ahead
+  by 10 cm, and 3.05 m is the lowest height that does that from one floor for all three seating
+  positions. Lower it and the back row's film is blocked. `HallSpec.Clearance()` computes it and
+  logs it at startup; the numbers are 17 cm, 13 cm and 10 cm for front, middle and back.
+- **The screen is flat. No curve.** Because an earlier draft had a curved screen and it was
+  dropped; a flat screen is what the user asked for. Do not reintroduce a curve to "help" the wide
+  angle.
+- **Raked stepped seating: 9 rows, 1.10 m pitch, 0.15 m rise per row, no gaps between steps, front
+  row 4.00 m from the screen, 28 seats a row at 0.62 m in pairs with a 0.30 m console.** Because
+  the user asked for seats that are there but do not block the screen, a raked stepped floor with
+  no gaps, and no centre aisle. If a seat intrudes on the sight line, lower the rows in front or
+  raise the screen; never cut the rake to make the room shorter.
+- **Hall 22.40 m wide x 15.00 m deep x 15.60 m high.** Because it has to hold a 20.70 m screen plus
+  its 0.20 m bezel, the halo band, and a reveal each side; the ceiling height follows from the
+  screen's top edge plus the cove.
+- **Camera seated at eye height in a seat, in the middle row by default.** Because it is a cinema:
+  the viewer is in the audience, not floating.
+- **The hall is built by one class, `SharedHall.Build()`, and every app in the list reuses it.**
+  Because the user's constraint was one shared hall. Change geometry in `HallSpec.cs` and let
+  `SharedHall` follow; never fork the hall per app.
+
+Every dimension lives in `Assets/Scripts/Hall/HallSpec.cs`. If a number needs to change, it changes
+there and the geometry, the seating, the sight-line check and the log all move with it.
+
+---
+
+## 7. Known unknowns, and the decisions behind them
+
+**The frame readback in `ScreenLight`.** Once every 250 ms the current video frame is blitted to an
+8x8 RenderTexture and read back with `ReadPixels` to get the room's light colour. A GPU readback
+stalls the pipeline and some Android GLES drivers dislike reading a RenderTexture that is also
+bound as a texture. The call is wrapped in `try/catch`: on failure it logs `[LIGHT] frame readback
+unavailable, falling back to the audio bands` and drives the room from the audio spectrum instead,
+which still reacts to the film but is less convincing. If you see that log line, decide whether the
+fallback is good enough or move to `AsyncGPUReadback` (verify it is supported on this driver first).
+
+**URP is deliberately not used.** The project is on the built-in render pipeline with a Standard
+surface shader, because a URP project needs a pipeline asset and a renderer asset that only the
+editor can create, and a project shipped with URP in the manifest and no pipeline asset renders
+every material pink. That could not be created or checked without a Unity install. The PBR maths is
+the same either way. If you port it, the work is: add
+`com.unity.render-pipelines.universal` to the manifest; create a URP asset and renderer (Assets >
+Create > Rendering) and assign them in Graphics and Quality; then port the four shaders in
+`Assets/Resources/Shaders/` — `HallSurface` becomes a Lit shader with the spill term moved into
+emission, and `Emissive`, `CinemaScreen` and `Halo` are unlit and port almost verbatim. Budget half
+a day and check the reflection probe and the point light afterwards.
+
+**No post-process bloom, deliberately.** The LED strips and the halo want bloom, but a full-screen
+composite over a stereo eye buffer needs stereo-aware blits, and getting that wrong gives one eye
+or a doubled image, which is not something you can see without the phone. Instead the emissive
+materials are above 1.0 in HDR and the halo band carries its own falloff gradient, which reads as
+light for no extra pass. If it still looks like paint on the device, bloom is the first addition
+and it costs about 1.5 to 2 ms: a quarter-resolution bright pass, four blurs, one full-screen
+composite. Measure before and after.
+
+**Storage Access Framework is not implemented.** Picking a film uses the media permission and the
+standard folders. SAF is better (no permission, any file) and is the first thing to add if the scan
+misses files.
+
+**`content://` playback is untested.** If shared-storage paths are blocked on this Android version,
+the scan finds files it cannot open.
+
+**The video RenderTexture is capped at 1280x720** because the lenses cannot resolve more across the
+screen's angular width. Decode still happens at the file's own resolution.
+
+**The app has no analytics, no crash reporting and makes no network calls.** Keep it that way
+unless the user asks.
+
+---
+
+## 8. The measurements to take on the device
+
+Fill in this table from the phone and keep it with the build. The same table ships in
+`docs/measurements.md`, which you can write into directly.
+
+```
+Phone model:
+Android version:
+Display resolution:
+Eye buffer per eye:                 Menu > Performance
+p50 GPU, first 2 minutes:           [BENCH] in logcat
+p95 GPU, first 2 minutes:           target under 16.7 ms
+Tier reached:                       0 (60 fps) or 1 (45 fps)
+Minute throttling starts:           20-minute soak
+p95 GPU at minute 20:
+Test clip plays:                    yes / no (it is in the APK, no permission needed)
+A 1080p H.264 file plays:           yes / no
+A 4K file plays:                    yes / no
+A 10-bit HEVC file plays:           yes / no (the likely failure)
+Pad model:
+Every button reported:              yes / no (Menu > Controller check)
+Audio and picture in sync:          yes / no (flash and click once a second)
+Room light follows the picture:     yes / no ([LIGHT] in the log means the fallback)
+LED strips read as light, not paint:yes / no
+Seats read as recliners:            yes / no
+```
+
+Command: `adb logcat -s Unity | grep -E "BENCH|FRAME|LIGHT|HALL"`.
+
+---
+
+## 9. The halo: two modes, one setting
+
+The screen frame has an audio-reactive border. It has two modes:
+
+- **Ring around the frame** — the default, built as instructed.
+- **Light on the wall** — the band spills outward instead.
+
+One setting flips it: Menu > Settings > Halo, or `Settings.HaloMode` (0 = ring, 1 = wall). The mesh
+is built at the widest setting and the shader confines it, so switching needs no rebuild and no
+restart. The reference photographs the room was matched to have no ring around the screen at all,
+so "light on the wall" is the mode that matches the photograph; the user has not answered which he
+wants, so ring stays the default until he does.
+
+Brightness is a separate setting (`Settings.HaloLevel`, 0 to 2), because a bright border is the one
+element that can make this unpleasant at night.
+
+---
+
+## 10. House rules for this codebase
+
+- The room's dimensions live in `HallSpec.cs`; the room's materials live in
+  `SharedHall.CreateMaterials()` (smoothness, normal strength, ambient per surface); the room's
+  textures live in `DetailTextures.cs` (all noise, all seeded). Those three files are where any
+  look change belongs.
+- Vertex colour is a **tint**, not the albedo. The albedo is the texture. Its alpha multiplies
+  smoothness.
+- Meshes are welded per material: a whole hall element is one draw call, and the 252 recliners are
+  one mesh. Do not spawn a GameObject per seat.
+- No assembly definition files, on purpose.
+- No paid assets, no Asset Store packages, no Unity Pro features, no network calls, no analytics.
+- One pad reader (`PadInput.cs`); nothing else touches `Gamepad.current`. Settings go through
+  `Settings.cs` and `PlayerPrefs` so they survive a force stop.
+- When something cannot be verified without the phone, say so in a comment and in the log rather
+  than guessing. Several places in this project do exactly that; keep the habit.
+
+The folder also ships `README.md` (for the human who opens the project), `PROMPT.md` (the brief this
+codebase was written against), and `docs/` (a geometry plot, the ship checklist, the measurement
+table, the setup checklist, build notes). None of them is needed to do the work described above.
