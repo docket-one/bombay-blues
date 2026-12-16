@@ -201,6 +201,7 @@ namespace CardboardXR.Stereo
             eyeCamera.farClipPlane = m_FarClip;
             eyeCamera.cullingMask &= ~(1 << CompositorLayer | 1 << RightEyeOnlyLayer);
             eyeCamera.fieldOfView = m_MonoFieldOfView;
+            eyeCamera.allowHDR = false;
             eyeCamera.depth = 0;
             m_EyeCameras[0] = eyeCamera;
         }
@@ -229,6 +230,10 @@ namespace CardboardXR.Stereo
             eyeCamera.farClipPlane = m_FarClip;
             eyeCamera.cullingMask &= ~(1 << CompositorLayer | 1 << (eye == Eye.Left ? RightEyeOnlyLayer : LeftEyeOnlyLayer));
             eyeCamera.depth = -1;
+            // No HDR: nothing post-processes the eyes, and an HDR camera draws into its own buffer and
+            // copies it to the eye texture, a full-screen pass per eye that only adds heat (9 Dec, G57
+            // throttling to 45 fps in Home).
+            eyeCamera.allowHDR = false;
             eyeCamera.targetTexture = m_EyeTextures[index];
             // Asymmetric frustum from the lens field of view; set after the clip planes.
             eyeCamera.projectionMatrix = m_Lens.GetProjectionMatrix(eye, m_NearClip, m_FarClip);

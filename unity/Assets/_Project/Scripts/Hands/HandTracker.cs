@@ -127,6 +127,16 @@ namespace CardboardXR.Hands
         [SerializeField] float m_TrackInterval;
         [SerializeField, Range(0f, 1f)] float m_MinPalmScore = 0.5f;
         [SerializeField, Range(0f, 1f)] float m_MinHandPresence = 0.5f;
+        // A tracked hand rides through up to k_MaxWeakResults results in a row scoring at least
+        // k_KeepPresence (but under m_MinHandPresence), keeping its region and its predicted joints: on
+        // the G57 a single weak result dropped a hand in plain view every few seconds, and finding it
+        // again took 0.3-0.8 s, which read as the hand being recognised late (founder, 9 Dec).
+        const float k_KeepPresence = 0.2f;
+        const int k_MaxWeakResults = 2;
+        // After a hand is lost, the detector looks on every image for this long, so a hand that is still
+        // there is found again within a frame or two instead of the next m_SearchInterval.
+        const float k_FastSearchSeconds = 1f;
+        float m_FastSearchUntil = float.NegativeInfinity;
 
         // Both hands, tracked or not.
         public TrackedHand[] Hands { get; } =
@@ -399,14 +409,6 @@ namespace CardboardXR.Hands
             }
             for (var i = 0; i < HandGeometry.JointCount; i++)
                 hand.Joints[i] = hand.ResultJoints[i] + hand.HandSpeed * lead;
-        }
-
-        static Vector3 PalmCentre(Vector3[] joints)
-        {
-            var sum = Vector3.zero;
-            foreach (var id in HandGeometry.Palm)
-                sum += joints[id];
-            return sum / HandGeometry.Palm.Length;
         }
 
         // How far the index fingertip jumps as each result replaces the last: as shown, with
@@ -754,7 +756,8 @@ namespace CardboardXR.Hands
                 free.Region = region;
                 free.Acquiring = true;
             }
-            m_NextSearch = now + (RegionCount == 0 ? m_SearchInterval : m_SecondHandInterval);
+            var interval = RegionCount == 0 ? m_SearchInterval : m_SecondHandInterval;
+            m_NextSearch = now + (now < m_FastSearchUntil ? 0f : interval);
         }
 
         // Whether a region found by the detector is a hand already followed: its centre inside that
@@ -816,9 +819,12 @@ namespace CardboardXR.Hands
             m_LandmarkerRuns++;
             if (presence < m_MinHandPresence)
             {
+                if (hand.IsTracking && presence >= k_KeepPresence && ++hand.WeakResults <= k_MaxWeakResults)
+                    return false;
                 Lose(hand);
                 return false;
             }
+            hand.WeakResults = 0;
 
             for (var i = 0; i < HandGeometry.JointCount; i++)
             {
@@ -922,8 +928,8 @@ namespace CardboardXR.Hands
             var hasSpeed = hand.IsTracking && gap > 0 && gap <= k_MaxSpeedGapSeconds;
             var shownTip = hand.Joints[HandGeometry.IndexTip];
             var heldTip = hand.ResultJoints[HandGeometry.IndexTip];
-            var shownPalm = PalmCentre(hand.Joints);
-            var heldPalm = PalmCentre(hand.ResultJoints);
+            var shownPalm = HandGeometry.PalmCentre(hand.Joints);
+            var heldPalm = HandGeometry.PalmCentre(hand.ResultJoints);
             for (var i = 0; i < HandGeometry.JointCount; i++)
             {
                 var joint = m_CameraJoints[i];
@@ -932,8 +938,9 @@ namespace CardboardXR.Hands
                 var session = image.Position + image.Rotation * new Vector3(across.x, across.y, joint.z);
                 hand.ResultJoints[i] = hand.JointFilters[i].Filter(transform.TransformPoint(session), imageNs * 1e-9);
             }
+            hand.CameraPosition = transform.TransformPoint(image.Position);
             hand.HandSpeed = hasSpeed
-                ? Vector3.Lerp(hand.HandSpeed, (PalmCentre(hand.ResultJoints) - heldPalm) / (float)gap, k_SpeedBlend)
+                ? Vector3.Lerp(hand.HandSpeed, (HandGeometry.PalmCentre(hand.ResultJoints) - heldPalm) / (float)gap, k_SpeedBlend)
                 : Vector3.zero;
             hand.ResultImageNs = imageNs;
             if (TryGetImageAge(imageNs, out var resultAge))
@@ -946,7 +953,7 @@ namespace CardboardXR.Hands
             PredictJoints(hand);
             if (hasSpeed && hand == Primary)
                 MeasureJump(shownTip, hand.Joints[HandGeometry.IndexTip], heldTip, hand.ResultJoints[HandGeometry.IndexTip],
-                    shownPalm, PalmCentre(hand.Joints), heldPalm, PalmCentre(hand.ResultJoints));
+                    shownPalm, HandGeometry.PalmCentre(hand.Joints), heldPalm, HandGeometry.PalmCentre(hand.ResultJoints));
             m_Results++;
             hand.ResultCount++;
             ResultCount++;
@@ -972,6 +979,14 @@ namespace CardboardXR.Hands
                 m_Losses++;
                 LogLoss(hand);
             }
+            // A hand that was being followed: look again on the next image, and on every one for a
+            // moment. Not for a palm the detector found that never became a hand, which would keep the
+            // detector running on every image (and the phone hot) while nothing is there.
+            if (hand.IsTracking)
+            {
+                m_NextSearch = 0f;
+                m_FastSearchUntil = Time.unscaledTime + k_FastSearchSeconds;
+            }
             hand.Forget();
         }
 
@@ -982,8 +997,9 @@ namespace CardboardXR.Hands
         }
 
         // Where the hand was when it went. One that left the camera's view goes at the frame's edge,
-        // which tells that apart from a hand lost to a poor reading while in plain view: the camera
-        // only covers 68 by 42 degrees, so anything meant to be reached for has to sit inside that.
+        // which tells that apart from a hand lost to a poor reading while in plain view: anything meant
+        // to be reached for has to sit inside the camera's view (about 96 by 80 degrees on the G57's
+        // wide lens, design.md 6).
         // At most one line a second per hand.
         void LogLoss(TrackedHand hand)
         {

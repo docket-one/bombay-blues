@@ -23,6 +23,14 @@ namespace CardboardXR.Hands
         // IsTracking. The shape doesn't depend on how far away the hand is thought to be.
         public float PinchDistance { get; internal set; }
 
+        // Where the camera was, in world space, for the image the joints came from. The direction from
+        // it to a joint is read straight from the image, so it doesn't carry the guessed distance.
+        public Vector3 CameraPosition { get; internal set; }
+
+        // The palm's centre (the wrist and the four knuckles), in world space, while IsTracking: it
+        // moves least as the fingers pinch or the hand turns.
+        public Vector3 PalmCentre => HandGeometry.PalmCentre(Joints);
+
         // Midway between the thumb and index fingertips, in world space, while IsTracking.
         public Vector3 PinchPoint => (Joints[HandGeometry.ThumbTip] + Joints[HandGeometry.IndexTip]) / 2f;
 
@@ -87,6 +95,9 @@ namespace CardboardXR.Hands
         // A region from the palm detector with no result from it yet: a new hand, which must be
         // within reach, rather than one being followed.
         internal bool Acquiring;
+        // Results in a row whose hand-presence score fell short while the hand was tracked (HandTracker
+        // rides through a couple of these rather than dropping the hand).
+        internal int WeakResults;
         // The last shape that fit its landmarks, and its smoothed depth, for images whose shape collapsed.
         internal readonly Vector3[] GoodShape = new Vector3[HandGeometry.JointCount];
         internal bool HasGoodShape;
@@ -113,6 +124,7 @@ namespace CardboardXR.Hands
             IsTracking = false;
             Region = null;
             Acquiring = false;
+            WeakResults = 0;
             foreach (var filter in JointFilters)
                 filter.Reset();
             DepthFilter.Reset();

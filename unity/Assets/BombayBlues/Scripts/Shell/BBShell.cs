@@ -60,7 +60,8 @@ namespace BombayBlues.Shell
         {
             var head = Head;
             m_Launcher = gameObject.AddComponent<BBLauncher>();
-            m_Launcher.Initialize(m_Core.Demos, TopLevelTiles());
+            // A function, so the tiles ask HasCategory after the launcher has the catalog (else Cinema, Arcade and Escape vanish).
+            m_Launcher.Initialize(m_Core.Demos, TopLevelTiles);
             m_Launcher.Recenter = () => Recenter();
             m_Launcher.ScanHeadset = () => { if (m_Viewer != null) m_Viewer.StartScan(); };
             m_Launcher.ToggleHands = ToggleHands;
@@ -70,7 +71,7 @@ namespace BombayBlues.Shell
             m_Clock.Initialize();
 
             m_Quick = gameObject.AddComponent<BBQuickSettings>();
-            m_Quick.Initialize(head, GoHome, () => Recenter(), ToggleYourRoom, () => m_YourRoom, ToggleHands, () => m_HandsOn);
+            m_Quick.Initialize(head, GoHome, () => Recenter(), ToggleYourRoom, () => m_YourRoom, ToggleHands, () => m_HandsOn, OpenLessons);
             PinchRouter.OverlayOpen = () => m_Quick.IsOpen;
 
             m_Dock = gameObject.AddComponent<BBDock>();
@@ -198,6 +199,14 @@ namespace BombayBlues.Shell
             m_Launcher.Open(m_ZeroCenter, m_ZeroYaw);
             m_Clock.Show(true);
             m_Dock.Show(true);
+        }
+
+        // The hand lessons (design.md 8, step 9), from Quick settings → Gestures.
+        void OpenLessons()
+        {
+            var index = m_Core.Demos.Catalog.IndexOf("hand-lessons");
+            if (index >= 0)
+                m_Core.Demos.Enter(index);
         }
 
         void GoHome()

@@ -209,11 +209,11 @@ Every input answers on the **next frame**, with the same three layers: **visual*
 
 **The hand is the cursor (founder rule, 8 Dec 2026).** Menus are never navigated by turning the head while a hand is seen. Raise a hand and a cursor appears on the windows; move the hand to move it, pinch to click, pinch and hold to drag or scroll. Head-aim exists only as the automatic fallback when no hand is seen (see the table). The cursor must feel steady and exact, so these rules are fixed (values in `interaction.*`):
 
-- **Ray:** from a virtual shoulder point through the pinch point (midway between thumb and index tips), never the fingertip, because the pinch point barely moves as fingers close.
+- **Ray (9 Dec, founder: "its not predictable or linear for me to control - not sure what orientation of hand it works with"):** from the hand camera through the **palm centre** (the wrist and the four knuckles), then tilted up `interaction.rayLiftDeg` (15°). So **the cursor sits just above your hand, as you see it**: move the hand 10° right and the cursor moves 10° right, in a straight line, whatever way the hand is turned, how far away it is or whether it pinches. This uses only where the hand is in the camera image, which the model reads precisely. It no longer uses the hand's distance or the fingertips: with one camera the distance is guessed from how big the palm looks, so turning the hand (the palm looks smaller) made the old shoulder ray swing with no hand movement, and the fingertips move as the hand turns or pinches.
 - **Smoothing:** a One Euro filter: heavy smoothing when the hand is slow (no jitter on a button), light when it moves fast (no lag on big moves).
 - **Pinch lock:** when a pinch starts, the click uses the cursor position from `interaction.pinchLockFrames` frames earlier, so closing the fingers never drags the click off its target.
 - **Sticky targets:** within `interaction.stickyDeg` (2°) of a control, the cursor eases onto it, and leaving needs a little more movement than arriving.
-- **Follows the hand (8 Dec, founder: "cursor also should follow hand properly"):** the cursor always lies on the hand's own ray, with no gain around a fixed direction. A gain around the zero frame pushed the cursor away from the hand whenever the head turned (head 40° right put the cursor at 64°), and that is removed. The shoulder sits about 15 cm below the eyes and 18 cm to that hand's side, and turns with the head's yaw. That point gives the leverage instead: a 10 cm hand move swings the cursor about 12°. The ray is tilted up `interaction.rayLiftDeg` (10°), so a relaxed hand at chest height points at the windows and the elbow can rest near the body.
+- **Follows the hand (8 Dec, founder: "cursor also should follow hand properly"):** the cursor always lies on the hand's own ray, with no gain around a fixed direction, so turning the head never moves the cursor away from the hand (an earlier gain around the zero frame put the cursor at 64° when the head turned 40°). At a relaxed 40 cm reach, a 10 cm hand move swings the cursor about 14°. The 15° lift lets a relaxed hand at chest height point at the windows, and keeps the hand from covering what it points at. Any hand orientation works: palm down, sideways or towards the windows.
 - **A visible link:** a thin ray (1.5 mm, warm white, fading to nothing over its first 60% from the hand) runs from the pinch point to the cursor, as on Quest. You always see which hand is pointing, and where.
 - **Lost hand:** when the hand drops out of view, the cursor holds its last place for `interaction.lostHandMs` before the fallback.
 
@@ -225,7 +225,7 @@ Every input answers on the **next frame**, with the same three layers: **visual*
 - **Busy hands give up the cursor:** a hand that is palm-up (the palm menu), holding a prop, or close enough to touch a screen with its fingertip doesn't point. If the other hand is tracked, it becomes the cursor hand.
 - **Losing a hand:** if the cursor hand is lost and the other is tracked, the other takes over after `interaction.lostHandMs`, from where its own ray points. If neither is tracked, head-aim takes over (table below).
 - **Side:** the two hands are always one left and one right. When the model reads both as the same side, the one it is less sure of switches.
-- **Hand zone:** the camera sees about 68° × 42°. In onboarding a soft glow shows this zone. When the hand nears its edge, the cursor fades a little, which warns before it is lost.
+- **Hand zone:** hands are tracked with the phone's widest rear camera, its 0.5× lens where it has one (founder, 9 Dec): the moto g57's sees about 96° × 80°, against 69° × 54° for the main camera, so the hand can rest lower and further out and still be seen. Phones that reach 0.5× through zoom use the lowest zoom they offer. In onboarding a soft glow shows this zone. When the hand nears its edge, the cursor fades a little, which warns before it is lost.
 
 | Input | Hover / aim | Press | Release / done |
 |---|---|---|---|
@@ -260,6 +260,14 @@ Gestures. Each is recognised per hand, every result, with hysteresis so it never
 - **Blaster:** the trigger is the index curling, or a pinch while held. It fires with recoil (5° kick, 120 ms back), a muzzle flash and a sound, and a haptic tick where the phone supports it.
 - **Sword:** the blade has a trail. A hit is the blade passing through a target faster than 1 m/s, with a slice sound, sparks and a haptic tick.
 - Every contact makes a sound. No silent interactions.
+- **Aim follows the cursor ray, not the wrist.** Camera hand tracking reads a wrist's turn too noisily to aim with, so a held blaster's barrel lines up with the hand's cursor ray (camera through the palm centre, above), which is steady. The cursor dot is hidden while a blaster is held; its sight is a small ring where the ray lands.
+
+**First prop game: Lantern Range** (R8, an Arcade experience on the Skyline Pop rooftop at dusk)
+- Paper sky lanterns (akash kandil, in the six balloon colours and gold) drift up from the bay, 4–14 m away. A blaster rests on a stand at chest height in front of you, glowing softly until it's picked up.
+- Pick it up by closing your hand around it (middle, ring and little fingers curled: the grip). Fire by curling the index finger too (a fist squeeze), at most 4 shots a second; open the hand to let go. A pinch doesn't take it, because a pinch-held thing drops when the fingers open and could never fire. A shot is a warm bolt of light along the ray (it travels 60 m/s, so near lanterns burst at once); a hit bursts the lantern into sparks of its colour with a soft "phut", and the score floats up.
+- 60-second rounds, combos up to ×5 for hits within 1.3 s, gold lanterns worth five, best score kept on the phone; the same Ready / Playing / Results cards as Skyline Pop.
+- Put the blaster down by opening the hand near the stand (it snaps back), or let go anywhere: it drops, and after 2 s it floats back to the stand, so it's never lost.
+- Without hands: look and tap fires from the head, so the game is always playable.
 
 - **Click guard:** a panel's buttons ignore input for 350 ms after it appears. A pinch already under way must not land on a button that appeared under it; CardboardXR saw this happen at 0.13 s.
 - **Hands look good (founder, 8 Dec: "like meta hand"):** a whole soft hand, never a skeleton or lines. The tracked hand is drawn as a rigged 3D hand mesh (XR Hands' hand models) in translucent warm white, brighter at its silhouette, fading out up the wrist (`BombayBlues/Hand`). Its rim warms to Necklace Amber as a pinch closes, so people learn the gesture by seeing it. It fades in over 150 ms when the hand is found. Sparks on a successful pinch are only for onboarding and games.
@@ -327,7 +335,7 @@ Every flow ends on a screen that says what happened and what comes next (peak-en
   6. "Slot your phone" animation.
   7. 3-2-1 countdown, with the `tick` sound on each number.
   8. "Go": the `go` sound and the world builds around you (1.6 s, from the floor outward).
-  9. Hands tutorial: pinch the glowing orb, then drag it, then palm menu.
+  9. Hands tutorial (founder, 9 Dec: "the gestures are not clear to me"): one gesture at a time, each shown first as a looping ghost hand beside your own (the gesture, then what it does), then practised on a live target until it works twice (recenter once). Order: point the cursor at the orb → pinch to select → pinch and drag → grip to hold a prop and fist to fire → palm toward you for the menu → palm hold to recenter → thumbs up → swipe → double pinch to focus a window. "Point to press a near button" joins after grip when direct touch is built; a lesson for a gesture that does nothing yet would only confuse. The ghost hand is the same hand model as your own, fainter (60%), placed where your own hand rests, a little left of centre. A card above says the gesture and what it does, with "Raise your hand in front of the phone's camera" whenever no hand is seen. Each success shows sparks and plays `success`. Skip and Leave are always offered. The same lessons open from Quick settings → "Show me the gestures" (and from Settings → Controls once Settings is built).
   10. Wake-word test.
   11. Balloon-pop reward, with the `success` sound.
   12. Home.

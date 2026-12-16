@@ -8,12 +8,13 @@ namespace BombayBlues.Shell
     // Quick settings (plan M1 31-35): an overlay at 1.25 m, nearer than the windows so it never cuts
     // through them, opened in front of the user by the palm menu or the dock. Home and Recenter first
     // (the home invariant: both always one deliberate action away), then the switches: hands, interface
-    // sounds and Your room (see your room through the camera), and the battery. Logs [Quick].
+    // sounds and Your room (see your room through the camera), Gestures (the hand lessons, design.md 8),
+    // and the battery. Logs [Quick].
     public class BBQuickSettings : MonoBehaviour
     {
         const float k_Distance = BBTheme.k_OverlayDistance;
         const float k_Pitch = -8f;
-        static readonly Vector2 k_Size = new(360f, 300f);
+        static readonly Vector2 k_Size = new(360f, 352f);
         const float k_Padding = 16f;
 
         Transform m_Head;
@@ -28,7 +29,7 @@ namespace BombayBlues.Shell
         public bool IsOpen => m_Canvas != null && BBFade.IsShown(m_Canvas.gameObject);
 
         public void Initialize(Transform head, System.Action home, System.Action recenter, System.Action togglePeek, System.Func<bool> peekOn,
-            System.Action toggleHands, System.Func<bool> handsOn)
+            System.Action toggleHands, System.Func<bool> handsOn, System.Action gestures)
         {
             m_Head = head;
             m_PeekOn = peekOn;
@@ -54,6 +55,10 @@ namespace BombayBlues.Shell
                 Refresh();
             });
             m_PeekState = Switch("Your room", "room", new Vector2(112f, y), () => { togglePeek(); Refresh(); });
+
+            y -= 104f;
+            BB.Button("Gestures", m_Canvas, "Show me the gestures", BBButton.Variant.Tonal, new Vector2(0f, y), () => { Close(); gestures(); },
+                "hand", 320f);
 
             m_Status = BB.Text("Status", m_Canvas, "", BBTheme.Type.Caption, new Vector2(0f, -k_Size.y / 2f + 28f),
                 new Vector2(k_Size.x - 2f * k_Padding, 22f), BBTheme.OnSurfaceVariant);

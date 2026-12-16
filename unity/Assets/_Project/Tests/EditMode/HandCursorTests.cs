@@ -4,41 +4,48 @@ using UnityEngine;
 
 namespace CardboardXR.Stereo.Tests
 {
-    // design.md 6: the cursor lies on the hand's own ray, from its shoulder through its pinch point,
-    // tilted up a little; never pushed away from the hand when the head turns.
+    // design.md 6 (Ray): the cursor lies on the ray from the hand camera through the palm centre, tilted
+    // up a little. It moves with the hand in a straight line, and neither the hand's guessed distance nor
+    // the head's turn moves it.
     public class HandCursorTests
     {
         static float Yaw(Vector3 d) => Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
         static float Pitch(Vector3 d) => Mathf.Asin(d.y) * Mathf.Rad2Deg;
 
         [Test]
-        public void HandStraightAhead_OfItsShoulder_PointsAheadAndALittleUp()
+        public void HandStraightAheadOfTheCamera_PointsAheadAndALittleUp()
         {
-            // Right hand 45 cm ahead, level with its shoulder (15 cm below and 18 cm right of the eyes).
-            var eyes = Vector3.zero;
-            var aim = BBHandCursor.Aim(eyes, 0f, new Vector3(0.18f, -0.15f, 0.45f), 1f);
+            var aim = BBHandCursor.Aim(Vector3.zero, new Vector3(0f, 0f, 0.4f));
             Assert.AreEqual(0f, Yaw(aim), 0.01f);
-            Assert.AreEqual(10f, Pitch(aim), 0.01f, "the ray lift");
+            Assert.AreEqual(15f, Pitch(aim), 0.01f, "the ray lift");
         }
 
         [Test]
-        public void TurningTheHead_TurnsTheRayWithTheHand_NotPastIt()
+        public void MovingTheHand_MovesTheCursorByTheSameAngle()
         {
-            // Head turned 40 degrees right, hand held straight out in front of the turned shoulder.
-            var turn = Quaternion.Euler(0f, 40f, 0f);
-            var hand = turn * new Vector3(0.18f, -0.15f, 0.45f);
-            var aim = BBHandCursor.Aim(Vector3.zero, 40f, hand, 1f);
-            Assert.AreEqual(40f, Yaw(aim), 0.01f, "the old gain put this at 64 degrees");
+            // 10 cm right at 40 cm: the hand moved atan(0.1 / 0.4) = 14 degrees as you see it.
+            var aim = BBHandCursor.Aim(Vector3.zero, new Vector3(0.1f, 0f, 0.4f));
+            Assert.AreEqual(14.04f, Yaw(aim), 0.05f);
         }
 
         [Test]
-        public void EachHand_PointsFromItsOwnShoulder()
+        public void TheHandsGuessedDistance_DoesNotMoveTheCursor()
         {
-            // Both hands at the same point straight ahead of the eyes: the right hand's ray crosses inward
-            // (to the left) and the left hand's to the right.
-            var point = new Vector3(0f, -0.15f, 0.45f);
-            Assert.Less(Yaw(BBHandCursor.Aim(Vector3.zero, 0f, point, 1f)), 0f);
-            Assert.Greater(Yaw(BBHandCursor.Aim(Vector3.zero, 0f, point, -1f)), 0f);
+            // Turning the hand makes the palm look smaller, so its distance is guessed further away,
+            // along the same pixel's ray. The old shoulder ray swung here; this one must not.
+            var camera = new Vector3(0.02f, 1.6f, 0.05f);
+            var palm = new Vector3(0.12f, -0.25f, 0.4f);
+            var near = BBHandCursor.Aim(camera, camera + palm);
+            var far = BBHandCursor.Aim(camera, camera + palm * 1.4f);
+            Assert.Less(Vector3.Angle(near, far), 0.01f);
+        }
+
+        [Test]
+        public void TurningTheHead_LeavesTheCursorWithTheHand()
+        {
+            // The aim has no head input at all: a hand held still keeps its cursor wherever you look.
+            var hand = Quaternion.Euler(0f, 40f, 0f) * new Vector3(0f, -0.1f, 0.45f);
+            Assert.AreEqual(40f, Yaw(BBHandCursor.Aim(Vector3.zero, hand)), 0.01f, "the old gain put this at 64 degrees");
         }
     }
 }

@@ -10,11 +10,12 @@ using UnityEngine.UI;
 
 namespace BombayBlues.Shell
 {
-    // The launcher (Bible V3 BB-02, docs/design.md 3.3): a curved band of artwork tiles, 42 degrees wide at
-    // 2 m and 6 degrees below eye level, four across and two down, opened where you're looking and
-    // world-locked there. Each tile is its own small canvas on the arc, facing you, so the band curves
-    // round you like a wall of posters. Over it, a greeting in the display face. While it's open the
-    // penthouse dims 35%.
+    // The launcher (Bible V3 BB-02, docs/design.md 3.3): a band of wide artwork tiles on smoked glass, 64
+    // degrees wide at 2 m and 6 degrees below eye level, four across and two down, opened where you're
+    // looking and world-locked there. The sizes match the old probe's on the phone's screen (founder,
+    // 11 Dec). Each tile is its own small canvas on the arc, facing you, so the band curves round you like
+    // a wall of posters; one flat glass panel sits just behind them. Over it, a greeting in the display
+    // face. While it's open the penthouse dims 50%.
     //   Top level: Cinema, Arcade, Escape, Memories, Your room, Settings (and Phone apps and Record once
     //   they're built: design.md 1.1, no "coming soon" tiles). A category with nothing in it is hidden.
     //   Arcade and Escape open a page of their experiences, with a back button.
@@ -24,13 +25,27 @@ namespace BombayBlues.Shell
     {
         public const float k_Distance = 2.0f;
         const float k_Pitch = -6f;
-        const float k_WidthDegrees = 42f;
+        const float k_WidthDegrees = 64f;
         const int k_Columns = 4;
-        const float k_GapDegrees = 1.4f;
+        const float k_GapDegrees = 1.6f;
+        const float k_TileAspect = 9f / 16f;
         const float k_Stagger = 0.04f;
+        // Type sizes in dp (tokens space3d.launcher).
+        const float k_TileTitleDp = 28f;
+        const float k_TileLineDp = 20f;
+        const float k_GreetingDp = 44f;
+        const float k_SubtitleDp = 22f;
+        const float k_HeaderDp = 100f;
+        // The glass sits a little behind the tiles and reaches past them by this much on every side.
+        const float k_GlassDistance = k_Distance + 0.12f;
+        const float k_GlassMarginDegrees = 2.2f;
 
-        // A tile's size in dp at the launcher's distance; square art over a title strip.
+        // A tile's size in degrees: 16:9, art filling it, the name on a fade at its foot.
         static float TileDegrees => (k_WidthDegrees - (k_Columns - 1) * k_GapDegrees) / k_Columns;
+        static float TileHeightDegrees => TileDegrees * k_TileAspect;
+        // The header's centre, above two rows of tiles centred on k_Pitch.
+        static float HeaderPitch => k_Pitch + TileHeightDegrees + k_GapDegrees / 2f + 1f + DpToDegrees(k_HeaderDp) / 2f;
+        static float DpToDegrees(float dp) => 2f * Mathf.Atan(BBTheme.DpToMeters(dp, k_Distance) / 2f / k_Distance) * Mathf.Rad2Deg;
         static float DegreesToDp(float degrees) => 2f * k_Distance * Mathf.Tan(degrees * Mathf.Deg2Rad / 2f) /
                                                   BBTheme.DpToMeters(1f, k_Distance);
 
@@ -49,6 +64,7 @@ namespace BombayBlues.Shell
         TMP_Text m_Subtitle;
         BBButton m_Back;
         RectTransform m_Settings;
+        RectTransform m_Glass;
         readonly List<RectTransform> m_Tiles = new();
         Tile[] m_TopLevel;
         Vector3 m_Center;
@@ -64,14 +80,17 @@ namespace BombayBlues.Shell
         public System.Action ToggleHands;
         public System.Func<bool> HandsOn;
 
-        public void Initialize(DemoManager demos, Tile[] topLevel)
+        // topLevel is called once the catalog is set, since its tiles ask HasCategory.
+        public void Initialize(DemoManager demos, System.Func<Tile[]> topLevel)
         {
             m_Demos = demos;
-            m_TopLevel = topLevel;
+            m_TopLevel = topLevel();
             m_Root = new GameObject("Launcher").transform;
             m_Root.SetParent(transform, false);
+            BuildGlass();
             BuildHeader();
             BuildSettings();
+            Debug.Log($"[Launcher] {m_TopLevel.Length} top-level tiles");
         }
 
         // Opens facing yaw from center; the page resets to the top level.
@@ -81,6 +100,7 @@ namespace BombayBlues.Shell
             m_Yaw = yaw;
             m_Open = true;
             BBEnvironment.SetDim(BBEnvironment.k_LauncherDim);
+            ShowGlass();
             ShowPage("", m_TopLevel, null);
             Debug.Log($"[Launcher] Opened at heading {yaw:F0}");
         }
@@ -91,6 +111,7 @@ namespace BombayBlues.Shell
                 return;
             m_Open = false;
             BBEnvironment.SetDim(0f);
+            BBFade.Hide(m_Glass.gameObject);
             BBFade.Hide(m_Header.gameObject);
             BBFade.Hide(m_Settings.gameObject);
             foreach (var tile in m_Tiles)
@@ -133,6 +154,8 @@ namespace BombayBlues.Shell
         public void OpenSettings()
         {
             m_Page = "settings";
+            // Settings has its own glass.
+            BBFade.Hide(m_Glass.gameObject);
             foreach (var tile in m_Tiles)
                 BBFade.Hide(tile.gameObject);
             SetHeader("Settings", "Comfort, controls and your headset", back: true);
@@ -146,6 +169,8 @@ namespace BombayBlues.Shell
         {
             m_Page = page;
             BBFade.Hide(m_Settings.gameObject);
+            if (m_Open)
+                ShowGlass();
             foreach (var tile in m_Tiles)
                 Destroy(tile.gameObject);
             m_Tiles.Clear();
@@ -158,16 +183,16 @@ namespace BombayBlues.Shell
 
         IEnumerator Build(Tile[] tiles)
         {
-            var rows = Mathf.CeilToInt(tiles.Length / (float)k_Columns);
             var tileDeg = TileDegrees;
+            var tileHeightDeg = TileHeightDegrees;
             for (var i = 0; i < tiles.Length; i++)
             {
                 var row = i / k_Columns;
                 var inRow = Mathf.Min(k_Columns, tiles.Length - row * k_Columns);
                 var column = i % k_Columns;
-                // Rows that aren't full are centred.
+                // Rows that aren't full are centred; the rows fill from the top of the glass.
                 var yawOffset = (column - (inRow - 1) / 2f) * (tileDeg + k_GapDegrees);
-                var pitch = k_Pitch + ((rows - 1) / 2f - row) * (tileDeg + k_GapDegrees);
+                var pitch = k_Pitch + (0.5f - row) * (tileHeightDeg + k_GapDegrees);
                 var tile = BuildTile(tiles[i]);
                 BBPlace.Around(tile, m_Center, m_Yaw + yawOffset, pitch, k_Distance);
                 m_Tiles.Add(tile);
@@ -189,23 +214,43 @@ namespace BombayBlues.Shell
             m_Greeting.text = title;
             m_Subtitle.text = subtitle;
             m_Back.gameObject.SetActive(back);
-            // Above the two rows of tiles.
-            var top = k_Pitch + TileDegrees + 3.5f;
-            BBPlace.Around(m_Header, m_Center, m_Yaw, top, k_Distance);
+            // Above the two rows of tiles, on the glass.
+            BBPlace.Around(m_Header, m_Center, m_Yaw, HeaderPitch, k_Distance);
             BBFade.Show(m_Header.gameObject);
         }
 
         void BuildHeader()
         {
             var width = DegreesToDp(k_WidthDegrees);
-            m_Header = BB.Canvas("Launcher Header", m_Root, new Vector2(width, 64f), k_Distance);
+            m_Header = BB.Canvas("Launcher Header", m_Root, new Vector2(width, k_HeaderDp), k_Distance);
             m_Header.gameObject.AddComponent<GazeCanvas>();
             m_Back = BB.IconButton("Back", m_Header, "chevron-left", BBButton.Variant.Tonal, new Vector2(-width / 2f + 28f, 0f), Back);
-            m_Greeting = BB.Text("Greeting", m_Header, "", BBTheme.Type.Title1, new Vector2(64f / 2f, 10f), new Vector2(width - 64f, 40f),
+            m_Greeting = BB.Text("Greeting", m_Header, "", BBTheme.Type.Title1, new Vector2(72f / 2f, 16f), new Vector2(width - 72f, 56f),
                 alignment: TextAlignmentOptions.Left);
-            m_Subtitle = BB.Text("Subtitle", m_Header, "", BBTheme.Type.Callout, new Vector2(64f / 2f, -22f), new Vector2(width - 64f, 22f),
+            m_Greeting.fontSize = k_GreetingDp;
+            m_Subtitle = BB.Text("Subtitle", m_Header, "", BBTheme.Type.Callout, new Vector2(72f / 2f, -30f), new Vector2(width - 72f, 30f),
                 BBTheme.OnSurfaceVariant, TextAlignmentOptions.Left);
+            m_Subtitle.fontSize = k_SubtitleDp;
             m_Header.gameObject.SetActive(false);
+        }
+
+        // One panel of smoked glass behind the header and both rows of tiles, so the art and names read
+        // against it rather than against the bright city (design.md 3.3).
+        void BuildGlass()
+        {
+            var top = HeaderPitch + DpToDegrees(k_HeaderDp) / 2f + k_GlassMarginDegrees / 2f;
+            var bottom = k_Pitch - TileHeightDegrees - k_GapDegrees / 2f - k_GlassMarginDegrees;
+            var size = new Vector2(DegreesToDp(k_WidthDegrees + 2f * k_GlassMarginDegrees), DegreesToDp(top - bottom));
+            m_Glass = BB.Canvas("Launcher Glass", m_Root, size, k_GlassDistance, BBTheme.SurfaceContainer, BBTheme.k_ShapePanel);
+            m_Glass.gameObject.SetActive(false);
+        }
+
+        void ShowGlass()
+        {
+            var top = HeaderPitch + DpToDegrees(k_HeaderDp) / 2f + k_GlassMarginDegrees / 2f;
+            var bottom = k_Pitch - TileHeightDegrees - k_GapDegrees / 2f - k_GlassMarginDegrees;
+            BBPlace.Around(m_Glass, m_Center, m_Yaw, (top + bottom) / 2f, k_GlassDistance);
+            BBFade.Show(m_Glass.gameObject);
         }
 
         void Back()
@@ -218,38 +263,45 @@ namespace BombayBlues.Shell
         // and glowing amber when the cursor is on it.
         RectTransform BuildTile(Tile tile)
         {
-            var size = DegreesToDp(TileDegrees);
-            var canvas = BB.Canvas(tile.Title, m_Root, new Vector2(size, size), k_Distance);
+            var width = DegreesToDp(TileDegrees);
+            var height = DegreesToDp(TileHeightDegrees);
+            var size = new Vector2(width, height);
+            var canvas = BB.Canvas(tile.Title, m_Root, size, k_Distance);
             canvas.gameObject.AddComponent<GazeCanvas>();
             var open = tile.Open;
             var title = tile.Title;
-            var button = BB.Card("Tile", canvas, Vector2.zero, new Vector2(size, size), BBButton.Variant.Text, () =>
+            var button = BB.Card("Tile", canvas, Vector2.zero, size, BBButton.Variant.Text, () =>
             {
                 Debug.Log($"[Launcher] Open {title}");
                 open?.Invoke();
             });
             var rect = (RectTransform)button.transform;
-            // Under the state layer: the art, masked to the card's corners.
-            var mask = BB.Surface("Art Mask", rect, Vector2.zero, new Vector2(size, size), Color.white, BBTheme.k_ShapeCard);
+            // Under the state layer: the art, masked to the card's corners. It covers the tile at its own
+            // shape, cropped top and bottom (or at the sides), never stretched.
+            var mask = BB.Surface("Art Mask", rect, Vector2.zero, size, Color.white, BBTheme.k_ShapeCard);
             mask.gameObject.AddComponent<Mask>().showMaskGraphic = false;
             mask.transform.SetSiblingIndex(1);
-            var art = BB.Surface("Art", mask.rectTransform, Vector2.zero, new Vector2(size, size), Color.white, 0f);
+            var artAspect = tile.Art != null ? tile.Art.rect.height / tile.Art.rect.width : 1f;
+            var artSize = artAspect * width >= height ? new Vector2(width, width * artAspect) : new Vector2(height / artAspect, height);
+            var art = BB.Surface("Art", mask.rectTransform, Vector2.zero, artSize, Color.white, 0f);
             art.sprite = tile.Art;
             art.color = tile.Art != null ? Color.white : BBTheme.SurfaceContainerHigh;
-            var shade = BB.Surface("Shade", mask.rectTransform, new Vector2(0f, -size * 0.3f), new Vector2(size, size * 0.4f), Color.white, 0f);
+            var shade = BB.Surface("Shade", mask.rectTransform, new Vector2(0f, -height * 0.25f), new Vector2(width, height * 0.5f), Color.white, 0f);
             shade.sprite = BBShapes.FadeUp;
             shade.color = new Color(0.06f, 0.04f, 0.03f, 0.92f);
             var hasLine = !string.IsNullOrEmpty(tile.Line);
-            BB.Text("Title", rect, tile.Title, BBTheme.Type.Headline, new Vector2(0f, -size / 2f + (hasLine ? 34f : 22f)),
-                new Vector2(size - 20f, 24f), alignment: TextAlignmentOptions.BottomLeft);
+            var name = BB.Text("Title", rect, tile.Title, BBTheme.Type.Headline,
+                new Vector2(0f, -height / 2f + (hasLine ? 52f : 30f)), new Vector2(width - 32f, 38f), alignment: TextAlignmentOptions.BottomLeft);
+            name.fontSize = k_TileTitleDp;
             if (hasLine)
             {
-                var line = BB.Text("Line", rect, tile.Line, BBTheme.Type.Caption, new Vector2(0f, -size / 2f + 14f),
-                    new Vector2(size - 20f, 20f), BBTheme.OnSurfaceVariant, TextAlignmentOptions.BottomLeft);
+                var line = BB.Text("Line", rect, tile.Line, BBTheme.Type.Caption, new Vector2(0f, -height / 2f + 20f),
+                    new Vector2(width - 32f, 28f), BBTheme.OnSurfaceVariant, TextAlignmentOptions.BottomLeft);
+                line.fontSize = k_TileLineDp;
                 line.textWrappingMode = TextWrappingModes.NoWrap;
             }
             // The rim that lights amber on hover (BBStateLayer's lift plays with it).
-            var rim = BB.Surface("Hover Rim", rect, Vector2.zero, new Vector2(size + 6f, size + 6f), BBTheme.AccentGlow,
+            var rim = BB.Surface("Hover Rim", rect, Vector2.zero, size + new Vector2(6f, 6f), BBTheme.AccentGlow,
                 BBTheme.k_ShapeCard + 3f);
             rim.transform.SetSiblingIndex(0);
             rim.color = new Color(BBTheme.AccentText.r, BBTheme.AccentText.g, BBTheme.AccentText.b, 0.9f);
