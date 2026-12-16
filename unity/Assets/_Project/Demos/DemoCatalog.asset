@@ -103,3 +103,17 @@ MonoBehaviour:
       Passthrough: 1
       Hands: 2
       ScanSurfaces: 0
+  - Id: hand-lessons
+    Title: Hand lessons
+    Description: Every hand gesture, shown by a ghost hand and practised on a live target.
+    Tagline: Learn the gestures
+    Icon: hand
+    Category: lessons
+    Art: {fileID: 21300000, guid: f91b0809b774ed24d94a5ee88874acb2, type: 3}
+    Tint: {r: 0.95, g: 0.66, b: 0.24, a: 1}
+    ScenePath: Assets/_Project/Demos/HandLessons/HandLessons.unity
+    Requirements:
+      SixDof: 1
+      Passthrough: 1
+      Hands: 2
+      ScanSurfaces: 0

@@ -307,7 +307,7 @@ namespace BombayBlues.Experiences
             if (m_Next != null || m_Finished)
                 return;
             m_Done++;
-            BBSparks.Burst(transform, at, BBTheme.Accent, 36, m_SparkMaterial);
+            BBSparks.Burst(transform, at, BBTheme.Primary, 36, m_SparkMaterial);
             BBSound.Play(BBSound.Event.Success, at);
             Debug.Log($"[Lessons] {Current.Title}: {m_Done} of {Current.Times}");
             if (m_Done >= Current.Times)

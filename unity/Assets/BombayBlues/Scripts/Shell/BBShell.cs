@@ -60,7 +60,8 @@ namespace BombayBlues.Shell
         {
             var head = Head;
             m_Launcher = gameObject.AddComponent<BBLauncher>();
-            m_Launcher.Initialize(m_Core.Demos, TopLevelTiles());
+            // A function, so the tiles ask HasCategory after the launcher has the catalog (else Cinema, Arcade and Escape vanish).
+            m_Launcher.Initialize(m_Core.Demos, TopLevelTiles);
             m_Launcher.Recenter = () => Recenter();
             m_Launcher.ScanHeadset = () => { if (m_Viewer != null) m_Viewer.StartScan(); };
             m_Launcher.ToggleHands = ToggleHands;

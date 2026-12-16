@@ -8,7 +8,7 @@ namespace BombayBlues.World
     public static class BBEnvironment
     {
         // design.md 3.3 and 7: the environment dims 35% under the launcher, over 300 ms.
-        public const float k_LauncherDim = 0.35f;
+        public const float k_LauncherDim = 0.5f;
         const float k_Seconds = 0.3f;
 
         static readonly int s_Dim = Shader.PropertyToID("_BBEnvDim");
