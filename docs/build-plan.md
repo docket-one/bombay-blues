@@ -646,7 +646,7 @@ The only needs are an uncovered rear camera and some light. USB debugging is onl
 - **Ported, then the old code deleted (rule 5):**
   - The `M3*` UI and my premium edits move into the `BB` kit (`BBTheme`, `BBShapes`, `BBRim`, `BBSound`, `BBEase`, `BBFade`, `BBStateLayer`, …). `M3*`, `LobbyFlow`, `AppLibrary`, `AppTileGaze`, `LobbyHint`, `SettingsPanelHub` and the gear toolbar parts of `SettingsSummoner` are removed. CardboardXR code that still needs a panel uses `BB`.
   - The Cube Sandbox, Air Paint, Orb Rush and Portal demos are deleted, with their editor setup in `DemoScenes`. The 360 Video player is kept and converted for Cinema/Teleport in M4.
-  - The probe's Java logic moves into `android/bbbridge/`. The probe app stays as a reference in `probe/` until M1 passes, then it is removed.
+  - The probe's Java logic moves into `android/bbbridge/`. The probe app stays as a reference in `prototypes/android-probe/` until M1 passes, then it is removed.
 - **`BBShell`**: one state machine:
   - Boot → LogoIntro → DeviceCheck → PhoneOnboarding → Countdown → HeadsetOnboarding → Home ↔ Experience;
   - plus Recovery states (24b) and Safety overlays;

@@ -1,7 +1,6 @@
 # Build outputs
 /build/
-probe/**/build/
-android/**/build/
+/prototypes/android-probe/**/build/
 .gradle/
 .cxx/
 .externalNativeBuild/
@@ -35,3 +34,11 @@ third_party/downloads/
 .render-profile/
 
 third_party/tools/
+
+# Private captures and accidental project exports
+/reports/screens/ott-one-eye/
+/reports/screens/premium-*.png
+/*.zip
+/CLAUDE-*.md.txt
+__pycache__/
+*.pyc

@@ -105,8 +105,8 @@ Room-scale 6DoF (ARCore), online multiplayer, marketplace, design engine / cloud
 - **Money in v1 (my evaluation):** ship free core + 2 premium one-time packs (store price tiers per country) + headset affiliate links (Amazon Associates in each Amazon country; local retailers elsewhere) + Play Billing + consented analytics. Subscription "Bombay Blues+" at v1.2 once 10+ experiences and weekly drops. In parallel outside the app: one B2B pilot (schools or real estate) and one sponsored-world pilot (confirm: deals with businesses vs your "no OEM/OTT partnerships" rule). Not in v1: ads, data insights, own-brand headset.
 
 ## 0.2 Git from day one + iOS-ready
-- New repo at `VR-Glass/` (probe kept under `probe/`), `.gitignore` for builds, `local.properties`, keystores, downloaded models. Private GitHub repo `docket-one/bombay-blues` (approved); commit + push at every working step.
-- Layout: `core/` (C++, CMake: engine, scenes, games, input logic), `android/` (Gradle app `com.bombayblues.vr`, Java shell; NDK 28 + CMake 3.22 already installed), `ios/` (placeholder), `assets/`, `locales/`, `docs/`.
+- New repo at `VR-Glass/` (probe kept under `prototypes/android-probe/`), `.gitignore` for builds, `local.properties`, keystores, downloaded models. Private GitHub repo `docket-one/bombay-blues` (approved); commit + push at every working step.
+- Historical proposal (superseded by the [Unity layout](../README.md)): `core/` (C++, CMake: engine, scenes, games, input logic), `android/` (Gradle app `com.bombayblues.vr`, Java shell; NDK 28 + CMake 3.22 already installed), `ios/` (placeholder), `assets/`, `locales/`, `docs/`.
 - iOS later (~90% same): Swift shell for camera, Core Motion, audio, StoreKit. Differences on iPhone: no phone-apps window, no Accessibility features, Apple in-app purchase. No Mac/CI/Apple account needed now.
 
 ## 0.5 Seamless experience + supported devices (no degraded mode)
@@ -126,7 +126,7 @@ Room-scale 6DoF (ARCore), online multiplayer, marketplace, design engine / cloud
 - **Launch waves:** pick 3–5 first countries by Android 14+ share, cheap-headset availability and creator reach (candidates: India, Indonesia, Brazil, Mexico, Philippines, plus English-speaking markets); rest follow.
 
 ## 1. App infrastructure
-| Module | Job | Reuse from probe (`probe/app/src/main/java/com/bombayblues/vrprobe/`) |
+| Module | Job | Reuse from probe (`prototypes/android-probe/app/src/main/java/com/bombayblues/vrprobe/`) |
 |---|---|---|
 | xr-core | head pose, lens warp, QR profiles, frame pacing | `HomeRenderer` (pose, gaze), `MirrorView` barrel shader |
 | ui-panels | curved panels, hit-testing, animation | `HomePainter` painting + hit-testing |

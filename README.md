@@ -1,11 +1,32 @@
 # Bombay Blues
 
-Entertainment + education VR for the phone you already own. A cheap Cardboard-class headset plus your phone becomes a Quest-like device: hand tracking, a VR home, your phone apps in a window, and games built for it.
+Phone VR for a Cardboard-style viewer. Open [unity/](unity/) in Unity 6000.6.8f1 with Android Build Support. The Android app and its native bridge live inside the Unity project.
 
-- **Working on it? Start with [CLAUDE.md](CLAUDE.md) and the shared tracker [docs/build-tracker.md](docs/build-tracker.md).**
-- Build plan: [docs/build-plan.md](docs/build-plan.md) · product plan: [docs/v1-plan.md](docs/v1-plan.md)
-- `core/` — shared C++ engine and experiences (Android now, iOS later)
-- `android/` — Android app shell
-- `ios/` — iOS shell (later)
-- `probe/` — first working prototype (VR home, same-phone app mirror)
-- `reports/` — research and evaluations
+## Start here
+
+- [Build tracker](docs/build-tracker.md) lists progress and open tests. Check the [build plan](docs/build-plan.md) and [design system](docs/design.md) before changing behavior.
+- [Contributor instructions](CLAUDE.md) cover ownership, review and device testing.
+- [DemoScenes.cs](unity/Assets/Editor/ProjectBootstrap/DemoScenes.cs) discovers experience builders. Change the builders and regenerate scenes in Unity using **Bombay Blues → Rebuild Scenes**.
+
+## Repository map
+
+| Folder | Contents |
+| --- | --- |
+| [unity](unity/) | App, native plugins, scenes, tests and build tools |
+| [design](design/) | Artwork, tokens, mockups, icons and sound generator |
+| [docs](docs/) | Plans, decisions, design rules and engineering notes |
+| [prototypes](prototypes/) | Android research app and four original Unity archives |
+| [reports](reports/) | Evaluations and approved reference captures |
+
+## Android device check
+
+From the repository root in Windows Git Bash, close the Unity editor for this checkout, connect one authorized Android device and run the following. This installs the development APK over the existing package and launches it.
+
+```bash
+cd unity
+TESTS=1 bash Tools/build_android_windows.sh
+```
+
+## File conventions
+
+Use lowercase hyphenated names for new top-level folders, documents and prototype archives. Prefix dated reports with YYYY-MM-DD. Keep Unity's directory casing, script class names and matching .meta files intact. Store UI sounds once in [BBSounds](unity/Assets/_Project/Audio/Resources/BBSounds/) and regenerate them with `python -I design/sounds/synth_ui_sounds.py`. Keep local builds and private captures out of Git.

@@ -1,7 +1,7 @@
 """Generates Bombay Blues' UI sounds, so they are our own and licence-free.
 
 Run:  python -I design/sounds/synth_ui_sounds.py
-Writes 48 kHz, 16-bit mono WAVs to assets/sounds/ui/ and the Unity app's Resources/BBSounds/. Every sound is built from the same
+Writes 48 kHz, 16-bit mono WAVs to the Unity app's Resources/BBSounds/. Every sound is built from the same
 "bubble": a sine whose pitch rises as it dies away, which is how a real air bubble in water
 sounds (its resonance climbs as it shrinks at the surface). That one source keeps the whole
 set feeling like one family. Tune values here, re-run, listen, commit both the script and WAVs.
@@ -14,9 +14,8 @@ import wave
 
 RATE = 48000
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
-# The master copies, and the copy the Unity app loads (BBSound reads Resources/BBSounds).
-OUTS = [os.path.join(ROOT, "assets", "sounds", "ui"),
-        os.path.join(ROOT, "unity", "Assets", "_Project", "Audio", "Resources", "BBSounds")]
+# Keep one copy in the Unity project, loaded by BBSound.
+OUT = os.path.join(ROOT, "unity", "Assets", "_Project", "Audio", "Resources", "BBSounds")
 
 
 def bubble(f0, rise=1.7, decay=0.045, length=0.16, gain=1.0, attack=0.002):
@@ -66,13 +65,12 @@ def write(name, samples, peak_db):
     for i in range(fade):
         samples[-1 - i] *= i / fade
     data = b"".join(struct.pack("<h", int(max(-1, min(1, v * target / peak)) * 32767)) for v in samples)
-    for out in OUTS:
-        os.makedirs(out, exist_ok=True)
-        with wave.open(os.path.join(out, name + ".wav"), "wb") as w:
-            w.setnchannels(1)
-            w.setsampwidth(2)
-            w.setframerate(RATE)
-            w.writeframes(data)
+    os.makedirs(OUT, exist_ok=True)
+    with wave.open(os.path.join(OUT, name + ".wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(data)
     print(f"{name}.wav  {len(samples) / RATE * 1000:.0f} ms  peak {peak_db} dBFS")
 
 
