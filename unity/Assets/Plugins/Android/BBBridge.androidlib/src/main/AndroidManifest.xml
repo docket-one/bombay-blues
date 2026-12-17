@@ -9,7 +9,13 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <application>
         <meta-data android:name="unityplayer.SkipPermissionsDialog" android:value="true" />
+        <activity android:name="com.bombayblues.bridge.BBVisual" android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+        <service android:name="com.bombayblues.bridge.BBProjection" android:exported="false"
+            android:stopWithTask="true" android:foregroundServiceType="mediaProjection" />
     </application>
 </manifest>

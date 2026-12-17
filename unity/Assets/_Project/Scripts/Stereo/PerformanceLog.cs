@@ -27,6 +27,10 @@ namespace CardboardXR.Stereo
 
         readonly Dictionary<int, (string group, long ticks)> m_Threads = new();
         readonly Dictionary<string, long> m_GroupTicks = new();
+        // Wall time between Unity updates, including stalls. No per-frame allocations.
+        readonly int[] m_FrameBins = new int[251];
+        int m_Frames, m_OverBudget;
+        double m_PreviousFrame, m_WorstMs;
         double m_LastTime;
         float m_NextLog;
         bool m_Android;
@@ -62,13 +66,54 @@ namespace CardboardXR.Stereo
             m_Activity?.Dispose();
         }
 
+        void ResetWindow()
+        {
+            Array.Clear(m_FrameBins, 0, m_FrameBins.Length);
+            m_Frames = m_OverBudget = 0;
+            m_PreviousFrame = m_WorstMs = 0;
+        }
+
+        void OnApplicationPause(bool paused)
+        {
+            ResetWindow();
+            if (!paused && m_Android)
+            {
+                m_LastTime = Time.realtimeSinceStartupAsDouble;
+                m_NextLog = Time.unscaledTime + m_Interval;
+                m_Threads.Clear();
+            }
+        }
+
+        int Percentile(int percent)
+        {
+            int sum = 0;
+            for (int i = 0; i < m_FrameBins.Length; i++)
+            {
+                sum += m_FrameBins[i];
+                if (sum * 100 >= m_Frames * percent) return i;
+            }
+            return m_FrameBins.Length - 1;
+        }
+
         void Update()
         {
-            if (!m_Android || Time.unscaledTime < m_NextLog)
-                return;
-            m_NextLog = Time.unscaledTime + m_Interval;
-
+            if (!m_Android) return;
             var now = Time.realtimeSinceStartupAsDouble;
+            if (m_PreviousFrame > 0 && now > m_PreviousFrame)
+            {
+                double ms = (now - m_PreviousFrame) * 1000.0;
+                m_FrameBins[(int)Math.Min(Math.Ceiling(ms), m_FrameBins.Length - 1)]++;
+                m_Frames++;
+                if (ms > 1000.0 / 60) m_OverBudget++;
+                m_WorstMs = Math.Max(m_WorstMs, ms);
+            }
+            m_PreviousFrame = now;
+            if (Time.unscaledTime < m_NextLog) return;
+            m_NextLog = Time.unscaledTime + m_Interval;
+            if (m_Frames > 0)
+                Debug.Log($"[FramePace] n={m_Frames} p50ms={Percentile(50)} p95ms={Percentile(95)} p99ms={Percentile(99)} maxMs={m_WorstMs:F2} over60Hz={m_OverBudget}");
+            ResetWindow();
+            m_PreviousFrame = now;
             var seconds = now - m_LastTime;
             m_LastTime = now;
             m_GroupTicks.Clear();

@@ -73,7 +73,7 @@ namespace BombayBlues.Input
         {
             if (gesture == BBGestures.Gesture.Grip && m_Held[hand] == null && Find(hand, byPinch: false) is { } item)
                 Take(hand, item, byPinch: false);
-            else if (gesture == BBGestures.Gesture.Fist && m_Held[hand] is { ByPinch: false } held)
+            else if (gesture == BBGestures.Gesture.Fist && m_Held[hand] is { ByPinch: false, LostSince: < 0f } held && held.Item != null)
             {
                 held.Item.RaiseTriggered(hand);
                 Haptics.Tick();
@@ -82,22 +82,21 @@ namespace BombayBlues.Input
 
         void OnEnded(int hand, BBGestures.Gesture gesture)
         {
-            if (gesture == BBGestures.Gesture.Grip && m_Held[hand] is { ByPinch: false })
+            if (gesture == BBGestures.Gesture.Grip && m_Held[hand] is { ByPinch: false } && m_Gestures != null && m_Gestures.IsTracking(hand))
                 Release(hand, m_Gestures.Velocity(hand));
         }
 
         void Update()
         {
             if (m_Gestures == null)
+            {
+                for (var i = 0; i < m_Held.Length; i++)
+                    Release(i, Vector3.zero);
                 return;
+            }
             var now = Time.unscaledTime;
             for (var hand = 0; hand < m_Held.Length; hand++)
             {
-                // Something taken by a pinch is let go when the fingers open.
-                if (m_Held[hand] is { ByPinch: true } && m_Gestures.Feed != null && !m_Gestures.Feed.IsPinchingHand(hand)
-                    && m_Gestures.IsTracking(hand))
-                    Release(hand, m_Gestures.Velocity(hand));
-
                 var held = m_Held[hand];
                 if (held == null)
                     continue;
@@ -112,6 +111,15 @@ namespace BombayBlues.Input
                         held.LostSince = now;
                     if (now - held.LostSince > k_LostSeconds)
                         Release(hand, Vector3.zero);
+                    continue;
+                }
+                // A missing hand isn't an intentional throw. Recheck the grip on return.
+                bool open = held.ByPinch
+                    ? m_Gestures.Feed == null || !m_Gestures.Feed.IsPinchingHand(hand)
+                    : !m_Gestures.IsGrip(hand);
+                if (open || (held.LostSince >= 0f && now - held.LostSince > k_LostSeconds))
+                {
+                    Release(hand, held.LostSince >= 0f ? Vector3.zero : m_Gestures.Velocity(hand));
                     continue;
                 }
                 held.LostSince = -1f;

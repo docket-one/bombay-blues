@@ -1,0 +1,119 @@
+package com.bombayblues.bridge;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.ImageDecoder;
+import android.media.projection.MediaProjectionManager;
+import android.os.Bundle;
+import android.os.Build;
+import java.nio.ByteBuffer;
+
+// Each picker gets a new generation. Late callbacks cannot publish into another session.
+public final class BBVisual extends Activity {
+    private static int generation;
+    private static String status="";
+    private static ByteBuffer pending;
+    private static int width,height;
+    private static java.lang.ref.WeakReference<Activity> protectedWindow;
+    private static void restoreWindow(){
+        Activity owner=protectedWindow==null?null:protectedWindow.get();
+        protectedWindow=null;
+        if(owner!=null)owner.runOnUiThread(()->owner.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE));
+    }
+    private int token;
+    private boolean live;
+
+    public static synchronized void open(Activity parent,boolean screen){
+        stop(parent);
+        status="waiting";
+        int id=generation;
+        parent.runOnUiThread(()->{
+            try{
+                synchronized(BBVisual.class) {
+                    if(!current(id))return;
+                    int flag=android.view.WindowManager.LayoutParams.FLAG_SECURE;
+                    if(screen && (parent.getWindow().getAttributes().flags & flag)==0){
+                        parent.getWindow().addFlags(flag);
+                        protectedWindow=new java.lang.ref.WeakReference<>(parent);
+                    }
+                }
+                parent.startActivity(new Intent(parent,BBVisual.class)
+                    .putExtra("live",screen).putExtra("id",id));
+            }catch(RuntimeException e){finishSession(id,"Picker unavailable");}
+        });
+    }
+    public static synchronized void stop(Context context){
+        restoreWindow(); ++generation; pending=null; status="";
+        context.stopService(new Intent(context,BBProjection.class));
+    }
+    static synchronized boolean current(int id){return id==generation;}
+    static synchronized boolean available(int id){return current(id)&&pending==null;}
+    static synchronized void finishSession(int id,String message){
+        if(current(id)){restoreWindow();generation++;pending=null;status=message;}
+    }
+    static synchronized void publish(int id,ByteBuffer data,int w,int h){
+        if(!available(id))return;
+        width=w;height=h;pending=data;status="active";
+    }
+    public static synchronized String status(){return status;}
+    public static synchronized ByteBuffer frame(){return pending;}
+    public static synchronized int width(){return width;}
+    public static synchronized int height(){return height;}
+    public static synchronized void release(){pending=null;}
+
+    @Override protected void onCreate(Bundle state){
+        super.onCreate(state);
+        token=getIntent().getIntExtra("id",-1);
+        live=getIntent().getBooleanExtra("live",false);
+        if(!current(token)){finish();return;}
+        if(state!=null)return;
+        if(!live){pick();return;}
+        if(Build.VERSION.SDK_INT<34){cancel("App sharing requires Android 14 or later");return;}
+        new AlertDialog.Builder(this).setTitle("Share one app")
+            .setMessage("Choose a single app other than Bombay Blues. Sharing the entire screen creates a feedback loop. Return to Cinema after choosing. Frames are processed on this phone. Stop from Library or the system notification.")
+            .setPositiveButton("Choose app",(d,w)->pick()).setNegativeButton("Cancel",(d,w)->cancel(""))
+            .setOnCancelListener(d->cancel("")).show();
+    }
+    private void pick(){
+        try{
+            Intent request=live?getSystemService(MediaProjectionManager.class).createScreenCaptureIntent():
+                new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+            startActivityForResult(request,41);
+        }catch(RuntimeException e){cancel("Picker unavailable");}
+    }
+    private void cancel(String message){finishSession(token,message);finish();}
+    @Override protected void onActivityResult(int code,int result,Intent data){
+        super.onActivityResult(code,result,data);
+        if(!current(token)){finish();return;}
+        if(code!=41 || result!=RESULT_OK || data==null){cancel("");return;}
+        if(live){
+            try{startForegroundService(new Intent(this,BBProjection.class).putExtra("id",token).putExtra("grant",data));}
+            catch(RuntimeException e){cancel("Could not start sharing");return;}
+        }else{
+            Context ctx=getApplicationContext();
+            int id=token;
+            new Thread(()->{
+                try{
+                    ImageDecoder.Source source=ImageDecoder.createSource(ctx.getContentResolver(),data.getData());
+                    Bitmap b=ImageDecoder.decodeBitmap(source,(decoder,info,s)->{
+                        int w=info.getSize().getWidth(),h=info.getSize().getHeight();
+                        double scale=Math.min(1,2048.0/Math.max(w,h));
+                        decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                        decoder.setTargetColorSpace(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB));
+                        decoder.setTargetSize(Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)));
+                    });
+                    Bitmap rgba=b.getConfig()==Bitmap.Config.ARGB_8888?b:b.copy(Bitmap.Config.ARGB_8888,false);
+                    ByteBuffer frame=ByteBuffer.allocateDirect(rgba.getByteCount());
+                    rgba.copyPixelsToBuffer(frame);frame.rewind();
+                    publish(id,frame,rgba.getWidth(),rgba.getHeight());
+                    if(rgba!=b)rgba.recycle();
+                    b.recycle();
+                }catch(Exception | OutOfMemoryError e){finishSession(id,"Cannot open that image");}
+            },"BB photo").start();
+        }
+        finish();
+    }
+}

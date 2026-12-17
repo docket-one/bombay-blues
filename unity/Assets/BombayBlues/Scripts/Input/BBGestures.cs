@@ -29,7 +29,6 @@ namespace BombayBlues.Input
         const float k_SwipeWindow = 0.35f;
         const float k_SwipeCooldown = 0.6f;
         const float k_DoublePinchSeconds = 0.35f;
-        const float k_VelocitySeconds = 0.1f;
         const int k_History = 24;
 
         static readonly int[] k_Tips = { 8, 12, 16, 20 };
@@ -68,9 +67,10 @@ namespace BombayBlues.Input
         public bool IsGrip(int hand) => m_Hands[hand].Grip;
         public bool IsFist(int hand) => m_Hands[hand].Fist;
         public bool IsPointing(int hand) => m_Hands[hand].Point;
-        public bool IsTracking(int hand) => m_Tracker.Hands[hand].IsTracking;
+        public bool IsTracking(int hand) => isActiveAndEnabled && m_Tracker != null &&
+            m_Tracker.isActiveAndEnabled && m_Tracker.Hands[hand].IsTracking;
 
-        // The palm's velocity in m/s, averaged over the last k_VelocitySeconds: what a throw carries.
+        // The palm's velocity in m/s, fitted over the last 100 ms: what a throw carries.
         public Vector3 Velocity(int hand) => m_Hands[hand].Velocity;
 
         // Where a held prop sits: at the palm, facing along the hand (wrist to middle knuckle), with up
@@ -82,35 +82,60 @@ namespace BombayBlues.Input
 
         void OnDisable()
         {
+            ResetHands();
             if (Instance == this)
                 Instance = null;
+        }
+
+        void ResetHands()
+        {
+            for (var i = 0; i < m_Hands.Length; i++)
+                ResetHand(i, m_Hands[i]);
         }
 
         void Update()
         {
             if (m_Tracker == null || !m_Tracker.isActiveAndEnabled)
+            {
+                ResetHands();
                 return;
+            }
             var now = Time.unscaledTime;
             for (var i = 0; i < m_Hands.Length && i < m_Tracker.Hands.Length; i++)
                 UpdateHand(i, m_Tracker.Hands[i], m_Hands[i], now);
+        }
+
+        void ResetHand(int index, HandState state)
+        {
+            state.Count = 0;
+            state.Velocity = Vector3.zero;
+            state.Pinched = false;
+            state.LastPinchStart = float.NegativeInfinity;
+            Set(index, ref state.Grip, false, Gesture.Grip);
+            Set(index, ref state.Fist, false, Gesture.Fist);
+            Set(index, ref state.Point, false, Gesture.Point);
+            state.ThumbsUp = state.ThumbCandidate = false;
         }
 
         void UpdateHand(int index, TrackedHand hand, HandState state, float now)
         {
             if (!hand.IsTracking)
             {
-                Set(index, ref state.Grip, false, Gesture.Grip);
-                Set(index, ref state.Fist, false, Gesture.Fist);
-                Set(index, ref state.Point, false, Gesture.Point);
-                state.ThumbsUp = state.ThumbCandidate = false;
-                state.Count = 0;
-                state.Velocity = Vector3.zero;
+                ResetHand(index, state);
                 return;
             }
             var j = hand.Joints;
             var palm = (j[0] + j[5] + j[9] + j[13] + j[17]) / 5f;
             var length = Mathf.Max(0.03f, Vector3.Distance(j[0], j[9]));
             float Reach(int tip) => Vector3.Distance(j[tip], palm) / length;
+
+            // The palm's track, for velocity and swipes.
+            state.Times[state.Next] = now;
+            state.Positions[state.Next] = palm;
+            state.Next = (state.Next + 1) % k_History;
+            state.Count = Mathf.Min(state.Count + 1, k_History);
+            state.Velocity = BBReleaseMotion.Estimate(state.Times, state.Positions, state.Next, state.Count, now);
+            state.GripPose = new Pose(palm, Quaternion.LookRotation(j[9] - j[0], j[5] - j[17]));
 
             // Grip: middle, ring and little fingers curled (the index is free: a trigger finger).
             var threeCurled = Curled(Reach(12), state.Grip) && Curled(Reach(16), state.Grip) && Curled(Reach(20), state.Grip);
@@ -134,14 +159,6 @@ namespace BombayBlues.Input
             {
                 state.ThumbsUp = false;
             }
-
-            // The palm's track, for velocity and swipes.
-            state.Times[state.Next] = now;
-            state.Positions[state.Next] = palm;
-            state.Next = (state.Next + 1) % k_History;
-            state.Count = Mathf.Min(state.Count + 1, k_History);
-            state.Velocity = VelocityOver(state, now, k_VelocitySeconds);
-            state.GripPose = new Pose(palm, Quaternion.LookRotation(j[9] - j[0], j[5] - j[17]));
 
             // Swipe: an open hand moving sideways fast enough, far enough.
             var open = Straight(Reach(8), false) && Straight(Reach(12), false) && Straight(Reach(16), false);
@@ -207,23 +224,6 @@ namespace BombayBlues.Input
                 }
             }
             return false;
-        }
-
-        static Vector3 VelocityOver(HandState state, float now, float seconds)
-        {
-            if (state.Count < 2)
-                return Vector3.zero;
-            var newest = (state.Next - 1 + k_History) % k_History;
-            var oldest = newest;
-            for (var k = 2; k <= state.Count; k++)
-            {
-                var i = (state.Next - k + k_History) % k_History;
-                oldest = i;
-                if (now - state.Times[i] >= seconds)
-                    break;
-            }
-            var dt = state.Times[newest] - state.Times[oldest];
-            return dt > 1e-3f ? (state.Positions[newest] - state.Positions[oldest]) / dt : Vector3.zero;
         }
     }
 }

@@ -419,3 +419,7 @@ Every UI sound is built from one sound: a **bubble**, a sine whose pitch rises a
 - **Dark-only** means no option for people who prefer light UI, which is deliberate for lens glare.
 - **Spring and tween code isn't written yet.** LitMotion's licence and activity are checked, but its integration with our spring needs (velocity carried on interrupt) will be confirmed when we re-skin the UI. If it falls short, `BBSpring` is a small piece of our own code.
 - **These values are first guesses**, tuned on the G57 inside the headset. Expect durations and sizes to move ±20% after real tests; change the token, not the code.
+
+## Cinema • Immersive
+
+Use one Immersive toggle for depth synthesis on a 2D screen. Preserve the user's source when toggled off. Native stereo, panoramic media and the theatre controls bypass synthesis. Show setup or fallback status without covering the film. Photos and Android app shares enter through the Cinema library. Preserve portrait aspect by reducing screen width. Return to the library to stop sharing. Never silently start capture, persist shared frames or re-request consent on failure.
