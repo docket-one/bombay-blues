@@ -30,6 +30,18 @@ namespace ProjectBootstrap
 
         internal static void Render(string folder)
         {
+            // The first captured direction must not contain the blue async shader placeholder.
+            var previous = ShaderUtil.allowAsyncCompilation;
+            try
+            {
+                ShaderUtil.allowAsyncCompilation = false;
+                Capture(folder);
+            }
+            finally { ShaderUtil.allowAsyncCompilation = previous; }
+        }
+
+        static void Capture(string folder)
+        {
             Directory.CreateDirectory(folder);
             foreach (var lamps in Object.FindObjectsByType<BBLamps>(FindObjectsSortMode.None))
                 lamps.Apply();
@@ -43,6 +55,8 @@ namespace ProjectBootstrap
             var target = new RenderTexture(1600, 900, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
             camera.targetTexture = target;
             var image = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            // Initialise the pipeline and its per-camera resources before reading pixels.
+            camera.Render();
             foreach (var (name, yaw, pitch) in k_Directions)
             {
                 camera.transform.SetPositionAndRotation(Vector3.zero, Quaternion.Euler(pitch, yaw, 0f));

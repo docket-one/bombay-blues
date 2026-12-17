@@ -1,16 +1,16 @@
 # Bombay Blues development tracker
 
-## Current milestone · 17 December 2026
+## Current milestone · 18 December 2026
 
 The master product directive supersedes the legacy catalog below. Only the current table describes delivery status. The earlier [device report](device-qa-2026-12-17.md) records a different APK. Its 36-minute stationary run had no camera inference and cannot qualify this build. See [reference comparisons](phone-vr-benchmarks.md), [Android setup](android-device-test.md) and [third-party notices](../unity/THIRD_PARTY_NOTICES.md).
 
 | Scope | Status | Evidence and next verification |
 | --- | --- | --- |
-| Recovery and player selection | EDITOR TESTED | Merged upstream a6c9112. DemoScenes and DemoLogTagTests restrict the player to Cinema, three Escapes, Calm and hand onboarding. Lantern, Lantern Range, Skyline Pop, tabletop Drone Solo and other studies are internal. Do not use the old 20-entry screenshots or demo indexes for this build. |
-| QA and shared runtime | EDITOR TESTED | 228/228 Unity EditMode tests, zero skips. Offline gameplay fixtures and both relay test suites passed. Recheck Android activity, hands, controller dropout, tracking loss, recenter and scene return. |
-| Asset import | EDITOR TESTED | WorldBuilder skips FBX helpers with no triangles and retains the original if reduction empties a mesh. AssetReview checks model attribution, geometry, material dependencies and Android import settings. Home has 18 Poly Haven IDs, 93 renderers and 183,570 triangles. Six textile meshes use projected texture coordinates, seven imported meshes were unavailable for CPU vertex checks. Cinema has nine generated renderers and 62,140 triangles. Both checks returned zero errors. These are source totals, not GPU timings. |
-| Penthouse Home | IN DEVELOPMENT | HomeScene, PenthouseSwitch and BBLauncher. Six Unity editor directions reviewed. Dimmable lamps, movable curtains, outlook switch on the coffee-table vase and saved state need interaction tests. Dark furniture, dining, daylight, navigation, personal photos and social features remain open. |
-| 11 Cinema | IN DEVELOPMENT | CinemaSetup, Auditorium, HallSpec, CinemaDemo and BBScreen. Ported the supplied raked hall and fitted per-eye surfaces. Editor decoded the bundled movie at 1920 x 1080, frame 156. Review screen elevation, sound response, local-media permission recovery, subtitles, resume and stereo comfort in-headset. |
+| Recovery and player selection | EDITOR TESTED | Merged upstream 7871418. DemoScenes and DemoLogTagTests restrict the player to Cinema, three Escapes, Calm and hand onboarding. Lantern, Lantern Range, Skyline Pop, tabletop Drone Solo and other studies are internal. Do not use the old 20-entry screenshots or demo indexes for this build. |
+| QA and shared runtime | DEVICE TESTED | Removed vrprobe, vr and vr.qa on the Moto G57 Power, confirmed zero installations and installed the fresh QA APK. Only Bombay Blues QA remains in Apps → Games. Cold launch and reopening from Recents reached the expected Unity activity. 228/228 EditMode checks passed with zero skips. Four offline package verification tests passed. Hands, controller dropout, tracking loss and sustained performance still need testing. |
+| Asset import | EDITOR TESTED | AssetReview found zero warnings and errors in both scenes. Home has 18 Poly Haven IDs and the original Sea Salt dining set, 99 renderers and 206,300 triangles. Cinema has 10 generated renderers and 57,892 triangles. Counts describe source geometry. |
+| Penthouse Home | IN DEVELOPMENT | Reviewed six Editor directions and observed stereo Home on the phone. Added the dining area and textile UVs. Check dark furniture, dimmable lamps, movable curtains, outlook switching and persistence in the headset. Daylight, navigation, personal photos and social features remain open. |
+| 11 Cinema | IN DEVELOPMENT | HallSpec places a flat 20.70 × 11.64 m screen above 234 seats in nine raked rows. The lower edge is 2.15 m above the viewer floor. Front, middle and back selection persists. Editor decoded frame 160 at 1920 × 1080. Observed stereo trailer playback on Android across launches. Verify elevation, shadow detail, sound, permission recovery, subtitles, resume and comfort in-headset. |
 | 12 Mirror Together | IN DEVELOPMENT | MirrorSession and tools/relay. Independent loopback processes verified host control and guest rejection. Two phones, accounts, invitations, consented device streaming and production voice remain open. No public relay. |
 | 13 Immersive | IN DEVELOPMENT | ImmersiveDepth, BBDepth, BBProjection and BBVisual from upstream. MiDaS weights verified by the pinned download script. JVM DepthFilterTest passed. Measure depth lag, edge stability and protected-content fallback on Android. |
 | 15 Escapes | EDITOR TESTED | EscapeDemo and CalmWorld rendered. Check ambient audio, gaze selection and returning Home on device. |
@@ -21,6 +21,8 @@ The master product directive supersedes the legacy catalog below. Only the curre
 | 09 Clubhouse and 16 Space Museum | IN DEVELOPMENT | Internal studies only. Replace menu-led games and exhibits with physical interactions before catalog review. |
 | 02 Abyss, 05 Orbital, 07 The Ruins, 08 Dead Signal, 10 Wildwater | PLANNED | No approved playable missions. Follow the flagship order first. |
 | 14 Explore, 17 VRverse, 18 Spatial Studio, 19 Memories, 20 Immersive Music | PLANNED | No approved standalone experiences. Shared media or panorama support does not qualify an application. |
+
+The 18 December APK is 286,454,626 bytes. Installed SHA-256 matched `43c1689e6d96dd57b0576bb9c282b8fc0b99f4456f8411441ae21bebd961cf69` using `python -B unity/Tools/verify_qa.py --only`. Local evidence is in `../fresh-proof`. Launch took 935 ms in one run. Short frame samples of roughly 55–60 fps do not establish sustained performance.
 
 ### Reproduction
 

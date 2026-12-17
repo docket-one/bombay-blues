@@ -108,7 +108,7 @@ internal static class AllAppsGallery {
         } finally {cam.targetTexture=null;RenderTexture.active=prev;rt.Release();Object.Destroy(rt);Object.Destroy(img);}
         if (!stagedExtra && key=="Cinema") {
           ((BombayBlues.Experiences.CinemaDemo)scenario).PlayBundledForReview();
-          cam.transform.rotation=Quaternion.Euler(-29,0,0);
+          cam.fieldOfView=89; cam.transform.rotation=Quaternion.Euler(-20,0,0);
           stagedExtra=true;when=EditorApplication.timeSinceStartup+7;return;
         }
         scenario.OnDemoExit(Object.FindAnyObjectByType<CoreServices>());

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 using UnityEditor;
+using Unity.Collections;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -74,7 +75,7 @@ namespace ProjectBootstrap
                     if (!AssetDatabase.LoadAssetAtPath<GameObject>(model)) Error("Missing source model " + model);
                 }
                 Debug.Log($"[AssetReview] {path} renderers={renderers} triangles={triangles} uniqueMeshes={meshes.Count} " +
-                    $"materials={materials.Count} textures={textures.Count} PolyHavenIds={props.Count} warnings={warnings} errors={errors}");
+                    $"materials={materials.Count} textures={textures.Count} propIds={props.Count} warnings={warnings} errors={errors}");
             }
             finally { EditorSceneManager.ClosePreviewScene(scene); }
         }
@@ -86,11 +87,17 @@ namespace ProjectBootstrap
                 box.size.sqrMagnitude == 0 || box.size.x < 0 || box.size.y < 0 || box.size.z < 0)
                 Error(mesh.name + " empty mesh or invalid bounds");
             if (!mesh.HasVertexAttribute(VertexAttribute.TexCoord0)) Warn(mesh.name + " has no UV0");
-            if (!mesh.isReadable) { Warn(mesh.name + " vertex data unavailable"); return; }
+            // The editor can inspect importer data without retaining a CPU copy on the phone.
+            using var data = MeshUtility.AcquireReadOnlyMeshData(mesh);
+            using var points = new NativeArray<Vector3>(mesh.vertexCount, Allocator.Temp);
+            data[0].GetVertices(points);
             box.Expand(.002f);
-            foreach (var point in mesh.vertices)
+            foreach (var point in points)
                 if (!Finite(point) || !box.Contains(point)) { Error(mesh.name + " invalid or out-of-bounds vertex"); break; }
-            foreach (var uv in mesh.uv)
+            if (!mesh.HasVertexAttribute(VertexAttribute.TexCoord0)) return;
+            using var coords = new NativeArray<Vector2>(mesh.vertexCount, Allocator.Temp);
+            data[0].GetUVs(0, coords);
+            foreach (var uv in coords)
                 if (!float.IsFinite(uv.x) || !float.IsFinite(uv.y)) { Error(mesh.name + " invalid UV0"); break; }
         }
 
