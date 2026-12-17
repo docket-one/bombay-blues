@@ -1,8 +1,36 @@
-# Bombay Blues v1: build tracker
+# Bombay Blues development tracker
 
-This file is the plan, checked against what is actually built. It is updated after every step. **It is the one tracker shared by everyone building Bombay Blues**: every account works from it and keeps its own lane's rows current. The plan itself is `docs/build-plan.md`; the working rules are in `CLAUDE.md` at the repo root.
+## Current milestone · 17 December 2026
 
-The source is the approved plan, which includes the founder's Revisions 2, 3 and 4, the core rules and the decisions log. Where they differ, the newest revision wins: Revision 4 over 3, 3 over 2, and 2 over the original plan.
+The master product directive supersedes the legacy catalog below. Only the current table describes delivery status. The earlier [device report](device-qa-2026-12-17.md) records a different APK. Its 36-minute stationary run had no camera inference and cannot qualify this build. See [reference comparisons](phone-vr-benchmarks.md), [Android setup](android-device-test.md) and [third-party notices](../unity/THIRD_PARTY_NOTICES.md).
+
+| Scope | Status | Evidence and next verification |
+| --- | --- | --- |
+| Recovery and player selection | EDITOR TESTED | Merged upstream a6c9112. DemoScenes and DemoLogTagTests restrict the player to Cinema, three Escapes, Calm and hand onboarding. Lantern, Lantern Range, Skyline Pop, tabletop Drone Solo and other studies are internal. Do not use the old 20-entry screenshots or demo indexes for this build. |
+| QA and shared runtime | EDITOR TESTED | 228/228 Unity EditMode tests, zero skips. Offline gameplay fixtures and both relay test suites passed. Recheck Android activity, hands, controller dropout, tracking loss, recenter and scene return. |
+| Asset import | EDITOR TESTED | WorldBuilder skips FBX helpers with no triangles and retains the original if reduction empties a mesh. AssetReview checks model attribution, geometry, material dependencies and Android import settings. Home has 18 Poly Haven IDs, 93 renderers and 183,570 triangles. Six textile meshes use projected texture coordinates, seven imported meshes were unavailable for CPU vertex checks. Cinema has nine generated renderers and 62,140 triangles. Both checks returned zero errors. These are source totals, not GPU timings. |
+| Penthouse Home | IN DEVELOPMENT | HomeScene, PenthouseSwitch and BBLauncher. Six Unity editor directions reviewed. Dimmable lamps, movable curtains, outlook switch on the coffee-table vase and saved state need interaction tests. Dark furniture, dining, daylight, navigation, personal photos and social features remain open. |
+| 11 Cinema | IN DEVELOPMENT | CinemaSetup, Auditorium, HallSpec, CinemaDemo and BBScreen. Ported the supplied raked hall and fitted per-eye surfaces. Editor decoded the bundled movie at 1920 x 1080, frame 156. Review screen elevation, sound response, local-media permission recovery, subtitles, resume and stereo comfort in-headset. |
+| 12 Mirror Together | IN DEVELOPMENT | MirrorSession and tools/relay. Independent loopback processes verified host control and guest rejection. Two phones, accounts, invitations, consented device streaming and production voice remain open. No public relay. |
+| 13 Immersive | IN DEVELOPMENT | ImmersiveDepth, BBDepth, BBProjection and BBVisual from upstream. MiDaS weights verified by the pinned download script. JVM DepthFilterTest passed. Measure depth lag, edge stability and protected-content fallback on Android. |
+| 15 Escapes | EDITOR TESTED | EscapeDemo and CalmWorld rendered. Check ambient audio, gaze selection and returning Home on device. |
+| 01 Blackout | PLANNED | After Home and Cinema approval, build and time the apartment-to-extraction mission. |
+| 03 Night Circuit | PLANNED | One cockpit circuit with suspension, grip, opponents and lap validation. |
+| 04 Dead Frequency | PLANNED | One complete metro opening with sound, stealth and electrical puzzles. |
+| 06 Drone Racer | IN DEVELOPMENT | Supplied project and engineering preview retained as references. The earlier miniature time trial does not qualify. Integrate the streamed course and actual flight physics after the first five flagships. |
+| 09 Clubhouse and 16 Space Museum | IN DEVELOPMENT | Internal studies only. Replace menu-led games and exhibits with physical interactions before catalog review. |
+| 02 Abyss, 05 Orbital, 07 The Ruins, 08 Dead Signal, 10 Wildwater | PLANNED | No approved playable missions. Follow the flagship order first. |
+| 14 Explore, 17 VRverse, 18 Spatial Studio, 19 Memories, 20 Immersive Music | PLANNED | No approved standalone experiences. Shared media or panorama support does not qualify an application. |
+
+### Reproduction
+
+Use Unity 6000.6.8f1 with Android modules. Run `ProjectBootstrap.AllAppsGallery.Run` with graphics enabled in batch mode to rebuild and audit the selected scenes. Output is in `../revised` relative to repository root. Editor views use a stationary camera and muted listener. A UnityEditor.Search.SearchDatabase indexing exception appeared during the review, independently of the six captures. Investigate before relying on unattended editor indexing.
+
+Run `.\unity\Tools\test_android.cmd` for the gated Android build. The QA application ID is `com.bombayblues.vr.qa`. Run `python -B unity/Tools/tour_android.py ../tour-NEW` with an unlocked phone and a fresh directory. The tour fixes the view for repeatable shots, plays only the bundled movie and switches scenes. Use `.\unity\Tools\open_qa.cmd` for live tracking. Run `python -B unity/Tools/monitor_android.py ../thermal-NEW --seconds 1200` with the tested scene in the foreground. Check gaps, actual use and thermal samples before interpreting frame intervals. No commercial release approval.
+
+## Historical records
+
+The remainder describes prior builds, lane assignments and past plans. Legacy checkmarks and percentages are historical.
 
 **Status key**
 - ✅ Done and running on the G57.
