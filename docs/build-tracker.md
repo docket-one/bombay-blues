@@ -10,7 +10,9 @@ The source is the approved plan, which includes the founder's Revisions 2, 3 and
 - 🔨 Being built now.
 - ⬜ Not started.
 
-**Last updated:** 11 Dec 2026, midday (launcher resized to the old probe's sizes, missing Cinema/Arcade/Escape tiles fixed: R5.2). Earlier on 11 Dec: G57 test (ARCore tracks, hands stop in 6DoF, "Your room" traps you); founder rule: hands in every mode. Before that: 9 Dec, 2 am, lane A handover.
+**Android QA, 17 Dec 2026** · Local branch lane/qa-device at GitHub base de5904d. See the [20-experience matrix and device findings](device-qa-2026-12-17.md). The corrected baseline passed 172 EditMode tests. The integrated candidate passed 223/223 after the Calm lifecycle test called the callback directly. All eleven offline gameplay fixtures and both loopback transport suites passed. No release sign-off.
+
+**Previous update:** 11 Dec 2026, midday (launcher resized to the old probe's sizes, missing Cinema/Arcade/Escape tiles fixed: R5.2). Earlier on 11 Dec: G57 test (ARCore tracks, hands stop in 6DoF, "Your room" traps you); founder rule: hands in every mode. Before that: 9 Dec, 2 am, lane A handover.
 
 > **Overall: about 38% of M1.** The new look, two-hand tracking, the hand cursor, Cinema, two games or experiences, the penthouse Home furnished in every direction, and the interaction engine (gestures, grab, throw, haptics) run on the phone. Multitasking, voice, the recorder, onboarding and the phone-apps window are not built yet.
 >
