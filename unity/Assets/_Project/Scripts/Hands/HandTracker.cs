@@ -247,6 +247,8 @@ namespace CardboardXR.Hands
         readonly Vector3[] m_CameraJoints = new Vector3[HandGeometry.JointCount];
 
         // Statistics for the [Hands] status line.
+        // Counts usable AR images, independently of whether anyone is holding up a hand.
+        public uint ArImageCount { get; private set; }
         int m_Images;
         int m_Results;
         int m_Detections;
@@ -673,6 +675,8 @@ namespace CardboardXR.Hands
                 m_LoggedCamera = camera.Description;
                 Debug.Log($"[Hands] Images from {camera.Description}");
             }
+            if (camera == m_ArCamera)
+                ArImageCount++;
             m_Images++;
 
             // Sample and submit everything for this image, then wait for all of it.

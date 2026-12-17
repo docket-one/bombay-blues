@@ -21,7 +21,7 @@ namespace ProjectBootstrap
             Id = "lantern-range",
             Title = "Lantern Range",
             Description = "Sky lanterns drift up over Marine Drive at dusk. Pick up the blaster, aim with your hand and squeeze to light them up: 60 seconds, combos up to x5.",
-            Tagline = "Light up the lanterns",
+            Tagline = "Light targets",
             Icon = "arcade",
             Category = "arcade",
             // Shortcut: the Arcade category's art until Codex paints this game's own tile.

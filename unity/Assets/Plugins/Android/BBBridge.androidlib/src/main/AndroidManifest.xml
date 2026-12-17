@@ -5,4 +5,11 @@
     <!-- A short tick on grabbing, letting go and triggering a held prop (Haptics, design.md 6). -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- Camera, media and microphone requests belong to the feature using them. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application>
+        <meta-data android:name="unityplayer.SkipPermissionsDialog" android:value="true" />
+    </application>
 </manifest>

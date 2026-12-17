@@ -1,0 +1,19 @@
+{
+    "name": "BombayBlues.Calm.World",
+    "rootNamespace": "BombayBlues.Calm",
+    "references": [
+        "BombayBlues.Calm",
+        "BombayBlues.UI",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

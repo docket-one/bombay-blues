@@ -17,13 +17,13 @@ namespace ProjectBootstrap
         {
             Id = "skyline-pop",
             Title = "Skyline Pop",
-            Description = "Balloons rise over Marine Drive at dusk. Touch the near ones, pinch the far ones: 60 seconds, combos up to x5.",
-            Tagline = "Pop balloons over the bay",
+            Description = "Balloons rise over Marine Drive at dusk. Play untimed practice or a 60-second score chase. Aim and press A, use the viewer button, or use optional hands.",
+            Tagline = "Balloon arcade",
             Icon = "arcade",
             Category = "arcade",
             Art = WorldBuilder.Tile("skyline-pop"),
             Tint = new Color(0.95f, 0.42f, 0.36f),
-            Requirements = new DemoRequirements { SixDof = Need.Off, Passthrough = Need.Off, Hands = Need.On },
+            Requirements = new DemoRequirements { SixDof = Need.Off, Passthrough = Need.Off, Hands = Need.Any },
         };
 
         public override void BuildScene(string folder)

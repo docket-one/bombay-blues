@@ -48,7 +48,7 @@ namespace ProjectBootstrap
         {
             var path = $"{TilesFolder}/{name}.jpg";
             if (AssetImporter.GetAtPath(path) is TextureImporter importer
-                && (importer.textureType != TextureImporterType.Sprite || !importer.mipmapEnabled))
+                && (importer.textureType != TextureImporterType.Sprite || importer.spriteImportMode != SpriteImportMode.Single || !importer.mipmapEnabled))
             {
                 importer.textureType = TextureImporterType.Sprite;
                 importer.spriteImportMode = SpriteImportMode.Single;

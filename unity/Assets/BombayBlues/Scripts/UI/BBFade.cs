@@ -18,6 +18,19 @@ namespace BombayBlues.UI
         public const float k_InSeconds = 0.25f;
         public const float k_OutSeconds = 0.18f;
         // The panel grows from this much of its size as it fades in.
+        const string MotionKey = "bb.reduceMotion";
+        public static bool ReduceMotion { get; private set; } = false;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void LoadMotion() => ReduceMotion = PlayerPrefs.GetInt(MotionKey, 0) == 1;
+
+        public static void SetReducedMotion(bool enabled)
+        {
+            ReduceMotion = enabled;
+            PlayerPrefs.SetInt(MotionKey, enabled ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+
         const float k_StartScale = 0.96f;
         public const float k_ClickGuardSeconds = 0.35f;
 
@@ -70,7 +83,7 @@ namespace BombayBlues.UI
                 }
                 return;
             }
-            m_Value = Mathf.MoveTowards(m_Value, target, Time.unscaledDeltaTime / (m_Hiding ? k_OutSeconds : k_InSeconds));
+            m_Value = Mathf.MoveTowards(m_Value, target, Time.unscaledDeltaTime / (ReduceMotion ? .12f : m_Hiding ? k_OutSeconds : k_InSeconds));
             Apply();
         }
 
@@ -81,7 +94,7 @@ namespace BombayBlues.UI
             var eased = BBEase.EaseOut(m_Value);
             m_Group.alpha = eased;
             m_Group.blocksRaycasts = !m_Hiding;
-            transform.localScale = m_BaseScale * Mathf.Lerp(k_StartScale, 1f, eased);
+            transform.localScale = ReduceMotion ? m_BaseScale : m_BaseScale * Mathf.Lerp(k_StartScale, 1f, eased);
         }
 
         // Shows an object, fading it in if it can; cancels a fade out.

@@ -1,0 +1,19 @@
+{
+    "name": "BombayBlues.Calm.Demo",
+    "rootNamespace": "BombayBlues.Calm",
+    "references": [
+        "CardboardXR.Demos",
+        "CardboardXR.Interaction",
+        "BombayBlues.Calm",
+        "BombayBlues.Calm.World"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

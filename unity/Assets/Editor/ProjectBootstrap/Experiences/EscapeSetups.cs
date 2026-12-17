@@ -15,6 +15,8 @@ namespace ProjectBootstrap
         protected abstract string Where { get; }
         protected abstract string Panorama { get; }
         protected abstract string Art { get; }
+        protected abstract string[] Guide { get; }
+        protected abstract int RestingPlace { get; }
         protected virtual float Yaw => 0f;
         protected virtual float Exposure => 1f;
         protected virtual (float rain, float surf, float wind) Sound => (0f, 0f, 0f);
@@ -30,13 +32,14 @@ namespace ProjectBootstrap
             Category = "escape",
             Art = WorldBuilder.Tile(Art),
             Tint = new Color(0.2f, 0.4f, 0.35f),
-            Requirements = new DemoRequirements { SixDof = Need.Off, Passthrough = Need.Off, Hands = Need.On },
+            Requirements = new DemoRequirements { SixDof = Need.Off, Passthrough = Need.Off, Hands = Need.Off },
         };
 
         public override void BuildScene(string folder)
         {
             var environment = DemoAssets.Environment();
             WorldBuilder.Sky(environment.transform, folder, WorldBuilder.Pano(Panorama), Yaw, Exposure);
+            BuildRestingEdge(environment.transform,folder,RestingPlace);
             var (rain, surf, wind) = Sound;
             var ambience = WorldBuilder.Ambience(environment.transform, rain, 0f, surf, wind);
             ParticleSystem particles = null;
@@ -49,8 +52,32 @@ namespace ProjectBootstrap
             serialized.FindProperty("m_Where").stringValue = Where;
             serialized.FindProperty("m_Ambience").objectReferenceValue = ambience;
             serialized.FindProperty("m_Rain").objectReferenceValue = particles;
+            var cues=serialized.FindProperty("m_Guide");
+            cues.arraySize=Guide.Length;
+            for(int i=0;i<Guide.Length;i++)cues.GetArrayElementAtIndex(i).stringValue=Guide[i];
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
+
+        static void BuildRestingEdge(Transform parent,string folder,int place)
+        {
+            float eye = WorldBuilder.EyeHeight;
+            Color stone=place==0?new Color(.21f,.34f,.29f):place==1?new Color(.22f,.25f,.30f):new Color(.32f,.32f,.37f);
+            Color edge=place==0?new Color(.40f,.50f,.40f):place==1?new Color(.40f,.43f,.48f):new Color(.55f,.50f,.50f);
+            var foundation=WorldBuilder.Warm(folder,"Rest edge stone",stone,gloss:.21f,roughness:5f);
+            var rim=WorldBuilder.Warm(folder,"Rest edge band",edge,gloss:.30f,roughness:4f);
+            WorldBuilder.Shape("Arrival ledge",parent,WorldBuilder.Boxes(new[]
+            {
+                (new Vector3(0,-eye-.10f,-.20f),new Vector3(2.62f,.19f,2.08f),0f),
+                (new Vector3(0,-eye-.17f,-1.36f),new Vector3(2.69f,.26f,.41f),0f),
+            }),foundation,folder);
+            WorldBuilder.Shape("Rear resting step",parent,WorldBuilder.Boxes(new[]
+            {
+                (new Vector3(0,-eye+.04f,-1.43f), new Vector3(2.34f,.09f,.54f),0f),
+                (new Vector3(-.90f,-eye+.06f,-.84f),new Vector3(.064f,.058f,.78f),0f),
+                (new Vector3(.90f,-eye+.06f,-.84f),new Vector3(.064f,.058f,.78f),0f),
+            }),rim,folder);
+        }
+
 
         // Rain round you: thin streaks falling from 6 m up over a 12 m square, stretched by their speed,
         // drawn additively so they catch the light faintly. About 1,100 a second at its heaviest.
@@ -75,7 +102,7 @@ namespace ProjectBootstrap
             velocity.y = new ParticleSystem.MinMaxCurve(-10f, -8f);
             velocity.z = new ParticleSystem.MinMaxCurve(0f, 0f);
             var emission = system.emission;
-            emission.rateOverTime = 1100f;
+            emission.rateOverTime = 270f;
             var shape = system.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
             shape.scale = new Vector3(12f, 0.1f, 12f);
@@ -104,6 +131,8 @@ namespace ProjectBootstrap
         protected override string Where => "Western Ghats, Maharashtra";
         protected override string Panorama => "escape-monsoon-ghats";
         protected override string Art => "escape-monsoon";
+        protected override int RestingPlace => 0;
+        protected override string[] Guide => new[] {"Follow a pale ribbon of water toward the valley.","Find a ridge whose edge softens into mist.","Let your eyes rest on one patch of green."};
         protected override float Yaw => -55f;
         protected override (float rain, float surf, float wind) Sound => (0.85f, 0f, 0.25f);
         protected override bool Raining => true;
@@ -119,6 +148,8 @@ namespace ProjectBootstrap
         protected override string Where => "Konkan coast at night";
         protected override string Panorama => "escape-starlit-beach";
         protected override string Art => "escape-beach";
+        protected override int RestingPlace => 1;
+        protected override string[] Guide => new[] {"Follow the pale edge where foam meets the dark shore.","Find a bright scatter of stars above the water.","Rest a moment on a quiet stretch of the horizon."};
         protected override float Yaw => 10f;
         protected override (float rain, float surf, float wind) Sound => (0f, 0.85f, 0.12f);
     }
@@ -133,6 +164,8 @@ namespace ProjectBootstrap
         protected override string Where => "The high Himalaya";
         protected override string Panorama => "escape-himalaya-sunrise";
         protected override string Art => "escape-himalaya";
+        protected override int RestingPlace => 2;
+        protected override string[] Guide => new[] {"Look for a warm edge of sky above the darker peaks.","Trace a soft line where cloud meets a ridge.","Compare a nearby silhouette with a distant one."};
         protected override float Yaw => 20f;
         protected override (float rain, float surf, float wind) Sound => (0f, 0f, 0.6f);
     }

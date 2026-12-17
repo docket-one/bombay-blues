@@ -66,6 +66,12 @@ namespace BombayBlues.Shell
         RectTransform m_Settings;
         RectTransform m_Glass;
         readonly List<RectTransform> m_Tiles = new();
+        BBButton m_PrevPage;
+        BBButton m_NextPage;
+        Tile[] m_CategoryTiles;
+        string m_CategoryTitle;
+        int m_CategoryIndex;
+        const int k_PageSize = k_Columns * 2;
         Tile[] m_TopLevel;
         Vector3 m_Center;
         float m_Yaw;
@@ -120,7 +126,7 @@ namespace BombayBlues.Shell
         }
 
         // A category page: its experiences from the catalog, in catalog order.
-        public void OpenCategory(string category, string title)
+        public void OpenCategory(string category, string title, int initialPage = 0)
         {
             var tiles = new List<Tile>();
             foreach (var entry in m_Demos.Catalog.Demos)
@@ -130,7 +136,24 @@ namespace BombayBlues.Shell
                 var e = entry;
                 tiles.Add(new Tile { Title = e.Title, Line = e.Tagline, Art = e.Art, Open = () => m_Demos.Enter(e) });
             }
-            ShowPage(category, tiles.ToArray(), title);
+            m_CategoryTiles = tiles.ToArray();
+            m_CategoryTitle = title;
+            SetCategoryPage(category, initialPage);
+        }
+
+        void SetCategoryPage(string category, int index)
+        {
+            if (!m_Open || m_CategoryTiles == null || m_CategoryTiles.Length == 0)
+                return;
+            var count = Mathf.CeilToInt(m_CategoryTiles.Length / (float)k_PageSize);
+            m_CategoryIndex = Mathf.Clamp(index, 0, count - 1);
+            var from = m_CategoryIndex * k_PageSize;
+            var visible = new Tile[Mathf.Min(k_PageSize, m_CategoryTiles.Length - from)];
+            System.Array.Copy(m_CategoryTiles, from, visible, 0, visible.Length);
+            var subtitle = count > 1 ? $"Page {m_CategoryIndex + 1} / {count} · {m_CategoryTiles.Length} experiences" : null;
+            ShowPage(category, visible, m_CategoryTitle, subtitle);
+            m_PrevPage.gameObject.SetActive(m_CategoryIndex > 0);
+            m_NextPage.gameObject.SetActive(m_CategoryIndex + 1 < count);
         }
 
         public bool HasCategory(string category)
@@ -165,8 +188,9 @@ namespace BombayBlues.Shell
             Debug.Log("[Launcher] Settings");
         }
 
-        void ShowPage(string page, Tile[] tiles, string title)
+        void ShowPage(string page, Tile[] tiles, string title, string subtitle = null)
         {
+            StopAllCoroutines(); // A page switch can interrupt the staggered tile entrance.
             m_Page = page;
             BBFade.Hide(m_Settings.gameObject);
             if (m_Open)
@@ -177,7 +201,7 @@ namespace BombayBlues.Shell
             if (title == null)
                 SetHeader(Greeting(System.DateTime.Now.Hour), "Bombay Blues", back: false);
             else
-                SetHeader(title, tiles.Length == 1 ? "1 to choose from" : $"{tiles.Length} to choose from", back: true);
+                SetHeader(title, subtitle ?? (tiles.Length == 1 ? "1 to choose from" : $"{tiles.Length} to choose from"), back: true);
             StartCoroutine(Build(tiles));
         }
 
@@ -203,7 +227,7 @@ namespace BombayBlues.Shell
                 if (!m_Open)
                     yield break;
                 BBFade.Show(tile.gameObject);
-                yield return new WaitForSecondsRealtime(k_Stagger);
+                if (!BBFade.ReduceMotion) yield return new WaitForSecondsRealtime(k_Stagger);
             }
         }
 
@@ -211,6 +235,8 @@ namespace BombayBlues.Shell
 
         void SetHeader(string title, string subtitle, bool back)
         {
+            m_PrevPage.gameObject.SetActive(false);
+            m_NextPage.gameObject.SetActive(false);
             m_Greeting.text = title;
             m_Subtitle.text = subtitle;
             m_Back.gameObject.SetActive(back);
@@ -225,6 +251,10 @@ namespace BombayBlues.Shell
             m_Header = BB.Canvas("Launcher Header", m_Root, new Vector2(width, k_HeaderDp), k_Distance);
             m_Header.gameObject.AddComponent<GazeCanvas>();
             m_Back = BB.IconButton("Back", m_Header, "chevron-left", BBButton.Variant.Tonal, new Vector2(-width / 2f + 28f, 0f), Back);
+            m_PrevPage = BB.IconButton("Previous page", m_Header, "chevron-left", BBButton.Variant.Tonal,
+                new Vector2(width / 2f - 88f, 0f), () => SetCategoryPage(m_Page, m_CategoryIndex - 1));
+            m_NextPage = BB.IconButton("Next page", m_Header, "chevron-right", BBButton.Variant.Tonal,
+                new Vector2(width / 2f - 28f, 0f), () => SetCategoryPage(m_Page, m_CategoryIndex + 1));
             m_Greeting = BB.Text("Greeting", m_Header, "", BBTheme.Type.Title1, new Vector2(72f / 2f, 16f), new Vector2(width - 72f, 56f),
                 alignment: TextAlignmentOptions.Left);
             m_Greeting.fontSize = k_GreetingDp;

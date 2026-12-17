@@ -1,0 +1,10 @@
+{
+  "name": "CardboardXR.Clubhouse",
+  "references": [
+    "CardboardXR.Demos",
+    "BombayBlues.UI",
+    "Unity.InputSystem",
+    "Unity.TextMeshPro",
+    "UnityEngine.UI"
+  ]
+}

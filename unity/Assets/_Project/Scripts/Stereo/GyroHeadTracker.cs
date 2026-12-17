@@ -103,6 +103,11 @@ namespace CardboardXR.Stereo
 
         void OnEnable()
         {
+#if DEVELOPMENT_BUILD
+            m_QaTripod = Application.identifier == "com.bombayblues.vr.qa" &&
+                LaunchOptions.GetInt("qaTour", 0) == 1 && LaunchOptions.GetInt("qaTripod", 0) == 1;
+            if (m_QaTripod) Debug.Log("[Tour] Fixed orientation for screenshots. Tracking validation disabled");
+#endif
             m_Source = (Source)LaunchOptions.GetInt("tracker", (int)m_Source);
             m_PredictionSeconds = LaunchOptions.GetInt("predictionMs", Mathf.RoundToInt(m_PredictionSeconds * 1000f)) / 1000f;
             m_UseNative = m_Source == Source.SensorFusion && NativeImu.Supported &&
@@ -242,8 +247,18 @@ namespace CardboardXR.Stereo
                 m_Recenter = Quaternion.Euler(0f, -Quaternion.LookRotation(forward, up).eulerAngles.y, 0f);
         }
 
+#if DEVELOPMENT_BUILD
+        bool m_QaTripod;
+#endif
         void UpdatePose()
         {
+#if DEVELOPMENT_BUILD
+            if (m_QaTripod && DrivesTransform)
+            {
+                transform.localRotation = Quaternion.identity;
+                return;
+            }
+#endif
             if (!DrivesTransform || !TryGetScreenInWorld(out var forward, out var up))
                 return;
             if (m_RecenterWhenAligned)

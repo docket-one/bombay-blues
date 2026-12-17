@@ -14,6 +14,7 @@ namespace BombayBlues.Platform.Android
     {
         const string k_Class = "com.bombayblues.bridge.BBCamera";
 
+        static bool s_Requested;
         readonly AndroidJavaObject m_Camera;
         readonly IntPtr[] m_Frames = new IntPtr[3];
         int m_Width, m_Height;
@@ -22,6 +23,20 @@ namespace BombayBlues.Platform.Android
 
         public unsafe AndroidHandCamera(Vector2Int size, int fps)
         {
+            // PhoneHandCamera retries every second. Do not create a Java handler thread or
+            // repeat the prompt while waiting for the user's decision.
+            const string camera = "android.permission.CAMERA";
+            if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(camera))
+            {
+                Error = "Camera access required. Enable Camera in app settings or use look and tap.";
+                if (!s_Requested && Application.isFocused)
+                {
+                    s_Requested = true;
+                    UnityEngine.Android.Permission.RequestUserPermission(camera);
+                }
+                return;
+            }
+            s_Requested = false;
             using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
             using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
             m_Camera = new AndroidJavaObject(k_Class, activity, size.x, size.y, fps);
@@ -43,7 +58,7 @@ namespace BombayBlues.Platform.Android
 
         public string Description { get; } = "Camera2";
         public string Error { get; private set; }
-        public int FrameCount => m_Camera.Call<int>("frameCount");
+        public int FrameCount => m_Camera?.Call<int>("frameCount") ?? 0;
 
         public void Tick()
         {
@@ -60,6 +75,7 @@ namespace BombayBlues.Platform.Android
             intrinsics = m_Intrinsics;
             rotation = m_Rotation;
             timestampNs = 0;
+            if (m_Camera == null) return false;
             var index = m_Camera.Call<int>("latest");
             if (index < 0)
                 return false;
@@ -79,6 +95,7 @@ namespace BombayBlues.Platform.Android
 
         public void Dispose()
         {
+            if (m_Camera == null) return;
             m_Camera.Call("close");
             m_Camera.Dispose();
         }

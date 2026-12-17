@@ -50,6 +50,58 @@ namespace BombayBlues.Shell
         TMP_Text m_CountdownLabel;
         bool m_HandsOn = true;
         bool m_YourRoom;
+        uint m_LastArImage;
+        float m_LastArTime;
+        bool m_PadConnected;
+
+        void Update()
+        {
+            if (m_State != State.Home && m_State != State.Experience)
+                return;
+            var pad = UnityEngine.InputSystem.Gamepad.current;
+            if (m_PadConnected != (pad != null))
+            {
+                m_PadConnected = pad != null;
+                BBToasts.Show("apps", m_PadConnected ? "Gamepad connected. Select for Home" : "Gamepad disconnected. Look and tap");
+                Debug.Log($"[Shell] Gamepad connected: {m_PadConnected}");
+            }
+            if (pad != null)
+            {
+                if (pad.selectButton.wasPressedThisFrame) { GoHome(); return; }
+                if (m_State == State.Home)
+                {
+                    if (pad.buttonEast.wasPressedThisFrame) { GoHome(); return; }
+                    if (pad.startButton.wasPressedThisFrame) { Recenter(); return; }
+                    if (pad.buttonSouth.wasPressedThisFrame) m_Core.Gaze.TryControllerClick();
+                }
+            }
+            if (m_State != State.Home || !m_YourRoom || !m_HandsOn)
+                return;
+            if (m_Core.HandTracker.IsPaused)
+            {
+                m_LastArTime = Time.unscaledTime;
+                return;
+            }
+            var count = m_Core.HandTracker.ArImageCount;
+            if (count != m_LastArImage)
+            {
+                m_LastArImage = count;
+                m_LastArTime = Time.unscaledTime;
+            }
+            else if (Time.unscaledTime - m_LastArTime >= 6f)
+            {
+                Debug.LogWarning("[Shell] No usable AR hand frames for six seconds. Restoring 3DoF");
+                RestoreHomeCamera();
+                ShowHome();
+                BBToasts.Show("home", "Room camera unavailable. Back in the penthouse");
+            }
+        }
+
+        void RestoreHomeCamera()
+        {
+            m_YourRoom = false;
+            m_Core.Apply(new CoreState(false, false, m_HandsOn));
+        }
         bool m_Recentering;
         Vector3 m_ZeroCenter;
         float m_ZeroYaw;
@@ -113,6 +165,7 @@ namespace BombayBlues.Shell
             if (entry != null)
             {
                 m_State = State.Experience;
+                m_YourRoom = false;
                 m_Launcher.Close();
                 m_Clock.Show(false);
                 // The dock stays a glance down away in every experience: Home is always one action off.
@@ -122,6 +175,7 @@ namespace BombayBlues.Shell
             else if (m_State == State.Experience)
             {
                 m_State = State.Home;
+                RestoreHomeCamera();
                 ShowHome();
                 Debug.Log("[Shell] Back home");
             }
@@ -141,6 +195,10 @@ namespace BombayBlues.Shell
             yield return new WaitForSecondsRealtime(0.3f);
             yield return Countdown(3);
             m_State = State.Home;
+#if DEVELOPMENT_BUILD
+            if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaTour", 0) == 1)
+                yield return Tour();
+#endif
         }
 
         // "Look straight ahead", counting down from seconds; at Go, recenters and builds Home in front.
@@ -217,7 +275,8 @@ namespace BombayBlues.Shell
                 m_Core.Demos.ExitToLobby();
                 return;
             }
-            m_Launcher.Open(m_ZeroCenter, m_ZeroYaw);
+            if (m_YourRoom) RestoreHomeCamera();
+            ShowHome();
         }
 
         // The dock's launcher button: opens it where you're looking now, or closes it to the idle room.
@@ -269,6 +328,13 @@ namespace BombayBlues.Shell
         // ARCore's 6DoF; off again puts the penthouse back in 3DoF.
         void ToggleYourRoom()
         {
+            if (m_State != State.Home)
+            {
+                BBToasts.Show("home", "Open Your room from Home");
+                return;
+            }
+            m_LastArImage = m_Core.HandTracker.ArImageCount;
+            m_LastArTime = Time.unscaledTime;
             m_YourRoom = !m_YourRoom;
             m_Core.Apply(new CoreState(m_YourRoom, m_YourRoom, m_HandsOn));
             BBToasts.Show(m_YourRoom ? "room" : "home", m_YourRoom ? "Your room: the penthouse steps aside" : "Back in the penthouse");
@@ -280,10 +346,11 @@ namespace BombayBlues.Shell
         void ToggleHands()
         {
             m_HandsOn = !m_HandsOn;
+            m_LastArTime = Time.unscaledTime;
             var state = m_Core.State;
             m_Core.Apply(new CoreState(state.SixDof, state.Passthrough, m_HandsOn));
             BBToasts.Show(m_HandsOn ? "hand" : "eye",
-                m_HandsOn ? "Hands on: point and pinch" : "Hands off: look and tap to click, at 120 Hz");
+                m_HandsOn ? "Hands on: point and pinch" : "Hands off: look and tap to click");
             Debug.Log($"[Shell] Hands {(m_HandsOn ? "on" : "off")}");
         }
 
@@ -315,6 +382,39 @@ namespace BombayBlues.Shell
         }
 
         // The countdown stays straight ahead of the eyes, wherever they look, until Go.
+#if DEVELOPMENT_BUILD
+        // Explicit device smoke tour. Only visit loaded scenes, never approve permissions or play media.
+        IEnumerator Tour()
+        {
+            yield return new WaitForSecondsRealtime(5f);
+            var demos = m_Core.Demos;
+            foreach (var entry in demos.Catalog.Demos)
+            {
+                demos.Enter(entry);
+                var deadline = Time.realtimeSinceStartup + 25f;
+                while (m_State != State.Experience && Time.realtimeSinceStartup < deadline) yield return null;
+                if (m_State != State.Experience || demos.Current != entry)
+                {
+                    Debug.LogError($"[Tour] Entry failed {entry.Id}");
+                    yield break;
+                }
+                yield return new WaitForSecondsRealtime(2f);
+                Debug.Log($"[Tour] View {entry.Id}");
+                yield return new WaitForSecondsRealtime(5f);
+                if (demos.Current != null) demos.ExitToLobby();
+                deadline = Time.realtimeSinceStartup + 25f;
+                while (m_State != State.Home && Time.realtimeSinceStartup < deadline) yield return null;
+                if (m_State != State.Home)
+                {
+                    Debug.LogError($"[Tour] Home failed {entry.Id}");
+                    yield break;
+                }
+                yield return new WaitForSecondsRealtime(1.5f);
+            }
+            Debug.Log("[Tour] Complete");
+        }
+#endif
+
         void LateUpdate()
         {
             if (m_Countdown != null && m_Countdown.gameObject.activeSelf && m_State == State.Countdown)

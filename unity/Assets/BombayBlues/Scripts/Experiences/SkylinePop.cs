@@ -38,13 +38,17 @@ namespace BombayBlues.Experiences
         [SerializeField] Material m_StringMaterial;
         [SerializeField] Material m_ConfettiMaterial;
 
-        enum State { Ready, Playing, Results }
+        enum State { Ready, Playing, Paused, Results }
 
         CoreServices m_Core;
         State m_State;
         Vector3 m_Center;
         float m_Yaw;
         float m_TimeLeft;
+        float m_RoundAge;
+        bool m_Practice;
+        int m_LastGamepad = -1;
+        internal bool BalloonsPaused => m_State == State.Paused;
         int m_Score;
         int m_Combo;
         float m_LastPop = -10f;
@@ -64,6 +68,7 @@ namespace BombayBlues.Experiences
         TMP_Text m_CardTitle;
         TMP_Text m_CardBody;
         BBButton m_CardButton;
+        BBButton m_PracticeButton;
         RectTransform m_Hud;
         TMP_Text m_ScoreText;
         TMP_Text m_TimeText;
@@ -105,8 +110,83 @@ namespace BombayBlues.Experiences
 
         void OnApplicationPause(bool paused)
         {
-            if (paused && m_State == State.Playing)
-                Debug.Log("[SkylinePop] Paused with the app");
+            if (paused)
+                PauseRound();
+        }
+
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused)
+                PauseRound();
+        }
+
+        void PauseRound()
+        {
+            if (m_State != State.Playing)
+                return;
+            m_State = State.Paused;
+            m_CardTitle.text = "Paused";
+            m_CardBody.text = m_Practice ? $"Practice • {m_Score} points" :
+                $"{m_Score} points • {Mathf.CeilToInt(m_TimeLeft)} seconds remaining";
+            m_CardButton.Text = "Resume";
+            m_PracticeButton.Text = "Finish";
+            m_PracticeButton.gameObject.SetActive(m_Practice);
+            BBFade.Show(m_Card.gameObject);
+        }
+
+        void Primary()
+        {
+            if (m_State == State.Paused)
+            {
+                m_State = State.Playing;
+                BBFade.Hide(m_Card.gameObject);
+            }
+            else if (m_State == State.Ready || m_State == State.Results)
+                StartRound(m_State == State.Results && m_Practice);
+        }
+
+        void PracticeAction()
+        {
+            if (m_State == State.Paused && m_Practice)
+            {
+                EndRound();
+                return;
+            }
+            StartRound(!(m_State == State.Results && m_Practice));
+        }
+
+        void GoHome() => m_Core.Demos.ExitToLobby();
+
+        void ReadGamepad()
+        {
+#if ENABLE_INPUT_SYSTEM
+            var pad = UnityEngine.InputSystem.Gamepad.current;
+            if (m_LastGamepad != -1 && (pad == null || pad.deviceId != m_LastGamepad))
+            {
+                m_LastGamepad = -1;
+                PauseRound();
+            }
+            if (pad == null || !Application.isFocused)
+                return;
+            if (pad.startButton.wasPressedThisFrame)
+            {
+                m_LastGamepad = pad.deviceId;
+                if (m_State == State.Playing) PauseRound();
+                else if (m_State == State.Paused) Primary();
+                return;
+            }
+            if (pad.buttonEast.wasPressedThisFrame)
+            {
+                if (m_State == State.Playing) PauseRound();
+                else GoHome();
+                return;
+            }
+            if (pad.buttonSouth.wasPressedThisFrame)
+            {
+                m_LastGamepad = pad.deviceId;
+                m_Core.Gaze.TryControllerClick();
+            }
+#endif
         }
 
         // The card: ahead, a little below eye level.
@@ -118,7 +198,12 @@ namespace BombayBlues.Experiences
             m_CardTitle = BB.Text("Title", m_Card, "", BBTheme.Type.Title1, new Vector2(0f, 76f), new Vector2(size.x - 48f, 44f));
             m_CardBody = BB.Text("Body", m_Card, "", BBTheme.Type.Body, new Vector2(0f, 6f), new Vector2(size.x - 56f, 84f),
                 BBTheme.OnSurfaceVariant);
-            m_CardButton = BB.Button("Play", m_Card, "Play", BBButton.Variant.Filled, new Vector2(0f, -84f), StartRound, "play", 180f);
+            m_CardButton = BB.Button("Play", m_Card, "Play", BBButton.Variant.Filled,
+                new Vector2(0f, -84f), Primary, "play", 132f);
+            m_PracticeButton = BB.Button("Practice", m_Card, "Practice", BBButton.Variant.Tonal,
+                new Vector2(-132f, -84f), PracticeAction, "", 117f);
+            BB.Button("Home", m_Card, "Home", BBButton.Variant.Tonal,
+                new Vector2(132f, -84f), GoHome, "home", 116f);
             Place(m_Card, m_Center, m_Yaw, -4f, 1.8f);
             m_Card.gameObject.SetActive(false);
         }
@@ -127,10 +212,13 @@ namespace BombayBlues.Experiences
         {
             var size = new Vector2(420f, 64f);
             m_Hud = BB.Canvas("Score", transform, size, 2.2f, BBTheme.SecondaryContainer, BBTheme.k_ShapeFull);
+            m_Hud.gameObject.AddComponent<GazeCanvas>();
             m_ScoreText = BB.Text("Score", m_Hud, "0", BBTheme.Type.Title1, new Vector2(-120f, 0f), new Vector2(150f, 44f));
             m_ComboText = BB.Text("Combo", m_Hud, "", BBTheme.Type.Headline, new Vector2(10f, 0f), new Vector2(100f, 30f), BBTheme.AccentText);
-            BB.Icon("Timer", m_Hud, "timer", 22f, new Vector2(110f, 0f), BBTheme.OnSurfaceVariant);
-            m_TimeText = BB.Text("Time", m_Hud, "60", BBTheme.Type.Title2, new Vector2(160f, 0f), new Vector2(60f, 32f));
+            BB.Icon("Timer", m_Hud, "timer", 22f, new Vector2(61f, 0f), BBTheme.OnSurfaceVariant);
+            m_TimeText = BB.Text("Time", m_Hud, "60", BBTheme.Type.Title2, new Vector2(111f, 0f), new Vector2(70f, 32f));
+            BB.IconButton("Pause", m_Hud, "pause", BBButton.Variant.Tonal,
+                new Vector2(175f, 0f), PauseRound, 44f);
             Place(m_Hud, m_Center, m_Yaw, 26f, 2.2f);
             m_Hud.gameObject.SetActive(false);
         }
@@ -139,13 +227,23 @@ namespace BombayBlues.Experiences
         {
             m_State = State.Ready;
             m_CardTitle.text = "Skyline Pop";
-            m_CardBody.text = "Balloons rise over Marine Drive. Touch the near ones, pinch the far ones. 60 seconds; quick pops build a combo.";
-            m_CardButton.Text = "Play";
+            m_CardBody.text = "Look at a balloon, then tap the viewer or press A. Hands are optional. Quick pops build a combo.";
+            m_CardButton.Text = "Play 60s";
+            m_PracticeButton.gameObject.SetActive(true);
             BBFade.Show(m_Card.gameObject);
         }
 
-        void StartRound()
+        void StartRound(bool practice)
         {
+            if (m_State != State.Ready && m_State != State.Results)
+                return;
+            foreach (var balloon in m_Balloons)
+                if (balloon != null)
+                    Destroy(balloon.gameObject);
+            m_Balloons.Clear();
+            m_Practice = practice;
+            m_RoundAge = 0f;
+            m_LastPop = -10f;
             BBFade.Hide(m_Card.gameObject);
             m_State = State.Playing;
             m_TimeLeft = k_RoundSeconds;
@@ -153,10 +251,12 @@ namespace BombayBlues.Experiences
             m_Combo = 0;
             m_Popped = 0;
             m_Spawned = 0;
-            m_NextSpawn = 0.3f;
+            m_NextSpawn = 0.95f;
             m_ScoreText.text = "0";
+            m_TimeText.text = practice ? "FREE" : "60";
             m_ComboText.text = "";
             BBFade.Show(m_Hud.gameObject);
+            Spawn();
             BBSound.Play(BBSound.Event.CountdownGo, m_Hud.position);
             Debug.Log("[SkylinePop] Round started");
         }
@@ -167,6 +267,17 @@ namespace BombayBlues.Experiences
             foreach (var balloon in m_Balloons)
                 if (balloon != null)
                     balloon.FlyAway();
+            if (m_Practice)
+            {
+                BBFade.Hide(m_Hud.gameObject);
+                m_CardTitle.text = "Practice complete";
+                m_CardBody.text = $"{m_Popped} balloons popped • {m_Score} points. Your timed best is unchanged.";
+                m_CardButton.Text = "Practice again";
+                m_PracticeButton.Text = "Play 60s";
+                m_PracticeButton.gameObject.SetActive(true);
+                BBFade.Show(m_Card.gameObject);
+                return;
+            }
             var best = PlayerPrefs.GetInt(k_BestKey, 0);
             var newBest = m_Score > best;
             if (newBest)
@@ -180,6 +291,8 @@ namespace BombayBlues.Experiences
                 ? $"You popped {m_Popped} of {m_Spawned} balloons. That beats your best of {best}."
                 : $"You popped {m_Popped} of {m_Spawned} balloons. Your best is {best}.";
             m_CardButton.Text = "Play again";
+            m_PracticeButton.Text = "Practice";
+            m_PracticeButton.gameObject.SetActive(true);
             BBFade.Show(m_Card.gameObject);
             BBSound.Play(newBest ? BBSound.Event.Success : BBSound.Event.Notification, m_Card.position);
             Debug.Log($"[SkylinePop] Round over: {m_Score} points, {m_Popped}/{m_Spawned} popped, best {Mathf.Max(best, m_Score)}");
@@ -187,27 +300,35 @@ namespace BombayBlues.Experiences
 
         void Update()
         {
-            if (m_State != State.Playing)
+            if (m_Core == null)
                 return;
-            m_TimeLeft -= Time.deltaTime;
-            m_TimeText.text = Mathf.CeilToInt(Mathf.Max(0f, m_TimeLeft)).ToString();
-            if (m_TimeLeft <= 0f)
+            ReadGamepad();
+            if (m_State != State.Playing || !Application.isFocused)
+                return;
+            var delta = Mathf.Min(Time.deltaTime, 0.1f);
+            m_RoundAge += delta;
+            if (!m_Practice)
+            {
+                m_TimeLeft -= delta;
+                m_TimeText.text = Mathf.CeilToInt(Mathf.Max(0f, m_TimeLeft)).ToString();
+            }
+            if (!m_Practice && m_TimeLeft <= 0f)
             {
                 EndRound();
                 return;
             }
-            if (m_Combo > 1 && Time.time - m_LastPop > k_ComboWindow)
+            if (m_Combo > 1 && m_RoundAge - m_LastPop > k_ComboWindow)
             {
                 m_Combo = 0;
                 m_ComboText.text = "";
             }
             // Faster as the round goes on: from one every 0.8 s to one every 0.35 s.
-            m_NextSpawn -= Time.deltaTime;
+            m_NextSpawn -= delta;
             if (m_NextSpawn <= 0f)
             {
                 Spawn();
                 var progress = 1f - m_TimeLeft / k_RoundSeconds;
-                m_NextSpawn = Mathf.Lerp(0.8f, 0.35f, progress) * Random.Range(0.7f, 1.3f);
+                m_NextSpawn = m_Practice ? 1.25f : Mathf.Lerp(0.8f, 0.35f, progress) * Random.Range(0.7f, 1.3f);
             }
             TouchPops();
         }
@@ -234,13 +355,16 @@ namespace BombayBlues.Experiences
 
         void Spawn()
         {
-            m_Spawned++;
-            // A third come within reach (0.5 to 0.7 m), the rest further out over the bay.
-            var near = Random.value < 0.33f;
-            var distance = near ? Random.Range(0.5f, 0.7f) : Random.Range(1.6f, 4.2f);
-            var yaw = m_Yaw + Random.Range(near ? -30f : -55f, near ? 30f : 55f);
-            var start = m_Center + Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * distance + Vector3.down * (near ? 0.9f : 2.2f);
-            var gold = Random.value < 0.06f;
+            // The first targets form a readable sweep inside the seated viewer's forward view.
+            int opening = m_Spawned++;
+            bool guided = opening < 3;
+            bool near = !guided && Random.value < 0.33f;
+            float distance = guided ? 2.1f + opening * .32f : near ? Random.Range(.5f,.7f) : Random.Range(1.6f,4.2f);
+            float offset = guided ? (opening == 0 ? 0f : opening == 1 ? -17f : 17f) : Random.Range(near ? -30f : -48f, near ? 30f : 48f);
+            float yaw = m_Yaw + offset;
+            float drop = distance * Mathf.Tan((guided ? 11f : near ? 19f : 23f) * Mathf.Deg2Rad);
+            var start = m_Center + Quaternion.Euler(0f, yaw, 0f) * Vector3.forward * distance + Vector3.down * drop;
+            var gold = !guided && Random.value < 0.06f;
             var go = new GameObject(gold ? "Gold Balloon" : "Balloon");
             go.transform.SetParent(transform, false);
             go.transform.position = start;
@@ -257,8 +381,8 @@ namespace BombayBlues.Experiences
         {
             if (balloon.Popped || m_State != State.Playing)
                 return;
-            m_Combo = Time.time - m_LastPop <= k_ComboWindow ? Mathf.Min(k_MaxCombo, m_Combo + 1) : 1;
-            m_LastPop = Time.time;
+            m_Combo = m_RoundAge - m_LastPop <= k_ComboWindow ? Mathf.Min(k_MaxCombo, m_Combo + 1) : 1;
+            m_LastPop = m_RoundAge;
             var points = (balloon.Gold ? 50 : 10) * m_Combo;
             m_Score += points;
             m_Popped++;
@@ -467,6 +591,8 @@ namespace BombayBlues.Experiences
         void Update()
         {
             var t = Time.time + m_Phase;
+            if (m_Game != null && m_Game.BalloonsPaused)
+                return;
             transform.position += Vector3.up * (m_Speed * Time.deltaTime);
             m_Body.localPosition = new Vector3(Mathf.Sin(t * 0.9f) * 0.05f, 0f, Mathf.Cos(t * 0.7f) * 0.03f);
             m_Body.localRotation = Quaternion.Euler(Mathf.Sin(t * 0.8f) * 6f, 0f, Mathf.Cos(t * 0.6f) * 6f);

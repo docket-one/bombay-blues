@@ -8,6 +8,7 @@ namespace BombayBlues.UI
     {
         public static void Burst(Transform parent, Vector3 at, Color colour, int count, Material material)
         {
+            if (BBFade.ReduceMotion) return;
             var go = new GameObject("Sparks");
             go.transform.SetParent(parent, false);
             go.transform.position = at;

@@ -14,7 +14,7 @@ namespace BombayBlues.Shell
     {
         const float k_Distance = BBTheme.k_OverlayDistance;
         const float k_Pitch = -8f;
-        static readonly Vector2 k_Size = new(360f, 352f);
+        static readonly Vector2 k_Size = new(360f, 416f);
         const float k_Padding = 16f;
 
         Transform m_Head;
@@ -22,6 +22,7 @@ namespace BombayBlues.Shell
         TMP_Text m_SoundsState;
         TMP_Text m_PeekState;
         TMP_Text m_HandsState;
+        BBButton m_Motion;
         TMP_Text m_Status;
         System.Func<bool> m_PeekOn;
         System.Func<bool> m_HandsOn;
@@ -60,6 +61,11 @@ namespace BombayBlues.Shell
             BB.Button("Gestures", m_Canvas, "Show me the gestures", BBButton.Variant.Tonal, new Vector2(0f, y), () => { Close(); gestures(); },
                 "hand", 320f);
 
+            m_Motion = BB.Button("Motion", m_Canvas, "Reduce motion", BBButton.Variant.Tonal, new Vector2(0f, y - 64f), () =>
+            {
+                BBFade.SetReducedMotion(!BBFade.ReduceMotion);
+                Refresh();
+            }, null, 320f);
             m_Status = BB.Text("Status", m_Canvas, "", BBTheme.Type.Caption, new Vector2(0f, -k_Size.y / 2f + 28f),
                 new Vector2(k_Size.x - 2f * k_Padding, 22f), BBTheme.OnSurfaceVariant);
             m_Canvas.gameObject.SetActive(false);
@@ -92,6 +98,7 @@ namespace BombayBlues.Shell
 
         void Refresh()
         {
+            m_Motion.Text = BBFade.ReduceMotion ? "Reduce motion · On" : "Reduce motion · Off";
             m_SoundsState.text = BBSound.Enabled ? "On" : "Off";
             m_PeekState.text = m_PeekOn() ? "On" : "Off";
             m_HandsState.text = m_HandsOn() ? "On" : "Off";

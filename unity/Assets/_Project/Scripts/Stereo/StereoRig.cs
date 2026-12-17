@@ -95,7 +95,9 @@ namespace CardboardXR.Stereo
             // with the head. No scene had one, so nothing was audible.
             if (FindAnyObjectByType<AudioListener>() == null)
                 gameObject.AddComponent<AudioListener>();
-            var frameRate = LaunchOptions.GetInt("fps", m_TargetFrameRate);
+            // On the G57 a 120 Hz Home heats up and falls below 45 fps. Match the camera budget.
+            int budget = Application.platform == RuntimePlatform.Android ? Mathf.Min(60, m_TargetFrameRate) : m_TargetFrameRate;
+            var frameRate = LaunchOptions.GetInt("fps", budget);
             Application.targetFrameRate = frameRate;
             // Both cost fill rate and bandwidth, which is heat: they're launch options so a run can be
             // compared against another without a rebuild, while the phone is unplugged.

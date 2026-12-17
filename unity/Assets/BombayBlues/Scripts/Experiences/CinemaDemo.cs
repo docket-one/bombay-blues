@@ -98,24 +98,20 @@ namespace BombayBlues.Experiences
         BBButton[] m_ShapeButtons;
         float m_ControlsUntil;
         bool m_Seeking;
+        bool m_Active;
+        int m_Selected;
+        TMP_Text m_State;
+        TMP_Text m_LibraryStatus;
+        readonly List<BBButton> m_Cards = new();
+        readonly Dictionary<string, double> m_Resume = new();
+        string m_CurrentPath;
 
         public override void OnDemoEnter(CoreServices core)
         {
             m_Core = core;
             m_Center = core.Head.position;
             m_Yaw = core.Head.eulerAngles.y;
-            m_Player = gameObject.AddComponent<VideoPlayer>();
-            m_Player.playOnAwake = false;
-            m_Player.renderMode = VideoRenderMode.RenderTexture;
-            m_Player.audioOutputMode = VideoAudioOutputMode.Direct;
-            m_Player.isLooping = false;
-            m_Player.prepareCompleted += OnPrepared;
-            m_Player.errorReceived += (_, message) =>
-            {
-                Debug.LogWarning($"[Cinema] Couldn't play: {message}");
-                ShowLibrary("That video couldn't play. Try another.");
-            };
-            m_Player.loopPointReached += _ => ShowLibrary(null);
+            m_Active = true;
 
             BuildScreen();
             BuildLibrary();
@@ -128,10 +124,13 @@ namespace BombayBlues.Experiences
         public override void OnDemoExit(CoreServices core)
         {
             StopAllCoroutines();
-            if (m_Player != null)
-                m_Player.Stop();
+            m_Active = false;
+            StopPlayer();
             if (m_Texture != null)
+            {
                 m_Texture.Release();
+                Destroy(m_Texture);
+            }
             foreach (var thumb in m_Thumbs.Values)
                 Destroy(thumb);
             Destroy(m_Half);
@@ -154,14 +153,15 @@ namespace BombayBlues.Experiences
             LoadVideos();
             ShowLibrary(library.Access == MediaAccess.Denied
                 ? "Bombay Blues can't see your videos. Allow it in the phone's settings, or watch the bundled film."
-                : "To show your own videos here, Bombay Blues needs to see them. Lift the phone out, tap Allow, and put it back.");
-            m_Allow.gameObject.SetActive(true);
+                : "To show local films, allow video access from your phone.", showPermission: library.Access != MediaAccess.Denied);
         }
 
         void AskAccess()
         {
             MediaLibrary.Instance.RequestAccess(granted =>
             {
+                if (!m_Active || m_Player != null)
+                    return;
                 Debug.Log($"[Cinema] Video access {(granted ? "granted" : "refused")}");
                 LoadVideos();
                 ShowLibrary(granted ? null : "No access to your videos. The bundled film is still here.");
@@ -191,15 +191,18 @@ namespace BombayBlues.Experiences
             Debug.Log($"[Cinema] {m_Videos.Count} videos");
         }
 
-        void ShowLibrary(string note)
+        void ShowLibrary(string note, bool resumeLater = false, bool showPermission = false)
         {
-            if (m_Player.isPlaying || m_Player.isPrepared)
-                m_Player.Stop();
+            if (resumeLater && m_CurrentPath != null && m_Player != null && m_Player.isPrepared
+                && m_Player.time > 3.0 && m_Player.time < m_Player.length - 1.0)
+                m_Resume[m_CurrentPath] = m_Player.time;
+            StopPlayer();
+            m_Seeking = false;
             ShowShape(false);
             m_BrightnessTarget = 0.12f;
             BBFade.Hide(m_Controls.gameObject);
             m_LibraryNote.text = note ?? "";
-            m_Allow.gameObject.SetActive(note != null && MediaLibrary.Instance.Access != MediaAccess.Granted);
+            m_Allow.gameObject.SetActive(showPermission);
             Place(m_Library, m_Yaw, -2f, k_LibraryDistance);
             BBFade.Show(m_Library.gameObject);
             FillPage();
@@ -207,37 +210,65 @@ namespace BombayBlues.Experiences
 
         void FillPage()
         {
-            foreach (var (_, image) in m_Tiles)
-                Destroy(image.transform.parent.gameObject);
+            foreach (var card in m_Cards)
+            {
+                card.gameObject.SetActive(false);
+                Destroy(card.gameObject);
+            }
             m_Tiles.Clear();
+            m_Cards.Clear();
             var pages = Mathf.Max(1, Mathf.CeilToInt(m_Videos.Count / (float)k_PerPage));
             m_Page = Mathf.Clamp(m_Page, 0, pages - 1);
-            m_LibraryTitle.text = m_Videos.Count > 1 ? $"Your videos · {m_Videos.Count}" : "Your videos";
+            m_LibraryTitle.text = "Cinema";
+            m_LibraryStatus.text = pages == 1 ? (m_Videos.Count == 1 ? "1 FILM AVAILABLE" : $"{m_Videos.Count} FILMS AVAILABLE")
+                : $"{m_Videos.Count} FILMS  /  PAGE {m_Page + 1} OF {pages}";
             m_Previous.Interactable = m_Page > 0;
             m_Next.Interactable = m_Page < pages - 1;
-            var tile = new Vector2(176f, 136f);
+            var spotlight = m_Videos.Count == 1;
+            var tile = spotlight ? new Vector2(520f, 230f) : new Vector2(176f, 136f);
             for (var i = 0; i < k_PerPage; i++)
             {
                 var index = m_Page * k_PerPage + i;
                 if (index >= m_Videos.Count)
                     break;
                 var video = m_Videos[index];
-                var position = new Vector2((i % 3 - 1) * (tile.x + 14f), i < 3 ? 74f : -74f);
+                var position = spotlight ? new Vector2(0f, 14f)
+                    : new Vector2((i % 3 - 1) * (tile.x + 14f), i < 3 ? 74f : -74f);
                 var card = BB.Card(video.Title, m_Grid, position, tile, BBButton.Variant.Tonal, () => Play(video));
+                m_Cards.Add(card);
+                card.Selected = i == m_Selected;
                 var rect = (RectTransform)card.transform;
-                var mask = BB.Surface("Thumb Mask", rect, new Vector2(0f, 18f), new Vector2(tile.x - 12f, 92f), Color.white, BBTheme.k_ShapeSmall);
+                var posterHeight = spotlight ? 140f : 92f;
+                var mask = BB.Surface("Thumb Mask", rect, new Vector2(0f, spotlight ? 31f : 18f),
+                    new Vector2(tile.x - 12f, posterHeight), Color.white, BBTheme.k_ShapeSmall);
                 mask.gameObject.AddComponent<Mask>().showMaskGraphic = false;
                 mask.transform.SetSiblingIndex(1);
                 var image = new GameObject("Thumb", typeof(RectTransform)).AddComponent<RawImage>();
                 image.transform.SetParent(mask.transform, false);
-                image.rectTransform.sizeDelta = new Vector2(tile.x - 12f, 92f);
+                image.rectTransform.sizeDelta = new Vector2(tile.x - 12f, posterHeight);
                 image.raycastTarget = false;
-                image.color = BBTheme.SurfaceContainerHighest;
-                var title = BB.Text("Title", rect, video.Title, BBTheme.Type.Caption, new Vector2(0f, -42f), new Vector2(tile.x - 16f, 20f),
-                    alignment: TextAlignmentOptions.Left);
-                title.textWrappingMode = TextWrappingModes.NoWrap;
-                if (video.Seconds > 0f)
-                    BB.Text("Length", rect, Clock(video.Seconds), BBTheme.Type.Caption, new Vector2(48f, 30f), new Vector2(64f, 20f),
+                image.color = new Color(0.20f, 0.14f, 0.20f);
+                var resume = video.Path != null && m_Resume.TryGetValue(video.Path, out var offset) ? offset : 0.0;
+                if (spotlight)
+                {
+                    BB.Text("Poster label", mask.rectTransform, video.Id < 0 ? "BUNDLED FILM" : "LOCAL VIDEO",
+                        BBTheme.Type.Caption, new Vector2(0f, 27f), new Vector2(tile.x - 42f, 23f), BBTheme.AccentText);
+                    BB.Icon("Play poster", mask.rectTransform, "play", 49f, new Vector2(0f, -9f), BBTheme.OnSurface);
+                    BB.Text("Title", rect, video.Title, BBTheme.Type.Body, new Vector2(0f, -58f),
+                        new Vector2(tile.x - 40f, 44f), BBTheme.OnSurface, TextAlignmentOptions.Center);
+                    BB.Text("Action", rect, resume > 0.0 ? "Resume film" : "Play film", BBTheme.Type.Caption,
+                        new Vector2(0f, -93f), new Vector2(tile.x - 40f, 22f), BBTheme.OnSurface);
+                }
+                else
+                {
+                    BB.Text("Poster label", mask.rectTransform, video.Id < 0 ? "BUNDLED" : "LOCAL VIDEO",
+                        BBTheme.Type.Caption, Vector2.zero, new Vector2(tile.x - 20f, 24f));
+                    var title = BB.Text("Title", rect, video.Title, BBTheme.Type.Caption, new Vector2(0f, -42f),
+                        new Vector2(tile.x - 16f, 20f), alignment: TextAlignmentOptions.Left);
+                    title.textWrappingMode = TextWrappingModes.NoWrap;
+                }
+                if (video.Seconds > 0f || resume > 0.0)
+                    BB.Text("Length", rect, resume > 0.0 ? "RESUME " + Clock((float)resume) : Clock(video.Seconds), BBTheme.Type.Caption, new Vector2(36f, 30f), new Vector2(96f, 20f),
                         BBTheme.OnSurface, TextAlignmentOptions.Right);
                 m_Tiles.Add((video, image));
             }
@@ -245,6 +276,11 @@ namespace BombayBlues.Experiences
 
         void Update()
         {
+            if (!m_Active)
+                return;
+            ReadController();
+            if (!m_Active)
+                return;
             UpdateThumbnails();
             UpdateBrightness();
             UpdateControls();
@@ -263,10 +299,32 @@ namespace BombayBlues.Experiences
                     if (path == null)
                         continue;
                     texture = new Texture2D(2, 2, TextureFormat.RGB24, false);
-                    texture.LoadImage(File.ReadAllBytes(path), true);
+                    try
+                    {
+                        if (!texture.LoadImage(File.ReadAllBytes(path), true))
+                        {
+                            Destroy(texture);
+                            m_Thumbs[video.Id] = null;
+                            continue;
+                        }
+                    }
+                    catch (IOException)
+                    {
+                        Destroy(texture);
+                        m_Thumbs[video.Id] = null;
+                        continue;
+                    }
                     m_Thumbs[video.Id] = texture;
                 }
+                if (texture == null)
+                    continue;
                 image.texture = texture;
+                var play = image.transform.parent.Find("Play poster");
+                if (play != null)
+                    play.gameObject.SetActive(false);
+                var poster = image.transform.parent.Find("Poster label");
+                if (poster != null)
+                    poster.gameObject.SetActive(false);
                 image.color = Color.white;
                 var aspect = texture.width / (float)texture.height;
                 var size = image.rectTransform.sizeDelta;
@@ -280,14 +338,66 @@ namespace BombayBlues.Experiences
 
         // ---- Playing ----
 
+        MirrorSession mirror;
+        string movieTitle;
+        void StopPlayer()
+        {
+            mirror?.Leave();
+            var player = m_Player;
+            m_Player = null;
+            m_CurrentPath = null;
+            if (player == null)
+                return;
+            player.prepareCompleted -= OnPrepared;
+            player.errorReceived -= OnPlaybackError;
+            player.loopPointReached -= OnPlaybackEnded;
+            player.Stop();
+            player.targetTexture = null;
+            Destroy(player);
+        }
+
         void Play(PhoneVideo video)
         {
-            Debug.Log($"[Cinema] Play {video.Title} ({video.Width}x{video.Height}, {video.Seconds:F0} s)");
+            if (!m_Active || m_Player != null || string.IsNullOrWhiteSpace(video.Path))
+                return;
             BBFade.Hide(m_Library.gameObject);
-            m_NowPlaying.text = video.Title;
+            movieTitle = video.Title;
+            m_NowPlaying.text = movieTitle;
+            if (mirror == null && RoomTransport.Room != null)
+                mirror = gameObject.AddComponent<MirrorSession>();
+            m_State.text = "OPENING";
+            m_Time.text = "--:-- / --:--";
+            m_Seek.Value = 0f;
+            m_Play.Interactable = false;
+            BBFade.Show(m_Controls.gameObject);
             (m_Shape, m_Format) = GuessFormat(video);
+            m_Player = gameObject.AddComponent<VideoPlayer>();
+            m_Player.playOnAwake = false;
+            m_Player.renderMode = VideoRenderMode.RenderTexture;
+            m_Player.audioOutputMode = VideoAudioOutputMode.Direct;
+            m_Player.isLooping = false;
+            m_Player.prepareCompleted += OnPrepared;
+            m_Player.errorReceived += OnPlaybackError;
+            m_Player.loopPointReached += OnPlaybackEnded;
+            m_CurrentPath = video.Path;
             m_Player.url = video.Path;
             m_Player.Prepare();
+        }
+
+        void OnPlaybackError(VideoPlayer player, string message)
+        {
+            if (m_Active && player == m_Player)
+                ShowLibrary("This video couldn't play. Choose another file.");
+        }
+
+        void OnPlaybackEnded(VideoPlayer player)
+        {
+            if (m_Active && player == m_Player)
+            {
+                if (m_CurrentPath != null)
+                    m_Resume.Remove(m_CurrentPath);
+                ShowLibrary("Film finished. Pick another or head Home.");
+            }
         }
 
         // The usual naming of 360, VR180 and 3D files; anything else plays flat on the screen, and the
@@ -310,12 +420,22 @@ namespace BombayBlues.Experiences
 
         void OnPrepared(VideoPlayer player)
         {
+            if (!m_Active || player != m_Player)
+                return;
             var width = (int)player.width;
             var height = (int)player.height;
+            if (width <= 0 || height <= 0 || width > SystemInfo.maxTextureSize || height > SystemInfo.maxTextureSize)
+            {
+                ShowLibrary("This video size isn't supported on this device.");
+                return;
+            }
             if (m_Texture == null || m_Texture.width != width || m_Texture.height != height)
             {
                 if (m_Texture != null)
+                {
                     m_Texture.Release();
+                    Destroy(m_Texture);
+                }
                 m_Texture = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32)
                 {
                     useMipMap = true,
@@ -332,13 +452,37 @@ namespace BombayBlues.Experiences
             ApplyFormat();
             ShowShape(true);
             player.Play();
+            if (m_CurrentPath != null && m_Resume.TryGetValue(m_CurrentPath, out var resume))
+                Seek(resume);
+            m_Play.Interactable = true;
             m_BrightnessTarget = 1f;
             ShowControls();
             BBSound.Play(BBSound.Event.Success, m_Controls.position);
         }
 
+        // A caller must supply a registered depth map for this exact frame. Missing frames stay flat.
+        int depthFrame = -1;
+        public void SetFrameDepth(Texture inverseDepth, Texture protectedUi, float intensity)
+        {
+            if (m_LeftMaterial == null || m_RightMaterial == null) return;
+            float shift = 0f;
+            if (m_Player != null && m_Player.isPrepared && m_Shape == Shape.Screen && m_Format == Format.Flat &&
+                inverseDepth != null && protectedUi != null && !float.IsNaN(intensity))
+            {
+                shift = .008f * Mathf.Clamp01(intensity);
+                m_LeftMaterial.SetTexture("_Depth", inverseDepth);
+                m_RightMaterial.SetTexture("_Depth", inverseDepth);
+                m_LeftMaterial.SetTexture("_KeepFlat", protectedUi);
+                m_RightMaterial.SetTexture("_KeepFlat", protectedUi);
+            }
+            m_LeftMaterial.SetFloat("_Shift", -shift);
+            m_RightMaterial.SetFloat("_Shift", shift);
+            depthFrame = shift == 0f ? -1 : Time.frameCount;
+        }
+
         void ApplyFormat()
         {
+            SetFrameDepth(null, null, 0f);
             var width = m_Texture != null ? m_Texture.width : 16f;
             var height = m_Texture != null ? m_Texture.height : 9f;
             switch (m_Format)
@@ -391,7 +535,7 @@ namespace BombayBlues.Experiences
         // second) becomes the colour of a lamp at the screen.
         void UpdateAmbient()
         {
-            if (m_Texture == null || !m_Player.isPlaying || m_AmbientPending || Time.unscaledTime < m_NextAmbient
+            if (m_Texture == null || m_Player == null || !m_Player.isPlaying || m_AmbientPending || Time.unscaledTime < m_NextAmbient
                 || !SystemInfo.supportsAsyncGPUReadback)
             {
                 LightRoom();
@@ -402,7 +546,7 @@ namespace BombayBlues.Experiences
             AsyncGPUReadback.Request(m_Texture, m_Texture.mipmapCount - 1, TextureFormat.RGBA32, request =>
             {
                 m_AmbientPending = false;
-                if (request.hasError)
+                if (!m_Active || request.hasError)
                     return;
                 var data = request.GetData<Color32>();
                 if (data.Length > 0)
@@ -426,7 +570,7 @@ namespace BombayBlues.Experiences
 
         void ShowControls()
         {
-            if (!m_Player.isPrepared)
+            if (m_Player == null || !m_Player.isPrepared)
                 return;
             m_ControlsUntil = Time.unscaledTime + k_ControlsSeconds;
             if (!BBFade.IsShown(m_Controls.gameObject))
@@ -435,7 +579,7 @@ namespace BombayBlues.Experiences
 
         void UpdateControls()
         {
-            if (!m_Player.isPrepared || m_Controls == null)
+            if (m_Player == null || !m_Player.isPrepared || m_Controls == null)
                 return;
             // Pointing at the bar keeps it up.
             var target = m_Core.Gaze.Target;
@@ -444,6 +588,12 @@ namespace BombayBlues.Experiences
             if (BBFade.IsShown(m_Controls.gameObject) && Time.unscaledTime > m_ControlsUntil && m_Player.isPlaying)
                 BBFade.Hide(m_Controls.gameObject);
             m_Play.Icon = m_Player.isPlaying ? "pause" : "play";
+            if (mirror != null)
+            {
+                var title = mirror.Status == "Solo" ? "R3 Join  /  " : mirror.Status + "  R3 Leave  /  ";
+                if (!m_NowPlaying.text.StartsWith(title)) m_NowPlaying.text = title + movieTitle;
+            }
+            m_State.text = m_Player.isPlaying ? "PLAYING" : "PAUSED";
             var length = (float)m_Player.length;
             if (length > 0f && !m_Seeking)
                 m_Seek.Value = (float)(m_Player.time / length);
@@ -452,6 +602,9 @@ namespace BombayBlues.Experiences
 
         void TogglePlay()
         {
+            if (mirror?.Status == "Following") return;
+            if (m_Player == null || !m_Player.isPrepared)
+                return;
             if (m_Player.isPlaying)
                 m_Player.Pause();
             else
@@ -462,8 +615,70 @@ namespace BombayBlues.Experiences
 
         void Skip(float seconds)
         {
-            m_Player.time = System.Math.Clamp(m_Player.time + seconds, 0, m_Player.length);
+            if (m_Player != null)
+                Seek(m_Player.time + seconds);
+        }
+
+        void Seek(double time)
+        {
+            if (mirror?.Status == "Following") return;
+            if (m_Player == null || !m_Player.isPrepared || !m_Player.canSetTime
+                || double.IsNaN(time) || double.IsInfinity(time) || !(m_Player.length > 0.0)
+                || double.IsInfinity(m_Player.length))
+                return;
+            m_Player.time = System.Math.Clamp(time, 0.0, System.Math.Max(0.0, m_Player.length - 0.1));
             ShowControls();
+        }
+
+        void GoHome()
+        {
+            StopPlayer();
+            m_Core.Demos.ExitToLobby();
+        }
+
+        void ReadController()
+        {
+#if ENABLE_INPUT_SYSTEM
+            var pad = UnityEngine.InputSystem.Gamepad.current;
+            if (pad == null)
+                return;
+            if (m_Player != null)
+            {
+                if (pad.buttonEast.wasPressedThisFrame) { ShowLibrary(null, resumeLater: true); return; }
+                if (mirror != null && pad.rightStickButton.wasPressedThisFrame && m_Player.isPrepared)
+                {
+                    if (mirror.Status == "Solo") mirror.Join(m_Player, RoomTransport.Room);
+                    else mirror.Leave();
+                    ShowControls();
+                    return;
+                }
+                if (pad.startButton.wasPressedThisFrame) { ShowControls(); return; }
+                if (pad.leftShoulder.wasPressedThisFrame) Skip(-10);
+                if (pad.rightShoulder.wasPressedThisFrame) Skip(10);
+                // Leave A to the shared pointer on HUD buttons; off the HUD it is a transport shortcut.
+                var target = m_Core.Gaze.Target;
+                if (pad.buttonSouth.wasPressedThisFrame && (target == null || !target.transform.IsChildOf(m_Controls)))
+                    TogglePlay();
+                return;
+            }
+            if (pad.buttonEast.wasPressedThisFrame) { GoHome(); return; }
+            var delta = pad.dpad.left.wasPressedThisFrame ? -1 : pad.dpad.right.wasPressedThisFrame ? 1
+                : pad.dpad.up.wasPressedThisFrame ? -3 : pad.dpad.down.wasPressedThisFrame ? 3 : 0;
+            if (delta != 0 && m_Videos.Count != 0)
+            {
+                var next = Mathf.Clamp(m_Page * k_PerPage + m_Selected + delta, 0, m_Videos.Count - 1);
+                var page = next / k_PerPage;
+                m_Selected = next % k_PerPage;
+                if (page != m_Page) { m_Page = page; FillPage(); }
+                else for (var i = 0; i < m_Cards.Count; i++) m_Cards[i].Selected = i == m_Selected;
+            }
+            // Stick click always confirms the D-pad highlight; A also confirms off the library panel.
+            var index = m_Page * k_PerPage + m_Selected;
+            var pointed = m_Core.Gaze.Target;
+            if ((pad.leftStickButton.wasPressedThisFrame || (pad.buttonSouth.wasPressedThisFrame
+                && (pointed == null || !pointed.transform.IsChildOf(m_Library)))) && index < m_Videos.Count)
+                Play(m_Videos[index]);
+#endif
         }
 
         void SetSize(int size)
@@ -480,7 +695,7 @@ namespace BombayBlues.Experiences
         {
             m_Shape = (Shape)shape;
             ApplyFormat();
-            ShowShape(m_Player.isPrepared);
+            ShowShape(m_Player != null && m_Player.isPrepared);
             ShowControls();
             Debug.Log($"[Cinema] Shape {m_Shape}");
         }
@@ -507,6 +722,7 @@ namespace BombayBlues.Experiences
         // The sphere stays centred on the head: only turning looks around, so it never reads as a ball.
         void LateUpdate()
         {
+            if (depthFrame >= 0 && depthFrame != Time.frameCount) SetFrameDepth(null, null, 0f);
             if (m_SphereRoot != null && m_SphereRoot.activeSelf)
                 m_SphereRoot.transform.SetPositionAndRotation(m_Core.Head.position, Quaternion.Euler(0f, m_Yaw, 0f));
         }
@@ -521,25 +737,30 @@ namespace BombayBlues.Experiences
 
         void BuildControls()
         {
-            var size = new Vector2(620f, 184f);
-            m_Controls = BB.Canvas("Controls", transform, size, 1.6f, BBTheme.SurfaceContainer, BBTheme.k_ShapePanel);
+            var size = new Vector2(620f, 206f);
+            m_Controls = BB.Canvas("Controls", transform, size, 1.6f, new Color(0.08f, 0.06f, 0.105f, 0.98f), BBTheme.k_ShapePanel);
             m_Controls.gameObject.AddComponent<GazeCanvas>();
-            m_NowPlaying = BB.Text("Now Playing", m_Controls, "", BBTheme.Type.Headline, new Vector2(-90f, 66f), new Vector2(400f, 26f),
+            m_NowPlaying = BB.Text("Now Playing", m_Controls, "", BBTheme.Type.Headline, new Vector2(-100f, 83f), new Vector2(365f, 25f),
                 alignment: TextAlignmentOptions.Left);
             m_NowPlaying.textWrappingMode = TextWrappingModes.NoWrap;
-            m_Time = BB.Text("Time", m_Controls, "", BBTheme.Type.Caption, new Vector2(220f, 66f), new Vector2(150f, 22f),
+            m_Time = BB.Text("Time", m_Controls, "", BBTheme.Type.Caption, new Vector2(220f, 83f), new Vector2(150f, 22f),
                 BBTheme.OnSurfaceVariant, TextAlignmentOptions.Right);
+            m_State = BB.Text("Playback status", m_Controls, "", BBTheme.Type.Caption,
+                new Vector2(-215f, 58f), new Vector2(140f, 19f), BBTheme.OnSurfaceVariant, TextAlignmentOptions.Left);
+            m_NowPlaying.overflowMode = TextOverflowModes.Ellipsis;
             m_Seek = BB.Slider("Seek", m_Controls, new Vector2(0f, 32f), size.x - 48f);
             m_Seek.Clicked += value =>
             {
                 m_Seeking = true;
-                m_Player.time = value * m_Player.length;
+                if (m_Player != null)
+                    Seek(value * m_Player.length);
                 m_Seeking = false;
                 ShowControls();
             };
-            // Row 1: transport, centred, with the library at the left. Row 2: size, shape, 3D.
+            BB.Button("Cinema Home", m_Controls, "Home", BBButton.Variant.Tonal, new Vector2(243f, -12f), GoHome, "home", 112f);
+            // Row 1: transport and navigation. Row 2: display and stereo controls.
             var y = -12f;
-            BB.IconButton("Library", m_Controls, "cinema", BBButton.Variant.Text, new Vector2(-270f, y), () => ShowLibrary(null), 48f);
+            BB.IconButton("Library", m_Controls, "cinema", BBButton.Variant.Text, new Vector2(-270f, y), () => ShowLibrary(null, resumeLater: true), 48f);
             BB.IconButton("Back 10", m_Controls, "skip-back-10", BBButton.Variant.Text, new Vector2(-60f, y), () => Skip(-10f), 48f);
             m_Play = BB.IconButton("Play", m_Controls, "pause", BBButton.Variant.Filled, new Vector2(0f, y), TogglePlay, 52f);
             BB.IconButton("Ahead 10", m_Controls, "skip-forward-10", BBButton.Variant.Text, new Vector2(60f, y), () => Skip(10f), 48f);
@@ -697,6 +918,9 @@ namespace BombayBlues.Experiences
                 new Vector2(size.x / 2f - 92f, size.y / 2f - 40f), () => { m_Page--; FillPage(); }, 48f);
             m_Next = BB.IconButton("Next", m_Library, "chevron-right", BBButton.Variant.Tonal,
                 new Vector2(size.x / 2f - 36f, size.y / 2f - 40f), () => { m_Page++; FillPage(); }, 48f);
+            m_LibraryStatus = BB.Text("Local films", m_Library, "LOCAL FILMS", BBTheme.Type.Caption,
+                new Vector2(-165f, 160f), new Vector2(252f, 20f), BBTheme.OnSurfaceVariant, TextAlignmentOptions.Left);
+            BB.Button("Library Home", m_Library, "Home", BBButton.Variant.Tonal, new Vector2(105f, 196f), GoHome, null, 110f);
             m_Grid = BB.Group("Grid", m_Library, new Vector2(0f, -6f), new Vector2(size.x - 32f, 300f));
             m_LibraryNote = BB.Text("Note", m_Library, "", BBTheme.Type.Callout, new Vector2(-60f, -size.y / 2f + 40f),
                 new Vector2(size.x - 200f, 48f), BBTheme.OnSurfaceVariant, TextAlignmentOptions.Left);

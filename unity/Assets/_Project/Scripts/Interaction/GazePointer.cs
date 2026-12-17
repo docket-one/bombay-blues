@@ -131,6 +131,16 @@ namespace CardboardXR.Interaction
         // Releases the press, and clicks if the gaze is still on what was pressed.
         public void TriggerUp() => Release(click: true);
 
+        // One gamepad click uses the same press/target checks, but never releases a hand or viewer press.
+        public bool TryControllerClick()
+        {
+            if (!isActiveAndEnabled || m_Held || m_Target == null)
+                return false;
+            TriggerDown();
+            TriggerUp();
+            return true;
+        }
+
         void Release(bool click)
         {
             if (!m_Held)
