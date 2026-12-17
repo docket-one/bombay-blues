@@ -31,14 +31,14 @@ namespace BombayBlues.Experiences
     // Logs [Cinema].
     public class CinemaDemo : Demo, IPointerDownHandler
     {
-        const float k_ScreenDistance = HallSpec.MiddleRowDistance - .09f;
         const float k_ControlsSeconds = 3f;
         const float k_LibraryDistance = 1.35f;
         const int k_PerPage = 6;
-        static readonly (string name, float degrees)[] k_Sizes = { ("Large", 70f), ("IMAX", 96f) };
 
         [SerializeField] Shader m_ScreenShader;
         [SerializeField] Renderer m_Strips;
+        [SerializeField] Renderer m_Plinth;
+        [SerializeField] Transform m_Bezel;
         readonly float[] m_Samples = new float[256];
         MaterialPropertyBlock m_Led;
         AudioSource m_Sound;
@@ -58,7 +58,7 @@ namespace BombayBlues.Experiences
         RenderTexture m_Texture;
         Vector3 m_Center;
         float m_Yaw;
-        int m_Size = 1;
+        int m_Seat = 1;
         Format m_Format;
         Shape m_Shape;
         float m_Aspect = 16f / 9f;
@@ -99,7 +99,7 @@ namespace BombayBlues.Experiences
         BBSlider m_Seek;
         TMP_Text m_Time;
         TMP_Text m_NowPlaying;
-        BBButton[] m_SizeButtons;
+        BBButton[] m_SeatButtons;
         BBButton[] m_FormatButtons;
         BBButton[] m_ShapeButtons;
         float m_ControlsUntil;
@@ -130,8 +130,8 @@ namespace BombayBlues.Experiences
             m_Led = new MaterialPropertyBlock();
             m_Sound = gameObject.AddComponent<AudioSource>();
             m_Sound.playOnAwake = false;
-            m_Room.transform.SetPositionAndRotation(m_Center - Quaternion.Euler(0, m_Yaw, 0) *
-                new Vector3(0, HallSpec.ViewerEyeY(1), HallSpec.ViewerEyeZ(1)), Quaternion.Euler(0, m_Yaw, 0));
+            m_Seat = Mathf.Clamp(PlayerPrefs.GetInt("Cinema.Seat", 1), 0, 2);
+            PlaceHall();
             BuildScreen();
             try { m_Media = VisualMedia.Create?.Invoke(); }
             catch (System.Exception) { Debug.LogWarning("[Cinema] Phone sources unavailable"); }
@@ -734,6 +734,7 @@ namespace BombayBlues.Experiences
             m_Level = Mathf.Lerp(m_Level, rms, Time.unscaledDeltaTime * (rms > m_Level ? 12 : 3));
             m_Led.SetFloat("_Intensity", playing ? .55f + m_Level : 1.55f);
             m_Strips.SetPropertyBlock(m_Led);
+            m_Plinth.SetPropertyBlock(m_Led);
             var target = playing ? m_Ambient * m_Brightness : new Color(.35f, .48f, .68f);
             m_Light = Color.Lerp(m_Light, target, Time.unscaledDeltaTime * 4);
             Shader.SetGlobalColor("_HallLight", m_Light);
@@ -863,14 +864,25 @@ namespace BombayBlues.Experiences
 #endif
         }
 
-        void SetSize(int size)
+        void PlaceHall()
         {
-            m_Size = size;
-            for (var i = 0; i < m_SizeButtons.Length; i++)
-                m_SizeButtons[i].Selected = i == size;
+            var heading = Quaternion.Euler(0, m_Yaw, 0);
+            var eye = new Vector3(0, HallSpec.ViewerEyeY(m_Seat), HallSpec.ViewerEyeZ(m_Seat));
+            m_Room.transform.SetPositionAndRotation(m_Center - heading * eye, heading);
+            var tread = Vector3.up * HallSpec.RowTreadY(HallSpec.ViewerRows[m_Seat]);
+            m_Bezel.localPosition = m_Plinth.transform.localPosition = tread;
+        }
+
+        void SetSeat(int seat)
+        {
+            m_Seat = seat;
+            PlayerPrefs.SetInt("Cinema.Seat", seat);
+            PlaceHall();
+            for (var i = 0; i < m_SeatButtons.Length; i++)
+                m_SeatButtons[i].Selected = i == seat;
             RebuildScreen();
             ShowControls();
-            Debug.Log($"[Cinema] Size {k_Sizes[size].name}");
+            Debug.Log($"[Cinema] Seat {HallSpec.PositionName(seat)}");
         }
 
         void SetShape(int shape)
@@ -896,8 +908,8 @@ namespace BombayBlues.Experiences
                 m_SphereLeft.sharedMesh = mesh;
                 m_SphereRight.sharedMesh = mesh;
             }
-            if (m_SizeButtons != null)
-                foreach (var button in m_SizeButtons)
+            if (m_SeatButtons != null)
+                foreach (var button in m_SeatButtons)
                     button.Interactable = !around;
         }
 
@@ -939,7 +951,7 @@ namespace BombayBlues.Experiences
                 m_Seeking = false;
                 ShowControls();
             };
-            BB.Button("Cinema Home", m_Controls, "Home", BBButton.Variant.Tonal, new Vector2(243f, -12f), GoHome, "home", 112f);
+            BB.Button("Cinema Home", m_Controls, "Home", BBButton.Variant.Tonal, new Vector2(-166f, -12f), GoHome, "home", 110f);
             // Row 1: transport and navigation. Row 2: display and stereo controls.
             var y = -12f;
             BB.IconButton("Library", m_Controls, "cinema", BBButton.Variant.Text, new Vector2(-270f, y), () => ShowLibrary(null, resumeLater: true), 48f);
@@ -950,10 +962,10 @@ namespace BombayBlues.Experiences
                 new Vector2(204f,y), ToggleImmersive, width: 164f);
             m_Immersive.gameObject.SetActive(m_Media != null);
             y = -64f;
-            m_SizeButtons = BB.Segments("Size", m_Controls, new[] { k_Sizes[0].name, k_Sizes[1].name }, new Vector2(-218f, y), 64f, SetSize);
-            m_ShapeButtons = BB.Segments("Shape", m_Controls, new[] { "Screen", "180°", "360°" }, new Vector2(-12f, y), 62f, SetShape);
+            m_SeatButtons = BB.Segments("Seat", m_Controls, new[] { "Front", "Middle", "Back" }, new Vector2(-207f, y), 61f, SetSeat);
+            m_ShapeButtons = BB.Segments("Shape", m_Controls, new[] { "Screen", "180°", "360°" }, new Vector2(-4f, y), 61f, SetShape);
             m_FormatButtons = BB.Segments("Format", m_Controls, new[] { "2D", "3D SBS", "3D TB" }, new Vector2(196f, y), 62f, SetFormat);
-            m_SizeButtons[m_Size].Selected = true;
+            m_SeatButtons[m_Seat].Selected = true;
             m_ShapeButtons[0].Selected = true;
             m_FormatButtons[0].Selected = true;
             Place(m_Controls, m_Yaw, 10f, 1.18f);
@@ -1032,10 +1044,11 @@ namespace BombayBlues.Experiences
 
         void RebuildScreen()
         {
-            float maxWidth = 2 * k_ScreenDistance * Mathf.Tan(.5f * k_Sizes[m_Size].degrees * Mathf.Deg2Rad);
+            float maxWidth = HallSpec.ScreenWidth;
             float width = Mathf.Min(maxWidth, HallSpec.ScreenHeight * m_Aspect);
             float height = width / m_Aspect;
-            float middle = HallSpec.ScreenCentreY - HallSpec.ViewerEyeY(1);
+            if (Mathf.Abs(m_Aspect - HallSpec.ScreenAspect) < .0001f) width = maxWidth;
+            float middle = HallSpec.ScreenCentreY - HallSpec.EyeHeight;
             Replace(m_Left, Picture(width, height, middle, 0));
             Replace(m_Right, Picture(width, height, middle, 0));
             Replace(m_Glow, Picture(width, height, middle, .12f));
@@ -1050,10 +1063,10 @@ namespace BombayBlues.Experiences
             filter.sharedMesh = mesh;
         }
 
-        static Mesh Picture(float width, float height, float y, float pad)
+        Mesh Picture(float width, float height, float y, float pad)
         {
             float x = width * (.5f + pad), h = height * (.5f + pad);
-            float z = k_ScreenDistance + (pad > 0 ? .025f : 0);
+            float z = HallSpec.ViewerDistanceFromScreen(m_Seat) + (pad > 0 ? .005f : 0);
             return new Mesh {
                 name = "Auditorium screen",
                 vertices = new Vector3[] { new(-x,y-h,z), new(-x,y+h,z), new(x,y+h,z), new(x,y-h,z) },

@@ -16,23 +16,24 @@ namespace BombayBlues.Auditorium
     public static class HallSpec
     {
         // ---------------------------------------------------------------- room
-        public const float RoomWidth  = 22.40f;   // x: -11.20 .. +11.20
+        public const float RoomWidth  = 21.40f;   // x: -10.70 .. +10.70
         public const float RoomDepth  = 15.00f;   // z: 0 (rear wall) .. 15 (screen wall)
-        public const float RoomHeight = 15.60f;   // y: 0 .. 15.60
+        public const float RoomHeight = 15.40f;   // y: 0 .. 15.60
 
         // -------------------------------------------------------------- screen
-        public const float MiddleRowDistance = 9.32f;    // eye to screen, middle row
+        public const float MiddleRowDistance = 9.30f;    // eye to screen, middle row
         public const float HorizontalAngle   = 96.0f;    // the number the build hits
         public const float ScreenAspect      = 16f / 9f;
 
-        public static readonly float ScreenWidth  = 2f * MiddleRowDistance * Mathf.Tan(HorizontalAngle * 0.5f * Mathf.Deg2Rad);
-        public static readonly float ScreenHeight = ScreenWidth / ScreenAspect;
+        public static readonly float ScreenWidth  = 20.70f;
+        public static readonly float ScreenHeight = 11.64f;
 
-        public const float ScreenBottom = 3.05f;         // clears the heads in front; see Clearance()
+        // Screen heights are relative to the chosen seat tread.
+        public const float ScreenBottom = 2.15f;         // clears the heads in front; see Clearance()
         public static readonly float ScreenTop     = ScreenBottom + ScreenHeight;
         public static readonly float ScreenCentreY = ScreenBottom + ScreenHeight * 0.5f;
 
-        public const float BezelWidth   = 0.20f;         // matte black surround, proud of the screen
+        public const float BezelWidth   = 0.35f;         // matte black surround, proud of the screen
         public const float BezelProud   = 0.02f;
         public const float PlinthHeight = 0.04f;         // blue LED strip under the bottom edge
 
@@ -51,7 +52,7 @@ namespace BombayBlues.Auditorium
 
         public const float EyeHeight      = 1.20f;       // eye above the viewer's own tread
         public const float HeadTopHeight  = 1.35f;       // head top above the viewer's own tread
-        public const float EyeForwardOfRowLine = 0.18f;  // the eye sits this far in front of the row line
+        public const float EyeForwardOfRowLine = 0.19f;  // the eye sits this far in front of the row line
         public const float SeatTopHeight  = 0.45f;
         public const float BackTopHeight  = 1.32f;
 
@@ -65,7 +66,7 @@ namespace BombayBlues.Auditorium
         public const float BayWidth       = 3.60f;       // slat bays along the side walls
         public const float BayReveal      = 0.30f;
         public const float SoffitWidth    = 0.40f;
-        public const float SoffitDrop     = 1.90f;
+        public const float SoffitDrop     = 0.26f;
 
         public const float SpillRadius    = 22.0f;       // metres; the hall surface shader's falloff
 
@@ -84,7 +85,7 @@ namespace BombayBlues.Auditorium
 
         public static float ViewerEyeZ(int position) { return RowZ(ViewerRows[position]) + EyeForwardOfRowLine; }
         public static float ViewerEyeY(int position) { return RowTreadY(ViewerRows[position]) + EyeHeight; }
-        public static float ViewerDistanceFromScreen(int position) { return RoomDepth - ViewerEyeZ(position); }
+        public static float ViewerDistanceFromScreen(int position) { return RoomDepth - .01f - ViewerEyeZ(position); }
 
         /// <summary>
         /// Vertical clearance in metres between the sight line from the viewer's eye to the
@@ -97,7 +98,7 @@ namespace BombayBlues.Auditorium
             float eyeY = ViewerEyeY(position);
             float headTopInFront = RowTreadY(row - 1) + HeadTopHeight;
             float d = ViewerDistanceFromScreen(position);
-            float sightAtRowAhead = eyeY + (ScreenBottom - eyeY) * (RowPitch / d);
+            float sightAtRowAhead = eyeY + (ScreenBottom - EyeHeight) * (RowPitch / d);
             return sightAtRowAhead - headTopInFront;
         }
 
@@ -114,12 +115,12 @@ namespace BombayBlues.Auditorium
         public static float TopEdgeAngleFrom(int position)
         {
             float d = ViewerDistanceFromScreen(position);
-            return Mathf.Atan((ScreenTop - ViewerEyeY(position)) / d) * Mathf.Rad2Deg;
+            return Mathf.Atan((ScreenTop - EyeHeight) / d) * Mathf.Rad2Deg;
         }
 
         public static int SeatsPerRow()
         {
-            int pairs = Mathf.FloorToInt(RoomWidth / SeatPairWidth);
+            int pairs = 13;
             return pairs * 2;
         }
 

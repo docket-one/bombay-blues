@@ -1,4 +1,3 @@
-using System.Linq;
 using System.Collections.Generic;
 using BombayBlues.Experiences;
 using BombayBlues.Auditorium;
@@ -51,8 +50,9 @@ namespace ProjectBootstrap
             var cinema = new GameObject("Cinema").AddComponent<CinemaDemo>();
             var serialized = new SerializedObject(cinema);
             serialized.FindProperty("m_ScreenShader").objectReferenceValue = Shader.Find("BombayBlues/Screen");
-            serialized.FindProperty("m_Strips").objectReferenceValue = root.GetComponentsInChildren<MeshRenderer>()
-                .First(r => r.sharedMaterial == hall.LiveMat);
+            serialized.FindProperty("m_Strips").objectReferenceValue = root.Find("SharedHall/Hall_LiveLeds").GetComponent<Renderer>();
+            serialized.FindProperty("m_Plinth").objectReferenceValue = root.Find("SharedHall/Hall_Plinth").GetComponent<Renderer>();
+            serialized.FindProperty("m_Bezel").objectReferenceValue = root.Find("SharedHall/Hall_Bezel");
             serialized.FindProperty("m_Room").objectReferenceValue = environment;
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }

@@ -38,12 +38,12 @@ Shader "BombayBlues/HallSurface"
     half3 base=tex2D(_MainTex,i.uv).rgb*i.tint;
     half2 grain=(tex2D(_BumpMap,i.uv).rg*2-1)*_BumpScale;
     half3 n=normalize(i.n+half3(grain.x,grain.y,grain.x)*.35);
-    half3 L=normalize(float3(0,8.87,15)-i.p);
+    half3 L=normalize(float3(0,8.72,15)-i.p);
     half3 V=normalize(mul(unity_WorldToObject,float4(_WorldSpaceCameraPos,1)).xyz-i.p);
     half spec=pow(saturate(dot(normalize(L+V),n)),24)*_Smoothness;
     half edge=pow(1-saturate(dot(n,V)),3)*_Smoothness;
     half3 blue=half3(.08,.52,.96);
-    half cove=1/(1+abs(11.2-abs(i.p.x))*.65);
+    half cove=1/(1+abs(10.7-abs(i.p.x))*.65);
     half3 fill=half3(.15,.18,.25)+_Ambient+cove*half3(.45,.25,.11);
     half3 spill=_HallLight.rgb*(.28+saturate(dot(n,L)));
     return half4(base*(fill+spill)+blue*(.09*edge+.016*cove)+spec*_HallLight.rgb*.27,1);

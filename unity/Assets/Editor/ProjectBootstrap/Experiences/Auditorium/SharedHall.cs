@@ -244,7 +244,7 @@ namespace BombayBlues.Auditorium
                 // reads. Two uniforms summed is the cheapest way to get that.
                 float sx = (Random.value + Random.value - 1f) * innerX;
                 float sz = Mathf.Lerp(innerZ0, innerZ1, (Random.value + Random.value) * 0.5f);
-                float s = Random.Range(0.006f, 0.016f) * 0.5f;
+                float s = Random.Range(0.015f, 0.041f) * 0.5f;
                 float a = Random.Range(0.30f, 1.0f);
                 Color c = new Color(StarCol.r, StarCol.g, StarCol.b, a);
                 stars.Quad(new Vector3(sx - s, starY, sz - s), new Vector3(sx + s, starY, sz - s),
@@ -263,7 +263,7 @@ namespace BombayBlues.Auditorium
             MeshKit consoles = new MeshKit();
             consoles.UvScale = 0.4f;
 
-            int pairs = Mathf.FloorToInt(HallSpec.RoomWidth / HallSpec.SeatPairWidth);
+            int pairs = HallSpec.SeatsPerRow() / 2;
             float rowWidth = pairs * HallSpec.SeatPairWidth;
             float startX = -rowWidth * 0.5f;
 
@@ -290,7 +290,7 @@ namespace BombayBlues.Auditorium
         /// A recliner, not a box: a chamfered plinth, a cushion tilted 6 degrees nose-up, a
         /// backrest leaning 12 degrees with its front face on the row line (the sight-line
         /// arithmetic in HallSpec depends on that), a headrest, and one armrest on the console
-        /// side. 220 triangles, so 252 of them is about 55k triangles in one draw call.
+        /// side. 220 triangles, so 234 of them is about 55k triangles in one draw call.
         /// </summary>
         void AddSeat(MeshKit k, Vector3 origin)
         {
@@ -334,10 +334,10 @@ namespace BombayBlues.Auditorium
         {
             float halfW = HallSpec.ScreenWidth * 0.5f;
             float zScreen = HallSpec.RoomDepth - 0.01f;
-            float zBezel = HallSpec.RoomDepth - 0.03f;
+            float zBezel = zScreen - HallSpec.BezelProud;
             float zHalo = HallSpec.RoomDepth - 0.04f;
 
-            // Bezel: matte black frame, 0.20 m, proud of the screen.
+            // Bezel: matte black frame, 0.35 m, proud of the screen.
             MeshKit bezel = new MeshKit();
             float bx = halfW + HallSpec.BezelWidth;
             float by0 = HallSpec.ScreenBottom - HallSpec.BezelWidth;
@@ -360,8 +360,10 @@ namespace BombayBlues.Auditorium
             Vector3 fwd = Vector3.forward;
 
             float plinthTop = by0 - 0.01f;
-            leds.Quad(new Vector3(-halfW, plinthTop - HallSpec.PlinthHeight, zHalo), new Vector3(halfW, plinthTop - HallSpec.PlinthHeight, zHalo),
+            var plinth = new MeshKit();
+            plinth.Quad(new Vector3(-halfW, plinthTop - HallSpec.PlinthHeight, zHalo), new Vector3(halfW, plinthTop - HallSpec.PlinthHeight, zHalo),
                       new Vector3(halfW, plinthTop, zHalo), new Vector3(-halfW, plinthTop, zHalo), LedBlue, back);
+            plinth.Build("Hall_Plinth", LiveMat, transform);
 
             for (int side = -1; side <= 1; side += 2)
             {
