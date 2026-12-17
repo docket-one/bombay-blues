@@ -297,6 +297,16 @@ namespace ProjectBootstrap
                     continue;
                 }
                 var filter = renderer.GetComponent<MeshFilter>();
+                // Some FBX curve helpers import with zero vertices. Preserve the
+                // transform and any children but never ship an empty draw.
+                if (filter.sharedMesh != null && (filter.sharedMesh.vertexCount == 0 ||
+                    filter.sharedMesh.subMeshCount == 0 || Triangles(filter.sharedMesh) == 0))
+                {
+                    Debug.Log($"[World] Skipping empty FBX helper {filter.sharedMesh.name}");
+                    Object.DestroyImmediate(renderer);
+                    Object.DestroyImmediate(filter);
+                    continue;
+                }
                 if (source > maxTriangles)
                     filter.sharedMesh = Reduced(id, filter.sharedMesh, maxTriangles / (float)source);
                 triangles += Triangles(filter.sharedMesh);
@@ -360,7 +370,7 @@ namespace ProjectBootstrap
             var path = $"{folder}/{SafeName(mesh.name)} {percent}.asset";
             var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
             if (existing != null)
-                return existing;
+                return Triangles(existing) == 0 ? mesh : existing;
             var simplifier = new UnityMeshSimplifier.MeshSimplifier
             {
                 SimplificationOptions = new UnityMeshSimplifier.SimplificationOptions
@@ -380,6 +390,11 @@ namespace ProjectBootstrap
             simplifier.Initialize(mesh);
             simplifier.SimplifyMesh(percent / 100f);
             var reduced = simplifier.ToMesh();
+            if (Triangles(reduced) == 0)
+            {
+                Object.DestroyImmediate(reduced);
+                return mesh;
+            }
             reduced.name = $"{mesh.name} {percent}";
             reduced.RecalculateBounds();
             StereoBuilder.EnsureFolder(folder);

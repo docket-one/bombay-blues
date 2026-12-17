@@ -1,3 +1,4 @@
+using BombayBlues.Experiences;
 using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
@@ -14,7 +15,7 @@ namespace ProjectBootstrap
     //   behind: a slatted credenza with bottles, a brass vase and our own Bombay art framed above it,
     //           shelves of books either side, a reading corner, wall sconces;
     //   up:     a coffered timber ceiling, an amber cove where it meets the glass, recessed downlights;
-    //   down:   a patterned round rug on a tiled stone floor that reflects the city.
+    //   down:   a patterned round rug on a teak floor that reflects the city.
     // Life: rain on the glass, candles that flicker, leaves that drift. Furniture, plants and objects are
     // CC0 models from Poly Haven (Art/Props), in our materials and lit by six warm lamps. Its triangles
     // are logged against design.md 3.2a's budget. Under passthrough ("Your room") the Environment hides.
@@ -40,7 +41,7 @@ namespace ProjectBootstrap
             var root = environment.transform;
             var floorY = -WorldBuilder.EyeHeight;
             var pano = WorldBuilder.Pano(Panorama);
-            WorldBuilder.Sky(root, folder, pano, PanoramaYaw);
+            var sky = WorldBuilder.Sky(root, folder, pano, PanoramaYaw);
 
             var stone = WorldBuilder.Warm(folder, "Stone Floor", new Color(0.30f, 0.25f, 0.21f), gloss: 0.28f, roughness: 4f,
                 reflection: pano, reflectionYaw: PanoramaYaw);
@@ -70,8 +71,28 @@ namespace ProjectBootstrap
             rain.SetFloat("_Height", k_Ceiling - floorY);
             StereoBuilder.SaveAsset(rain, $"{folder}/Rain Glass.mat");
 
-            // Down: the stone floor reaches past the glass to the terrace edge; the rug under the seating.
-            WorldBuilder.Shape("Floor", root, WorldBuilder.Ring(0f, 4.2f, floorY, 64), stone, folder);
+            // Down: teak meets stone at the terrace threshold; the rug under the seating.
+            var wood = WorldBuilder.Warm(folder, "Oiled Teak", Color.white, gloss: .17f, roughness: 4.5f,
+                reflection: pano, reflectionYaw: PanoramaYaw);
+            wood.SetTexture("_MainTex", Pattern(folder, "Teak Planks", 1024, Planks));
+            wood.SetFloat("_Tiling", 1f / 2.56f);
+            var inside = WorldBuilder.Shape("Floor", root, WorldBuilder.Ring(0, k_GlassRadius, floorY, 96), wood, folder);
+            var terrace = WorldBuilder.Shape("Balcony", root, WorldBuilder.Ring(k_GlassRadius, 4.2f, floorY, 96), stone, folder);
+            WorldBuilder.Shape("Brass Inlay", root, WorldBuilder.Ring(1.68f, 1.704f, floorY + .002f, 96), bronze, folder);
+            var linen = WorldBuilder.Warm(folder, "Woven Linen", new Color(.83f,.71f,.55f));
+            linen.SetTexture("_MainTex", Pattern(folder, "Linen Weave", 256, Fabric));
+            linen.SetFloat("_Tiling", 3f);
+            linen.SetFloat("_Cull", 0);
+            linen.SetFloat("_VertexLit", 1);
+            foreach (int yaw in new[] { -92, -46, 46, 92 })
+            {
+                var fabric = WorldBuilder.Shape($"Drape {yaw}", root, Curtain(k_Ceiling - floorY - .15f), linen, folder);
+                fabric.transform.SetLocalPositionAndRotation(WorldBuilder.At(yaw, 3.19f, k_Ceiling - .12f), Quaternion.Euler(0, yaw, 0));
+                var control = fabric.AddComponent<PenthouseSwitch>();
+                control.Surface = fabric.GetComponent<Renderer>();
+                control.Mode = PenthouseSwitch.Control.Curtain;
+                fabric.AddComponent<BoxCollider>();
+            }
             WorldBuilder.Shape("Rug", root, WorldBuilder.Ring(0f, 1.6f, floorY + 0.006f, 64), rug, folder);
 
             // Up: timber, coffered by beams (radial and a ring), a cove where it meets the glass, and
@@ -126,10 +147,15 @@ namespace ProjectBootstrap
             for (var yaw = k_GlassFrom; yaw <= k_GlassTo + 0.1f; yaw += 11.5f)
                 bars.Add((WorldBuilder.At(yaw, k_GlassRadius + 0.7f, floorY + 0.5f), new Vector3(0.03f, 1.0f, 0.03f), yaw));
             WorldBuilder.Shape("Mullions And Rail", root, WorldBuilder.Boxes(bars), bronze, folder);
-            WorldBuilder.Shape("Rain Glass", root,
+            var rainGlass = WorldBuilder.Shape("Rain Glass", root,
                 WorldBuilder.Band(k_GlassRadius - 0.01f, floorY, k_Ceiling, k_GlassFrom, k_GlassTo, 64), rain, folder);
 
             // Floor lamps either side of the table.
+            var lampControls = new List<PenthouseSwitch>();
+            var woven = WorldBuilder.Warm(folder, "Fluted Silk", new Color(.7f,.52f,.33f), emission: new Color(.88f,.55f,.24f));
+            woven.SetTexture("_MainTex", linen.mainTexture);
+            woven.SetFloat("_Tiling", 3);
+            woven.SetFloat("_Cull", 0);
             foreach (var (name, yaw) in new[] { ("Lamp Left", -48f), ("Lamp Right", 48f) })
             {
                 var lamp = new GameObject(name).transform;
@@ -139,13 +165,31 @@ namespace ProjectBootstrap
                 pole.transform.localPosition = new Vector3(0f, 0.725f, 0f);
                 var foot = WorldBuilder.Shape($"{name} Foot", lamp, WorldBuilder.Cylinder(0.16f, 0.03f), bronze, folder);
                 foot.transform.localPosition = new Vector3(0f, 0.015f, 0f);
-                var top = WorldBuilder.Shape($"{name} Shade", lamp, WorldBuilder.Cylinder(0.21f, 0.28f), shade, folder);
+                var top = WorldBuilder.Shape($"{name} Shade", lamp, PleatedShade(), woven, folder);
+                top.AddComponent<BoxCollider>();
+                var control = top.AddComponent<PenthouseSwitch>();
+                control.Surface = top.GetComponent<Renderer>();
+                control.LampIndex = lampControls.Count;
+                lampControls.Add(control);
+                foreach (var rim in new[] { -1, 1 })
+                {
+                    var band = WorldBuilder.Shape($"{name} Trim {rim}", lamp, WorldBuilder.Cylinder(.212f - .024f * rim, .01f, 56), bronze, folder);
+                    band.transform.localPosition = Vector3.up * (1.5f + .15f * rim);
+                }
                 top.transform.localPosition = new Vector3(0f, 1.5f, 0f);
             }
 
-            Furnish(root, folder, floorY, books);
+            var outlook = Furnish(root, folder, floorY, books);
+            if (outlook != null)
+            {
+                outlook.Mode = PenthouseSwitch.Control.Outlook;
+                outlook.Sky = sky.GetComponent<Renderer>();
+                outlook.Rain = rainGlass;
+                outlook.Sunset = WorldBuilder.Pano("marine-drive-dusk-rooftop");
+                outlook.Reflectors = new[] { inside.GetComponent<Renderer>(), terrace.GetComponent<Renderer>() };
+            }
 
-            WorldBuilder.Lamps(root,
+            var lights = WorldBuilder.Lamps(root,
                 ("Left Lamp", WorldBuilder.At(-48f, 2.5f, floorY + 1.5f), new Color(1.5f, 0.95f, 0.5f), 3.2f, 0.03f),
                 ("Right Lamp", WorldBuilder.At(48f, 2.5f, floorY + 1.5f), new Color(1.5f, 0.95f, 0.5f), 3.2f, 0.03f),
                 ("Side Pendant", WorldBuilder.At(-57f, 2.05f, 0.2f), new Color(1.0f, 0.68f, 0.38f), 2.4f, 0f),
@@ -153,6 +197,7 @@ namespace ProjectBootstrap
                 ("Credenza", WorldBuilder.At(180f, 2.5f, floorY + 1.9f), new Color(1.2f, 0.72f, 0.38f), 3.2f, 0f),
                 ("Cove", new Vector3(0f, k_Ceiling - 0.1f, 0f), new Color(0.55f, 0.36f, 0.2f), 5f, 0f));
 
+            foreach (var control in lampControls) control.Lamps = lights;
             WorldBuilder.Ambience(root, 0.75f, 0.55f);
 
             var triangles = WorldBuilder.PropTriangles;
@@ -161,7 +206,7 @@ namespace ProjectBootstrap
                 Debug.LogWarning($"[World] Home is over design.md 3.2a's triangle budget: {triangles:N0}");
         }
 
-        static void Furnish(Transform root, string folder, float floorY, Material books)
+        static PenthouseSwitch Furnish(Transform root, string folder, float floorY, Material books)
         {
             var leather = WorldBuilder.Finish.Matte;
             var brass = new WorldBuilder.Finish { Gloss = 0.4f, Roughness = 3f, Tint = Color.white, Glowing = new[] { "flame" },
@@ -174,7 +219,17 @@ namespace ProjectBootstrap
             // the launcher opens.
             WorldBuilder.Prop("modern_coffee_table_02", root, folder, WorldBuilder.At(0f, 1.35f, floorY), Toward(0f), out var table);
             var top = floorY + table.max.y;
-            WorldBuilder.Prop("ceramic_vase_01", root, folder, WorldBuilder.At(-9f, 1.4f, top), 0f, 0.6f, maxTriangles: 3000);
+            var vase = WorldBuilder.Prop("ceramic_vase_01", root, folder, WorldBuilder.At(-9f, 1.4f, top), 0f, out var vessel, .8f, maxTriangles: 3000);
+            PenthouseSwitch outlook = null;
+            if (vase != null)
+            {
+                vase.name = "Harbour Vase";
+                outlook = vase.AddComponent<PenthouseSwitch>();
+                outlook.Surface = vase.GetComponentInChildren<MeshRenderer>();
+                var hit = vase.AddComponent<BoxCollider>();
+                hit.center = vessel.center / vase.transform.localScale.x;
+                hit.size = vessel.size / vase.transform.localScale.x + Vector3.one * .045f;
+            }
             WorldBuilder.Prop("potted_plant_04", root, folder, WorldBuilder.At(10f, 1.3f, top), 30f, 0.9f, maxTriangles: 3000);
             // Globe pendants over the left side table, the reading corner and the credenza's end, hung from
             // the ceiling (the model's origin is at its foot, so it's lifted by its height).
@@ -226,6 +281,7 @@ namespace ProjectBootstrap
             WorldBuilder.Prop("side_table_tall_01", root, folder, WorldBuilder.At(108f, 2.6f, floorY), 0f, out var tall);
             WorldBuilder.Prop("ceramic_vase_01", root, folder, WorldBuilder.At(108f, 2.6f, floorY + tall.max.y), 0f, 0.45f, maxTriangles: 3000);
             WorldBuilder.Prop("potted_plant_02", root, folder, WorldBuilder.At(238f, 2.9f, floorY), 60f, 1.25f, leaves, 5000);
+            return outlook;
         }
 
         // Rows of books standing on a shelf's three boards (steel_frame_shelves_03: above the drawers,
@@ -286,6 +342,56 @@ namespace ProjectBootstrap
                 importer.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        static Color Planks(float u, float v)
+        {
+            float plank = Mathf.Floor(u * 16);
+            float x = Mathf.Repeat(u * 16, 1);
+            float y = Mathf.Repeat(v * 2 + plank * .38197f, 1);
+            float warp = Mathf.PerlinNoise(u * 28, v * 9) * .64f;
+            float grain = Mathf.PerlinNoise(u * 270 + warp * 3, v * 8);
+            float colour = .65f + .32f * Mathf.PerlinNoise(plank * 7, Mathf.Floor(v * 2 + plank * .38197f)) + grain * .32f;
+            float bevel = Mathf.Clamp01(Mathf.Min(Mathf.Min(x, 1-x) * 62, Mathf.Min(y, 1-y) * 430));
+            return new Color(.49f, .286f, .155f) * colour * (.48f + .52f * bevel);
+        }
+
+        static Color Fabric(float u, float v)
+        {
+            float warp = Mathf.Sin(2 * Mathf.PI * 64 * u), weft = Mathf.Sin(2 * Mathf.PI * 48 * v);
+            return Color.white * (.8f + .11f * warp * weft + .08f * Mathf.PerlinNoise(u * 19, v * 200));
+        }
+
+        static Mesh Curtain(float drop) => Textile(84, 16, (u, v) =>
+        {
+            float phase = u * 14 * Mathf.PI + .23f * Mathf.Sin(5 * v + 11 * u);
+            float x = (u - .5f) * (.42f + .12f * v * v);
+            return new Vector3(x, -drop * v + .012f * v * Mathf.Sin(phase), .044f * Mathf.Cos(phase) + .02f * v * Mathf.Sin(8 * u));
+        });
+
+        static Mesh PleatedShade() => Textile(160, 4, (u,v) =>
+        {
+            float radius = .188f + .048f * v + .007f * Mathf.Cos(80 * Mathf.PI * u);
+            return WorldBuilder.At(-u * 360, radius, .15f - .3f * v);
+        });
+
+        static Mesh Textile(int width, int height, System.Func<float, float, Vector3> point)
+        {
+            var vertices = new List<Vector3>();
+            var indices = new List<int>();
+            for (int j = 0; j <= height; j++)
+                for (int i = 0; i <= width; i++)
+                {
+                    int a = vertices.Count, b = a + width + 1;
+                    vertices.Add(point((float)i / width, (float)j / height));
+                    if (j < height && i < width)
+                        indices.AddRange(new[] { a, a+1, b, b, a+1, b+1 });
+                }
+            var mesh = new Mesh();
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(indices, 0);
+            mesh.RecalculateNormals();
+            return mesh;
         }
 
         // Large honed stone tiles with fine grout and faint veins (one tile per repeat).
