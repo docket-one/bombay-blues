@@ -16,9 +16,9 @@ namespace BombayBlues.Shell
     // 11 Dec). Each tile is its own small canvas on the arc, facing you, so the band curves round you like
     // a wall of posters; one flat glass panel sits just behind them. Over it, a greeting in the display
     // face. While it's open the penthouse dims 50%.
-    //   Top level: Cinema, Arcade, Escape, Memories, Your room, Settings (and Phone apps and Record once
+    //   Top level: Cinema, Escapes, Memories, Your room, Settings (and Phone apps and Record once
     //   they're built: design.md 1.1, no "coming soon" tiles). A category with nothing in it is hidden.
-    //   Arcade and Escape open a page of their experiences, with a back button.
+    //   Escapes opens a page of its experiences, with a back button.
     //   Settings opens a glass panel in the band's place.
     // Logs [Launcher].
     public class BBLauncher : MonoBehaviour
@@ -106,7 +106,6 @@ namespace BombayBlues.Shell
             m_Yaw = yaw;
             m_Open = true;
             BBEnvironment.SetDim(BBEnvironment.k_LauncherDim);
-            ShowGlass();
             ShowPage("", m_TopLevel, null);
             Debug.Log($"[Launcher] Opened at heading {yaw:F0}");
         }
@@ -135,6 +134,11 @@ namespace BombayBlues.Shell
                     continue;
                 var e = entry;
                 tiles.Add(new Tile { Title = e.Title, Line = e.Tagline, Art = e.Art, Open = () => m_Demos.Enter(e) });
+            }
+            if (tiles.Count == 0)
+            {
+                if (m_Open) ShowPage("", m_TopLevel, null);
+                return;
             }
             m_CategoryTiles = tiles.ToArray();
             m_CategoryTitle = title;
@@ -194,7 +198,7 @@ namespace BombayBlues.Shell
             m_Page = page;
             BBFade.Hide(m_Settings.gameObject);
             if (m_Open)
-                ShowGlass();
+                ShowGlass(tiles.Length);
             foreach (var tile in m_Tiles)
                 Destroy(tile.gameObject);
             m_Tiles.Clear();
@@ -275,10 +279,14 @@ namespace BombayBlues.Shell
             m_Glass.gameObject.SetActive(false);
         }
 
-        void ShowGlass()
+        void ShowGlass(int count)
         {
             var top = HeaderPitch + DpToDegrees(k_HeaderDp) / 2f + k_GlassMarginDegrees / 2f;
             var bottom = k_Pitch - TileHeightDegrees - k_GapDegrees / 2f - k_GlassMarginDegrees;
+            // Fit the background to the visible rows so a smaller catalog reveals more of Home.
+            if (count <= k_Columns)
+                bottom += TileHeightDegrees + k_GapDegrees;
+            m_Glass.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, DegreesToDp(top - bottom));
             BBPlace.Around(m_Glass, m_Center, m_Yaw, (top + bottom) / 2f, k_GlassDistance);
             BBFade.Show(m_Glass.gameObject);
         }

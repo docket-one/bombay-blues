@@ -34,5 +34,24 @@ namespace CardboardXR.Stereo.Tests
             Assert.IsTrue(SessionLog.IsTagged("[Demos] Entering portal"));
             Assert.IsFalse(SessionLog.IsTagged("Untagged line"));
         }
+
+        [Test]
+        public void PlayerCatalogIncludesOnlyReviewedRoutesAndExistingScenes()
+        {
+            var catalog = UnityEditor.AssetDatabase.LoadAssetAtPath<DemoCatalog>("Assets/_Project/Demos/DemoCatalog.asset");
+            Assert.IsNotNull(catalog);
+            Assert.IsNotNull(UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEditor.SceneAsset>(catalog.LobbyScenePath));
+            var ids = new System.Collections.Generic.List<string>();
+            foreach (var entry in catalog.Demos)
+            {
+                Assert.AreEqual(ids.Count, catalog.IndexOf(entry.Id));
+                Assert.IsNotNull(UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEditor.SceneAsset>(entry.ScenePath), entry.Id);
+                ids.Add(entry.Id);
+            }
+            CollectionAssert.AreEqual(new[] { "cinema", "escape-monsoon", "escape-beach",
+                "escape-himalaya", "calm-preview", "hand-lessons" }, ids);
+            Assert.IsFalse(catalog.TryGet(-1, out _));
+            Assert.IsFalse(catalog.TryGet(ids.Count, out _));
+        }
     }
 }

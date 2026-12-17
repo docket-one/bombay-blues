@@ -112,7 +112,7 @@ namespace BombayBlues.Shell
         {
             var head = Head;
             m_Launcher = gameObject.AddComponent<BBLauncher>();
-            // A function, so the tiles ask HasCategory after the launcher has the catalog (else Cinema, Arcade and Escape vanish).
+            // A function, so the tiles ask HasCategory after the launcher has the catalog.
             m_Launcher.Initialize(m_Core.Demos, TopLevelTiles);
             m_Launcher.Recenter = () => Recenter();
             m_Launcher.ScanHeadset = () => { if (m_Viewer != null) m_Viewer.StartScan(); };
@@ -309,9 +309,8 @@ namespace BombayBlues.Shell
                     Open = page ? () => launcher.OpenCategory(category, title) : () => m_Core.Demos.Enter(launcher.First(category)),
                 });
             }
-            Category("cinema", "Cinema", "Your videos, IMAX-size", "cinema", false);
-            Category("arcade", "Arcade", "Games you play with your hands", "arcade", true);
-            Category("escape", "Escape", "Monsoon, beach, mountains", "escape", true);
+            Category("cinema", "Cinema", "Your private theatre", "cinema", false);
+            Category("escape", "Escapes", "Scenery and guided breathing", "escape", true);
             Category("memories", "Memories", "Your photos, life-size", "memories", false);
             tiles.Add(new BBLauncher.Tile
             {
@@ -400,7 +399,7 @@ namespace BombayBlues.Shell
                 }
                 yield return new WaitForSecondsRealtime(2f);
                 Debug.Log($"[Tour] View {entry.Id}");
-                yield return new WaitForSecondsRealtime(5f);
+                yield return new WaitForSecondsRealtime(entry.Id == "cinema" ? 21f : 5f);
                 if (demos.Current != null) demos.ExitToLobby();
                 deadline = Time.realtimeSinceStartup + 25f;
                 while (m_State != State.Home && Time.realtimeSinceStartup < deadline) yield return null;

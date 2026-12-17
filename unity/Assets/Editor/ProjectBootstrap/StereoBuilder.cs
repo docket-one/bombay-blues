@@ -91,9 +91,12 @@ namespace ProjectBootstrap
                 EditorApplication.Exit(1);
                 return;
             }
+            var previousName = PlayerSettings.productName;
             BuildReport report;
             try
             {
+                if (target == BuildTarget.Android && PlayerSettings.GetApplicationIdentifier(namedTarget) == BBBranding.k_AppId + ".qa")
+                    PlayerSettings.productName = BBBranding.k_ProductName + " QA";
                 report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
                     scenes = scenePaths,
@@ -104,6 +107,7 @@ namespace ProjectBootstrap
             }
             finally
             {
+                PlayerSettings.productName = previousName;
                 if (!string.IsNullOrWhiteSpace(bundleId))
                     PlayerSettings.SetApplicationIdentifier(namedTarget, previousId);
             }

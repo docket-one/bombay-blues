@@ -44,6 +44,9 @@ namespace ProjectBootstrap
             var setups = FindSetups();
             if (setups == null)
                 return false;
+            // A scene builder may be an internal prototype. Only explicitly reviewed IDs
+            // enter the build, launcher, onboarding, direct-entry list and device tour.
+            setups.RemoveAll(setup => !IncludedInPlayer(setup.Entry.Id));
             var catalog = EnsureCatalog(setups);
             // Saved now: the scenes below are opened in Single mode, which unloads assets loaded before.
             AssetDatabase.SaveAssetIfDirty(catalog);
@@ -53,6 +56,10 @@ namespace ProjectBootstrap
             AssetDatabase.SaveAssets();
             return true;
         }
+
+        static bool IncludedInPlayer(string id) => id is
+            "cinema" or "escape-monsoon" or "escape-beach" or "escape-himalaya"
+            or "calm-preview" or "hand-lessons";
 
         // Every demo's setup, in Order, or null if any is wrong.
         static List<DemoSetup> FindSetups()
