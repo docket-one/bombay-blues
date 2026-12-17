@@ -1,3 +1,4 @@
+using BombayBlues.Auditorium;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -30,18 +31,23 @@ namespace BombayBlues.Experiences
     // Logs [Cinema].
     public class CinemaDemo : Demo, IPointerDownHandler
     {
-        const float k_ScreenDistance = 7f;
+        const float k_ScreenDistance = HallSpec.MiddleRowDistance - .09f;
         const float k_ControlsSeconds = 3f;
         const float k_LibraryDistance = 1.9f;
         const int k_PerPage = 6;
-        static readonly (string name, float degrees)[] k_Sizes = { ("Large", 70f), ("IMAX", 100f) };
+        static readonly (string name, float degrees)[] k_Sizes = { ("Large", 70f), ("IMAX", 96f) };
 
         [SerializeField] Shader m_ScreenShader;
-        [SerializeField] BBLamps m_Lamps;
+        [SerializeField] Renderer m_Strips;
+        readonly float[] m_Samples = new float[256];
+        MaterialPropertyBlock m_Led;
+        AudioSource m_Sound;
+        float m_Level;
+        Color m_Light;
         [Tooltip("The theatre, hidden while a 180 or 360 video surrounds the viewer.")]
         [SerializeField] GameObject m_Room;
         [Tooltip("Films bundled in StreamingAssets/Cinema, with their credit line.")]
-        [SerializeField] string[] m_Bundled = { "Sintel trailer.mp4|Sintel (trailer) · Blender Foundation, CC BY 3.0" };
+        [SerializeField] string[] m_Bundled = { "Sintel trailer.mp4|Sintel (trailer) Â· Blender Foundation, CC BY 3.0" };
 
         enum Format { Flat, SideBySide, TopBottom }
         enum Shape { Screen, Half180, Full360 }
@@ -52,7 +58,7 @@ namespace BombayBlues.Experiences
         RenderTexture m_Texture;
         Vector3 m_Center;
         float m_Yaw;
-        int m_Size;
+        int m_Size = 1;
         Format m_Format;
         Shape m_Shape;
         float m_Aspect = 16f / 9f;
@@ -113,6 +119,11 @@ namespace BombayBlues.Experiences
             m_Yaw = core.Head.eulerAngles.y;
             m_Active = true;
 
+            m_Led = new MaterialPropertyBlock();
+            m_Sound = gameObject.AddComponent<AudioSource>();
+            m_Sound.playOnAwake = false;
+            m_Room.transform.SetPositionAndRotation(m_Center - Quaternion.Euler(0, m_Yaw, 0) *
+                new Vector3(0, HallSpec.ViewerEyeY(1), HallSpec.ViewerEyeZ(1)), Quaternion.Euler(0, m_Yaw, 0));
             BuildScreen();
             BuildLibrary();
             BuildControls();
@@ -374,7 +385,9 @@ namespace BombayBlues.Experiences
             m_Player = gameObject.AddComponent<VideoPlayer>();
             m_Player.playOnAwake = false;
             m_Player.renderMode = VideoRenderMode.RenderTexture;
-            m_Player.audioOutputMode = VideoAudioOutputMode.Direct;
+            m_Player.audioOutputMode = VideoAudioOutputMode.AudioSource;
+            m_Player.controlledAudioTrackCount = 1;
+            m_Player.SetTargetAudioSource(0, m_Sound);
             m_Player.isLooping = false;
             m_Player.prepareCompleted += OnPrepared;
             m_Player.errorReceived += OnPlaybackError;
@@ -557,11 +570,20 @@ namespace BombayBlues.Experiences
 
         void LightRoom()
         {
-            if (m_Lamps == null)
-                return;
-            var playing = m_Player != null && m_Player.isPlaying;
-            var target = playing ? m_Ambient * 2.4f * m_Brightness : new Color(0.9f, 0.6f, 0.35f) * 0.5f;
-            m_Lamps.SetColor(0, Color.Lerp(m_Lamps.ColorOf(0), target, Time.unscaledDeltaTime * 4f));
+            bool playing = m_Player != null && m_Player.isPlaying;
+            float energy = 0;
+            if (playing)
+            {
+                m_Sound.GetOutputData(m_Samples, 0);
+                foreach (float sample in m_Samples) energy += sample * sample;
+            }
+            float rms = Mathf.Clamp01(4 * Mathf.Sqrt(energy / m_Samples.Length));
+            m_Level = Mathf.Lerp(m_Level, rms, Time.unscaledDeltaTime * (rms > m_Level ? 12 : 3));
+            m_Led.SetFloat("_Intensity", playing ? .55f + m_Level : 1.55f);
+            m_Strips.SetPropertyBlock(m_Led);
+            var target = playing ? m_Ambient * m_Brightness : new Color(.35f, .48f, .68f);
+            m_Light = Color.Lerp(m_Light, target, Time.unscaledDeltaTime * 4);
+            Shader.SetGlobalColor("_HallLight", m_Light);
         }
 
         // ---- Controls ----
@@ -766,9 +788,9 @@ namespace BombayBlues.Experiences
             BB.IconButton("Ahead 10", m_Controls, "skip-forward-10", BBButton.Variant.Text, new Vector2(60f, y), () => Skip(10f), 48f);
             y = -64f;
             m_SizeButtons = BB.Segments("Size", m_Controls, new[] { k_Sizes[0].name, k_Sizes[1].name }, new Vector2(-218f, y), 64f, SetSize);
-            m_ShapeButtons = BB.Segments("Shape", m_Controls, new[] { "Screen", "180°", "360°" }, new Vector2(-12f, y), 62f, SetShape);
+            m_ShapeButtons = BB.Segments("Shape", m_Controls, new[] { "Screen", "180Â°", "360Â°" }, new Vector2(-12f, y), 62f, SetShape);
             m_FormatButtons = BB.Segments("Format", m_Controls, new[] { "2D", "3D SBS", "3D TB" }, new Vector2(196f, y), 62f, SetFormat);
-            m_SizeButtons[0].Selected = true;
+            m_SizeButtons[m_Size].Selected = true;
             m_ShapeButtons[0].Selected = true;
             m_FormatButtons[0].Selected = true;
             Place(m_Controls, m_Yaw, -24f, 1.6f);
@@ -847,18 +869,14 @@ namespace BombayBlues.Experiences
 
         void RebuildScreen()
         {
-            var degrees = k_Sizes[m_Size].degrees;
-            var arc = degrees * Mathf.Deg2Rad * k_ScreenDistance;
-            var height = arc / m_Aspect;
-            // Centred a touch above eye level, as a theatre's screen is from the good seats.
-            var middle = k_ScreenDistance * Mathf.Tan(4f * Mathf.Deg2Rad);
-            Replace(m_Left, Curved(k_ScreenDistance, degrees, middle - height / 2f, middle + height / 2f, 0f));
-            Replace(m_Right, Curved(k_ScreenDistance, degrees, middle - height / 2f, middle + height / 2f, 0f));
-            // The glow band: 12% larger each way, a hair behind.
-            const float inset = 0.12f;
-            Replace(m_Glow, Curved(k_ScreenDistance + 0.05f, degrees * (1f + 2f * inset), middle - height * (0.5f + inset),
-                middle + height * (0.5f + inset), inset));
-            m_GlowMaterial.SetFloat("_Inset", inset);
+            float maxWidth = 2 * k_ScreenDistance * Mathf.Tan(.5f * k_Sizes[m_Size].degrees * Mathf.Deg2Rad);
+            float width = Mathf.Min(maxWidth, HallSpec.ScreenHeight * m_Aspect);
+            float height = width / m_Aspect;
+            float middle = HallSpec.ScreenCentreY - HallSpec.ViewerEyeY(1);
+            Replace(m_Left, Picture(width, height, middle, 0));
+            Replace(m_Right, Picture(width, height, middle, 0));
+            Replace(m_Glow, Picture(width, height, middle, .12f));
+            m_GlowMaterial.SetFloat("_Inset", .12f);
             m_ScreenCollider.sharedMesh = m_Left.sharedMesh;
         }
 
@@ -869,40 +887,16 @@ namespace BombayBlues.Experiences
             filter.sharedMesh = mesh;
         }
 
-        // A section of a cylinder round the viewer, facing in; uv 0..1 across the picture, extended by
-        // uvPad either side for the glow band.
-        static Mesh Curved(float radius, float degrees, float y0, float y1, float uvPad)
+        static Mesh Picture(float width, float height, float y, float pad)
         {
-            const int segments = 48;
-            var vertices = new Vector3[(segments + 1) * 2];
-            var uvs = new Vector2[vertices.Length];
-            var triangles = new int[segments * 6];
-            for (var i = 0; i <= segments; i++)
-            {
-                var t = i / (float)segments;
-                var yaw = (t - 0.5f) * degrees * Mathf.Deg2Rad;
-                var x = Mathf.Sin(yaw) * radius;
-                var z = Mathf.Cos(yaw) * radius;
-                vertices[i * 2] = new Vector3(x, y0, z);
-                vertices[i * 2 + 1] = new Vector3(x, y1, z);
-                var u = Mathf.Lerp(-uvPad, 1f + uvPad, t);
-                uvs[i * 2] = new Vector2(u, -uvPad);
-                uvs[i * 2 + 1] = new Vector2(u, 1f + uvPad);
-                if (i == segments)
-                    continue;
-                var a = i * 2;
-                var k = i * 6;
-                triangles[k] = a;
-                triangles[k + 1] = a + 1;
-                triangles[k + 2] = a + 2;
-                triangles[k + 3] = a + 1;
-                triangles[k + 4] = a + 3;
-                triangles[k + 5] = a + 2;
-            }
-            var mesh = new Mesh { name = "Curved Screen", vertices = vertices, uv = uvs, triangles = triangles };
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            return mesh;
+            float x = width * (.5f + pad), h = height * (.5f + pad);
+            float z = k_ScreenDistance + (pad > 0 ? .025f : 0);
+            return new Mesh {
+                name = "Auditorium screen",
+                vertices = new Vector3[] { new(-x,y-h,z), new(-x,y+h,z), new(x,y+h,z), new(x,y-h,z) },
+                uv = new Vector2[] { new(-pad,-pad), new(-pad,1+pad), new(1+pad,1+pad), new(1+pad,-pad) },
+                triangles = new[] { 0,1,2,0,2,3 }
+            };
         }
 
         // ---- Library panel ----
