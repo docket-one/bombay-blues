@@ -40,6 +40,9 @@ namespace CardboardXR.Stereo
         [SerializeField] bool m_AlignmentMarker = true;
         [Tooltip("Draw one full-screen view without the viewer's lens distortion. The \"mono\" launch option sets it.")]
         [SerializeField] bool m_Mono;
+        [Tooltip("Post-process the eyes: tonemapping, bloom on the emissive fixtures, a vignette and a grade " +
+                 "(EyePostProcessing). The \"post\" launch option (0) turns it off.")]
+        [SerializeField] bool m_PostFx = true;
         [Tooltip("The vertical field of view in mono, in degrees. The viewer's own is far wider, which " +
                  "only makes sense seen through its lenses.")]
         [SerializeField, Range(30f, 120f)] float m_MonoFieldOfView = 60f;
@@ -54,6 +57,7 @@ namespace CardboardXR.Stereo
         Material m_MarkerMaterial;
         Texture2D m_MarkerTexture;
         GameObject m_Compositor;
+        GameObject m_PostVolume;
         LensDistortion m_Lens;
 
         // Whether the scene is drawn once to the whole screen, instead of once per eye through the
@@ -108,6 +112,7 @@ namespace CardboardXR.Stereo
             // A render texture takes 1, 2, 4 or 8 samples and throws on anything else.
             m_Msaa = samples >= 8 ? 8 : samples >= 4 ? 4 : samples >= 2 ? 2 : 1;
             m_Mono = LaunchOptions.GetInt("mono", m_Mono ? 1 : 0) != 0;
+            m_PostFx = LaunchOptions.GetInt("post", m_PostFx ? 1 : 0) != 0;
             // The frame-rate target doesn't switch the panel's refresh rate by itself.
             DisplayRefreshRate.Request(frameRate);
             // Measured on an iPhone 15 Pro: allowing a second queued frame changed nothing, so keep the
@@ -177,10 +182,12 @@ namespace CardboardXR.Stereo
                 // One camera on the whole screen: no eye textures to warp, so no compositor, no
                 // distortion meshes and no alignment marker, and the scene is drawn once instead of
                 // twice. It sits midway between where the eyes would be.
+                CreatePostProcessing();
                 CreateMonoEye();
                 return;
             }
 
+            CreatePostProcessing();
             CreateEye(Eye.Left);
             CreateEye(Eye.Right);
             PlaceEyes();
@@ -203,7 +210,10 @@ namespace CardboardXR.Stereo
             eyeCamera.farClipPlane = m_FarClip;
             eyeCamera.cullingMask &= ~(1 << CompositorLayer | 1 << RightEyeOnlyLayer);
             eyeCamera.fieldOfView = m_MonoFieldOfView;
-            eyeCamera.allowHDR = false;
+            if (m_PostFx)
+                EyePostProcessing.Enable(eyeCamera);
+            else
+                eyeCamera.allowHDR = false;
             eyeCamera.depth = 0;
             m_EyeCameras[0] = eyeCamera;
         }
@@ -232,14 +242,27 @@ namespace CardboardXR.Stereo
             eyeCamera.farClipPlane = m_FarClip;
             eyeCamera.cullingMask &= ~(1 << CompositorLayer | 1 << (eye == Eye.Left ? RightEyeOnlyLayer : LeftEyeOnlyLayer));
             eyeCamera.depth = -1;
-            // No HDR: nothing post-processes the eyes, and an HDR camera draws into its own buffer and
-            // copies it to the eye texture, a full-screen pass per eye that only adds heat (9 Dec, G57
-            // throttling to 45 fps in Home).
-            eyeCamera.allowHDR = false;
+            // No HDR unless post-processing needs it: with none, nothing processes the eyes, and an HDR
+            // camera draws into its own buffer and copies it to the eye texture, a full-screen pass per
+            // eye that only adds heat (9 Dec, G57 throttling to 45 fps in Home). Post-processing needs
+            // the values above 1 that HDR keeps, and pays that pass for them.
+            if (m_PostFx)
+                EyePostProcessing.Enable(eyeCamera);
+            else
+                eyeCamera.allowHDR = false;
             eyeCamera.targetTexture = m_EyeTextures[index];
             // Asymmetric frustum from the lens field of view; set after the clip planes.
             eyeCamera.projectionMatrix = m_Lens.GetProjectionMatrix(eye, m_NearClip, m_FarClip);
             m_EyeCameras[index] = eyeCamera;
+        }
+
+        // The eyes' one global volume (EyePostProcessing), made here so it lives and dies with the rig.
+        void CreatePostProcessing()
+        {
+            if (!m_PostFx)
+                return;
+            m_PostVolume = EyePostProcessing.CreateVolume(transform);
+            Debug.Log("[Stereo] Post-processing on: tonemapping, bloom, vignette, grade (the \"post\" launch option 0 turns it off)");
         }
 
         // Each eye at its lens offset, or both at the point between them while MonoEyes.
@@ -349,6 +372,9 @@ namespace CardboardXR.Stereo
             if (m_Compositor != null)
                 Destroy(m_Compositor);
             m_Compositor = null;
+            if (m_PostVolume != null)
+                EyePostProcessing.DestroyVolume(m_PostVolume);
+            m_PostVolume = null;
         }
     }
 }
