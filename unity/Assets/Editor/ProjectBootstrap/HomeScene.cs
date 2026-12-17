@@ -194,7 +194,7 @@ namespace ProjectBootstrap
                 ("Right Lamp", WorldBuilder.At(48f, 2.5f, floorY + 1.5f), new Color(1.5f, 0.95f, 0.5f), 3.2f, 0.03f),
                 ("Side Pendant", WorldBuilder.At(-57f, 2.05f, 0.2f), new Color(1.0f, 0.68f, 0.38f), 2.4f, 0f),
                 ("Candles", WorldBuilder.At(175f, 2.8f, floorY + 1.0f), new Color(0.9f, 0.5f, 0.2f), 1.6f, 0.12f),
-                ("Credenza", WorldBuilder.At(180f, 2.5f, floorY + 1.9f), new Color(1.2f, 0.72f, 0.38f), 3.2f, 0f),
+                ("Dining", WorldBuilder.At(180f, 2.21f, floorY + 1.94f), new Color(1.2f, 0.72f, 0.38f), 3.2f, 0f),
                 ("Cove", new Vector3(0f, k_Ceiling - 0.1f, 0f), new Color(0.55f, 0.36f, 0.2f), 5f, 0f));
 
             foreach (var control in lampControls) control.Lamps = lights;
@@ -233,7 +233,7 @@ namespace ProjectBootstrap
             WorldBuilder.Prop("potted_plant_04", root, folder, WorldBuilder.At(10f, 1.3f, top), 30f, 0.9f, maxTriangles: 3000);
             // Globe pendants over the left side table, the reading corner and the credenza's end, hung from
             // the ceiling (the model's origin is at its foot, so it's lifted by its height).
-            foreach (var (yaw, radius) in new[] { (-57f, 2.05f), (110f, 2.5f), (200f, 2.6f) })
+            foreach (var (yaw, radius) in new[] { (-57f, 2.05f), (110f, 2.5f), (180f, 2.21f) })
             {
                 var lamp = WorldBuilder.Prop("modern_ceiling_lamp_01", root, folder, WorldBuilder.At(yaw, radius, k_Ceiling), 0f,
                     out var hang, 0.8f, pendant, 3000);
@@ -256,6 +256,10 @@ namespace ProjectBootstrap
             foreach (var yaw in new[] { -34f, 34f, -86f, 86f })
                 WorldBuilder.Prop("potted_plant_02", root, folder, WorldBuilder.At(yaw, 3.85f, floorY), yaw * 2f, 1.5f, leaves, 5000);
 
+            // A compact two-place setting between the rug and credenza, modelled at 1:1 in Blender.
+            WorldBuilder.Prop("sea_salt", root, folder, new Vector3(0, floorY, -2.21f), 0,
+                1, new WorldBuilder.Finish { Gloss = .16f, Roughness = 4f }, 23000);
+
             // Behind: the credenza with the candelabra, bottles and a brass vase, our art framed above it,
             // shelves of books either side, a reading corner and a plant.
             WorldBuilder.Prop("modern_wooden_cabinet", root, folder, WorldBuilder.At(180f, 3.05f, floorY), Toward(180f), out var credenza);
@@ -270,7 +274,7 @@ namespace ProjectBootstrap
             WorldBuilder.Prop("hanging_picture_frame_01", root, folder, WorldBuilder.At(180f, k_GlassRadius - 0.07f, shelfTop + 0.35f), 180f, 1.4f,
                 new WorldBuilder.Finish { Roughness = 6f, Tint = Color.white, Hide = new[] { "glass" },
                     Replace = ("artwork", art != null ? art.texture : null) });
-            foreach (var yaw in new[] { 142f, 218f })
+            foreach (var yaw in new[] { 137f, 223f })
             {
                 var shelf = WorldBuilder.Prop("steel_frame_shelves_03", root, folder, WorldBuilder.At(yaw, 3.1f, floorY), Toward(yaw),
                     out var shelfBounds, 0.85f);
@@ -378,17 +382,20 @@ namespace ProjectBootstrap
         static Mesh Textile(int width, int height, System.Func<float, float, Vector3> point)
         {
             var vertices = new List<Vector3>();
+            var uvs = new List<Vector2>();
             var indices = new List<int>();
             for (int j = 0; j <= height; j++)
                 for (int i = 0; i <= width; i++)
                 {
                     int a = vertices.Count, b = a + width + 1;
                     vertices.Add(point((float)i / width, (float)j / height));
+                    uvs.Add(new Vector2((float)i / width, (float)j / height));
                     if (j < height && i < width)
                         indices.AddRange(new[] { a, a+1, b, b, a+1, b+1 });
                 }
             var mesh = new Mesh();
             mesh.SetVertices(vertices);
+            mesh.SetUVs(0, uvs);
             mesh.SetTriangles(indices, 0);
             mesh.RecalculateNormals();
             return mesh;

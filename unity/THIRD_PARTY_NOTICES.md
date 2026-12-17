@@ -122,3 +122,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+
+## Bombay Blues original and project-supplied sources
+
+- sea_salt is the original dining set and six procedural textures made with Blender 5.2.1. Rebuild from tools/art/sea_salt/dining.py in an empty output directory with Blender in background factory-startup mode. Verify the exported FBX there with verify.py. No external model or texture is used.
+- HallSpec, the Auditorium mesh and finish generators and HallLights derive from the project-supplied prototypes/archives/cinema.zip (SHA-256 ac87c523b8c4b6ed4539c27a8f444f8595254f25ffb0b543be4ef85dcb9a6880). Geometry follows the supplied All-VR section 0.5. Confirm redistribution rights with the project owner before public distribution.

@@ -159,8 +159,15 @@ namespace BombayBlues.Shell
             if (m_State == State.Waiting)
             {
                 if (entry == null)
+                {
                     StartCoroutine(IntroThenHome());
-                return;
+                    return;
+                }
+                // A direct launch still needs a valid reference for the dock and return Home.
+                m_ZeroCenter = Head.position;
+                m_ZeroYaw = BBFollow.HeadingOf(Head, 0f);
+                m_Dock.PlaceAt(m_ZeroCenter, m_ZeroYaw);
+                m_Clock.PlaceAt(m_ZeroCenter, m_ZeroYaw);
             }
             if (entry != null)
             {
