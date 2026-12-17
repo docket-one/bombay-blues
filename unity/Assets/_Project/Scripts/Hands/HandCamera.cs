@@ -232,10 +232,15 @@ namespace CardboardXR.Hands
     // 3DoF: the phone's rear camera opened directly (no AR session), at a steady frame rate. Each image
     // is placed with the head's rotation at the moment it was taken, from a short history of the shown
     // head pose, and the camera's offset from the eyes (HeadPoseFusion.CameraFromEyes). If the camera
-    // can't open (no permission yet), it tries again every k_RetrySeconds.
+    // can't open (no permission yet), it tries again, less and less often.
     public sealed class PhoneHandCamera : IHandCamera
     {
         const float k_RetrySeconds = 1f;
+        // A failure that only the user can clear (the camera permission was refused, another app holds
+        // the camera) must not be retried once a second forever: after the first few tries, in case the
+        // permission dialog is still up, the wait doubles up to this.
+        const float k_MaxRetrySeconds = 30f;
+        const int k_QuickRetries = 3;
         const int k_History = 90;
 
         struct Sample
@@ -252,6 +257,8 @@ namespace CardboardXR.Hands
         readonly List<Sample> m_History = new();
         IHandCameraDevice m_Device;
         float m_NextTry;
+        float m_RetrySeconds = k_RetrySeconds;
+        int m_Retries;
         long m_LastNs;
         string m_LastError;
 
@@ -273,18 +280,25 @@ namespace CardboardXR.Hands
             {
                 if (Time.unscaledTime < m_NextTry)
                     return;
-                m_NextTry = Time.unscaledTime + k_RetrySeconds;
                 var hadError = m_Device?.Error;
                 m_Device?.Dispose();
                 m_Device = HandCameraDevices.Create(m_Size, m_Fps);
                 if (m_Device.Error != null)
                 {
                     if (m_Device.Error != m_LastError)
-                        Debug.LogWarning($"[Hands] Phone camera: {m_Device.Error}; trying again each second");
+                        Debug.LogWarning($"[Hands] Phone camera: {m_Device.Error}; trying again, waiting up to " +
+                                         $"{k_MaxRetrySeconds:F0} s between tries while it keeps failing");
                     m_LastError = m_Device.Error;
+                    m_Retries++;
+                    if (m_Retries > k_QuickRetries)
+                        m_RetrySeconds = Mathf.Min(m_RetrySeconds * 2f, k_MaxRetrySeconds);
+                    m_NextTry = Time.unscaledTime + m_RetrySeconds;
                     return;
                 }
                 m_LastError = null;
+                m_Retries = 0;
+                m_RetrySeconds = k_RetrySeconds;
+                m_NextTry = Time.unscaledTime + k_RetrySeconds;
                 Debug.Log($"[Hands] Phone camera open{(hadError != null ? " after " + hadError : "")}: {m_Device.Description}");
             }
             m_Device.Tick();
@@ -330,6 +344,8 @@ namespace CardboardXR.Hands
             m_Device = null;
             m_History.Clear();
             m_NextTry = 0f;
+            m_Retries = 0;
+            m_RetrySeconds = k_RetrySeconds;
         }
 
         static long Now()

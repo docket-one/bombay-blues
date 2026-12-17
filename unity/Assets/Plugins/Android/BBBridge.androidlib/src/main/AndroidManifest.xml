@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The rear camera for the hands in 3DoF (BBCamera), asked for by AndroidHandCamera before it
+         opens. Declared here even though ARCore's own manifest asks for it too: the app must not
+         depend on another package's manifest for its camera. -->
+    <uses-permission android:name="android.permission.CAMERA" />
     <!-- Cinema plays the phone's own videos (BBMedia), asked for just in time. -->
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <!-- A short tick on grabbing, letting go and triggering a held prop (Haptics, design.md 6). -->
