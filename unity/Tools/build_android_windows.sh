@@ -60,6 +60,9 @@ echo "== install"
 adb shell am force-stop "$PKG" || fail "Cannot stop package before update"
 adb install -r Builds/BombayBlues.apk >"$LOGS/install.log" 2>&1 || { cat "$LOGS/install.log"; fail "Install failed. Existing app data retained."; }
 grep -q '^Success' "$LOGS/install.log" || fail "Check $LOGS/install.log"
+if [ "$PKG" = "com.bombayblues.vr.qa" ]; then
+  python -B Tools/verify_qa.py || fail "QA installed package does not match the APK"
+fi
 adb shell am force-stop "$PKG" || fail "Cannot restart package"
 adb shell am start -W -n "$PKG/com.unity3d.player.UnityPlayerGameActivity" "$@" >"$LOGS/launch.log" 2>&1 || fail "Cannot launch"
 cat "$LOGS/launch.log"
