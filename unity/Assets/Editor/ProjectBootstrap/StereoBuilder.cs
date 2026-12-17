@@ -49,6 +49,9 @@ namespace ProjectBootstrap
         // about a third as much, but tracked and pinched too poorly and saw hands that weren't there.
         const string HandDetectorPath = "Assets/_Project/Hands/Models/hand_detector.onnx";
         const string HandLandmarkerPath = "Assets/_Project/Hands/Models/hand_landmarks_detector.onnx";
+        // The models the hand tracking runs on. They're fetched, not committed (*.tflite is gitignored,
+        // Tools/fetch_models.sh): without them the app builds, installs and runs with no hands at all.
+        const string HandModelsFolder = "Assets/Plugins/Android/BBBridge.androidlib/src/main/assets/bb_models";
 
         // Detected surfaces render on their own layer, so the AR debug view can draw only them.
         const int BoundaryLayer = 30;
@@ -153,9 +156,35 @@ namespace ProjectBootstrap
             return true;
         }
 
+        // A build without the hand models is one that looks fine and has no hand tracking, which is how
+        // release builds shipped: stop, and say how to fetch them.
+        static bool HandModelsPresent()
+        {
+            var missing = new System.Collections.Generic.List<string>();
+            foreach (var model in new[] { "hand_detector.tflite", "hand_landmarks_detector.tflite" })
+            {
+                var path = $"{HandModelsFolder}/{model}";
+                if (!System.IO.File.Exists(path))
+                    missing.Add(path);
+            }
+            if (missing.Count == 0)
+                return true;
+            Debug.LogError($"[StereoBuilder] No hand models at {string.Join(", ", missing)}: the app would build and " +
+                           "run with no hand tracking. Fetch them first: bash Tools/fetch_models.sh (7.8 MB, from " +
+                           "Google's MediaPipe bucket).");
+            return false;
+        }
+
         // Core first, since it's the scene the app starts in, then the lobby and the demos.
         internal static string[] BuildScenes()
         {
+            // Android runs the hands on LiteRT's .tflite models, which are fetched rather than committed
+            // (iOS uses the committed .onnx ones).
+            if (EditorUserBuildSettings.activeBuildTarget == BuildTarget.Android && !HandModelsPresent())
+            {
+                EditorApplication.Exit(1);
+                return new[] { CoreScene };
+            }
             BBBranding.Ensure();
             MaterialAssets.Ensure();
             if (!DemoScenes.EnsureAll())

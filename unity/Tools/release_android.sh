@@ -31,6 +31,12 @@ mkdir -p $WORK
 git clone --quiet --depth 1 https://github.com/$REPO.git $WORK/src
 COMMIT=$(git -C $WORK/src rev-parse HEAD)
 
+echo "== fetching the hand models"
+# Not in the repository (*.tflite is gitignored, and the app has no hand tracking without them), which is
+# how release builds shipped with none: the dev path, Tools/build_android_windows.sh, fetches them too.
+# Unity refuses to build without them either (StereoBuilder.HandModelsPresent).
+bash $WORK/src/unity/Tools/fetch_models.sh || { echo "Could not fetch the hand models"; exit 1; }
+
 echo "== building $VERSION from ${COMMIT:0:7}"
 # A folder that doesn't exist, so make_videos.sh copies nothing in.
 CARDBOARDXR_VIDEOS=$WORK/none zsh $WORK/src/Tools/make_videos.sh
