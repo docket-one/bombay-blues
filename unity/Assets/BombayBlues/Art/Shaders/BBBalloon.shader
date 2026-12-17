@@ -21,6 +21,7 @@ Shader "BombayBlues/Balloon"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile_instancing
+            #pragma multi_compile_local _ BB_PAPER
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
@@ -34,6 +35,9 @@ Shader "BombayBlues/Balloon"
             {
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                #if defined(BB_PAPER)
+                half4 paper : COLOR;
+                #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -42,6 +46,9 @@ Shader "BombayBlues/Balloon"
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 float3 normalWS : TEXCOORD1;
+                #if defined(BB_PAPER)
+                half3 tint : TEXCOORD2;
+                #endif
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -53,11 +60,23 @@ Shader "BombayBlues/Balloon"
                 output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.positionCS = TransformWorldToHClip(output.positionWS);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+                #if defined(BB_PAPER)
+                half3 warm = half3(1.0, 0.69, 0.32);
+                half3 brass = half3(0.82, 0.46, 0.15);
+                half key = saturate(dot(output.normalWS, half3(-0.6, 0.8, 0))) * 0.32;
+                output.tint = _Color.rgb * input.paper.r * (0.53 + key + _Glow * 0.8)
+                            + warm * input.paper.g * (0.6 + _Glow)
+                            + brass * input.paper.b * (0.65 + key);
+                #endif
                 return output;
             }
 
             half4 frag(Varyings input) : SV_Target
             {
+                #if defined(BB_PAPER)
+                return half4(input.tint, 1);
+                #else
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float3 n = normalize(input.normalWS);
                 float3 v = normalize(GetCameraPositionWS() - input.positionWS);
                 float3 l = normalize(_SunDir.xyz);
@@ -73,6 +92,7 @@ Shader "BombayBlues/Balloon"
                 half3 color = base + spec + half3(0.9, 0.55, 0.3) * bounce + _Sky.rgb * rim * 0.35;
                 color += _Color.rgb * _Glow;
                 return half4(color, 1);
+                #endif
             }
             ENDHLSL
         }

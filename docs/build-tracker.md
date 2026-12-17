@@ -10,6 +10,8 @@ The source is the approved plan, which includes the founder's Revisions 2, 3 and
 - 🔨 Being built now.
 - ⬜ Not started.
 
+**17 Dec 2026 · Phone VR** — 🟡 [Reference comparisons and device checks](phone-vr-benchmarks.md). Shared release motion, tracking recovery, Lantern Range paper rendering, sight feedback, pooled bolts and Android frame pacing added. Unity import, on-device controls, stereo and a 20-minute thermal test remain open.
+
 **17 Dec 2026 · Android Cinema** — [Immersive](immersive.md) added for 2D video, a picked photo and experimental app sharing. Core model and filter checked off-device. Unity build, phone performance and headset acceptance pending.
 
 **Prior update:** 11 Dec 2026, midday (launcher resized to the old probe's sizes, missing Cinema/Arcade/Escape tiles fixed: R5.2). Earlier on 11 Dec: G57 test (ARCore tracks, hands stop in 6DoF, "Your room" traps you); founder rule: hands in every mode. Before that: 9 Dec, 2 am, lane A handover.

@@ -74,6 +74,15 @@ namespace BombayBlues.Experiences
         readonly AudioSource[] m_Voices = new AudioSource[6];
         int m_NextVoice;
         LineRenderer m_Sight;
+        // At most two half-second shots in flight at 4 Hz, plus a frame of slack.
+        struct Shot
+        {
+            public LineRenderer Line;
+            public Vector3 Origin, End;
+            public float Started;
+            public Lantern Target;
+        }
+        readonly Shot[] m_ShotsInFlight = new Shot[3];
         Pose m_StandPose;
         Coroutine m_Returning;
         MaterialPropertyBlock m_GlowBlock;
@@ -112,6 +121,8 @@ namespace BombayBlues.Experiences
             m_GlowBlock = new MaterialPropertyBlock();
             PlaceStand();
             BuildSight();
+            for (int i = 0; i < m_ShotsInFlight.Length; i++)
+                m_ShotsInFlight[i].Line = BuildBolt();
             m_Blaster.Grabbed += OnGrabbed;
             m_Blaster.Released += OnReleased;
             m_Blaster.Triggered += OnTriggered;
@@ -123,6 +134,8 @@ namespace BombayBlues.Experiences
         public override void OnDemoExit(CoreServices core)
         {
             StopAllCoroutines();
+            foreach (var shot in m_ShotsInFlight)
+                Destroy(shot.Line.gameObject);
             m_Blaster.Grabbed -= OnGrabbed;
             m_Blaster.Released -= OnReleased;
             m_Blaster.Triggered -= OnTriggered;
@@ -130,6 +143,13 @@ namespace BombayBlues.Experiences
                 if (lantern != null)
                     Destroy(lantern.gameObject);
             m_Lanterns.Clear();
+            Destroy(m_LanternMesh);
+            foreach (var material in m_Materials)
+                Destroy(material);
+            Destroy(m_GoldMaterial);
+            Destroy(m_HitClip);
+            Destroy(m_GoldClip);
+            Destroy(m_ShotClip);
         }
 
         // The stand: at chest height, a little to the right and within easy reach.
@@ -199,7 +219,7 @@ namespace BombayBlues.Experiences
 
         void OnTriggered(int hand)
         {
-            if (Time.time - m_LastShot < k_ShotInterval)
+            if (m_State != State.Playing || Time.time - m_LastShot < k_ShotInterval)
                 return;
             Fire(AimRay(hand), fromHand: true);
         }
@@ -219,7 +239,8 @@ namespace BombayBlues.Experiences
                 return;
             var ray = AimRay(m_Blaster.Hand);
             // design.md 6: a 5 degree kick, easing back over 120 ms.
-            var kick = 5f * Mathf.Clamp01(1f - (Time.time - m_LastShot) / 0.12f);
+            var recovery = Mathf.Clamp01((Time.time - m_LastShot) / 0.12f);
+            var kick = 5f * (1f - BBEase.EaseOut(recovery));
             m_Blaster.transform.rotation = Quaternion.LookRotation(ray.direction, Vector3.up) * Quaternion.Euler(-kick, 0f, 0f);
             UpdateSight(ray);
         }
@@ -241,9 +262,12 @@ namespace BombayBlues.Experiences
         // A small ring where the ray lands: on the lantern it would hit, or 8 m out.
         void UpdateSight(Ray ray)
         {
-            var distance = Target(ray) is { } lantern ? Vector3.Distance(ray.origin, lantern.Centre) : 8f;
+            var lantern = Target(ray);
+            var distance = lantern != null ? Vector3.Distance(ray.origin, lantern.Centre) : 8f;
+            var tint = lantern != null ? Color.white : new Color(k_Bolt.r, k_Bolt.g, k_Bolt.b, 0.65f);
+            m_Sight.startColor = m_Sight.endColor = tint;
             var centre = ray.origin + ray.direction * distance;
-            var radius = distance * Mathf.Tan(0.9f * Mathf.Deg2Rad);
+            var radius = distance * Mathf.Tan((lantern != null ? 0.65f : 0.9f) * Mathf.Deg2Rad);
             var basis = Quaternion.LookRotation(ray.direction, Vector3.up);
             for (var i = 0; i < m_Sight.positionCount; i++)
             {
@@ -289,10 +313,17 @@ namespace BombayBlues.Experiences
             voice.transform.position = start;
             voice.pitch = Random.Range(0.95f, 1.05f);
             voice.PlayOneShot(m_ShotClip, 0.6f);
-            StartCoroutine(Bolt(start, end, target));
+            ref var shot = ref m_ShotsInFlight[m_Shots % m_ShotsInFlight.Length];
+            shot.Origin = start;
+            shot.End = end;
+            shot.Target = target;
+            shot.Started = Time.time;
+            shot.Line.SetPosition(0, start);
+            shot.Line.SetPosition(1, start);
+            shot.Line.enabled = true;
         }
 
-        IEnumerator Bolt(Vector3 from, Vector3 to, Lantern target)
+        LineRenderer BuildBolt()
         {
             var line = new GameObject("Bolt").AddComponent<LineRenderer>();
             line.transform.SetParent(transform, false);
@@ -303,24 +334,39 @@ namespace BombayBlues.Experiences
             line.startColor = new Color(k_Bolt.r, k_Bolt.g, k_Bolt.b, 0f);
             line.endColor = k_Bolt;
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            var length = Vector3.Distance(from, to);
-            var direction = (to - from).normalized;
-            for (var travelled = 0f; travelled < length; travelled += k_BoltSpeed * Time.deltaTime)
+            line.enabled = false;
+            return line;
+        }
+
+        void AdvanceShots()
+        {
+            for (int i = 0; i < m_ShotsInFlight.Length; i++)
             {
-                var head = from + direction * travelled;
-                line.SetPosition(0, head - direction * Mathf.Min(0.8f, travelled));
-                line.SetPosition(1, head);
-                yield return null;
+                ref var shot = ref m_ShotsInFlight[i];
+                if (!shot.Line.enabled) continue;
+                // Preserve the aim assist. Follow the selected target as it drifts.
+                if (shot.Target != null) shot.End = shot.Target.Centre;
+                var path = shot.End - shot.Origin;
+                var travelled = (Time.time - shot.Started) * k_BoltSpeed;
+                if (travelled * travelled >= path.sqrMagnitude)
+                {
+                    shot.Line.enabled = false;
+                    if (shot.Target != null && !shot.Target.Hit) HitLantern(shot.Target);
+                    shot.Target = null;
+                    continue;
+                }
+                var direction = path.normalized;
+                var head = shot.Origin + direction * travelled;
+                shot.Line.SetPosition(0, head - direction * Mathf.Min(0.8f, travelled));
+                shot.Line.SetPosition(1, head);
             }
-            Destroy(line.gameObject);
-            if (target != null && !target.Hit)
-                HitLantern(target);
         }
 
         void Update()
         {
             if (m_State != State.Playing)
                 return;
+            AdvanceShots();
             m_TimeLeft -= Time.deltaTime;
             m_TimeText.text = Mathf.CeilToInt(Mathf.Max(0f, m_TimeLeft)).ToString();
             if (m_TimeLeft <= 0f)
@@ -432,12 +478,16 @@ namespace BombayBlues.Experiences
         void StartRound()
         {
             BBFade.Hide(m_Card.gameObject);
+            foreach (var old in m_Lanterns)
+                if (old != null) old.Burst();
+            m_Lanterns.Clear();
             m_State = State.Playing;
             m_TimeLeft = k_RoundSeconds;
             m_Score = 0;
             m_Combo = 0;
             m_Hits = 0;
             m_Shots = 0;
+            m_LastHit = m_LastShot = -10f;
             m_Spawned = 0;
             m_NextSpawn = 0.4f;
             m_ScoreText.text = "0";
@@ -450,6 +500,8 @@ namespace BombayBlues.Experiences
         void EndRound()
         {
             m_State = State.Results;
+            foreach (var shot in m_ShotsInFlight)
+                shot.Line.enabled = false;
             foreach (var lantern in m_Lanterns)
                 if (lantern != null)
                     lantern.FlyAway();
@@ -497,43 +549,63 @@ namespace BombayBlues.Experiences
         Material LanternMaterial(Color colour, float glow)
         {
             var material = new Material(m_LanternShader) { name = "Lantern" };
+            material.EnableKeyword("BB_PAPER");
             material.SetColor("_Color", colour);
             material.SetFloat("_Glow", glow);
             return material;
         }
 
-        // A sky lantern: an eight-sided paper body, wider at the top, open at the bottom.
+        // A folded paper shade with rolled rims. Red encodes paper transmission,
+        // green the warm core, blue the brass trim. One opaque submesh per lantern.
         static Mesh LanternMesh()
         {
-            const int sides = 8;
-            var vertices = new List<Vector3>();
-            var normals = new List<Vector3>();
-            var triangles = new List<int>();
-            // Rings from the bottom up: radius, height.
-            var rings = new[] { new Vector2(0.62f, -1f), new Vector2(0.82f, -0.3f), new Vector2(0.92f, 0.45f), new Vector2(0.7f, 1f), new Vector2(0f, 1.08f) };
-            for (var r = 0; r < rings.Length - 1; r++)
+            const int sides = 16;
+            var rings = new (float radius, float y, float paper, float light, float trim)[]
             {
-                for (var s = 0; s < sides; s++)
+                (0f, -1f, 0f, 1f, 0f),
+                (0.47f, -1f, 0f, 1f, 0f),
+                (0.52f, -1f, 0f, 0f, 0.12f),
+                (0.52f, -0.92f, 0f, 0f, 1f),
+                (0.5f, -0.88f, 0f, 0f, 0.1f),
+                (0.64f, -0.8f, 0.7f, 0.35f, 0f),
+                (0.84f, -0.58f, 1f, 0.52f, 0f),
+                (0.93f, -0.34f, 1f, 0.36f, 0f),
+                (0.96f, 0f, 0.97f, 0.12f, 0f),
+                (0.93f, 0.34f, 0.93f, 0.04f, 0f),
+                (0.84f, 0.58f, 0.77f, 0f, 0f),
+                (0.64f, 0.8f, 0.56f, 0f, 0f),
+                (0.5f, 0.88f, 0f, 0f, 0.14f),
+                (0.52f, 0.92f, 0f, 0f, 0.95f),
+                (0.52f, 1f, 0f, 0f, 0.18f),
+                (0f, 1f, 0f, 0f, 0.09f)
+            };
+            var vertices = new List<Vector3>();
+            var colours = new List<Color32>();
+            var triangles = new List<int>();
+            for (var side = 0; side < sides; side++)
+            {
+                var angle = side * (2f * Mathf.PI / sides);
+                var ridge = (side & 1) == 0;
+                var radial = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                for (var r = 0; r < rings.Length; r++)
                 {
-                    var a0 = s / (float)sides * Mathf.PI * 2f;
-                    var a1 = (s + 1) / (float)sides * Mathf.PI * 2f;
-                    var p0 = new Vector3(Mathf.Cos(a0) * rings[r].x, rings[r].y, Mathf.Sin(a0) * rings[r].x);
-                    var p1 = new Vector3(Mathf.Cos(a1) * rings[r].x, rings[r].y, Mathf.Sin(a1) * rings[r].x);
-                    var p2 = new Vector3(Mathf.Cos(a1) * rings[r + 1].x, rings[r + 1].y, Mathf.Sin(a1) * rings[r + 1].x);
-                    var p3 = new Vector3(Mathf.Cos(a0) * rings[r + 1].x, rings[r + 1].y, Mathf.Sin(a0) * rings[r + 1].x);
-                    // Flat facets: each panel has its own normal, so the paper reads as panels.
-                    var normal = Vector3.Cross(p2 - p0, p1 - p0).normalized;
-                    var i = vertices.Count;
-                    vertices.AddRange(new[] { p0, p1, p2, p3 });
-                    normals.AddRange(new[] { normal, normal, normal, normal });
-                    triangles.AddRange(new[] { i, i + 2, i + 1, i, i + 3, i + 2 });
+                    var row = rings[r];
+                    var fold = ridge || row.paper == 0f ? 1f : 0.965f;
+                    vertices.Add(radial * (fold * row.radius) + Vector3.up * row.y);
+                    var shade = ridge ? 1f : 0.66f;
+                    colours.Add(new Color(row.paper * shade, row.light * shade, row.trim, 1f));
+                    if (r == 0) continue;
+                    var i = side * rings.Length + r;
+                    var j = (side + 1) % sides * rings.Length + r;
+                    if (r > 1) triangles.AddRange(new[] { i - 1, j, j - 1 });
+                    if (r < rings.Length - 1) triangles.AddRange(new[] { i - 1, i, j });
                 }
             }
-            var mesh = new Mesh { name = "Lantern" };
+            var mesh = new Mesh { name = "Folded paper" };
             mesh.SetVertices(vertices);
-            mesh.SetNormals(normals);
+            mesh.SetColors(colours);
             mesh.SetTriangles(triangles, 0);
-            mesh.RecalculateBounds();
+            mesh.RecalculateNormals();
             return mesh;
         }
 
