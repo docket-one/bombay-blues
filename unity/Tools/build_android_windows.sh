@@ -10,7 +10,8 @@ export MSYS_NO_PATHCONV=1
 P="$(cd "$(dirname "$0")/.." && pwd -W)"
 U="${UNITY:-C:/Program Files/Unity/Hub/Editor/6000.6.8f1/Editor/Unity.exe}"
 PKG="${CARDBOARDXR_BUNDLE_ID:-com.bombayblues.vr}"
-LOGS="${TEMP:-/tmp}/bombayblues"
+# Unity and Python need native paths even when Git Bash maps TEMP to /tmp.
+LOGS="$(cygpath -m "${TEMP:-/tmp}")/bombayblues"
 mkdir -p "$LOGS" || exit 1
 fail() { echo "ERROR: $*" >&2; exit 1; }
 [ -f "$U" ] || fail "Unity.exe missing. Set UNITY to the full Editor path."
@@ -31,7 +32,8 @@ if PROJ="$P" powershell -NoProfile -Command "\$p = \$env:PROJ.Replace('\\','/').
   echo "The Unity Editor has this project open; close it first"; exit 1
 fi
 
-bash Tools/fetch_models.sh || fail "Could not fetch hand models"
+# Translate mktemp paths for native curl and Python.
+env -u MSYS_NO_PATHCONV bash Tools/fetch_models.sh || fail "Could not fetch hand models"
 if [ "${TESTS:-0}" = "1" ]; then
   echo "== EditMode tests"
   rm -f "$LOGS/tests.xml" || fail "Cannot reset test report"
@@ -54,6 +56,8 @@ grep -Eiq '\[Build\] (Development build|Build) Succeeded:' "$LOGS/build.log" || 
 [ -s Builds/BombayBlues.apk ] || fail "No APK produced"
 
 echo "== install"
+# Updating a foreground GameActivity can recreate it before the explicit cold start.
+adb shell am force-stop "$PKG" || fail "Cannot stop package before update"
 adb install -r Builds/BombayBlues.apk >"$LOGS/install.log" 2>&1 || { cat "$LOGS/install.log"; fail "Install failed. Existing app data retained."; }
 grep -q '^Success' "$LOGS/install.log" || fail "Check $LOGS/install.log"
 adb shell am force-stop "$PKG" || fail "Cannot restart package"

@@ -74,10 +74,12 @@ namespace ProjectBootstrap
         // signed it. The first scene is the one the app starts in.
         static void BuildAndExit(string[] scenePaths, string outputPath, BuildTarget target)
         {
+            var namedTarget = NamedBuildTarget.FromBuildTargetGroup(BuildPipeline.GetBuildTargetGroup(target));
+            var previousId = PlayerSettings.GetApplicationIdentifier(namedTarget);
             var bundleId = System.Environment.GetEnvironmentVariable("CARDBOARDXR_BUNDLE_ID");
             if (!string.IsNullOrWhiteSpace(bundleId))
             {
-                PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.FromBuildTargetGroup(BuildPipeline.GetBuildTargetGroup(target)),
+                PlayerSettings.SetApplicationIdentifier(namedTarget,
                     bundleId.Trim());
                 Debug.Log($"[Build] App id {bundleId.Trim()}");
             }
@@ -89,13 +91,22 @@ namespace ProjectBootstrap
                 EditorApplication.Exit(1);
                 return;
             }
-            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            BuildReport report;
+            try
             {
-                scenes = scenePaths,
-                locationPathName = outputPath,
-                target = target,
-                options = development ? BuildOptions.Development : BuildOptions.None,
-            });
+                report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = scenePaths,
+                    locationPathName = outputPath,
+                    target = target,
+                    options = development ? BuildOptions.Development : BuildOptions.None,
+                });
+            }
+            finally
+            {
+                if (!string.IsNullOrWhiteSpace(bundleId))
+                    PlayerSettings.SetApplicationIdentifier(namedTarget, previousId);
+            }
             // Not left in ProjectSettings, so local builds go back to Unity's debug key.
             PlayerSettings.bundleVersion = version;
             PlayerSettings.Android.bundleVersionCode = versionCode;
@@ -351,7 +362,7 @@ namespace ProjectBootstrap
         {
             var material = SaveAsset(new Material(boundaryShader) { name = "Boundary" }, $"{GeneratedFolder}/Boundary.mat");
             var planeObject = new GameObject("Boundary Plane", typeof(ARPlane), typeof(SurfaceMesh),
-                typeof(MeshFilter), typeof(MeshRenderer), typeof(BoxCollider), typeof(PlaneCollider), typeof(SurfaceGlow));
+                typeof(BoxCollider), typeof(PlaneCollider), typeof(SurfaceGlow));
             planeObject.layer = BoundaryLayer;
             var planeRenderer = planeObject.GetComponent<MeshRenderer>();
             // Two passes over the one mesh: shadows darkening the camera image, then the marks.
