@@ -642,12 +642,13 @@ namespace ProjectBootstrap
         }
 
         // The one light, which PassthroughLighting points and colors like the room's in passthrough,
-        // casting the shadows the surfaces catch. Unlit materials ignore it.
+        // casting the shadows the surfaces catch (soft, within k_ShadowDistance, on the mobile shadowmap
+        // resolution ConfigureShadows leaves). Unlit materials ignore it.
         static void BuildLighting(GameObject origin, HeadPoseFusion fusion, PassthroughController passthrough, Camera arCamera)
         {
             var light = new GameObject("Main Light").AddComponent<Light>();
             light.type = LightType.Directional;
-            light.shadows = LightShadows.None;
+            light.shadows = LightShadows.Soft;
             light.shadowStrength = 1f;
             light.renderMode = LightRenderMode.ForcePixel;
             var lighting = origin.AddComponent<PassthroughLighting>();

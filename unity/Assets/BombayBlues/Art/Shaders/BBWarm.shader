@@ -11,6 +11,8 @@
 // Props are lit per vertex (_VertexLit): their meshes are dense enough that it looks the same, and it
 // spares the phone's GPU the lamp loop per pixel (Home's GPU time doubled with per-pixel props).
 // The shell's global _BBEnvDim dims it with the view when the launcher is open.
+// Shadows: the geometry casts into the main light's map from the ShadowCaster pass at the end, and does
+// not sample it here, since it lights itself from the lamps.
 Shader "BombayBlues/Warm"
 {
     Properties
@@ -163,6 +165,98 @@ Shader "BombayBlues/Warm"
                 color += _Emission.rgb;
                 color *= 1.0 - _BBEnvDim;
                 return half4(color, 1);
+            }
+            ENDHLSL
+        }
+
+        // Puts the geometry in the main light's shadow map (StereoBuilder turns that light's shadows on).
+        // This shader lights itself from the lamps and never samples the map, so this pass only makes the
+        // surfaces able to cast; what shows a shadow is a shader that samples the map, like
+        // CardboardXR/ShadowCatcher on detected AR surfaces. Leaves and labels keep their cut-out, so
+        // they don't cast as solid quads.
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            Cull [_Cull]
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_instancing
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+
+            TEXTURE2D(_MainTex);
+            SAMPLER(sampler_MainTex);
+
+            // The shadow-casting light's direction, set by URP for each light it draws into the map.
+            float3 _LightDirection;
+            float3 _LightPosition;
+
+            // The same as the Warm pass's, so the SRP batcher sees one material layout.
+            CBUFFER_START(UnityPerMaterial)
+                half4 _Color;
+                float _Tiling;
+                half _MeshUV;
+                half _Cutoff;
+                half _Sway;
+                half _VertexLit;
+                half4 _Emission;
+                half _Gloss;
+                half _Roughness;
+                float _ReflectionYaw;
+                half4 _SkyFill;
+                half4 _Ambient;
+            CBUFFER_END
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            Varyings vert(Attributes input)
+            {
+                Varyings output;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+                float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
+                #if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
+                    float3 lightDirectionWS = normalize(_LightPosition - positionWS);
+                #else
+                    float3 lightDirectionWS = _LightDirection;
+                #endif
+                float4 positionCS = TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDirectionWS));
+                #if UNITY_REVERSED_Z
+                    positionCS.z = min(positionCS.z, positionCS.w * UNITY_NEAR_CLIP_VALUE);
+                #else
+                    positionCS.z = max(positionCS.z, positionCS.w * UNITY_NEAR_CLIP_VALUE);
+                #endif
+                output.positionCS = positionCS;
+                // Cut-outs are props, which sample their own texture's UVs in the Warm pass too.
+                output.uv = input.uv;
+                return output;
+            }
+
+            half4 frag(Varyings input) : SV_Target
+            {
+                if (_Cutoff > 0)
+                    clip(SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).a - _Cutoff);
+                return half4(0, 0, 0, 0);
             }
             ENDHLSL
         }
