@@ -265,6 +265,17 @@ namespace BombayBlues.Auditorium
             m.SetNormals(_n);
             m.SetColors(_c);
             m.SetUVs(0, _uv);
+            // Face hints also determine winding, otherwise back-face culling
+            // removes half the seat cushions and bevels in the supplied meshes.
+            for (int i = 0; i < _t.Count; i += 3)
+            {
+                int a = _t[i], b = _t[i+1], c = _t[i+2];
+                if (Vector3.Dot(Vector3.Cross(_v[b]-_v[a], _v[c]-_v[a]), _n[a]) < 0)
+                {
+                    _t[i+1] = c;
+                    _t[i+2] = b;
+                }
+            }
             m.SetTriangles(_t, 0);
             m.RecalculateBounds();
             return m;

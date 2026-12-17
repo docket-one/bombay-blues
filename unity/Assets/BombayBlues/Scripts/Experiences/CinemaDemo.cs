@@ -17,7 +17,7 @@ using UnityEngine.Video;
 
 namespace BombayBlues.Experiences
 {
-    // Cinema (Bible V3): your own videos on a curved, IMAX-size screen in a private theatre.
+    // Cinema (Bible V3): your own videos on the auditorium screen in a private theatre.
     //   Library: your phone's videos, newest first, as thumbnail tiles (MediaLibrary: Gallery, Movies,
     //     Downloads), plus the bundled film. Access is asked the first time, with a reason card first.
     //   Playing: the lights go down; the screen's colour spills past its frame and lights the room (the
@@ -47,7 +47,7 @@ namespace BombayBlues.Experiences
         [Tooltip("The theatre, hidden while a 180 or 360 video surrounds the viewer.")]
         [SerializeField] GameObject m_Room;
         [Tooltip("Films bundled in StreamingAssets/Cinema, with their credit line.")]
-        [SerializeField] string[] m_Bundled = { "Sintel trailer.mp4|Sintel (trailer) Â· Blender Foundation, CC BY 3.0" };
+        [SerializeField] string[] m_Bundled = { "Sintel trailer.mp4|Sintel (trailer) - Blender Foundation, CC BY 3.0" };
 
         enum Format { Flat, SideBySide, TopBottom }
         enum Shape { Screen, Half180, Full360 }
@@ -140,7 +140,38 @@ namespace BombayBlues.Experiences
             m_Brightness = m_BrightnessTarget = 0.12f;
             ApplyBrightness();
             OpenLibrary();
+#if DEVELOPMENT_BUILD && UNITY_ANDROID && !UNITY_EDITOR
+            if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaTour", 0) == 1)
+                StartCoroutine(ReviewBundledPlayback());
+#endif
         }
+
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+        // Exercise the same player and stereo materials as a user selection. Never open phone media.
+        public void PlayBundledForReview()
+        {
+            foreach (var video in m_Videos)
+                if (video.Id < 0) { Play(video); return; }
+            Debug.LogError("[Cinema] Missing bundled movie");
+        }
+
+        IEnumerator ReviewBundledPlayback()
+        {
+            yield return new WaitForSecondsRealtime(4);
+            PlayBundledForReview();
+            var deadline = Time.realtimeSinceStartup + 12;
+            while (Time.realtimeSinceStartup < deadline && (!Viewing || m_Player == null || m_Player.frame < 12))
+                yield return null;
+            if (!Viewing || m_Player == null || m_Player.frame < 12)
+                Debug.LogError("[Tour] Entry failed video decode");
+            else
+            {
+                Debug.Log($"[Cinema] Decoder {m_Player.width}x{m_Player.height} frame={m_Player.frame}");
+                yield return new WaitForSecondsRealtime(4);
+                if (m_Active && m_Player != null && m_Player.isPlaying) Debug.Log("[Tour] View cinema-film");
+            }
+        }
+#endif
 
         public override void OnDemoExit(CoreServices core)
         {
@@ -223,6 +254,7 @@ namespace BombayBlues.Experiences
             m_Time.text = m_Live ? "Live" : "";
             BBFade.Hide(m_Library.gameObject);
             SetTransport(false);
+            m_State.text = "";
             ApplyFormat();
             ShowShape(true);
             m_BrightnessTarget = 1;
@@ -887,7 +919,7 @@ namespace BombayBlues.Experiences
         void BuildControls()
         {
             var size = new Vector2(620f, 206f);
-            m_Controls = BB.Canvas("Controls", transform, size, 1.6f, new Color(0.08f, 0.06f, 0.105f, 0.98f), BBTheme.k_ShapePanel);
+            m_Controls = BB.Canvas("Controls", transform, size, 1.18f, new Color(0.08f, 0.06f, 0.105f, 0.98f), BBTheme.k_ShapePanel);
             m_Controls.gameObject.AddComponent<GazeCanvas>();
             m_NowPlaying = BB.Text("Now Playing", m_Controls, "", BBTheme.Type.Headline, new Vector2(-100f, 83f), new Vector2(365f, 25f),
                 alignment: TextAlignmentOptions.Left);
@@ -919,12 +951,12 @@ namespace BombayBlues.Experiences
             m_Immersive.gameObject.SetActive(m_Media != null);
             y = -64f;
             m_SizeButtons = BB.Segments("Size", m_Controls, new[] { k_Sizes[0].name, k_Sizes[1].name }, new Vector2(-218f, y), 64f, SetSize);
-            m_ShapeButtons = BB.Segments("Shape", m_Controls, new[] { "Screen", "180Â°", "360Â°" }, new Vector2(-12f, y), 62f, SetShape);
+            m_ShapeButtons = BB.Segments("Shape", m_Controls, new[] { "Screen", "180°", "360°" }, new Vector2(-12f, y), 62f, SetShape);
             m_FormatButtons = BB.Segments("Format", m_Controls, new[] { "2D", "3D SBS", "3D TB" }, new Vector2(196f, y), 62f, SetFormat);
             m_SizeButtons[m_Size].Selected = true;
             m_ShapeButtons[0].Selected = true;
             m_FormatButtons[0].Selected = true;
-            Place(m_Controls, m_Yaw, 4f, .81f);
+            Place(m_Controls, m_Yaw, 10f, 1.18f);
             m_Controls.gameObject.SetActive(false);
         }
 

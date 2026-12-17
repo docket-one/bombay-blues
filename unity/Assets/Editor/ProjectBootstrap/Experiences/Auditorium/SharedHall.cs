@@ -90,10 +90,10 @@ namespace BombayBlues.Auditorium
             if (normal != null) m.SetTexture("_BumpMap", normal);
             m.SetColor("_Color", tint);
             m.SetFloat("_Smoothness", smoothness);
-            m.SetFloat("_Metallic", metallic);
+
             m.SetFloat("_BumpScale", bump);
             m.SetFloat("_Ambient", ambient);
-            m.SetFloat("_SpillGain", 1.4f);
+
             return m;
         }
 
@@ -306,8 +306,8 @@ namespace BombayBlues.Auditorium
             // One tall back with a rounded crown, like the reference room: no separate headrest
             // block, because the photograph's chairs are a single upholstered shape.
             Quaternion lean = Quaternion.Euler(-12f, 0f, 0f);
-            k.RoundedBox(Matrix4x4.TRS(origin + new Vector3(0f, 0.86f, -0.07f), lean, Vector3.one),
-                         new Vector3(0.60f, 1.00f, 0.18f), 0.085f, SeatCol);
+            k.RoundedBox(Matrix4x4.TRS(origin + new Vector3(0f, 0.81f, -0.07f), lean, Vector3.one),
+                         new Vector3(0.60f, 0.90f, 0.18f), 0.085f, SeatCol);
 
             // One wide armrest on the console side, with a recessed cupholder in its top. Two per
             // seat would interpenetrate inside a pair.
@@ -330,12 +330,6 @@ namespace BombayBlues.Auditorium
                        0.040f, 0.15f, 8, DrinkCol, DrinkCol);
         }
 
-        // ------------------------------------------------------------ reflection probe
-        /// <summary>
-        /// One probe for the room, re-rendered a face per frame every few seconds. The bezel and
-        /// the floor pick up the picture, which is the difference between a lit room and a room
-        /// with a bright rectangle in it.
-        /// </summary>
         void BuildScreen()
         {
             float halfW = HallSpec.ScreenWidth * 0.5f;
@@ -422,6 +416,6 @@ namespace BombayBlues.Auditorium
             leds.Build("Hall_LiveLeds", LiveMat, transform);
         }
 
-        /// <summary>Where the screen is, for the spill term in the hall shader.</summary>
+
     }
 }
