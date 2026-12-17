@@ -1,6 +1,8 @@
 # Bombay Blues — Design system (UI/UX rules)
 
-Version 2 · 8 Dec 2026 · Owner: founder. Changes go through this file first, then code.
+Version 3 · 17 Dec 2026 · Owner: founder. Changes go through this file first, then code.
+
+Version 3 adds section 11, the visual bar (founder's Revision 6, 17 Dec 2026): a phone is not a reason to look cheap.
 
 Version 2 follows the founder's *Visual Product Bible V3* (8 Dec): the room is the interface, a monsoon-lit Marine Drive penthouse; and the founder's anti-slop rule ("avoid slop", "don't use the AI star"). Where an older line below disagrees with section 1.1 or 4.2, 1.1 and 4.2 win.
 
@@ -398,7 +400,31 @@ Every UI sound is built from one sound: a **bubble**, a sine whose pitch rises a
 - Contrast floors (4.2), 56 dp targets (`target.minDp`), and no colour-only meaning.
 - **Session care:** a gentle "time for a break?" toast at 30 minutes (rewarded, never nagging), and clear heat feedback (8).
 
-## 11. Every new screen: checklist
+## 11. The visual bar (Revision 6, founder 17 Dec 2026)
+
+A phone is not a reason to look cheap. Every game in the catalogue is held to the visual ambition of premium 2019 PCVR
+and PlayStation VR, reached with modern mobile rendering.
+
+- **Benchmark against these:** Half-Life: Alyx, Asgard's Wrath, Stormland, Blood & Truth, Red Matter 2, Resident Evil 4
+  VR, Metro Exodus, Alien Isolation, Gran Turismo Sport, Subnautica, The Walking Dead: Saints & Sinners. Take their
+  composition, material honesty, light and atmosphere. Take none of their assets, names or likenesses.
+- **Never choose low-poly or cartoon because the hardware is a phone.** Choose the look from the game's own identity,
+  then earn the frame rate back with baking, LODs, culling, merged meshes and a measured draw-call budget (3.2a).
+- **Profile the device; do not assume its limit.** Measure fill rate, triangle and draw-call ceilings, texture memory and
+  20 minutes of heat on the reference phone before deciding what a scene carries. Build to the number you measured, and
+  put the number in the build report.
+- **Build the place, then light it.** Baked light and shadow, physically based materials with real roughness and dirt,
+  atmospheric depth (haze, fog, dust, rain), environmental animation (cloth, water, smoke, flicker), and proportions
+  that match the player's own scale. A bare corridor is not a horror level.
+- **Ship a game, not a mechanic.** No game counts as built until it has its own art direction, designed environments,
+  mechanics with depth, environmental interaction, physics that fit it, character and object animation, spatial audio,
+  progression and objectives, replayability, save and resume, controller support, the multiplayer it needs, onboarding,
+  pause and settings, polished transitions, and a measured frame rate.
+- **A working gun is not an FPS.** A moving car is not a racing simulator. A dark corridor is not a horror game. An
+  underwater scene is not a survival game. Name what works as what works; never call it a game.
+- **Section 10 still wins.** A look that misses the frame-rate gate is cut until it holds, not shipped and explained.
+
+## 12. Every new screen: checklist
 
 - [ ] All values come from tokens; there are no raw numbers in the code.
 - [ ] One primary action, one accent element, and a visible focus/hover state on every target (56 dp or more).
@@ -408,9 +434,10 @@ Every UI sound is built from one sound: a **bubble**, a sine whose pitch rises a
 - [ ] Inside the comfort cone, nothing nearer than 0.6 m, and no camera motion.
 - [ ] For an environment: rich in all six directions (3.2a), checked from the seat and screenshotted.
 - [ ] Holds full frame rate on the G57 (frame-time overlay), and checked with Reduce motion and Larger text.
+- [ ] For a game: meets the visual bar (11) and the completeness list there, so no working mechanic is presented as a game.
 - [ ] Ends on a screen that says what happened and what's next.
 
-## 12. Known downsides of these choices
+## 13. Known downsides of these choices
 
 - **Fraunces and Instrument Sans are our own choice, not the platform's.** They give the app a voice of its own; the cost is two more font atlases (about 1 MB).
 - **No live blur** (4.1). The fake frosted glass is cheaper but doesn't blur moving content behind it.

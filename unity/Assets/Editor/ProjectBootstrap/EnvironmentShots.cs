@@ -28,7 +28,7 @@ namespace ProjectBootstrap
             EditorApplication.Exit(0);
         }
 
-        static void Render(string folder)
+        internal static void Render(string folder)
         {
             Directory.CreateDirectory(folder);
             foreach (var lamps in Object.FindObjectsByType<BBLamps>(FindObjectsSortMode.None))

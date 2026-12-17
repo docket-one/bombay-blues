@@ -102,6 +102,7 @@ namespace ProjectBootstrap
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             go.AddComponent<MeshRenderer>().sharedMaterial = material;
             Quiet(go);
+            Shadowed(go);
             return go;
         }
 
@@ -114,6 +115,18 @@ namespace ProjectBootstrap
             renderer.receiveShadows = false;
             renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
             renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+        }
+
+        // Whether it takes part in the main light's shadows. The room shell, the furniture and the props
+        // cast and receive; the sky sphere, the screens and the UI quads stay Quiet, since a 60 m sphere
+        // or a full-screen quad in the shadow map is cost with nothing to show for it.
+        static void Shadowed(GameObject go)
+        {
+            var renderer = go.GetComponent<MeshRenderer>();
+            if (renderer == null)
+                return;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            renderer.receiveShadows = true;
         }
 
         // A band round the y axis, radius r, from y0 to y1 between two yaws (degrees, 0 ahead, + right),
@@ -305,6 +318,7 @@ namespace ProjectBootstrap
                     materials[i] = PropMaterial(id, originals[i] != null ? originals[i].name : id, folder, look, mapping);
                 renderer.sharedMaterials = materials;
                 Quiet(renderer.gameObject);
+                Shadowed(renderer.gameObject);
             }
             s_PropTriangles += triangles;
 

@@ -9,10 +9,13 @@ namespace BombayBlues.Platform.Android
     // The rear camera for the hands in 3DoF through Camera2 (BBBridge.androidlib's BBCamera), with
     // auto-exposure held to 30 fps: Unity's WebCamTexture gave 15 fps indoors on the G57, halving how
     // often the hand updated. Frames arrive converted to RGBA in three direct buffers that Java fills in
-    // turn; this copies the newest one out by its address.
+    // turn; this copies the newest one out by its address. It asks for the camera permission before
+    // opening anything (CAMERA, declared in the androidlib's manifest).
     sealed class AndroidHandCamera : IHandCameraDevice
     {
         const string k_Class = "com.bombayblues.bridge.BBCamera";
+        // The camera permission is asked for once, the way AndroidMediaLibrary asks for the videos.
+        static bool s_Asked;
 
         readonly AndroidJavaObject m_Camera;
         readonly IntPtr[] m_Frames = new IntPtr[3];
@@ -22,6 +25,14 @@ namespace BombayBlues.Platform.Android
 
         public unsafe AndroidHandCamera(Vector2Int size, int fps)
         {
+            // BBCamera reports "no camera permission" and never opens without it, so ask before it is
+            // built: until the answer comes, there is no camera to open and no reason to make one.
+            if (!UnityEngine.Android.Permission.HasUserAuthorizedPermission(UnityEngine.Android.Permission.Camera))
+            {
+                AskForCameraPermission();
+                Error = "no camera permission yet";
+                return;
+            }
             using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
             using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
             m_Camera = new AndroidJavaObject(k_Class, activity, size.x, size.y, fps);
@@ -43,7 +54,7 @@ namespace BombayBlues.Platform.Android
 
         public string Description { get; } = "Camera2";
         public string Error { get; private set; }
-        public int FrameCount => m_Camera.Call<int>("frameCount");
+        public int FrameCount => m_Camera != null ? m_Camera.Call<int>("frameCount") : 0;
 
         public void Tick()
         {
@@ -79,8 +90,25 @@ namespace BombayBlues.Platform.Android
 
         public void Dispose()
         {
+            if (m_Camera == null)
+                return;
             m_Camera.Call("close");
             m_Camera.Dispose();
+        }
+
+        // Just in time, once: a refusal is the user's answer, so the owner's retry backs off instead of
+        // asking again (PhoneHandCamera), and the warning says where to allow it.
+        static void AskForCameraPermission()
+        {
+            if (s_Asked)
+                return;
+            s_Asked = true;
+            var callbacks = new UnityEngine.Android.PermissionCallbacks();
+            callbacks.PermissionGranted += _ => Debug.Log("[Hands] Camera permission granted");
+            callbacks.PermissionDenied += _ => Debug.LogWarning(
+                "[Hands] Camera permission denied: hand tracking needs it. Allow Camera for this app in " +
+                "Android's settings, then bring the app back to the front.");
+            UnityEngine.Android.Permission.RequestUserPermission(UnityEngine.Android.Permission.Camera, callbacks);
         }
     }
 

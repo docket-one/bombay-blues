@@ -14,9 +14,9 @@ namespace CardboardXR.Stereo
     //   an overall brightness and color temperature, so on iPhone the light keeps k_DefaultPitch
     //   overhead, which is how most rooms are lit, and only its strength and warmth follow the room.
     // The estimate updates with each camera image and jumps a little; the light eases toward it
-    // (k_EaseSeconds). Out of passthrough (VR, or 3DoF) the light is a fixed overhead key light with no
-    // shadows, and estimation is off, since it costs camera-frame time. Put it on the XR Origin, whose
-    // pose is session space, which the estimate's direction is in. Logs [Light].
+    // (k_EaseSeconds). Out of passthrough (VR, or 3DoF) the light is a fixed overhead key light, and
+    // estimation is off, since it costs camera-frame time; it casts its shadows there too. Put it on
+    // the XR Origin, whose pose is session space, which the estimate's direction is in. Logs [Light].
     public class PassthroughLighting : MonoBehaviour
     {
         const float k_DefaultPitch = 65f;
@@ -78,7 +78,7 @@ namespace CardboardXR.Stereo
             m_Light.transform.rotation = m_TargetRotation;
             m_Light.color = m_TargetColor;
             m_Light.intensity = m_TargetIntensity;
-            m_Light.shadows = LightShadows.None;
+            m_Light.shadows = LightShadows.Soft;
             SetFlatAmbient(k_DefaultAmbient);
             Shader.SetGlobalFloat(k_ShadowStrengthId, 0f);
         }

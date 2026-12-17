@@ -2,7 +2,9 @@
 
 This file is the plan, checked against what is actually built. It is updated after every step. **It is the one tracker shared by everyone building Bombay Blues**: every account works from it and keeps its own lane's rows current. The plan itself is `docs/build-plan.md`; the working rules are in `CLAUDE.md` at the repo root.
 
-The source is the approved plan, which includes the founder's Revisions 2, 3 and 4, the core rules and the decisions log. Where they differ, the newest revision wins: Revision 4 over 3, 3 over 2, and 2 over the original plan.
+The source is the approved plan, which includes the founder's Revisions 2 to 6, the core rules and the decisions log. Where they differ, the newest revision wins: Revision 6 over 5, 5 over 4, 4 over 3, 3 over 2, and 2 over the original plan.
+
+**The milestone is five flagships, not twenty apps** (Revision 6, 17 Dec). In order: the luxury penthouse Home (R14.1); Cinema with shared watch parties (R14.2); BLACKOUT, one complete tactical mission (R14.3); NIGHT CIRCUIT, one complete playable circuit (R14.4); DEAD FREQUENCY, one complete survival horror chapter (R14.5). The Immersive 2D-to-3D engine is built alongside the platform and shared by Cinema and every catalogue game (R14.6). The ten-game catalogue, the removed experiences and the quality gate are in `docs/build-plan.md` Revision 6; the status of the five is in the Revision 6 table below.
 
 **Status key**
 - ✅ Done and running on the G57.
@@ -16,7 +18,7 @@ The source is the approved plan, which includes the founder's Revisions 2, 3 and
 
 **Prior update:** 11 Dec 2026, midday (launcher resized to the old probe's sizes, missing Cinema/Arcade/Escape tiles fixed: R5.2). Earlier on 11 Dec: G57 test (ARCore tracks, hands stop in 6DoF, "Your room" traps you); founder rule: hands in every mode. Before that: 9 Dec, 2 am, lane A handover.
 
-> **Overall: about 38% of M1.** The new look, two-hand tracking, the hand cursor, Cinema, two games or experiences, the penthouse Home furnished in every direction, and the interaction engine (gestures, grab, throw, haptics) run on the phone. Multitasking, voice, the recorder, onboarding and the phone-apps window are not built yet.
+> **Overall: about 38% of M1, the shell.** **Of the five flagships: the penthouse Home is built and runs (frame rate when hot is still open), Cinema is partly built, and BLACKOUT, NIGHT CIRCUIT and DEAD FREQUENCY are not started.** The new look, two-hand tracking, the hand cursor, Cinema, two arcade experiences (both removed from the catalogue by Revision 6), the penthouse Home furnished in every direction, and the interaction engine (gestures, grab, throw, haptics) run on the phone. Multitasking, voice, the recorder, onboarding and the phone-apps window are not built yet.
 >
 > **On git (`main`):** the furnished Home and the interaction engine (`70c2286`). 171 EditMode tests pass. **Open:** Home drops from 60 to 45 fps once the phone runs hot.
 >
@@ -57,14 +59,14 @@ How to join (details in `CLAUDE.md`):
 
 | Lane | Scope (rows below) | Owner | Branch | Status | Notes |
 |---|---|---|---|---|---|
-| A | Interaction engine (R8), Home look and speed (R5.1a), hand camera and hand gates (R2), Cinema, hand lessons | Account 1, **handing over 9 Dec** | `lane/a-cursor-lessons` | 🔨 | Read the lane A handover above. Hot files touched on the branch: `BBShell.cs` (Quick settings → lessons; 11 Dec: launcher tiles built after the catalog) |
+| A | Interaction engine (R8), Home look and speed (R5.1a), hand camera and hand gates (R2), Cinema, hand lessons | Account 1, **handing over 9 Dec** | `lane/a-cursor-lessons` | 🔨 | Read the lane A handover above. Hot files touched on the branch: `BBShell.cs` (Quick settings → lessons; 11 Dec: launcher tiles built after the catalog). Lantern Range, which this lane built, is removed from the catalogue by Revision 6. |
 | B | Marketplace: packs, store, Calm and Space packs (R11) | Account 1, marketplace session | `worktree-packs` | 🔨 | Pack system, Calm (logic and visuals), cloud scripts and store screen ready on worktree-packs (52b8c98; 187 EditMode tests). Not built as an APK. Waiting for the founder's OK to merge, then a phone check. |
 | C | Multiplayer: rooms, presence, voice, VRverse (R12) | Account 1, multiplayer session | `multiplayer` | 🟡 | Rooms, presence, head and hands sync, shared grab-and-throw objects, LAN host and test room on `multiplayer` (3dc0b33, on 70c2286); 215 EditMode tests pass. Not on a phone yet (needs main's APK build and a launcher entry). Not built: voice, encryption, sign-in, hosting |
 | D | Multitasking windows: bars, focus mode, throw to close (R9.1–R9.4), Home "Windows" (shell 23) | **open** | | ⬜ | New code in `BombayBlues/Scripts/Windows/`; touches BBShell (hot file) |
 | E | Voice (R3: "Hey Bombay", `BBCommands` registry) and off-head / "Welcome back" / saved place (R1.1–R1.4) | **open** | | ⬜ | sherpa-onnx (Apache-2.0); ask before downloading the models |
 | F | Screen recorder (R4) and the Phone apps window with the DRM hand-off (shell 21, R7) | **open** | | ⬜ | Mostly Java in `BBBridge.androidlib` behind `IPlatform` |
 | G | Onboarding on the phone and in the headset, recovery screens, Settings pages, hidden Diagnostics (shell 7–17, 24b, 26–27, 37–47) | **open** | | ⬜ | Recovery screens need the hands-not-seen and camera-denied states from lane A |
-| H | Content: Penalty Shootout, Memories, environment picker (R5.4), AR experiences in your room (R6.2: Balloon Pop, wall cinema) | **open** | | ⬜ | Rooms must be rich in every direction (design.md 3.2a). Portal moved to lane I |
+| H | Content: Memories, environment picker (R5.4), AR experiences in your room (R6.2: wall cinema) | **open** | | ⬜ | Rooms must be rich in every direction (design.md 3.2a). Portal moved to lane I. Balloon Pop is removed and Penalty Shootout is held by Revision 6 (neither is in the ten-game catalogue), so neither is scheduled here |
 | I | 6DoF, XR foundation and the CardboardXR apps: Air Paint, Cube Sandbox, Orb Rush, Portal (R13) | **open** | | ⬜ | Spike R13.1 on the G57 first. Touches `HeadPoseFusion` and lane A's hand camera (`HandCamera`, `BBCamera.java`): agree with lane A first. `StereoBuilder.cs` is a hot file |
 
 ---
@@ -88,6 +90,39 @@ How to join (details in `CLAUDE.md`):
 - Android first; iOS minimum version 16.
 
 ---
+
+## Revision 6: five flagships, and the catalogue cut (17 Dec, newest)
+Founder, 17 Dec: "Quality takes priority over catalogue size. Do not deliver twenty mediocre applications when five exceptional applications would make a stronger product." The catalogue is ten games and nothing else. Lantern, Lantern Range, Skyline Pop, balloon popping, elementary target shooting, children's arcade experiences and generic Unity demonstrations leave it, with their reusable engineering kept as components. The full text, the requirement list for DEAD FREQUENCY, the quality gate and the visual bar are in `docs/build-plan.md` Revision 6; the visual bar is a rule in `docs/design.md` 11.
+
+| # | Item | Status |
+|---|---|---|
+| R14.1 | Luxury penthouse Home as the flagship: rich in every direction (design.md 3.2a), holding 60 fps when hot | 🟡 Built and on git (rows R5.1, R5.1a). 60 fps while cool, 45 fps after about 3 minutes hot. Next: `renderScale` 0.85 or fewer triangles |
+| R14.2a | Cinema: curved Large or IMAX screen, your videos, 3D side-by-side, 180° and 360°, lights down | 🟡 In the app and running; not yet watched in the headset |
+| R14.2b | Shared watch parties: one playhead, companions seated beside you, voice | ⬜ Needs R12 (rooms and presence: built, not on a phone) and voice, which is not built. Only the test room exists |
+| R14.3 | BLACKOUT: one complete tactical mission | ⬜ Not started |
+| R14.4 | NIGHT CIRCUIT: one complete playable circuit | ⬜ Not started |
+| R14.5 | DEAD FREQUENCY: one complete survival horror chapter, to the requirement list in build-plan.md Revision 6 | ⬜ Not started. Co-op and proximity voice need R12 and voice |
+| R14.6 | The Immersive 2D-to-3D engine, shared by Cinema and the catalogue | 🟡 The toggle is in Android Cinema (docs/immersive.md); the Unity build and the phone check are pending |
+| R14.7 | The catalogue cut in the code: Lantern Range and Skyline Pop leave the catalog, the launcher, the scenes and the build, and their components stay | ⬜ Documentation only so far. The entries are `unity/Assets/_Project/Demos/DemoCatalog.asset` lines 36 and 50, with their `DemoSetup` files under `unity/Assets/Editor/ProjectBootstrap/Experiences/` |
+| R14.8 | Quality gate on each flagship: the completeness list, the visual bar (design.md 11), 60 fps on the G57 with the camera on, and the 20-minute thermal run | ⬜ Nothing has been through it yet |
+
+**Removed by Revision 6: archived, not dropped by accident.**
+
+| Removed experience | Where it lives | What is kept underneath |
+|---|---|---|
+| Lantern (horror prototype) | `prototypes/archives/lantern.zip`, a separate project from Lantern Range (`prototypes/README.md`); never in the app | Nothing yet. DEAD FREQUENCY (R14.5) replaces it |
+| Lantern Range (blaster target game, R8.4) | Catalog entry `lantern-range` (`DemoCatalog.asset` line 50), `LanternRange.cs`, `LanternRangeSetup.cs`, `Demos/LanternRange/` | The blaster prop, aim-follows-the-cursor, recoil, pooled bolts, the hit tests, `BBSparks`, the balloon shader |
+| Skyline Pop (balloon popping) | Catalog entry `skyline-pop` (`DemoCatalog.asset` line 36), `SkylinePop.cs`, `SkylinePopSetup.cs`, `Demos/SkylinePop/` | The balloon shader, pooled targets, the Ready / Playing / Results card, combo and best score, the rooftop panorama and its ambience |
+| Balloon pop in your room (R6.2) and the balloon reward in onboarding (M1 item 17) | Not built | The tutorial step keeps its place; the reward needs new content |
+| Elementary target shooting | It is what Lantern Range was built on; no separate entry exists | The shot and hit code above |
+| Generic Unity demonstration games | Air Paint, Cube Sandbox, Orb Rush and Portal were deleted in M1 (`09340d6`, rule 5) | Recoverable from `09340d6` if the founder wants them as tools (R13.4) |
+
+**Open from Revision 6, for the founder**
+- The onboarding reward game, now that the balloon pop has gone (M1 item 17).
+- The Arcade page: it empties when the two entries go, and `BBShell.TopLevelTiles` hides a category with nothing in it, so the tile disappears by itself until a catalogue game exists.
+- Which of M4's and M5's games, if any, fold into a catalogue game, and which are dropped.
+- Whether R13.4's Air Paint, Cube Sandbox, Orb Rush and Portal are built as tools.
+- DEAD FREQUENCY's co-op and proximity voice: wait on R12, or ship the chapter single-player first.
 
 ## Revision 5: 6DoF, XR and the CardboardXR apps (newest founder ask)
 Founder, 10 Dec: "please check if this is integrated properly. It has a different mechanism of control and visuals from what we have built: 1. more accurate 6dof control - inertial slam over gyro 2. XR capability 3. multiple applications like games, hand sketch, interative cubes and all". The check: CardboardXR's 6DoF code is in our app but switched off in Home and every experience; its room features are half kept (passthrough, surfaces and boundary in, anchors deleted); four of its apps were deleted in M1. The comparison, the plan and the downsides are in `docs/build-plan.md`, Revision 5.
@@ -122,7 +157,7 @@ Founder, 8 Dec: "not all apps have to be built on the device: they can be downlo
 | R8.1 | Two hands tracked at once (gate: both hands at 20 or more updates a second, one hand at 25 or more) | 🟡 Both hands tracked and shown (a hand model per hand, hand-over between them). With no hand in view the finder now looks 6–7 times a second (was 2). The speed gate is not measured with hands in view yet. |
 | R8.2 | Gestures for both hands: pinch, pinch-hold, pinch-drag, two-hand scale/rotate, grab (fist), throw, point, palm-up menu, palm-hold recenter, thumbs-up, swipe | 🔨 Grip, fist, point, thumbs-up, swipe and double pinch for both hands are now in the app; being checked on the G57. Pinch, pinch-drag and palm work. Two-hand scale/rotate is still to do. |
 | R8.3 | Direct touch: a fingertip presses a near screen; grab a screen's bar to hold and move it | ⬜ |
-| R8.4 | Props: `BBGrabbable` follows the hand and keeps its speed when let go; held sword or blaster; haptics and sound on every contact | 🔨 Grab (grip or pinch), hold, trigger and throw are in the app, with phone haptics. **Lantern Range** (blaster game, design.md 6) is on branch `lane/a-cursor-lessons` and in the phone build of 9 Dec, not yet played; its tile uses the Arcade art until Codex paints its own. The sword is still to do. |
+| R8.4 | Props: `BBGrabbable` follows the hand and keeps its speed when let go; held sword or blaster; haptics and sound on every contact | 🔨 Grab (grip or pinch), hold, trigger and throw are in the app, with phone haptics. **Lantern Range** (blaster game, design.md 6) is on branch `lane/a-cursor-lessons` and in the phone build of 9 Dec, not yet played; its tile uses the Arcade art until Codex paints its own. The sword is still to do. **Lantern Range is removed from the catalogue by Revision 6**: the prop, blaster and hit machinery stay, the game does not. |
 | R8.5 | Hands drawn like Meta's (soft outline, ray, pinch ring, glow on pinch) | 🟡 Both hands drawn, a thin ray to the cursor, the rim warms on pinch; the pinch ring is still to do |
 | R8.6 | Two hands, one cursor, no conflict: the cursor follows the hand; the other hand shows a faint dot; a fresh pinch with the other hand takes the cursor | 🔨 Built and on the phone. The ray changed on 9 Dec (founder: not predictable, depends on how the hand is turned): now camera through the palm centre, so only where the hand is in the image moves it. On the branch, not compiled yet |
 | R9.1 | Several windows at once: Cinema, Phone apps, a game panel, Memories | ⬜ |
@@ -151,7 +186,7 @@ Founder, 8 Dec: "not all apps have to be built on the device: they can be downlo
 | R5.3 | Anti-slop rules in `design.md`, our own palette and typefaces | ✅ |
 | R5.4 | Environment picker (more Homes) | ⬜ |
 | R6.1 | "Your room" Home (passthrough) | 🟡 A toggle exists; it needs ARCore 6DoF. Founder, 10 Dec: "XR only opens camera - no VE". As built it hides the whole penthouse and shows only the camera, nothing virtual is made for the room, and the launcher may land off to the side when ARCore's forward differs from Home's (not yet checked on the phone). Fix with R13.3 |
-| R6.2 | Portal into Marine Drive; Balloon Pop in your room; cinema screen pinned to your wall | ⬜ Portal is now R13.4d (lane I) |
+| R6.2 | Portal into Marine Drive; Balloon Pop in your room; cinema screen pinned to your wall | ⬜ Portal is now R13.4d (lane I). Balloon Pop is removed by Revision 6; the wall cinema and Portal stand |
 | R7 | OTT: a clean "watch on your phone" hand-off when an app blocks VR | ⬜ (comes with the phone-apps window) |
 
 ## M1 content and experiences
@@ -160,9 +195,9 @@ Founder, 8 Dec: "not all apps have to be built on the device: they can be downlo
 |---|---|
 | **Cinema:** curved Large or IMAX screen, your phone's videos, 3D side-by-side/top-bottom, 180° and 360° video, lights down, screen light on the room | 🟡 In the app and running; not yet watched in the headset |
 | Cinema bundled film (Sintel trailer, CC BY) | ✅ |
-| **Skyline Pop:** a balloon game you pop by hand | ✅ |
+| ~~**Skyline Pop:** a balloon game you pop by hand~~ | ✅ Built, then **removed from the catalogue by Revision 6** (see the Revision 6 table above: the components stay, the game goes) |
 | **Escapes:** Monsoon Ghats, Starlit Beach, Himalaya Sunrise | ✅ |
-| Penalty Shootout | ⬜ The stadium artwork is ready |
+| Penalty Shootout | ⬜ Held by Revision 6: not in the ten-game catalogue, so not scheduled. The stadium artwork is ready |
 | Memories (gallery wall) | ⬜ |
 | Old CardboardXR Video demo deleted (rule 5) | ✅ |
 
@@ -173,7 +208,7 @@ Founder, 8 Dec: "not all apps have to be built on the device: they can be downlo
 | 1–6 | Name, app id, no Unity splash, icon, intro | ✅ |
 | 7–13 | Onboarding on the phone: welcome, language, age and terms, permissions asked just in time, device check, headset QR, "slot your phone" | ⬜ |
 | 14 | Countdown that sets "forward" | ✅ |
-| 15–17 | World build-in, hands tutorial (branched by what the phone can do), reward game | 🔨 The gesture lessons are written (Hand lessons, on branch `lane/a-cursor-lessons`, not compiled yet): a ghost hand loops each gesture, then you practise it on a live target. They open from Quick settings → \"Show me the gestures\"; onboarding (lane G) runs the same lessons. Founder, 9 Dec: "the gestures are not clear to me". The tutorial must teach every gesture in design.md 6 (pinch, pinch-drag, grip and fist, point, palm up, palm hold, thumbs up, swipe, double pinch) with a looping hand animation of each, practised on a live target, before Home |
+| 15–17 | World build-in, hands tutorial (branched by what the phone can do), reward game | 🔨 The gesture lessons are written (Hand lessons, on branch `lane/a-cursor-lessons`, not compiled yet): a ghost hand loops each gesture, then you practise it on a live target. They open from Quick settings → \"Show me the gestures\"; onboarding (lane G) runs the same lessons. Founder, 9 Dec: "the gestures are not clear to me". The tutorial must teach every gesture in design.md 6 (pinch, pinch-drag, grip and fist, point, palm up, palm hold, thumbs up, swipe, double pinch) with a looping hand animation of each, practised on a live target, before Home. **The balloon-pop reward is removed by Revision 6**, so this step needs a new reward (open, founder) |
 | 18–19 | Environment and ambient sound | ✅ |
 | 20 | Our menu: Library, Explore, Settings | 🟡 Launcher and category pages work; the Settings pages are a short list; Explore is not built |
 | 21 | **Phone apps window** (Accessibility overlay, See + Touch, DRM hand-off) | ⬜ |
@@ -197,6 +232,7 @@ Founder, 8 Dec: "not all apps have to be built on the device: they can be downlo
 - **Multiplayer and VRverse** (separate session, Revision 4). It designs and builds the multiplayer base in its own branch. Paused on 9 Dec: that account reached its usage limit (resets 6 am).
 
 ## Build order from here
+The flagship order for Revision 6 is the five-item milestone above (R14.1 to R14.6), and it comes before this list. The list below is the M1 shell order and still holds for it.
 1. ✅ Cinema into the app, old Video demo deleted, everything committed and pushed (`f67a66c`).
 1a. 🟡 Home furnished in every direction (your feedback): built and committed; holding 60 fps when hot is still open.
 2. 🔨 R8: two hands, gestures, direct touch, props (with a prop game, e.g. sword or blaster). The engine is in the app; direct touch and the prop game are next.
@@ -206,7 +242,7 @@ Founder, 8 Dec: "not all apps have to be built on the device: they can be downlo
 5. R3: voice ("Hey Bombay" plus the `BBCommands` registry).
 6. R4: screen recorder.
 7. Phone-apps window (Accessibility overlay).
-8. Penalty Shootout and Memories.
+8. Memories (Penalty Shootout is held by Revision 6).
 9. Onboarding, recovery screens, Settings pages, Diagnostics.
 10. Full check against this file, then the final report: everything that is in, the shortcuts and the downsides.
 

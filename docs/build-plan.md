@@ -2,6 +2,152 @@
      Change this file only for a founder decision, and say which revision it belongs to. -->
 # Bombay Blues v1: full build inventory and build order (on the Unity / CardboardXR base)
 
+## Revision 6 (17 Dec, founder): a premium games platform, five flagships first
+Founder, verbatim intent: "Bombay Blues is a premium VR gaming and entertainment platform targeting teenagers and adults"; "Quality takes priority over catalogue size. Do not deliver twenty mediocre applications when five exceptional applications would make a stronger product"; "Do not confuse a working mechanic with a complete game. A working gun is not an FPS." This replaces Revisions 2 to 5 wherever they conflict: Revision 6 over 5, 5 over 4, 4 over 3, 3 over 2, and 2 over the original plan.
+
+**The approved catalogue: ten games, and only these.** Nothing joins it without the founder.
+
+| # | Game | What it is |
+|---|---|---|
+| 01 | **BLACKOUT** | Tactical cinematic FPS |
+| 02 | **ABYSS** | Underwater exploration and survival |
+| 03 | **NIGHT CIRCUIT** | Realistic racing simulator |
+| 04 | **DEAD FREQUENCY** | Psychological survival horror (new: below) |
+| 05 | **ORBITAL** | Space exploration and combat |
+| 06 | **DRONE RACER** | FPV drone simulation |
+| 07 | **THE RUINS** | Fantasy action adventure |
+| 08 | **DEAD SIGNAL** | Survival and exploration |
+| 09 | **CLUBHOUSE** | Multiplayer sports simulation |
+| 10 | **WILDWATER** | Realistic fishing simulation |
+
+The catalogue is for teenagers and adults, and it holds games. Home, Cinema, the Escapes, the hand lessons and Memories
+are platform features and experiences: nothing in this revision removes them, and none of them counts as one of the ten.
+
+**Removed from the consumer catalogue (17 Dec).** Out as products:
+- **Lantern**: the horror prototype, archived in `prototypes/archives/lantern.zip`. It is a separate project from Lantern
+  Range (`prototypes/README.md`).
+- **Lantern Range**: the blaster target game (R8.4).
+- **Skyline Pop**: the balloon game.
+- **Balloon popping**, in every form, including R6.2's balloon pop in your room and the balloon reward in onboarding
+  (M1 item 17).
+- **Elementary target shooting**: the shooting practice Lantern Range was built on. No other shooting experience is in
+  the catalogue, and target practice is not a game.
+- **Children's arcade experiences**: the Arcade page as it stands, and anything built to that brief.
+- **Generic Unity demonstration games**, and **any experience built merely to increase the application count**. The
+  CardboardXR demos (Air Paint, Cube Sandbox, Orb Rush, Portal) went in M1 for this reason (rule 5, `09340d6`); they
+  stay deleted.
+
+**Reusable engineering is preserved as components, not products.** The removal takes the products away, never the
+machinery underneath them. Kept:
+- the hand cursor, the gesture set, grab, throw and haptics (R8), and the aim-follows-the-cursor rule with its recoil;
+- the paper and balloon shader (`BombayBlues/Balloon`), pooled targets, pooled shots and `BBSparks`;
+- the Ready / Playing / Results card, the combo and best-score code, the swept-shot and hit tests with their tuning
+  (`docs/phone-vr-benchmarks.md`);
+- the rooftop panorama, its ambience and its lamp rig;
+- the blaster prop on its stand, as a prop, not as a game.
+
+Rule 5 still applies underneath: what no catalogue game uses is deleted, and new code replaces old code for the same job.
+Taking the two entries out of the catalog, the launcher and the scenes is a code task in the tracker (R14.7), not part
+of this revision.
+
+**GAME 04 is DEAD FREQUENCY: psychological survival horror.** An abandoned underground metropolitan railway system,
+after a mysterious citywide evacuation. Required before it counts as built:
+- realistic industrial architecture: platform halls, cross-passages, escalators, tunnels, service corridors;
+- abandoned trains, inside and out;
+- flooded tunnels;
+- emergency lighting as the only light, with falloff, flicker and failure;
+- electrical control rooms: breakers, switchgear, gauges;
+- interactive machinery: doors, lifts, pumps and gates that need power;
+- environmental storytelling: the evacuation told in objects and rooms, not in text;
+- intelligent enemy behaviour: it searches, hears, hunts and loses you again;
+- inventory and resource management;
+- environmental puzzles: power, water, access, sequence;
+- spatial sound: footsteps, drips, a train, the enemy, each placed;
+- cooperative multiplayer, with proximity voice communication inside it;
+- cinematic narrative progression: the story moves in scenes;
+- multiple endings.
+
+Where an older line names the horror differently, this wins: the "Lantern horror" row in `docs/phone-vr-benchmarks.md`
+now tests DEAD FREQUENCY, and the first prop game in `design.md` 6 (Lantern Range) is no longer a catalogue game. Co-op
+and proximity voice rest on R12, which is built but not on a phone, and on voice, which is not built at all: that is the
+largest dependency in this revision, named here rather than found later.
+
+**Quality: a complete game, not a working mechanic.** A flagship is accepted only when every one of these is true, and
+this list is the acceptance test, not advice:
+- a distinct artistic identity;
+- professionally designed environments;
+- believable materials and lighting;
+- meaningful gameplay mechanics;
+- environmental interaction;
+- physics that fit the game;
+- character and object animation;
+- spatial audio;
+- progression and objectives;
+- replayability;
+- save and resume;
+- controller support;
+- the multiplayer the game needs;
+- proper onboarding;
+- pause and settings menus;
+- polished transitions;
+- performance measured on the reference phone.
+
+**The working-mechanic rule.** A working gun is not an FPS. A moving car is not a racing simulator. A dark corridor is
+not a horror game. An underwater scene is not a survival game. A mechanic is a component, not a product (rule 5), and a
+build report that shows a mechanic working says so in those words instead of calling the game done.
+
+**The visual bar.** Target the visual ambition of premium 2019 PCVR and PlayStation VR games, on a phone, with modern
+mobile rendering. Benchmark against Half-Life: Alyx, Asgard's Wrath, Stormland, Blood & Truth, Red Matter 2, Resident
+Evil 4 VR, Metro Exodus, Alien Isolation, Gran Turismo Sport, Subnautica, The Walking Dead: Saints & Sinners. Never
+default to low-poly or cartoon because the hardware is a smartphone: the graphical limit is found by profiling the
+device, not assumed. Detailed assets, baked lighting, physically based materials, atmospheric depth, environmental
+animation, realistic proportions, intelligent optimisation. The rules are in `design.md` 11.
+
+**The first production milestone: five flagships, with the Immersive engine beside them.** Everything else waits behind
+these.
+
+| # | Item | Complete means |
+|---|---|---|
+| R14.1 | **Home: the luxury penthouse** | the furnished penthouse in every direction (3.2a), holding the frame-rate gate when hot |
+| R14.2 | **Cinema**, with shared watch parties | curved screen, your videos in 2D and 3D, 180° and 360°, and a party that watches together over R12 |
+| R14.3 | **BLACKOUT**: one complete tactical mission | a mission that starts, plays and ends, at the quality and visual bar |
+| R14.4 | **NIGHT CIRCUIT**: one complete playable circuit | a circuit, a car with believable handling, a cockpit, timing, and a reason to run it again |
+| R14.5 | **DEAD FREQUENCY**: one complete survival horror chapter | a chapter that starts, plays and ends, with the list above |
+| R14.6 | **The Immersive 2D-to-3D engine** | one engine, shared by Cinema and the catalogue, built alongside the platform (not one per app) |
+
+These five set the commercial quality benchmark for everything after them. Quality outranks catalogue size: five
+exceptional applications, not twenty mediocre ones.
+
+**What this changes in Revisions 2 to 5**
+- Revision 2's "smaller, polished first content slice" (Balloon Pop, Cinema, Teleport, Penalty Shootout, Rain Room) is
+  replaced by the five flagships. Cinema carries forward inside them; Balloon Pop is removed.
+- The games named in M4 and M5 that are not in the ten are not scheduled: Teleport, Penalty Shootout, Rain Room, Super
+  Over, Ludo, Chess, Carrom, the rhythm slicer and the roller coaster over the city. **For the founder:** which of these,
+  if any, fold into a catalogue game (Penalty Shootout and Super Over into CLUBHOUSE, the roller coaster into NIGHT
+  CIRCUIT) and which are dropped. Until that is answered, none of them is built.
+- M1 item 17's balloon-pop reward and R6.2's balloon pop in your room lose their content. Onboarding's reward step needs
+  a new reward, and the Arcade page empties until a catalogue game exists. **For the founder:** what the reward becomes.
+- R13.4's Air Paint, Cube Sandbox, Orb Rush and Portal are tools and demos, not catalogue games: they are not flagships
+  and they do not count towards the ten. Whether they are built as tools is the founder's call.
+- "Not in v1: ... gamepad input" is overridden for the flagships: controller support is now a requirement (R14.3 to
+  R14.5).
+- Everything technical stands: the 60 fps gate on the G57 with the camera on, the 20-minute thermal test, the acceptance
+  gates, the iOS export check, and founder rules 1 to 6.
+
+**Shortcuts and downsides, said now:**
+- **Five flagships is a smaller catalogue and a slower fill.** The store, the packs and the other five games wait behind
+  them, so the app ships with five things to do. That is the founder's trade, made for quality.
+- **Premium visuals pull against the 60 fps gate on a phone.** Home already falls to 45 fps when hot in its 3DoF build.
+  The profiling rule decides what each scene carries, and a scene that misses the gate is cut back rather than shipped.
+- **DEAD FREQUENCY cannot be complete without co-op and proximity voice**, which need R12 on a phone and voice from
+  scratch. Either the milestone waits on R12, or the chapter ships single-player first. The founder decides which.
+- **A psychological horror game for teenagers and adults leans on the age gate.** M7's age gate and parental controls
+  stop being paperwork and start being load-bearing.
+- **Save and resume per game is more than R1.3's saved place.** Each flagship needs its own save state, and no platform
+  piece for it exists yet.
+- **Controller support means gamepad input**, which the "Not in v1" list excludes. It is now in scope for the flagships,
+  and it is a platform piece, not a game piece.
+
 ## Revision 5 (10 Dec, founder): CardboardXR's 6DoF, XR and apps, in our look and input
 Founder, verbatim intent: "please check if this is integrated properly. It has a different mechanism of control and visuals from what we have built: 1. more accurate 6dof control - inertial slam over gyro 2. XR capability 3. multiple applications like games, hand sketch, interative cubes and all". This adds to Revision 4. Where it conflicts with the 8 Dec decision "Home runs in 3DoF",
 the G57 spike (R13.1) decides; until then that decision stands.
