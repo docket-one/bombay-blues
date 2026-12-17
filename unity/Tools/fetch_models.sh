@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 DEST="Assets/Plugins/Android/BBBridge.androidlib/src/main/assets/bb_models"
 URL="https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
 mkdir -p "$DEST"
+python -I Tools/fetch_depth.py
 if [ -f "$DEST/hand_detector.tflite" ] && [ -f "$DEST/hand_landmarks_detector.tflite" ]; then
   exit 0
 fi

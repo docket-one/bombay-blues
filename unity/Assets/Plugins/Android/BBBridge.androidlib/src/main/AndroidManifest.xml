@@ -5,4 +5,12 @@
     <!-- A short tick on grabbing, letting go and triggering a held prop (Haptics, design.md 6). -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <application>
+        <activity android:name="com.bombayblues.bridge.BBVisual" android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+        <service android:name="com.bombayblues.bridge.BBProjection" android:exported="false"
+            android:stopWithTask="true" android:foregroundServiceType="mediaProjection" />
+    </application>
 </manifest>

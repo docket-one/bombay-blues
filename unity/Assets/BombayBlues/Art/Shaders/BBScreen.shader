@@ -11,6 +11,8 @@ Shader "BombayBlues/Screen"
     Properties
     {
         [NoScaleOffset] _MainTex ("Video", 2D) = "black" {}
+        [NoScaleOffset] _StereoDepth ("Depth, source luminance, validity", 2D) = "black" {}
+        _EyeShift ("Signed stereo displacement", Float) = 0
         _UVRect ("UV rect (offset xy, scale zw)", Vector) = (0, 0, 1, 1)
         _Brightness ("Brightness", Range(0, 1.5)) = 1
         _Glow ("Glow band", Float) = 0
@@ -35,12 +37,16 @@ Shader "BombayBlues/Screen"
             #pragma fragment frag
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
 
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
+            TEXTURE2D(_StereoDepth);
+            SAMPLER(sampler_StereoDepth);
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _UVRect;
+                float _EyeShift;
                 half _Brightness;
                 half _Glow;
                 half _GlowMip;
@@ -88,6 +94,21 @@ Shader "BombayBlues/Screen"
                 }
                 float2 st = input.uv * _UVRect.zw + _UVRect.xy;
                 half3 color = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, st).rgb;
+                if (abs(_EyeShift) > 0.000001)
+                {
+                    float3 guide = SAMPLE_TEXTURE2D(_StereoDepth, sampler_StereoDepth, st).rgb;
+                    half3 gammaColor = color;
+                    #ifndef UNITY_COLORSPACE_GAMMA
+                        gammaColor = LinearToSRGB(color);
+                    #endif
+                    float luma = dot(gammaColor, float3(.2126,.7152,.0722));
+                    float trust = guide.b * (1.0-smoothstep(.065,.21,abs(luma-guide.g)));
+                    float border = smoothstep(0,.025,min(st.x,1.0-st.x));
+                    float2 displaced = st + float2(_EyeShift*(guide.r-.5)*border,0);
+                    float z = SAMPLE_TEXTURE2D(_StereoDepth, sampler_StereoDepth, displaced).r;
+                    trust *= 1.0-smoothstep(.035,.18,abs(z-guide.r));
+                    color = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, lerp(st,displaced,trust)).rgb;
+                }
                 float2 edge = min(input.uv, 1.0 - input.uv) / max(fwidth(input.uv), 1e-5);
                 half feather = saturate(min(edge.x, edge.y) * 0.5);
                 return half4(color * _Brightness * feather, 1);

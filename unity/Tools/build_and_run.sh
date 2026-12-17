@@ -21,6 +21,7 @@ mkdir -p $LOGS
 cd $P || exit 1
 if pgrep -f "Unity.app/Contents/MacOS/Unity" >/dev/null; then echo "Unity is running; close it first"; exit 1; fi
 
+python3 -I Tools/fetch_depth.py || exit 1
 echo "== EditMode tests"
 rm -f $LOGS/tests.xml
 $U -batchmode -projectPath $P -runTests -testPlatform EditMode -testResults $LOGS/tests.xml -logFile $LOGS/tests.log
