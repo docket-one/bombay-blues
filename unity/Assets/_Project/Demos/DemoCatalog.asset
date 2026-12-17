@@ -35,8 +35,8 @@ MonoBehaviour:
       ScanSurfaces: 0
   - Id: skyline-pop
     Title: Skyline Pop
-    Description: 'Balloons rise over Marine Drive at dusk. Touch the near ones, pinch the far ones: 60 seconds, combos up to x5.'
-    Tagline: Pop balloons over the bay
+    Description: Balloons rise over Marine Drive at dusk. Play untimed practice or a 60-second score chase. Aim and press A, use the viewer button, or use optional hands.
+    Tagline: Balloon arcade
     Icon: arcade
     Category: arcade
     Art: {fileID: 21300000, guid: 5058598d66a54d24b9753af4dccef00c, type: 3}
@@ -45,12 +45,54 @@ MonoBehaviour:
     Requirements:
       SixDof: 1
       Passthrough: 1
-      Hands: 2
+      Hands: 0
+      ScanSurfaces: 0
+  - Id: diorama-puzzle
+    Title: Last Light
+    Description: A seated, controller-free window puzzle, set against a Bombay rooftop.
+    Tagline: Window puzzles
+    Icon: arcade
+    Category: arcade
+    Art: {fileID: 21300000, guid: 82b9977fc712deb4b96fab4f9ea5edab, type: 3}
+    Tint: {r: 0.74, g: 0.49, b: 0.25, a: 1}
+    ScenePath: Assets/_Project/Demos/DioramaPuzzle/DioramaPuzzle.unity
+    Requirements:
+      SixDof: 1
+      Passthrough: 1
+      Hands: 0
+      ScanSurfaces: 0
+  - Id: rooftop-tag
+    Title: Rooftop Tag
+    Description: 'Local practice: catch one runner three times in 60 seconds across nine roofs.'
+    Tagline: Chase the bot
+    Icon: arcade
+    Category: arcade
+    Art: {fileID: 21300000, guid: 2b977162b5b48f446ad9b4b31a0d9099, type: 3}
+    Tint: {r: 0.21, g: 0.64, b: 0.56, a: 1}
+    ScenePath: Assets/_Project/Demos/RooftopTag/RooftopTag.unity
+    Requirements:
+      SixDof: 1
+      Passthrough: 1
+      Hands: 1
+      ScanSurfaces: 0
+  - Id: rooftop-hide
+    Title: Rooftop Hide & Seek
+    Description: Find three hiding spots in a local 60-second practice round.
+    Tagline: Clue hunt
+    Icon: arcade
+    Category: arcade
+    Art: {fileID: 21300000, guid: f62cafbfde634fc40b8279d88ed1b510, type: 3}
+    Tint: {r: 0.4, g: 0.4, b: 0.68, a: 1}
+    ScenePath: Assets/_Project/Demos/RooftopHide/RooftopHide.unity
+    Requirements:
+      SixDof: 1
+      Passthrough: 1
+      Hands: 1
       ScanSurfaces: 0
   - Id: lantern-range
     Title: Lantern Range
     Description: 'Sky lanterns drift up over Marine Drive at dusk. Pick up the blaster, aim with your hand and squeeze to light them up: 60 seconds, combos up to x5.'
-    Tagline: Light up the lanterns
+    Tagline: Light targets
     Icon: arcade
     Category: arcade
     Art: {fileID: 21300000, guid: 172459306b2e4d64785950aa5be50359, type: 3}
@@ -60,6 +102,62 @@ MonoBehaviour:
       SixDof: 1
       Passthrough: 1
       Hands: 2
+      ScanSurfaces: 0
+  - Id: bay-echo
+    Title: Bay Echo
+    Description: Watch the lights over Marine Drive and repeat their sequence.
+    Tagline: Remember the lights
+    Icon: arcade
+    Category: arcade
+    Art: {fileID: 21300000, guid: 172459306b2e4d64785950aa5be50359, type: 3}
+    Tint: {r: 1, g: 0.66, b: 0.28, a: 1}
+    ScenePath: Assets/_Project/Demos/BayEcho/BayEcho.unity
+    Requirements:
+      SixDof: 1
+      Passthrough: 1
+      Hands: 2
+      ScanSurfaces: 0
+  - Id: orbit-keeper
+    Title: Orbit Keeper
+    Description: Keep the moving pearl inside your ring for thirty seconds.
+    Tagline: Follow the pearl
+    Icon: arcade
+    Category: arcade
+    Art: {fileID: 21300000, guid: 172459306b2e4d64785950aa5be50359, type: 3}
+    Tint: {r: 0.25, g: 0.85, b: 0.8, a: 1}
+    ScenePath: Assets/_Project/Demos/OrbitKeeper/OrbitKeeper.unity
+    Requirements:
+      SixDof: 1
+      Passthrough: 1
+      Hands: 2
+      ScanSurfaces: 0
+  - Id: drone-racer-solo
+    Title: Drone Racer
+    Description: Virtual miniature drone time trials from a fixed harbour hangar seat. Gamepad racing, no-pad exhibition and local ghost replay.
+    Tagline: 3 timed circuits
+    Icon: arcade
+    Category: arcade
+    Art: {fileID: 21300000, guid: 456339f3a90e1b14f9678d987d16a772, type: 3}
+    Tint: {r: 0.86, g: 0.58, b: 0.27, a: 1}
+    ScenePath: Assets/_Project/Demos/DroneSolo/DroneSolo.unity
+    Requirements:
+      SixDof: 1
+      Passthrough: 1
+      Hands: 1
+      ScanSurfaces: 0
+  - Id: lantern-solo
+    Title: Lantern
+    Description: 'The old pump house goes dark. Three solo shifts: collect fuses, hide from the watcher, prime the pump and find the outfall.'
+    Tagline: Horror escape
+    Icon: arcade
+    Category: arcade
+    Art: {fileID: 21300000, guid: d35426c7e1bae374c807ee406f46fda4, type: 3}
+    Tint: {r: 0.32, g: 0.43, b: 0.35, a: 1}
+    ScenePath: Assets/_Project/Demos/LanternSolo/LanternSolo.unity
+    Requirements:
+      SixDof: 1
+      Passthrough: 1
+      Hands: 1
       ScanSurfaces: 0
   - Id: escape-monsoon
     Title: Monsoon Ghats
@@ -73,7 +171,7 @@ MonoBehaviour:
     Requirements:
       SixDof: 1
       Passthrough: 1
-      Hands: 2
+      Hands: 1
       ScanSurfaces: 0
   - Id: escape-beach
     Title: Starlit Beach
@@ -87,7 +185,7 @@ MonoBehaviour:
     Requirements:
       SixDof: 1
       Passthrough: 1
-      Hands: 2
+      Hands: 1
       ScanSurfaces: 0
   - Id: escape-himalaya
     Title: Himalaya Sunrise
@@ -101,7 +199,63 @@ MonoBehaviour:
     Requirements:
       SixDof: 1
       Passthrough: 1
-      Hands: 2
+      Hands: 1
+      ScanSurfaces: 0
+  - Id: space-museum
+    Title: Space Museum
+    Description: 'A seated night gallery: explore Apollo 11, Webb and Perseverance, then collect three research stamps.'
+    Tagline: Space missions
+    Icon: sparkles
+    Category: arcade
+    Art: {fileID: 21300000, guid: c9269184e34a8db429a718435ef2ab4f, type: 3}
+    Tint: {r: 0.32, g: 0.69, b: 0.93, a: 1}
+    ScenePath: Assets/_Project/Demos/SpaceMuseum/SpaceMuseum.unity
+    Requirements:
+      SixDof: 1
+      Passthrough: 1
+      Hands: 1
+      ScanSurfaces: 0
+  - Id: calm-preview
+    Title: Calm Garden
+    Description: Choose a rhythm and a length, or simply watch the light. Seated, offline, and easy to leave.
+    Tagline: A quiet moment, at your pace
+    Icon: escape
+    Category: escape
+    Art: {fileID: 21300000, guid: c00c6c95085f1c84094de522812d024f, type: 3}
+    Tint: {r: 0.5, g: 0.76, b: 0.69, a: 1}
+    ScenePath: Assets/_Project/Demos/CalmPreview/CalmPreview.unity
+    Requirements:
+      SixDof: 1
+      Passthrough: 1
+      Hands: 1
+      ScanSurfaces: 0
+  - Id: button-beat
+    Title: Button Beat
+    Description: Play a stationary, solo rhythm set with a controller or look and tap. Two short sets, a two-minute daily chart, and optional sound.
+    Tagline: Find your rhythm
+    Icon: arcade
+    Category: arcade
+    Art: {fileID: 21300000, guid: 73ce8a8172b315a46936b33fd4ceeef5, type: 3}
+    Tint: {r: 0.91, g: 0.64, b: 0.23, a: 1}
+    ScenePath: Assets/_Project/Demos/ButtonBeat/ButtonBeat.unity
+    Requirements:
+      SixDof: 1
+      Passthrough: 1
+      Hands: 1
+      ScanSurfaces: 0
+  - Id: clubhouse
+    Title: Clubhouse
+    Description: 'An offline solo lounge: Bombay quiz and daily memory tables, with personal bests on this device.'
+    Tagline: Quiz and memory
+    Icon: arcade
+    Category: arcade
+    Art: {fileID: 21300000, guid: f725eaf5f2d953843ac7aabcb42845f4, type: 3}
+    Tint: {r: 0.2, g: 0.62, b: 0.53, a: 1}
+    ScenePath: Assets/_Project/Demos/Clubhouse/Clubhouse.unity
+    Requirements:
+      SixDof: 1
+      Passthrough: 1
+      Hands: 1
       ScanSurfaces: 0
   - Id: hand-lessons
     Title: Hand lessons
