@@ -15,6 +15,13 @@ public final class BBProjection extends Service {
     private int id=-1;
     private MediaProjection projection;
     private VirtualDisplay display;
+    private BBLiveView headset;
+    private boolean liveMode;
+    private final Runnable hidden=()->end("Selected app is no longer visible");
+    private final Runnable limit=()->end("Live session ended");
+    private int sourceWidth,sourceHeight;
+    private android.view.Surface surface;
+    private android.graphics.SurfaceTexture texture;
     private ImageReader reader;
     private HandlerThread frames;
     private volatile boolean ended;
@@ -27,9 +34,13 @@ public final class BBProjection extends Service {
         @Override public void onStop(){end("App sharing ended");}
         @Override public void onCapturedContentVisibilityChanged(boolean visible){
             android.util.Log.i("BBProjection","Selected source visible="+visible);
+            if(liveMode && !ended){
+                watchdog.removeCallbacks(hidden);
+                if(!visible)watchdog.postDelayed(hidden,600);
+            }
         }
         @Override public void onCapturedContentResize(int w,int h){
-            if(!ended && display!=null && w>0 && h>0){
+            if(!ended && (liveMode || display!=null) && w>0 && h>0){
                 try{resize(w,h);}catch(RuntimeException e){end("Could not resize app view");}
             }
         }
@@ -40,6 +51,7 @@ public final class BBProjection extends Service {
         int next=intent.getIntExtra("id",-1);
         if(!BBVisual.current(next) || projection!=null){end("");return START_NOT_STICKY;}
         id=next;
+        liveMode=intent.getBooleanExtra("headset",false);
         try{
             String channel="bb_share";
             getSystemService(NotificationManager.class).createNotificationChannel(
@@ -52,6 +64,12 @@ public final class BBProjection extends Service {
             Intent grant=intent.getParcelableExtra("grant",Intent.class);
             projection=getSystemService(MediaProjectionManager.class).getMediaProjection(Activity.RESULT_OK,grant);
             projection.registerCallback(events,new Handler(Looper.getMainLooper()));
+            if(liveMode){
+                // No ImageReader, CPU copies or Unity activity in this mode.
+                watchdog.postDelayed(this::attachHeadset,180);
+                watchdog.postDelayed(limit,30*60*1000L);
+                return START_NOT_STICKY;
+            }
             frames=new HandlerThread("BB app view");frames.start();
             android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
             resize(dm.widthPixels,dm.heightPixels);
@@ -59,7 +77,60 @@ public final class BBProjection extends Service {
         }catch(RuntimeException e){end("App sharing unavailable");}
         return START_NOT_STICKY;
     }
+    private void attachHeadset(){
+        if(ended || !BBVisual.current(id)){end("Session closed");return;}
+        try{
+            if(!android.provider.Settings.canDrawOverlays(this)){
+                android.widget.Toast.makeText(this,"Live headset unavailable. Check Display over other apps for Bombay Blues.",android.widget.Toast.LENGTH_LONG).show();
+                end("Overlay permission unavailable");return;
+            }
+            android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
+            sourceWidth=dm.widthPixels;
+            sourceHeight=dm.heightPixels;
+            headset=new BBLiveView(this,this::connectTexture,()->end("Headset closed"));
+            headset.show();
+            watchdog.postDelayed(idle,15000);
+        }catch(RuntimeException ex){failLive(ex);}
+    }
+    private void failLive(RuntimeException ex){
+        android.util.Log.w("BBProjection","Live view unavailable: "+ex.getClass().getSimpleName());
+        end("Live headset unavailable");
+    }
+    private void connectTexture(android.graphics.SurfaceTexture input){
+        if(ended || input==null){if(input!=null)input.release();return;}
+        try{
+            if(display!=null)display.setSurface(null);
+            if(surface!=null)surface.release();
+            if(texture!=null)texture.release();
+            texture=input;
+            surface=new android.view.Surface(input);
+            resize(sourceWidth,sourceHeight);
+        }catch(RuntimeException ex){failLive(ex);}
+    }
+    void liveFrame(){
+        if(ended)return;
+        watchdog.removeCallbacks(idle);
+        watchdog.postDelayed(idle,120000);
+    }
     private void resize(int w,int h){
+        if(liveMode){
+            sourceWidth=w;sourceHeight=h;
+            if(texture==null)return;
+            double ratio=Math.min(1,1440.0/Math.max(w,h));
+            int x=Math.max(2,(int)(w*ratio)&~1),y=Math.max(2,(int)(h*ratio)&~1);
+            texture.setDefaultBufferSize(x,y);
+            headset.sourceSize(x,y);
+            int density=getResources().getDisplayMetrics().densityDpi;
+            if(display==null){
+                display=projection.createVirtualDisplay("BB Live",x,y,density,
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,surface,null,null);
+                if(display==null)throw new IllegalStateException();
+            }else{
+                display.resize(x,y,density);
+                display.setSurface(surface);
+            }
+            return;
+        }
         double scale=Math.min(1,960.0/Math.max(w,h));
         int x=Math.max(1,(int)(w*scale)),y=Math.max(1,(int)(h*scale));
         if(reader!=null && reader.getWidth()==x && reader.getHeight()==y)return;
@@ -107,9 +178,12 @@ public final class BBProjection extends Service {
         stopSelf();
     }
     @Override public void onDestroy(){
-        ended=true;watchdog.removeCallbacks(idle);
+        ended=true;watchdog.removeCallbacksAndMessages(null);
         BBVisual.finishSession(id,"App sharing ended");
         if(display!=null)display.release();
+        if(headset!=null)headset.close();
+        if(surface!=null)surface.release();
+        if(texture!=null)texture.release();
         if(reader!=null)reader.close();
         if(projection!=null){projection.unregisterCallback(events);projection.stop();}
         if(frames!=null)frames.quitSafely();

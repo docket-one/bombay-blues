@@ -24,7 +24,7 @@ public final class BBVisual extends Activity {
         if(owner!=null)owner.runOnUiThread(()->owner.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE));
     }
     private int token;
-    private boolean live;
+    private boolean live, headset;
 
     public static synchronized void open(Activity parent,boolean screen){
         stop(parent);
@@ -69,13 +69,19 @@ public final class BBVisual extends Activity {
         token=getIntent().getIntExtra("id",-1);
         live=getIntent().getBooleanExtra("live",false);
         if(!current(token)){finish();return;}
-        if(state!=null)return;
+        if(state!=null){headset=state.getBoolean("headset");return;}
         if(!live){pick();return;}
         if(Build.VERSION.SDK_INT<34){cancel("App sharing requires Android 14 or later");return;}
-        new AlertDialog.Builder(this).setTitle("My Phone")
-            .setMessage("Set up before mounting. Select one app, never the entire screen or Bombay Blues. We will request a return to VR. If Android keeps the other app open, use Recents before mounting. Apps can pause or block video in the background. Frames stay on this phone.")
-            .setPositiveButton("Choose and return",(d,w)->pick()).setNegativeButton("Cancel",(d,w)->cancel(""))
+        new AlertDialog.Builder(this).setTitle("My Phone · Set up before mounting")
+            .setMessage("Live headset keeps your game or video in front. Bombay Blues draws a private two-eye view over it. Select ONE APP only. Never select the entire screen or Bombay Blues.\n\nUse the app’s own controller support. Hold a downward look to exit, tap the view or use Android’s stop control. Protected content can remain black. No recording or transmission.\n\nTheatre switches back to Unity. Apps that pause in the background will stop.")
+            .setPositiveButton("Live headset",(d,w)->{headset=true;pick();})
+            .setNeutralButton("Theatre",(d,w)->{headset=false;pick();})
+            .setNegativeButton("Cancel",(d,w)->cancel(""))
             .setOnCancelListener(d->cancel("")).show();
+    }
+    @Override protected void onSaveInstanceState(Bundle state){
+        state.putBoolean("headset",headset);
+        super.onSaveInstanceState(state);
     }
     private void pick(){
         try{
@@ -92,10 +98,13 @@ public final class BBVisual extends Activity {
         if(live){
             try{
                 startForegroundService(new Intent(this,BBProjection.class)
-                    .putExtra("id",token).putExtra("grant",data));
+                    .putExtra("id",token).putExtra("headset",headset).putExtra("grant",data));
             }catch(RuntimeException e){
                 cancel("Could not start sharing. Try again before mounting.");return;
             }
+            // Live mode renders as a non-focusable view. Never take foreground
+            // ownership from the app the user chose, even if the overlay is refused.
+            if(headset){finish();return;}
             try{
                 // Only after this user's explicit grant, once, and only our own existing task.
                 // Android can reject the request. No repeated relaunches or overlay permissions.

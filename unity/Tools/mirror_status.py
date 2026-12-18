@@ -7,13 +7,24 @@ import subprocess
 def summarize(log):
     sessions=[]
     for line in log.splitlines():
-        event=re.match(r"^(\d+[.]\d+)\s+\d+\s+\d+\s+[IWE] BBProjection\s*: (.*)",line)
+        event=re.match(r"^\s*(\d+[.]\d+)\s+\d+\s+\d+\s+[IWE] BBProjection\s*: (.*)",line)
         if not event:
             continue
         t=float(event[1])
         text=event[2]
-        if text.startswith(("Requested return","Automatic return unavailable")) or not sessions:
-            sessions.append(dict(request_time=t,requested_return=False,frames=0,samples=[]))
+        # A system stop can omit the service end marker. Each new renderer
+        # resets its reporting interval, even when the same process survives.
+        restart = (text.startswith("Transport ") and text.endswith(" windowMs=0")
+                   and sessions and sessions[-1]["frames"] > 0)
+        if (not sessions or "ended" in sessions[-1] or restart
+                or text.startswith(("Requested return","Automatic return unavailable"))):
+            samples=[]
+            if restart and "ended" not in sessions[-1]:
+                prior=sessions[-1]["samples"]
+                if prior and prior[-1].get("visible") and t-prior[-1]["at"]<1:
+                    samples.append(prior.pop())
+            sessions.append(dict(request_time=samples[0]["at"] if samples else t,
+                                 requested_return=False,frames=0,samples=samples))
         session=sessions[-1]
         if text.startswith("Requested return"):
             session["requested_return"]=True
