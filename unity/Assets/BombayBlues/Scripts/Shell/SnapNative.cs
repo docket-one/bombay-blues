@@ -10,8 +10,19 @@ namespace BombayBlues.Shell
     {
 #if UNITY_ANDROID && !UNITY_EDITOR
         static readonly AndroidJavaClass API = new("com.bombayblues.bridge.BBSnap");
+        public static bool HasAudio => true;
+        public static void Request(bool mic)
+        {
+            using var player=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var owner=player.GetStatic<AndroidJavaObject>("currentActivity");
+            API.CallStatic("request",owner,mic);
+        }
+        public static int State => API.CallStatic<int>("state");
+        public static void Cancel() => API.CallStatic("cancel");
+        public static bool StartVideo(string path,int w,int h,int seconds,bool synthetic) =>
+            API.CallStatic<bool>("begin",path,w,h,seconds,synthetic);
+        public static long Inspect(string path) => API.CallStatic<long>("inspect",path);
         public static long Free(string path) => API.CallStatic<long>("free",path);
-        public static bool Start(string path,int w,int h) => API.CallStatic<bool>("begin",path,w,h);
         public static unsafe bool Frame(NativeArray<byte> data)
         {
             // The Java worker owns the direct buffer until it signals availability.
@@ -32,7 +43,14 @@ namespace BombayBlues.Shell
             using var owner = player.GetStatic<AndroidJavaObject>("currentActivity");
             API.CallStatic("share",owner,path);
         }
-#elif UNITY_IOS && !UNITY_EDITOR
+#else
+        public static bool HasAudio => false;
+        public static void Request(bool mic) {}
+        public static int State => 0;
+        public static void Cancel() {}
+        public static bool StartVideo(string path,int w,int h,int seconds,bool synthetic)=>Start(path,w,h);
+        public static long Inspect(string path) => 0;
+#if UNITY_IOS && !UNITY_EDITOR
         [DllImport("__Internal",EntryPoint="BBSnapFree")] public static extern long Free(string path);
         [DllImport("__Internal",EntryPoint="BBSnapBegin")] [return: MarshalAs(UnmanagedType.I1)] public static extern bool Start(string path,int w,int h);
         [DllImport("__Internal",EntryPoint="BBSnapFrame")] [return: MarshalAs(UnmanagedType.I1)] public static extern bool Push(System.IntPtr data);
@@ -48,6 +66,7 @@ namespace BombayBlues.Shell
         public static void Stop(int duration){}
         public static int Result()=>-1;
         public static void Share(string path)=>Application.OpenURL(new System.Uri(path).AbsoluteUri);
+#endif
 #endif
     }
 }

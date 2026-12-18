@@ -16,7 +16,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <!-- Live headset view only, after explicit single-app projection consent. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <application android:networkSecurityConfig="@xml/bb_network">
+        <activity android:name="com.bombayblues.bridge.BBSnapConsent" android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+        <service android:name="com.bombayblues.bridge.BBSnapSound" android:exported="false"
+            android:stopWithTask="true" android:foregroundServiceType="mediaProjection|microphone" />
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.captures"
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/bb_captures"/>

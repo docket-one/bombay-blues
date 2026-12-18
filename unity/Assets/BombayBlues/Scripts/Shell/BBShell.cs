@@ -226,6 +226,8 @@ namespace BombayBlues.Shell
             yield return Countdown(3);
             m_State = State.Home;
 #if DEVELOPMENT_BUILD
+            if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaSnap", 0) == 1)
+                snap.Open();
             if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaStore", 0) == 1)
                 yield return ReviewStore();
             if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaTour", 0) == 1)
@@ -459,7 +461,7 @@ namespace BombayBlues.Shell
                     snap.Begin(0);
                     yield return new WaitForSecondsRealtime(2);
                     int duration = LaunchOptions.GetInt("qaDuration",30);
-                    snap.Begin(duration == 120 || duration == 60 ? duration : 30);
+                    snap.TestVideo(duration == 120 || duration == 60 ? duration : 30);
                     yield return new WaitForSecondsRealtime(1);
                     while(snap.Busy)yield return null;
                 }

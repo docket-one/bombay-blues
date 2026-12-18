@@ -8,6 +8,8 @@ namespace CardboardXR.Stereo.Tests
     {
         [TestCase("home",true)]
         [TestCase("escape-beach",true)]
+        [TestCase("escape-himalaya",true)]
+        [TestCase("escape-monsoon",true)]
         [TestCase("mirror",false)]
         [TestCase("cinema",false)]
         [TestCase("unknown",false)]
@@ -18,9 +20,13 @@ namespace CardboardXR.Stereo.Tests
             Assert.AreEqual(expected,policy.Allows(true));
             Assert.IsFalse(BombayBlues.Shell.CapturePolicy.Resolve(route,true,true).Allows(false));
             Assert.IsFalse(BombayBlues.Shell.CapturePolicy.Resolve(route,false,false).Allows(true));
+            Assert.AreEqual(expected,policy.AllowsAudioCapture);
             policy.HasEyeSpecificContent=true;
             Assert.IsFalse(policy.Allows(false));
+            Assert.IsFalse(policy.Allows(true));
             Assert.IsFalse(policy.AllowsAudioCapture);
+            Assert.IsFalse(BombayBlues.Shell.CapturePolicy.Resolve(route,true,true).AllowsAudioCapture);
+            Assert.IsFalse(BombayBlues.Shell.CapturePolicy.Resolve(route,false,false).AllowsAudioCapture);
         }
 
         [Test]

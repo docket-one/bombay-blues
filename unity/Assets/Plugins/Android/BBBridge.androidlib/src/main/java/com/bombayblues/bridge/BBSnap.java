@@ -12,7 +12,7 @@ import java.nio.ByteBuffer;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-// Local rendering only. No screen projection or microphone permissions.
+// Video always comes from the centre camera. Playback permission is for audio only.
 public final class BBSnap {
     private static final ExecutorService worker=Executors.newSingleThreadExecutor();
     private static final AtomicBoolean busy=new AtomicBoolean();
@@ -24,7 +24,21 @@ public final class BBSnap {
     private static volatile int result;
     private static volatile boolean failed;
     public static long free(String path){return new File(path).getUsableSpace();}
-    public static boolean begin(String path,int w,int h) {
+    private static BBSnapAudio audio;
+    public static void request(Activity owner,boolean mic){BBSnapSound.request(owner,mic);}
+    public static void cancel(){BBSnapSound.cancel();}
+    public static int state(){return BBSnapSound.state;}
+    public static long inspect(String path){
+        MediaMetadataRetriever m=new MediaMetadataRetriever();
+        try{
+            m.setDataSource(path);
+            if(!"yes".equals(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO)))return 0;
+            long ms=Long.parseLong(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
+            return ms*2+("yes".equals(m.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))?1:0);
+        }catch(Exception ex){return 0;}
+        finally{try{m.release();}catch(Exception ignored){}}
+    }
+    public static boolean begin(String path,int w,int h,int seconds,boolean synthetic) {
         if(recorder!=null)return false;
         try{
             MediaFormat format=MediaFormat.createVideoFormat("video/avc",w,h);
@@ -45,9 +59,11 @@ public final class BBSnap {
             input=recorder.getSurface();
             bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
             rgba=ByteBuffer.allocateDirect(w*h*4);
+            if(synthetic && !path.contains("/com.bombayblues.vr.qa/"))throw new SecurityException();
+            audio=synthetic?BBSnapAudio.test(seconds):BBSnapSound.start(seconds);
             recorder.start();
             return true;
-        }catch(Exception e){android.util.Log.e("BBSnap","encoder",e);release();return false;}
+        }catch(Exception e){android.util.Log.e("BBSnap","encoder",e);cancel();release();return false;}
     }
     public static ByteBuffer acquire(){
         if(failed || rgba==null || !busy.compareAndSet(false,true))return null;
@@ -57,13 +73,14 @@ public final class BBSnap {
     public static void post(){
         worker.execute(()->{
             try{
+                audio.firstFrame();
                 bitmap.copyPixelsFromBuffer(rgba);
                 Canvas canvas=input.lockHardwareCanvas();
                 try{
                     canvas.scale(1,-1,0,bitmap.getHeight()/2f);
                     canvas.drawBitmap(bitmap,0,0,null);
                 }finally{input.unlockCanvasAndPost(canvas);}
-            }catch(Exception e){failed=true;android.util.Log.e("BBSnap","frame",e);}
+            }catch(Exception e){failed=true;cancel();android.util.Log.e("BBSnap","frame",e);}
             finally{busy.set(false);}
         });
     }
@@ -71,12 +88,13 @@ public final class BBSnap {
         if(input!=null)input.release();
         if(bitmap!=null)bitmap.recycle();
         if(recorder!=null)recorder.release();
-        input=null;bitmap=null;recorder=null;rgba=null;busy.set(false);
+        audio=null;input=null;bitmap=null;recorder=null;rgba=null;busy.set(false);
     }
     // Keep original sample times. Only a normal timer completion may set the
     // duration of the last image. Reject large gaps instead of hiding stalls.
     private static void finishTimed(int duration) throws Exception {
-        long endUs=duration*1000000L;
+        long endUs=duration>0?duration*1000000L:inspect(recordingPath)/2*1000L;
+        audio.encode(endUs);
         File temp=new File(recordingPath+".mux");
         MediaExtractor reader=new MediaExtractor();
         MediaMuxer writer=null;
@@ -86,11 +104,13 @@ public final class BBSnap {
             MediaFormat format=reader.getTrackFormat(0);
             writer=new MediaMuxer(temp.getPath(),MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
             int index=writer.addTrack(format);
+            int sound=writer.addTrack(audio.format);
             writer.start();
             ByteBuffer buffer=ByteBuffer.allocateDirect(4194304);
             MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
             long last=-1;
             while(reader.getSampleTime()>=0 && reader.getSampleTime()<endUs){
+                audio.writeUntil(writer,sound,reader.getSampleTime(),buffer,info);
                 buffer.clear();
                 int n=reader.readSampleData(buffer,0);
                 long t=reader.getSampleTime();
@@ -102,8 +122,10 @@ public final class BBSnap {
                 if(!reader.advance())break;
             }
             if(last<0 || endUs-last>250000)throw new java.io.IOException("Incomplete recording");
+            audio.writeUntil(writer,sound,endUs,buffer,info);
             info.set(0,0,endUs,MediaCodec.BUFFER_FLAG_END_OF_STREAM);
             writer.writeSampleData(index,buffer,info);
+            writer.writeSampleData(sound,buffer,info);
             writer.stop();
             writer.release();writer=null;
             java.nio.file.Files.move(temp.toPath(),new File(recordingPath).toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE);
@@ -114,15 +136,17 @@ public final class BBSnap {
         }
     }
     public static void end(int duration){
+        cancel();
         worker.execute(()->{
+            int saved=2;
             try{
                 recorder.stop();
-                if(!failed && duration>0){
-                    try{finishTimed(duration);}
-                    catch(Exception ex){android.util.Log.w("BBSnap","Keeping original recording timing",ex);}
+                if(!failed){
+                    try{finishTimed(duration);saved=1;}
+                    catch(Exception ex){android.util.Log.w("BBSnap","Saving video without sound",ex);}
                 }
             }catch(Exception ex){failed=true;android.util.Log.e("BBSnap","stop",ex);}
-            finally{release();result=failed?-1:1;}
+            finally{release();result=failed?-1:saved;}
         });
     }
     public static int result(){return result;}

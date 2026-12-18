@@ -1,6 +1,8 @@
 """QA-only local smoke test. Run when the phone is available. Never approves capture."""
 from pathlib import Path
 import argparse
+import array
+import math
 import json
 import re
 import subprocess
@@ -22,6 +24,28 @@ def inspect(path):
     result = subprocess.check_output(["ffprobe","-v","error","-show_entries",
         "stream=codec_name,width,height,duration,nb_frames,avg_frame_rate","-of","json",str(path)])
     streams=json.loads(result)["streams"]
+    audio=None
+    if path.suffix==".mp4":
+        if len(streams)!=2 or streams[1]["codec_name"]!="aac":
+            raise RuntimeError("Expected H.264 and AAC")
+        audio=streams.pop()
+        if abs(float(audio["duration"])-float(streams[0]["duration"]))>.05:
+            raise RuntimeError("Audio and video durations differ")
+        # The development Store trial feeds generated tones instead of opening either input.
+        for second in (1, int(float(audio["duration"]))-2):
+            raw=subprocess.check_output(["ffmpeg","-v","error","-ss",str(second),"-i",str(path),
+                "-map","0:a:0","-t","1","-ac","1","-ar","48000","-f","s16le","-"])
+            samples=array.array("h",raw)
+            if sys.byteorder!="little":
+                samples.byteswap()
+            if len(samples)!=48000:
+                raise RuntimeError("Incomplete audio")
+            for hz in (440,880):
+                step=2*math.pi*hz/48000
+                power=math.hypot(*(sum(v*fn(i*step) for i,v in enumerate(samples))
+                                  for fn in (math.sin, math.cos)))/len(samples)
+                if power<1000:
+                    raise RuntimeError(f"Missing {hz} Hz test input at {second}s")
     if len(streams)!=1:
         raise RuntimeError("Unexpected streams")
     s=streams[0]
@@ -30,7 +54,9 @@ def inspect(path):
     if path.suffix==".mp4":
         if s["codec_name"]!="h264":
             raise RuntimeError("Unexpected codec")
-        subprocess.run(["ffmpeg","-v","error","-xerror","-i",str(path),"-enc_time_base","demux","-fps_mode","passthrough","-f","null","-"],check=True)
+        subprocess.run(["ffmpeg","-v","error","-xerror","-i",str(path),"-map","0:v:0","-enc_time_base","demux","-fps_mode","passthrough","-f","null","-"],check=True)
+    if audio:
+        s["audio"]=audio
     return s
 
 def thermal_status():
@@ -42,7 +68,7 @@ def thermal_status():
 def run(folder,seconds=30,offline=False,pan=False):
     if thermal_status()>=2:
         raise RuntimeError("Wait for the device to cool before launching the QA trial")
-    if re.search(r"ServiceRecord.*BBProjection",adb("shell","dumpsys","activity","services",PKG)):
+    if re.search(r"ServiceRecord.*(BBProjection|BBSnapSound)",adb("shell","dumpsys","activity","services",PKG)):
         raise RuntimeError("Finish the current projection before testing")
     subprocess.run([sys.executable,"-B",str(ROOT/"tools/store/verify_export.py")],check=True)
     subprocess.run([sys.executable,"-B",str(ROOT/"unity/Tools/verify_qa.py"),"--only"],check=True,cwd=ROOT)
@@ -88,7 +114,9 @@ def run(folder,seconds=30,offline=False,pan=False):
     finally:
         monitor.wait(timeout=seconds+70)
     evidence={}
-    for name in sorted(captures()-old):
+    # A cold start may also recover older clips. Only retrieve this trial's saves.
+    created=set(re.findall(r"\[Snap\] Saved (\d{8}-\d{6}-\d{3}_escape-beach\.(?:jpg|mp4)) frames=",log))
+    for name in sorted((captures()-old) & created):
         path=folder/name
         adb("pull",DIR+name,str(path))
         evidence[name]=inspect(path)
