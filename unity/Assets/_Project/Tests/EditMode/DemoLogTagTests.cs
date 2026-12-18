@@ -35,6 +35,14 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
+        public void WideScreenSnapCameraHas110DegreeHorizontalView()
+        {
+            var horizontal=UnityEngine.Camera.VerticalToHorizontalFieldOfView(
+                BombayBlues.Shell.ScreenSnap.VerticalFov,16f/9f);
+            Assert.AreEqual(110f,horizontal,.01f);
+        }
+
+        [Test]
         public void CinemaCaptureShowsOneMovieAndNoRecordingControls()
         {
             int mask=BombayBlues.Shell.ScreenSnap.SceneMask;
@@ -82,6 +90,7 @@ namespace CardboardXR.Stereo.Tests
             var glass=BombayBlues.Shell.BBPlace.HallDistance(2.12f);
             Assert.Less(dock,glass);
             Assert.Less(glass,.85f);
+            Assert.Less(dock,BombayBlues.Shell.BBPlace.HallDistance(1.3f));
         }
 
         [Test]

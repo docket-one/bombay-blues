@@ -39,19 +39,19 @@ namespace BombayBlues.Experiences
             new() { Kind = Kind.Pinch, Title = "Pinch to select", Times = 2, Period = 2f,
                 Body = "Touch your thumb and index fingertips together, then open. Pinch with the cursor on the orb." },
             new() { Kind = Kind.Drag, Title = "Pinch and drag", Times = 2, Period = 3.2f,
-                Body = "Pinch the orb and keep your fingers together while you move your hand. Open them over the ring to drop it." },
+                Body = "Pinch the orb and keep your fingers together while you move your hand. Open over the ring to drop. You can move a menu this way too." },
             new() { Kind = Kind.GripFist, Title = "Grip, then squeeze", Times = 2, Period = 3.2f,
-                Body = "Curl your middle, ring and little fingers to hold a prop like the blaster. Curl your index finger too, into a fist, to fire it." },
+                Body = "Curl your middle, ring and little fingers to hold a prop like the blaster. Make a fist to fire. Grip a blank panel edge to move it and squeeze to let go." },
             new() { Kind = Kind.PalmUp, Title = "Palm toward you", Times = 2, Period = 3f,
                 Body = "Turn your palm toward your face, then away. A menu button appears by your thumb: pinch it any time for Home and Quick settings." },
             new() { Kind = Kind.PalmHold, Title = "Hold your palm to recenter", Times = 1, Period = 3f,
                 Body = "Keep your palm toward you and hold it still. A ring fills for 2 seconds, then everything turns to face you." },
             new() { Kind = Kind.ThumbsUp, Title = "Thumbs up", Times = 2, Period = 2.4f,
-                Body = "Make a fist with your thumb pointing up and hold it a moment. It means yes: confirm a question, like a video." },
+                Body = "Make a fist with your thumb pointing up and hold it a moment. Use it over paused Cinema controls to resume or on an installed app’s details to open it." },
             new() { Kind = Kind.Swipe, Title = "Swipe", Times = 2, Period = 2.2f,
                 Body = "Sweep an open hand quickly to the side. It turns to the next or previous page, photo or track." },
             new() { Kind = Kind.DoublePinch, Title = "Double pinch", Times = 2, Period = 2.4f,
-                Body = "Pinch twice, quickly. On a window, it makes it big and centred, and back again." },
+                Body = "Pinch twice, quickly. On a blank area of a window, this enlarges and centres it. Repeat to restore." },
         };
 
         const float k_HoverSeconds = 0.5f;

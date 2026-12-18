@@ -1,3 +1,4 @@
+using BombayBlues.UI;
 using CardboardXR.Hands;
 using CardboardXR.Interaction;
 using UnityEngine;
@@ -26,7 +27,134 @@ namespace BombayBlues.Input
 
         public bool IsPinching => m_Pinched;
 
-        void OnDisable() => End();
+        BBWindow window;
+        GameObject pressed;
+        BBSlider slider;
+        int owner;
+        bool dragging, grip;
+        Vector3 startAim, startDirection, startHit, lastHit;
+        float started;
+        float blankPinch = float.NegativeInfinity;
+        BBWindow blankWindow;
+        int blankHand;
+
+        void OnEnable() => BBGestures.Started += Gesture;
+        void OnDisable()
+        {
+            BBGestures.Started -= Gesture;
+            End();
+            blankWindow = null;
+        }
+
+        static BBWindow WindowFor(GameObject target)
+        {
+            if (!target) return null;
+            var group = target.GetComponentInParent<CanvasGroup>();
+            if (group && (!group.interactable || !group.blocksRaycasts)) return null;
+            return target.GetComponentInParent<BBWindow>();
+        }
+
+        Vector3 Aim => (m_Tracker.Primary.PalmCentre - m_Tracker.Primary.CameraPosition).normalized;
+
+        bool BeginWindow(GameObject target)
+        {
+            var panel = WindowFor(target);
+            if (!panel || !m_Gaze.isActiveAndEnabled) return false;
+            window = panel;
+            owner = m_Tracker.Primary.Index;
+            pressed = target;
+            slider = target.GetComponentInParent<BBSlider>();
+            startAim = Aim;
+            startDirection = (window.Centre - m_Gaze.transform.position).normalized;
+            var ray = m_Gaze.RayOverride ?? new Ray(m_Gaze.transform.position, m_Gaze.transform.forward);
+            startHit = lastHit = ray.GetPoint(m_Gaze.TargetDistance);
+            started = Time.unscaledTime;
+            dragging = false;
+            return true;
+        }
+
+        void Gesture(int hand, BBGestures.Gesture gesture)
+        {
+            if (!m_Tracker || !m_Tracker.IsTracking || hand != m_Tracker.Primary.Index ||
+                !m_Gaze.isActiveAndEnabled || BBHandCursor.IsBusy?.Invoke(hand) == true) return;
+            if (grip && gesture == BBGestures.Gesture.Fist) { End(); return; }
+            if (window || m_Pinched) return;
+            var target = m_Gaze.Target;
+            var panel = WindowFor(target);
+            if (!panel) return;
+            switch (gesture)
+            {
+                case BBGestures.Gesture.SwipeLeft: panel.Page?.Invoke(1); break;
+                case BBGestures.Gesture.SwipeRight: panel.Page?.Invoke(-1); break;
+                case BBGestures.Gesture.ThumbsUp: panel.Confirm?.Invoke(); break;
+                case BBGestures.Gesture.Grip:
+                    if (!GazePointer.IsInteractive(target) && BeginWindow(target)) grip = true;
+                    break;
+            }
+        }
+
+        public static bool ShouldDrag(float seconds, float angle) => seconds >= .14f && angle >= 4f;
+
+        void MoveWindow(float now)
+        {
+            if (!pressed || WindowFor(pressed) != window || owner != m_Tracker.Primary.Index ||
+                !m_Gaze.isActiveAndEnabled) { End(); return; }
+            var aim = Aim;
+            if (!dragging && !ShouldDrag(now - started, Vector3.Angle(startAim, aim))) return;
+            dragging = true;
+            blankWindow = null;
+            window.KeepOpen?.Invoke();
+            var eyes = m_Gaze.transform.position;
+            var delta = Quaternion.FromToRotation(startAim, aim);
+            if (slider)
+            {
+                var ray = new Ray(eyes, delta * (startHit - eyes));
+                if (new Plane(slider.transform.forward, slider.transform.position).Raycast(ray, out var distance))
+                {
+                    lastHit = ray.GetPoint(distance);
+                    slider.Preview(lastHit);
+                    m_Gaze.RayOverride = ray;
+                }
+                return;
+            }
+            var direction = Vector3.RotateTowards(startDirection, delta * startDirection, .62f, 0f);
+            if (Mathf.Abs(direction.y) < .75f) window.Move(eyes, direction);
+            m_Gaze.RayOverride = new Ray(eyes, delta * (startHit - eyes));
+        }
+
+        void Drop(bool release)
+        {
+            var panel = window;
+            var target = pressed;
+            var track = slider;
+            window = null;
+            pressed = null;
+            slider = null;
+            bool wasGrip = grip;
+            grip = false;
+            if (!release || !panel || !target || !m_Gaze.isActiveAndEnabled ||
+                WindowFor(target) != panel || owner != m_Tracker.Primary.Index || wasGrip) return;
+            if (dragging)
+            {
+                if (track) track.SetFromPoint(lastHit);
+                return;
+            }
+            if (!GazePointer.IsInteractive(target))
+            {
+                if (panel == blankWindow && blankHand == owner && started - blankPinch < .35f)
+                {
+                    panel.Toggle(m_Gaze.transform);
+                    blankWindow = null;
+                    return;
+                }
+                blankWindow = panel;
+                blankPinch = started;
+                blankHand = owner;
+                return;
+            }
+            blankWindow = null;
+            if (m_Gaze.Target == target) PinchRouter.TryTouch(m_Gaze);
+        }
 
         void Update()
         {
@@ -42,17 +170,23 @@ namespace BombayBlues.Input
                 return;
 
             var pinched = m_Feed.IsPinching;
+            if (window)
+            {
+                if (grip && (pinched || !BBGestures.Instance || !BBGestures.Instance.IsGrip(owner))) End();
+                else if (pinched || grip) MoveWindow(now);
+            }
             if (pinched == m_Pinched)
                 return;
             if (!pinched)
             {
+                Drop(true);
                 End();
                 return;
             }
             m_Pinched = true;
             var hand = m_Tracker.Primary.Index;
             var canGrab = m_Grabber != null && m_Grabber.CanPinchGrab(hand);
-            var route = PinchRouter.Begin(PinchSource.Hand, m_Gaze, canGrab);
+            var route = PinchRouter.Begin(PinchSource.Hand, m_Gaze, canGrab, BeginWindow);
             if (route == PinchRoute.Grab)
                 m_Grabber.GrabByPinch(hand);
             m_Claimed = route == PinchRoute.Demo;
@@ -60,6 +194,7 @@ namespace BombayBlues.Input
 
         void End()
         {
+            Drop(false);
             m_Pinched = false;
             if (!m_Claimed)
                 return;

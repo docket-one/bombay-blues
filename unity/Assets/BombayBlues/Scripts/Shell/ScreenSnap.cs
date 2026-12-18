@@ -45,6 +45,8 @@ namespace BombayBlues.Shell
     public sealed class ScreenSnap : MonoBehaviour
     {
         const int W = 1280, H = 720;
+        public const float HorizontalFov = 110f;
+        public static float VerticalFov => Camera.HorizontalToVerticalFieldOfView(HorizontalFov, (float)W/H);
         CoreServices core;
         Camera spectator;
         RenderTexture target;
@@ -101,7 +103,9 @@ namespace BombayBlues.Shell
             spectator.cullingMask = SceneMask;
             spectator.nearClipPlane = .05f;
             spectator.farClipPlane = 1000;
-            spectator.fieldOfView = 65;
+            // The shared capture camera keeps the same wide framing across VR routes.
+            spectator.fieldOfView = VerticalFov;
+            Debug.Log($"[Snap] Wide capture {HorizontalFov} horizontal, {VerticalFov:F1} vertical");
             spectator.aspect = (float)W/H;
             spectator.allowHDR = false;
             spectator.allowMSAA = false;
@@ -113,6 +117,7 @@ namespace BombayBlues.Shell
             if (SnapNative.HasAudio) SnapNative.Publish(Folder);
             panel = BB.Canvas("ScreenSnap",transform,new Vector2(590,458),1.3f,BBTheme.Surface,BBTheme.k_ShapeDialog);
             panel.gameObject.AddComponent<GazeCanvas>();
+            panel.gameObject.AddComponent<BBWindow>();
             BB.Icon("Camera",panel,"photo",30,new Vector2(-246,129),Color.white);
             BB.Text("Title",panel,"ScreenSnap",BBTheme.Type.Headline,new Vector2(-105,129),new Vector2(230,40));
             BB.IconButton("Close",panel,"close",BBButton.Variant.Text,new Vector2(246,128),Close);
@@ -524,6 +529,7 @@ namespace BombayBlues.Shell
             var file=files[index];
             gallery=BB.Canvas("Captures",transform,new Vector2(750,530),1.4f,BBTheme.Surface,BBTheme.k_ShapePanel);
             gallery.gameObject.AddComponent<GazeCanvas>();
+            gallery.gameObject.AddComponent<BBWindow>();
             BBPlace.Around(gallery,core.Head.position,BBFollow.HeadingOf(core.Head,0),-4,1.4f);
             var view=BB.Group("Media",gallery,new Vector2(0,10),new Vector2(672,378)).gameObject.AddComponent<UnityEngine.UI.RawImage>();
             view.raycastTarget=false;

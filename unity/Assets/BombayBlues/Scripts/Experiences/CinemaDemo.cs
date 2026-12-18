@@ -1074,6 +1074,10 @@ namespace BombayBlues.Experiences
             var size = new Vector2(620f, 206f);
             m_Controls = BB.Canvas("Controls", transform, size, .73f, new Color(0.08f, 0.06f, 0.105f, 0.98f), BBTheme.k_ShapePanel);
             m_Controls.gameObject.AddComponent<GazeCanvas>();
+            var window = m_Controls.gameObject.AddComponent<BBWindow>();
+            window.KeepOpen = ShowControls;
+            window.Confirm = () => { if (!m_External && m_Player != null && !m_Player.isPlaying) TogglePlay(); };
+            window.Page = step => { if (!m_External) Skip(step * 10f); };
             m_NowPlaying = BB.Text("Now Playing", m_Controls, "", BBTheme.Type.Headline, new Vector2(-100f, 83f), new Vector2(365f, 25f),
                 alignment: TextAlignmentOptions.Left);
             m_NowPlaying.textWrappingMode = TextWrappingModes.NoWrap;
@@ -1223,6 +1227,11 @@ namespace BombayBlues.Experiences
             var size = new Vector2(620f, 470f);
             m_Library = BB.Canvas("Library", transform, size, k_LibraryDistance, BBTheme.SurfaceContainer, BBTheme.k_ShapePanel);
             m_Library.gameObject.AddComponent<GazeCanvas>();
+            m_Library.gameObject.AddComponent<BBWindow>().Page = step =>
+            {
+                var arrow = step > 0 ? m_Next : m_Previous;
+                if (arrow.gameObject.activeInHierarchy && arrow.Interactable) { m_Page += step; FillPage(); }
+            };
             m_LibraryTitle = BB.Text("Title", m_Library, "Your videos", BBTheme.Type.Title1, new Vector2(-70f, size.y / 2f - 40f),
                 new Vector2(size.x - 200f, 40f), alignment: TextAlignmentOptions.Left);
             m_Previous = BB.IconButton("Previous", m_Library, "chevron-left", BBButton.Variant.Tonal,

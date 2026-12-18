@@ -72,6 +72,82 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
+        public void WindowDragAndZoomKeepTheViewingDistance()
+        {
+            var eyes = CreatePointer().transform;
+            eyes.position = new Vector3(1, 1.6f, 1);
+            var root = Track(new GameObject("Launcher"));
+            var panel = root.AddComponent<BombayBlues.UI.BBWindow>();
+            var pivot = eyes.position + Vector3.forward * 2f;
+            panel.GroupCentre = () => root.transform.TransformPoint(pivot);
+            panel.Move(eyes.position, new Vector3(1f,.2f,1f));
+            var moved = panel.Centre;
+            Assert.Greater(moved.x, eyes.position.x);
+            Assert.AreEqual(2f, Vector3.Distance(moved,eyes.position), .001f);
+            panel.Toggle(eyes);
+            Assert.Less(Vector3.Distance(panel.Centre,pivot), .001f);
+            Assert.Greater(root.transform.localScale.x,1f);
+            panel.Toggle(eyes);
+            Assert.Less(Vector3.Distance(panel.Centre,moved), .001f);
+            Assert.AreEqual(Vector3.one, root.transform.localScale);
+        }
+
+        [Test]
+        public void DragNeedsBothTimeAndMovement()
+        {
+            Assert.IsFalse(BombayBlues.Input.BBHandPinch.ShouldDrag(.05f, 12f));
+            Assert.IsFalse(BombayBlues.Input.BBHandPinch.ShouldDrag(.55f, 1f));
+            Assert.IsTrue(BombayBlues.Input.BBHandPinch.ShouldDrag(.25f, 6f));
+        }
+
+        [Test]
+        public void DragPreviewOnlyCommitsOnRelease()
+        {
+            var canvas = CreateWorldCanvas(Vector3.forward);
+            var track = CreateGraphic<Image>(canvas,"Seek",new Vector2(200,20)).rectTransform;
+            var active = CreateGraphic<Image>(canvas,"Active",new Vector2(10,10)).rectTransform;
+            var handle = CreateGraphic<Image>(canvas,"Handle",new Vector2(20,20)).rectTransform;
+            var slider = track.gameObject.AddComponent<BombayBlues.UI.BBSlider>();
+            slider.Initialize(track,active,handle,20);
+            int commits = 0;
+            slider.Clicked += value => { Assert.AreEqual(.75f, value, .001f); commits++; };
+            var hit = track.TransformPoint(new Vector3(50,0,0));
+            slider.Preview(hit);
+            Assert.AreEqual(.75f,slider.Value,.001f);
+            Assert.AreEqual(0,commits);
+            slider.SetFromPoint(hit);
+            Assert.AreEqual(1,commits);
+        }
+
+        [Test]
+        public void TouchPressClicksReachableButtonOnce()
+        {
+            var pointer = CreatePointer();
+            var canvas = CreateWorldCanvas(Vector3.forward * BombayBlues.Shell.BBLauncher.k_Distance);
+            var button = CreateGraphic<Image>(canvas, "Tile", new Vector2(150f, 100f)).gameObject.AddComponent<Button>();
+            int clicks = 0;
+            button.onClick.AddListener(() => clicks++);
+            pointer.RayOverride = new Ray(Vector3.zero, Vector3.forward);
+            pointer.UpdateGaze();
+            Assert.AreSame(button.gameObject, pointer.Target);
+            Assert.AreEqual(2f, pointer.TargetDistance, .001f);
+            var touch = new BombayBlues.Input.BBHandCursor.TouchPress();
+            Assert.IsFalse(touch.Step(pointer.Target, BombayBlues.Input.BBHandCursor.TouchDepth(pointer.TargetDistance) - .4f, 0f));
+            Assert.IsTrue(touch.Step(pointer.Target, BombayBlues.Input.BBHandCursor.TouchDepth(pointer.TargetDistance) - .48f, .1f));
+            var last = typeof(CardboardXR.Hands.PinchRouter).GetField("s_LastClick",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            var previous = last.GetValue(null);
+            try
+            {
+                last.SetValue(null, float.NegativeInfinity);
+                Assert.IsTrue(CardboardXR.Hands.PinchRouter.TryTouch(pointer));
+                Assert.IsFalse(CardboardXR.Hands.PinchRouter.TryTouch(pointer));
+                Assert.AreEqual(1, clicks);
+            }
+            finally { last.SetValue(null, previous); }
+        }
+
+        [Test]
         public void WorldSpaceButton_IsClickedOverItsBackground()
         {
             var pointer = CreatePointer();

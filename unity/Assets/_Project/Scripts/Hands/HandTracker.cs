@@ -94,12 +94,11 @@ namespace CardboardXR.Hands
         const float k_DepthBeta = 4f;
         // The joints are moved on by this share of their speed times the time since their image, for
         // up to k_MaxPredictionSeconds; less than all of it, so they don't overshoot when the hand stops.
-        const float k_PredictionGain = 0.8f;
-        const float k_MaxPredictionSeconds = 0.15f;
+        const float k_PredictionGain = 0.6f;
+        const float k_MaxPredictionSeconds = 0.10f;
         // Results further apart than this, in seconds, don't give a speed.
         const double k_MaxSpeedGapSeconds = 0.2;
-        // How much of each new speed goes into the smoothed one.
-        const float k_SpeedBlend = 0.5f;
+        readonly LowLightInput m_DetectorFilter = new(PalmDecoder.InputSize);
 
         [SerializeField] HeadPoseFusion m_Fusion;
         [SerializeField] ArPoseSource m_PoseSource;
@@ -407,7 +406,8 @@ namespace CardboardXR.Hands
             if (TryGetImageAge(hand.ResultImageNs, out var sinceImage))
             {
                 lead = Mathf.Clamp((float)sinceImage, 0f, k_MaxPredictionSeconds) * k_PredictionGain;
-                m_LeadSum += lead;
+                if (hand.WeakResults>0) lead=0;
+                m_LeadSum += hand.HandSpeed.sqrMagnitude > 1e-8f ? lead : 0;
                 m_Leads++;
             }
             for (var i = 0; i < HandGeometry.JointCount; i++)
@@ -601,7 +601,10 @@ namespace CardboardXR.Hands
                       $"detector at most {1f / m_SearchInterval:F0}/s while no hand, {1f / m_SecondHandInterval:F0}/s for a second");
             m_DetectorPixels = new float[PalmDecoder.InputSize * PalmDecoder.InputSize * 3];
             for (var i = 0; i < m_MaxHands; i++)
+            {
                 Hands[i].Pixels = new float[k_LandmarkerSize * k_LandmarkerSize * 3];
+                Hands[i].InputFilter = new LowLightInput(k_LandmarkerSize);
+            }
             m_Boxes = new float[PalmDecoder.AnchorCount * PalmDecoder.ValuesPerAnchor];
             m_Scores = new float[PalmDecoder.AnchorCount];
         }
@@ -689,6 +692,7 @@ namespace CardboardXR.Hands
             {
                 letterbox = Letterbox.Fit(m_ImageWidth, m_ImageHeight, PalmDecoder.InputSize);
                 ImageSampler.SampleLetterbox(m_Image, m_ImageWidth, m_ImageHeight, letterbox, m_DetectorPixels);
+                m_DetectorFilter.Process(m_DetectorPixels, PalmDecoder.InputSize, imageNs * 1e-9);
                 m_DetectorRunner.Schedule(m_DetectorPixels);
             }
             var running = 0;
@@ -699,6 +703,7 @@ namespace CardboardXR.Hands
                     continue;
                 hand.RunRegion = hand.Region.Value;
                 ImageSampler.SampleRegion(m_Image, m_ImageWidth, m_ImageHeight, hand.RunRegion, k_LandmarkerSize, hand.Pixels);
+                hand.InputFilter.Process(hand.Pixels, k_LandmarkerSize, imageNs * 1e-9);
                 hand.Landmarker.Schedule(hand.Pixels);
                 running |= 1 << i;
             }
@@ -946,9 +951,9 @@ namespace CardboardXR.Hands
                 hand.ResultJoints[i] = hand.JointFilters[i].Filter(transform.TransformPoint(session), imageNs * 1e-9);
             }
             hand.CameraPosition = transform.TransformPoint(image.Position);
-            hand.HandSpeed = hasSpeed
-                ? Vector3.Lerp(hand.HandSpeed, (HandGeometry.PalmCentre(hand.ResultJoints) - heldPalm) / (float)gap, k_SpeedBlend)
-                : Vector3.zero;
+            hand.Stabilizer.Apply(hand.ResultJoints, hasSpeed ? (float)gap : 0f,
+                hand.InputFilter.Strength, presence);
+            hand.HandSpeed = hand.Stabilizer.Velocity;
             hand.ResultImageNs = imageNs;
             if (TryGetImageAge(imageNs, out var resultAge))
             {
@@ -1058,7 +1063,7 @@ namespace CardboardXR.Hands
                           $"{m_ArCamera.InterpolatedPoses} poses interpolated, fingertips " +
                           (float.IsPositiveInfinity(m_ClosestPinch) ? "not seen" : $"{m_ClosestPinch * 100f:F1}-{m_WidestPinch * 100f:F1} cm apart") +
                           $"; results {m_ResultAgeSum * 1000 / Math.Max(1, m_ResultAges):F0} ms behind the camera image, " +
-                          $"predicted {m_LeadSum * 1000 / Math.Max(1, m_Leads):F0} ms on" + JumpSummary() + DepthSummary());
+                          $"shadow lift {m_DetectorFilter.Strength:F2}, palm lift {Primary.InputFilter?.Strength ?? 0f:F2}, predicted {m_LeadSum * 1000 / Math.Max(1, m_Leads):F0} ms on" + JumpSummary() + DepthSummary());
             }
             m_ShownDepthJumps = m_ShownAcrossJumps = m_HeldDepthJumps = m_HeldAcrossJumps = m_ShownPalmJumps = m_HeldPalmJumps = 0;
             m_Jumps = 0;

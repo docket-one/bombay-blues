@@ -59,6 +59,14 @@ namespace BombayBlues.Shell
 
         DemoManager m_Demos;
         Transform m_Root;
+        BBWindow window;
+        Vector3 localCentre;
+        void ResetWindow()
+        {
+            window.Restore();
+            m_Root.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            localCentre = m_Root.InverseTransformPoint(m_Center + BBPlace.Direction(m_Yaw, k_Pitch) * k_Distance);
+        }
         RectTransform m_Header;
         TMP_Text m_Greeting;
         TMP_Text m_Subtitle;
@@ -93,6 +101,13 @@ namespace BombayBlues.Shell
             m_TopLevel = topLevel();
             m_Root = new GameObject("Launcher").transform;
             m_Root.SetParent(transform, false);
+            window = m_Root.gameObject.AddComponent<BBWindow>();
+            window.GroupCentre = () => m_Root.TransformPoint(localCentre);
+            window.Page = step =>
+            {
+                var button = step > 0 ? m_NextPage : m_PrevPage;
+                if (button.gameObject.activeInHierarchy) SetCategoryPage(m_Page, m_CategoryIndex + step);
+            };
             BuildGlass();
             BuildHeader();
             BuildSettings();
@@ -183,6 +198,8 @@ namespace BombayBlues.Shell
 
         public void OpenSettings()
         {
+            ResetWindow();
+            window.Confirm = null;
             m_Page = "settings";
             // Settings has its own glass.
             BBFade.Hide(m_Glass.gameObject);
@@ -199,6 +216,8 @@ namespace BombayBlues.Shell
         void Details(DemoCatalog.Entry entry)
         {
             StopAllCoroutines();
+            ResetWindow();
+            window.Confirm = null;
             m_Page = "detail";
             foreach (var tile in m_Tiles) BBFade.Hide(tile.gameObject);
             BBFade.Hide(m_Glass.gameObject);
@@ -217,6 +236,10 @@ namespace BombayBlues.Shell
                 else if (action != "") StoreFiles.Request(entry.Id, action);
             }, width: 190);
             var open = BB.Button("Play", detail, "Open", BBButton.Variant.Tonal, new Vector2(0,-125), () => m_Demos.Enter(entry), width: 178);
+            window.Confirm = () =>
+            {
+                if (m_Open && m_Page == "detail" && action == "open" && primary.Interactable) m_Demos.Enter(entry);
+            };
             BBButton remove = null;
             remove = BB.Button("Remove", detail, "Remove", BBButton.Variant.Tonal, new Vector2(210,-125), () => {
                 if (confirm) StoreFiles.Request(entry.Id, "remove");
@@ -255,6 +278,8 @@ namespace BombayBlues.Shell
         void ShowPage(string page, Tile[] tiles, string title, string subtitle = null)
         {
             StopAllCoroutines(); // A page switch can interrupt the staggered tile entrance.
+            ResetWindow();
+            window.Confirm = null;
             m_Page = page;
             if (detail) Destroy(detail.gameObject);
             BBFade.Hide(m_Settings.gameObject);
@@ -315,6 +340,7 @@ namespace BombayBlues.Shell
             var width = DegreesToDp(k_WidthDegrees);
             m_Header = BB.Canvas("Launcher Header", m_Root, new Vector2(width, k_HeaderDp), k_Distance);
             m_Header.gameObject.AddComponent<GazeCanvas>();
+            m_Header.gameObject.AddComponent<Image>().color = Color.clear;
             m_Back = BB.IconButton("Back", m_Header, "chevron-left", BBButton.Variant.Tonal, new Vector2(-width / 2f + 28f, 0f), Back);
             m_PrevPage = BB.IconButton("Previous page", m_Header, "chevron-left", BBButton.Variant.Tonal,
                 new Vector2(width / 2f - 88f, 0f), () => SetCategoryPage(m_Page, m_CategoryIndex - 1));

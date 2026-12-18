@@ -37,6 +37,7 @@ namespace BombayBlues.Shell
             m_HandsOn = handsOn;
             m_Canvas = BB.Canvas("Quick Settings", transform, k_Size, k_Distance, BBTheme.Surface, BBTheme.k_ShapeDialog);
             m_Canvas.gameObject.AddComponent<GazeCanvas>();
+            m_Canvas.gameObject.AddComponent<BBWindow>();
             var top = k_Size.y / 2f - 32f;
             BB.Text("Title", m_Canvas, "Quick settings", BBTheme.Type.Headline, new Vector2(-k_Size.x / 2f + k_Padding + 80f, top),
                 new Vector2(160f, 28f), alignment: TextAlignmentOptions.Left);

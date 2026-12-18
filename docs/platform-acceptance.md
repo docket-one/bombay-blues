@@ -64,6 +64,25 @@ One live sample showed 558,941 KB process PSS, thermal status 1, skin 38.112 °C
 
 Outstanding checks include portrait and landscape resizing, notification stop, permission denial, task switching, background pause, thermal load, lag, battery, source audio and controller behaviour. Treat protected sources as unsupported. Shared screen transmission, participant invitations, host control, voice and connection recovery have no live approval.
 
+## Window interaction checks
+
+Check with the phone mounted and both eyes open. Home tiles should stay at 2 m, the dock at 1.1 m outside Cinema, and the Cinema and Mirror library at 0.78 m. The 0.48 m fingertip press depth is an input threshold only.
+
+| Input | Expected behaviour |
+| --- | --- |
+| Aim and pinch | The lifted dot follows the active hand. Release a short pinch over a tile to open it once. |
+| Point and press | With the index finger extended toward a button, start at least 5 cm short of the press depth. Push forward and retract. A sideways pass should not activate the next button. |
+| Pinch and drag | Hold and move a Home tile, Quick Settings, ScreenSnap panel or Cinema library. The panel moves at fixed radius. Releasing after a drag does not click. On the Cinema timeline, drag to preview a position and release to seek. |
+| Grip and fist | Grip a blank panel area to carry it. Make a fist or release the grip to place it. Check that grabbing a game prop still works. |
+| Double pinch | Pinch twice on blank space such as the Home header. Check that the panel centres and enlarges, then returns on the next double pinch. |
+| Swipe | Swipe left to advance or right to go back on a paginated catalogue or Cinema library. Over local playback controls, skip ten seconds. |
+| Thumbs up | On an installed app detail panel, open the app. Over paused local Cinema controls, resume playback. Never approve purchases, removals or Android permissions. |
+| Palm menu | Turn the palm toward the viewer to invoke Quick Settings with a pinch. Hold still for two seconds to recenter. |
+
+Android QA, 19 Dec. Installed and verified SHA-256 `356598cc340cf49d3e486576b0859dc7c8d6ba61b9d5fada4972c1aacb4628e4`. Home opened with four top-level tiles. 268 EditMode tests passed, including the 2 m press target, drag threshold, centre radius, zoom restoration and seek preview. Physical gesture accuracy and comfort await wearer feedback. The preceding build with near panels was rejected for stereo comfort. Its 110° ScreenSnap test crossed Beach, Home and Cinema in one 30 s video with 519 frames and synthetic AAC. The recording test predates the placement correction.
+
+Repeat in low light. Check for missed or phantom presses after hand loss. The single camera estimates depth. Automated geometry checks cannot establish wearer comfort.
+
 ## ScreenSnap
 
 On Android, choose **Prepare for VR** in ScreenSnap, approve Android’s prompts, then mount the phone. Starting a recording within five minutes consumes this one-time approval. It can be cancelled from the panel or Android. A new session requires new consent. Backgrounding clears the prepared grant. Changing VR experiences keeps it active. No audio source is opened while only prepared.
@@ -74,7 +93,7 @@ Android offers **Device only** by default and **Full system** for eligible devic
 
 For live acceptance, start eligible audio, record once with each option and listen locally. Confirm narration is absent from Device only and present with Full system. Test denial, revocation, backgrounding, manual stop, speaker and Bluetooth routing and a return to Device only. The automated development Store trial uses generated 440 and 880 Hz inputs instead of opening the microphone or requesting playback. It validates the mixer and muxer only.
 
-ScreenSnap uses one centre camera across Unity scenes, including Cinema, Your room and new VR routes. The camera includes one movie surface and excludes the right-eye duplicate, compositor, recording controls and toasts. During scene changes the encoder holds the last frame while the next scene loads. Android system UI and external activities are outside this renderer. Projection revocation, backgrounding, critical heat and device errors can interrupt recording. There is no media upload. Sharing is handled in Android Files. Temporary capture output is separate from store receipts and objects.
+ScreenSnap uses one 110° horizontal centre camera across Unity scenes, including Cinema, Your room and new VR routes. The camera includes one movie surface and excludes the right-eye duplicate, compositor, recording controls and toasts. During scene changes the encoder holds the last frame while the next scene loads. Android system UI and external activities are outside this renderer. Projection revocation, backgrounding, critical heat and device errors can interrupt recording. There is no media upload. Sharing is handled in Android Files. Temporary capture output is separate from store receipts and objects.
 
 | Trial | Result |
 | --- | --- |

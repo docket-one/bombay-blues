@@ -52,11 +52,15 @@ namespace BombayBlues.UI
             m_Handle.anchoredPosition = new Vector2(-width / 2f + width * m_Value, 0f);
         }
 
-        public void OnPointerClick(PointerEventData eventData)
+        public void OnPointerClick(PointerEventData eventData) => SetFromPoint(eventData.pointerCurrentRaycast.worldPosition);
+
+        public void Preview(Vector3 point) => Value = Fraction(point);
+        public void SetFromPoint(Vector3 point) => Clicked?.Invoke(Fraction(point));
+        float Fraction(Vector3 point)
         {
-            var local = m_Track.InverseTransformPoint(eventData.pointerCurrentRaycast.worldPosition);
+            var local = m_Track.InverseTransformPoint(point);
             var rect = m_Track.rect;
-            Clicked?.Invoke(Mathf.Clamp01((local.x - rect.xMin) / rect.width));
+            return Mathf.Clamp01((local.x - rect.xMin) / rect.width);
         }
 
         public void OnPointerEnter(PointerEventData eventData)

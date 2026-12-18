@@ -22,6 +22,7 @@ namespace CardboardXR.Hands
         Grab,
         Click,
         Ignored,
+        Panel,
     }
 
     // Takes pinches that would otherwise click, such as painting in the air (PinchRouter.Handler).
@@ -87,7 +88,20 @@ namespace CardboardXR.Hands
         // pointer back to where it aimed before the fingers closed, so the click lands there.
         public static event System.Action<PinchSource, GazePointer> Beginning;
 
-        public static PinchRoute Begin(PinchSource source, GazePointer gaze, bool canGrab)
+        // Direct presses and pinches share a lockout, even when a click changes panels.
+        public static bool TryTouch(GazePointer gaze)
+        {
+            var now = Time.unscaledTime;
+            if (gaze == null || now - s_LastClick < k_ClickLockoutSeconds || !GazePointer.IsInteractive(gaze.Target))
+                return false;
+            var previous = s_LastClick;
+            s_LastClick = now;
+            if (gaze.TryControllerClick()) return true;
+            s_LastClick = previous;
+            return false;
+        }
+
+        public static PinchRoute Begin(PinchSource source, GazePointer gaze, bool canGrab, System.Func<GameObject, bool> panel = null)
         {
             End();
             Beginning?.Invoke(source, gaze);
@@ -95,7 +109,10 @@ namespace CardboardXR.Hands
             var handler = Handler;
             var now = Time.unscaledTime;
             var lockedOut = now - s_LastClick < k_ClickLockoutSeconds;
-            var route = Order(!lockedOut && PalmButtonTakesPinch != null && PalmButtonTakesPinch(), OverlayOpen != null && OverlayOpen(),
+            var menu = !lockedOut && PalmButtonTakesPinch != null && PalmButtonTakesPinch();
+            if (!menu && !lockedOut && source == PinchSource.Hand && panel != null && panel(target))
+                return PinchRoute.Panel;
+            var route = Order(menu, OverlayOpen != null && OverlayOpen(),
                 IsButton(target),
                 handler != null ? () => handler.TryBeginPinch(target, source) : null,
                 canGrab, lockedOut);

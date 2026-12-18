@@ -9,6 +9,71 @@ namespace CardboardXR.Stereo.Tests
     public class HandTrackingTests
     {
         [Test]
+        public void DarkInputLiftsShadowsAndDampsNoiseWithoutBleedingAcrossEdges()
+        {
+            const int side=16;
+            var data=Enumerable.Repeat(.08f,side*side*3).ToArray();
+            int centre=(8*side+8)*3;
+            data[centre]=.10f;
+            data[0]=data[1]=data[2]=0;
+            data[centre+6]=1;
+            var filter=new LowLightInput(side);
+            filter.Process(data,side,1);
+            Assert.Greater(filter.Strength,.9f);
+            Assert.Greater(data[centre+1],.12f);
+            Assert.Less(Mathf.Abs(data[centre]-data[centre+1]),.02f);
+            Assert.AreEqual(0,data[0]);
+            Assert.AreEqual(1,data[centre+6]);
+        }
+
+        [Test]
+        public void LitFrameUnchangedAfterDarkFrame()
+        {
+            var filter=new LowLightInput(16);
+            filter.Process(Enumerable.Repeat(.05f,768).ToArray(),16,1);
+            var bright=Enumerable.Repeat(.75f,768).ToArray();
+            filter.Process(bright,16,1.04);
+            Assert.IsTrue(bright.All(x=>x==.75f));
+        }
+
+        [Test]
+        public void DimPalmDampsAlternatingNoisePreservingPinchAndFastMotion()
+        {
+            var filter=new PalmStabilizer();
+            var joints=new Vector3[HandGeometry.JointCount];
+            for(int n=0;n<30;n++)
+            {
+                float x=n==0?0:(n%2==0?.002f:-.002f);
+                for(int i=0;i<joints.Length;i++)joints[i]=new Vector3(x,0,.4f);
+                joints[8].y=.03f;
+                filter.Apply(joints,1f/30,1,.9f);
+                Assert.Less(Mathf.Abs(joints[0].x),.0006f);
+                Assert.AreEqual(.03f,Vector3.Distance(joints[4],joints[8]),.00001f);
+                Assert.AreEqual(Vector3.zero,filter.Velocity);
+            }
+            for(int i=0;i<joints.Length;i++)joints[i].x=.06f;
+            filter.Apply(joints,1f/30,1,.9f);
+            Assert.AreEqual(.06f,joints[0].x,.00001f);
+            filter.Apply(joints,1f/30,1,.9f);
+            Assert.AreEqual(Vector3.zero,filter.Velocity);
+        }
+
+        [Test]
+        public void PalmPredictionRequiresConsistentMotionAndResetsAfterLoss()
+        {
+            var filter=new PalmStabilizer();
+            var joints=new Vector3[HandGeometry.JointCount];
+            for(int n=0;n<3;n++)
+            {
+                for(int i=0;i<joints.Length;i++)joints[i]=new Vector3(.03f*n,0,.4f);
+                filter.Apply(joints,.05f,0,1);
+            }
+            Assert.Greater(filter.Velocity.x,.4f);
+            filter.Apply(joints,.3f,0,1);
+            Assert.AreEqual(Vector3.zero,filter.Velocity);
+        }
+
+        [Test]
         public void Anchors_FollowMediaPipesGrids()
         {
             var anchors = PalmDecoder.CreateAnchors();

@@ -91,6 +91,8 @@ namespace CardboardXR.Hands
         // every joint is moved on by (see HandTracker.PredictJoints).
         internal readonly Vector3[] ResultJoints = new Vector3[HandGeometry.JointCount];
         internal Vector3 HandSpeed;
+        internal readonly PalmStabilizer Stabilizer = new();
+        internal LowLightInput InputFilter;
         internal long ResultImageNs;
         // A region from the palm detector with no result from it yet: a new hand, which must be
         // within reach, rather than one being followed.
@@ -129,6 +131,7 @@ namespace CardboardXR.Hands
                 filter.Reset();
             DepthFilter.Reset();
             HandSpeed = Vector3.zero;
+            Stabilizer.Reset();
             HasGoodShape = false;
         }
 
