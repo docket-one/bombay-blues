@@ -23,7 +23,7 @@ public final class BBSnapConsent extends Activity {
             .setMessage("ScreenSnap records eligible playback, including other apps. "+
                 (mic?"Your microphone will also record your surroundings. Use headphones to avoid echo. ":
                      "Android requires audio permission even with the microphone off. ")+
-                "Android will ask to share the screen for playback audio. Video comes only from Bombay Blues. Protected audio may be silent.")
+                "Android will ask to share the screen for playback audio. Video comes only from Bombay Blues. Protected audio may be silent. Prepare for VR reserves access for one recording for up to 5 minutes. Audio starts only when recording starts.")
             .setPositiveButton("Continue",(d,i)->ask())
             .setNegativeButton("Cancel",(d,i)->finish())
             .setOnCancelListener(d->finish()).show();

@@ -38,9 +38,48 @@ namespace CardboardXR.Stereo
         public event Action<string> CodeFound;
 
         public Texture Preview => m_Preview;
+        public bool PhoneSource { get; set; }
+        public static int PreviewIndex(int i,int width,int height,bool flipped) =>
+            flipped ? i/width*width+width-1-i%width : (height-1-i/width)*width+i%width;
+
+        // In 3DoF the existing Camera2 stream owns the lens. Do not open
+        // an AR session on top of it just to read a viewer code.
+        public void PhoneFrame(NativeArray<byte> pixels,int width,int height,bool flipped)
+        {
+            if (!PhoneSource || pixels.Length != width*height*4) return;
+            if (!m_Preview || m_Preview.width!=width || m_Preview.height!=height)
+            {
+                if (m_Preview) Destroy(m_Preview);
+                m_Preview = new Texture2D(width,height,TextureFormat.RGBA32,false);
+                Debug.Log($"[Viewer] Camera preview {width}x{height}");
+            }
+            var src = pixels.Reinterpret<Color32>(1);
+            var dst = m_Preview.GetRawTextureData<Color32>();
+            if (flipped)
+            {
+                for(int i=0;i<src.Length;i++) dst[PreviewIndex(i,width,height,true)]=src[i];
+            }
+            else for(int y=0;y<height;y++)
+                NativeArray<Color32>.Copy(src,y*width,dst,PreviewIndex(y*width,width,height,false),width);
+            m_Preview.Apply(false);
+            if (m_Decode!=null || Time.unscaledTime<m_NextScan) return;
+            m_NextScan=Time.unscaledTime+m_ScanInterval;
+            var luma=new byte[src.Length];
+            for(int i=0;i<src.Length;i++)
+            {
+                var c=src[i];
+                luma[i]=(byte)((77*c.r+150*c.g+29*c.b)>>8);
+            }
+            m_Decode=Task.Run(()=>Decode(luma,width,height));
+        }
 
         // A decode still running when scanning stops finishes on its own; its result is dropped.
-        void OnDisable() => m_Decode = null;
+        void OnDisable()
+        {
+            m_Decode=null;
+            if (m_Preview) Destroy(m_Preview);
+            m_Preview=null;
+        }
 
         void OnDestroy()
         {
@@ -58,7 +97,7 @@ namespace CardboardXR.Stereo
                     CodeFound?.Invoke(text);
             }
 
-            if (!m_CameraManager.TryAcquireLatestCpuImage(out var image))
+            if (PhoneSource || !enabled || !m_CameraManager.TryAcquireLatestCpuImage(out var image))
                 return;
 
             using (image)

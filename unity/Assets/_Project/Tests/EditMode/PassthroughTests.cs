@@ -6,6 +6,15 @@ namespace CardboardXR.Stereo.Tests
 {
     public class PassthroughTests
     {
+        [TestCase(false, 0, 3)]
+        [TestCase(false, 5, 2)]
+        [TestCase(true, 0, 2)]
+        [TestCase(true, 5, 3)]
+        public void PhonePreviewCorrectsSensorRowsAndHeadsetRotation(bool flipped,int input,int expected)
+        {
+            Assert.AreEqual(expected, ViewerQrScanner.PreviewIndex(input,3,2,flipped));
+        }
+
         [Test]
         public void CroppedDisplayTransform_WidensToTheWholeImage()
         {

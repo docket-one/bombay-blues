@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import shutil
 import sys
+import subprocess
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from cryptography.hazmat.primitives import hashes, serialization as ser
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
@@ -118,12 +120,39 @@ class Origin(BaseHTTPRequestHandler):
             except ConnectionError:
                 pass
 
+def connect_usb(serial):
+    """Restore the QA origin on a new USB transport without replacing other routes."""
+    def adb(*args):
+        return subprocess.check_output(["adb","-s",serial,*args],text=True,timeout=10)
+    if not re.fullmatch(r"[A-Za-z0-9._-]+",serial):
+        raise ValueError("Use the USB serial from adb devices")
+    port="tcp:18765"
+    routes=[line.split()[-2:] for line in adb("reverse","--list").splitlines()]
+    if [port,port] not in routes:
+        adb("reverse","--no-rebind",port,port)
+
+def follow_usb(serial):
+    # Only set up on connection. An intentional offline trial on a connected
+    # phone can still remove the route until the next physical reconnect.
+    if not re.fullmatch(r"[A-Za-z0-9._-]+",serial):
+        raise ValueError("Use the USB serial from adb devices")
+    while True:
+        try:
+            subprocess.run(["adb","-s",serial,"wait-for-usb-device"],check=True)
+            connect_usb(serial)
+            print("QA Store USB connected",flush=True)
+            subprocess.run(["adb","-s",serial,"wait-for-usb-disconnect"],check=True)
+        except subprocess.SubprocessError:
+            time.sleep(4)
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["configure"]:
         configure()
     elif sys.argv[1:] == ["publish"]:
         publish()
+    elif len(sys.argv)==3 and sys.argv[1]=="link":
+        follow_usb(sys.argv[2])
     elif sys.argv[1:] == ["serve"]:
         ThreadingHTTPServer(("127.0.0.1",18765),Origin).serve_forever()
     else:
-        sys.exit("store.py configure | publish | serve")
+        sys.exit("store.py configure | publish | serve | link USB_SERIAL")

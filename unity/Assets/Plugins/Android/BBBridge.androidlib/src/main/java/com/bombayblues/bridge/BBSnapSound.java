@@ -58,7 +58,7 @@ public final class BBSnapSound extends Service {
                     @Override public void onStop(){expire(token,false);}
                 },main);
                 state=2;
-                main.postDelayed(()->expire(token,true),15000);
+                main.postDelayed(()->expire(token,true),300000);
             }catch(Exception e){android.util.Log.w("BBSnap","Projection failed",e);cancel();}
         }
         return START_NOT_STICKY;

@@ -60,6 +60,7 @@ namespace BombayBlues.Shell
         {
             if (m_State != State.Home && m_State != State.Experience)
                 return;
+            if (m_Viewer && m_Viewer.Scanning) { m_LastArTime = Time.unscaledTime; return; }
             var pad = UnityEngine.InputSystem.Gamepad.current;
             if (m_PadConnected != (pad != null))
             {
@@ -96,14 +97,14 @@ namespace BombayBlues.Shell
 
                 }
             }
-            if (m_State != State.Home || !m_YourRoom || !m_HandsOn)
+            if (m_State != State.Home || !m_YourRoom)
                 return;
-            if (m_Core.HandTracker.IsPaused)
+            if (!Application.isFocused || m_Core.HandTracker.IsPaused)
             {
                 m_LastArTime = Time.unscaledTime;
                 return;
             }
-            var count = m_Core.HandTracker.ArImageCount;
+            var count = m_Core.Passthrough.DrawnFrames;
             if (count != m_LastArImage)
             {
                 m_LastArImage = count;
@@ -111,7 +112,7 @@ namespace BombayBlues.Shell
             }
             else if (Time.unscaledTime - m_LastArTime >= 6f)
             {
-                Debug.LogWarning("[Shell] No usable AR hand frames for six seconds. Restoring 3DoF");
+                Debug.LogWarning("[Shell] No new passthrough frames for six seconds. Restoring 3DoF");
                 RestoreHomeCamera();
                 ShowHome();
                 BBToasts.Show("home", "Room camera unavailable. Back in the penthouse");
@@ -136,7 +137,7 @@ namespace BombayBlues.Shell
             // A function, so the tiles ask HasCategory after the launcher has the catalog.
             m_Launcher.Initialize(m_Core.Demos, TopLevelTiles);
             m_Launcher.Recenter = () => Recenter();
-            m_Launcher.ScanHeadset = () => { if (m_Viewer != null) m_Viewer.StartScan(); };
+            m_Launcher.ScanHeadset = ScanViewer;
             m_Launcher.ToggleHands = ToggleHands;
             m_Launcher.HandsOn = () => m_HandsOn;
 
@@ -368,6 +369,58 @@ namespace BombayBlues.Shell
 
         // Your room: Home in passthrough, the penthouse giving way to the camera's view, which needs
         // ARCore's 6DoF; off again puts the penthouse back in 3DoF.
+        void ScanViewer()
+        {
+            if (!m_Viewer || m_Viewer.Scanning) return;
+            StartCoroutine(ViewerCamera());
+        }
+
+        IEnumerator ViewerCamera()
+        {
+            // Prevent a dwell click on the hidden Headset button from restarting a scan.
+            bool gaze = m_Core.Gaze.enabled;
+            m_Core.Gaze.CancelPress();
+            m_Core.Gaze.enabled = false;
+            var hands = m_Core.HandTracker;
+            IHandCameraDevice direct = null;
+            Unity.Collections.NativeArray<byte> pixels = default;
+            try
+            {
+                bool shared = Application.platform == RuntimePlatform.Android && !m_Core.State.SixDof;
+                m_Viewer.StartScan(shared);
+                if (shared && hands.enabled) hands.ViewerFrame += m_Viewer.PhoneFrame;
+                long last = 0;
+                while (m_Viewer && m_Viewer.Scanning)
+                {
+                    if (shared && !hands.enabled && Application.isFocused)
+                    {
+                        direct ??= HandCameraDevices.Create(new Vector2Int(640,480),30);
+                        direct.Tick();
+                        if (direct.Error != null)
+                        {
+                            m_Viewer.CancelScan();
+                            BBToasts.Show("home","Camera unavailable. Check camera permission and try again.");
+                            yield break;
+                        }
+                        if (direct.TryTakeFrame(ref pixels,last,out int w,out int h,out var stamp,out _,out int rotation))
+                        {
+                            last = stamp;
+                            m_Viewer.PhoneFrame(pixels,w,h,rotation == 180);
+                        }
+                    }
+                    yield return null;
+                }
+            }
+            finally
+            {
+                if (hands && m_Viewer) hands.ViewerFrame -= m_Viewer.PhoneFrame;
+                direct?.Dispose();
+                if (pixels.IsCreated) pixels.Dispose();
+                if (m_Core && m_Core.Gaze) m_Core.Gaze.enabled = gaze;
+                m_LastArTime = Time.unscaledTime;
+            }
+        }
+
         void ToggleYourRoom()
         {
             if (m_State != State.Home)
@@ -375,7 +428,7 @@ namespace BombayBlues.Shell
                 BBToasts.Show("home", "Open Your room from Home");
                 return;
             }
-            m_LastArImage = m_Core.HandTracker.ArImageCount;
+            m_LastArImage = m_Core.Passthrough.DrawnFrames;
             m_LastArTime = Time.unscaledTime;
             m_YourRoom = !m_YourRoom;
             m_Core.Apply(new CoreState(m_YourRoom, m_YourRoom, m_HandsOn));

@@ -248,6 +248,7 @@ namespace CardboardXR.Hands
 
         // Statistics for the [Hands] status line.
         // Counts usable AR images, independently of whether anyone is holding up a hand.
+        public event System.Action<NativeArray<byte>,int,int,bool> ViewerFrame;
         public uint ArImageCount { get; private set; }
         int m_Images;
         int m_Results;
@@ -660,6 +661,8 @@ namespace CardboardXR.Hands
                 return false;
             if (!m_Camera.TryTake(ref m_Image, out var image))
                 return false;
+            if (m_Camera == m_PhoneCamera)
+                ViewerFrame?.Invoke(m_Image,image.Width,image.Height,image.XOnScreen.x < 0);
             var camera = m_Camera;
             var imageNs = image.TimestampNs;
             m_ImageWidth = image.Width;

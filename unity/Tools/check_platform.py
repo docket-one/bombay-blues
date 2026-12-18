@@ -10,7 +10,7 @@ import sys
 import time
 
 PKG = "com.bombayblues.vr.qa"
-DIR = "/sdcard/Android/data/"+PKG+"/files/Captures/"
+DIR = {".mp4": "/sdcard/Movies/Bombay Blues/", ".jpg": "/sdcard/Pictures/Bombay Blues/"}
 ROOT = Path(__file__).resolve().parents[2]
 
 def adb(*args):
@@ -18,7 +18,8 @@ def adb(*args):
 
 def captures():
     return set(re.findall(r"^\d{8}-\d{6}-\d{3}_escape-beach\.(?:jpg|mp4)$",
-                          adb("shell", "ls "+DIR+" 2>/dev/null || true"), re.M))
+                          "\n".join(adb("shell", "ls '"+folder+"' 2>/dev/null || true")
+                                    for folder in DIR.values()), re.M))
 
 def inspect(path):
     result = subprocess.check_output(["ffprobe","-v","error","-show_entries",
@@ -118,13 +119,19 @@ def run(folder,seconds=30,offline=False,pan=False):
     created=set(re.findall(r"\[Snap\] Saved (\d{8}-\d{6}-\d{3}_escape-beach\.(?:jpg|mp4)) frames=",log))
     for name in sorted((captures()-old) & created):
         path=folder/name
-        adb("pull",DIR+name,str(path))
+        adb("pull",DIR[path.suffix]+name,str(path))
         evidence[name]=inspect(path)
+        staged="/sdcard/Android/data/"+PKG+"/files/Captures/"+name
+        if adb("shell","if [ -f '"+staged+"' ]; then echo pending; fi").strip():
+            raise RuntimeError("Recording still present in app storage")
     print(json.dumps(evidence,indent=2))
     (folder/"captures.json").write_text(json.dumps(evidence,indent=2))
     if {Path(name).suffix for name in evidence}!={".jpg",".mp4"}:
         raise RuntimeError("Both new capture files are required")
     clip=next(v for k,v in evidence.items() if k.endswith(".mp4"))
+    submissions=re.search(r"\[Snap\] Saved [^ ]+\.mp4 frames=(\d+)",log)
+    if not submissions or int(submissions[1])>seconds*30+3:
+        raise RuntimeError("Capture exceeded its render budget")
     if abs(float(clip["duration"])-seconds)>.001:
         raise RuntimeError("Recording ended early or exceeded the timing tolerance")
     print("Inspect orientation, distortion, precise duration and frame pacing separately.")

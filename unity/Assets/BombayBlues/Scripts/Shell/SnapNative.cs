@@ -11,6 +11,14 @@ namespace BombayBlues.Shell
 #if UNITY_ANDROID && !UNITY_EDITOR
         static readonly AndroidJavaClass API = new("com.bombayblues.bridge.BBSnap");
         public static bool HasAudio => true;
+        public static void Publish(string path)
+        {
+            using var player=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var owner=player.GetStatic<AndroidJavaObject>("currentActivity");
+            API.CallStatic("publish",owner,path);
+        }
+        public static int Thermal => API.CallStatic<int>("thermal");
+        public static int Published => API.CallStatic<int>("published");
         public static void Request(bool mic)
         {
             using var player=new AndroidJavaClass("com.unity3d.player.UnityPlayer");
@@ -45,6 +53,9 @@ namespace BombayBlues.Shell
         }
 #else
         public static bool HasAudio => false;
+        public static void Publish(string path) {}
+        public static int Thermal => 0;
+        public static int Published => 0;
         public static void Request(bool mic) {}
         public static int State => 0;
         public static void Cancel() {}

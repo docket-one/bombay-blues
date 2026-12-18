@@ -55,7 +55,16 @@ namespace BombayBlues.Shell
         string savedFile;
         float savedUntil;
         TMP_Text badge;
-        float slow;
+        float slow,thermalCheck,nextRefresh;
+        int fps;
+        BBButton prepare;
+        bool armed;
+        string stopReason;
+        public static float NextFrame(float deadline,float now,int rate) =>
+            deadline+(1f+Mathf.FloorToInt((now-deadline)*rate))/rate;
+        public static int CaptureRate(int thermal,float averageFrameMs) =>
+            thermal>=2 || averageFrameMs>28 ? 15 : thermal==1 || averageFrameMs>21 ? 24 : 30;
+
         public bool Busy => awaiting!=0 || pending || recording || finalizing;
         TMP_Text status;
         BBButton[] actions;
@@ -74,7 +83,10 @@ namespace BombayBlues.Shell
         {
             core = services;
             core.Demos.Leaving += Block;
-            core.Demos.Loaded += _ => changing = false;
+            core.Demos.Loaded += _ => {
+                changing=false;
+                if (armed && !CapturePolicy.Resolve(Route,core.State.Passthrough,true).AllowsAudioCapture)CancelRequest();
+            };
             spectator = new GameObject("ScreenSnap centre eye").AddComponent<Camera>();
             spectator.transform.SetParent(core.Head,false);
             spectator.enabled = false;
@@ -92,15 +104,20 @@ namespace BombayBlues.Shell
             spectator.backgroundColor = new Color(.025f,.035f,.055f);
             Directory.CreateDirectory(Folder);
             Recover();
-            panel = BB.Canvas("ScreenSnap",transform,new Vector2(590,408),1.3f,BBTheme.Surface,BBTheme.k_ShapeDialog);
+            if (SnapNative.HasAudio) SnapNative.Publish(Folder);
+            panel = BB.Canvas("ScreenSnap",transform,new Vector2(590,458),1.3f,BBTheme.Surface,BBTheme.k_ShapeDialog);
             panel.gameObject.AddComponent<GazeCanvas>();
             BB.Icon("Camera",panel,"photo",30,new Vector2(-246,129),Color.white);
             BB.Text("Title",panel,"ScreenSnap",BBTheme.Type.Headline,new Vector2(-105,129),new Vector2(230,40));
             BB.IconButton("Close",panel,"close",BBButton.Variant.Text,new Vector2(246,128),Close);
             status = BB.Text("Status",panel,"",BBTheme.Type.Caption,new Vector2(0,76),new Vector2(540,44));
             actions = new BBButton[4];
+#if UNITY_ANDROID && !UNITY_EDITOR
+            actions[0] = BB.Button("Snapshot",panel,"Take Snapshot",BBButton.Variant.Filled,new Vector2(0,14),()=>Begin(0),width:512);
+#else
             actions[0] = BB.Button("Snapshot",panel,"Take Snapshot",BBButton.Variant.Filled,new Vector2(-124,14),()=>Begin(0),width:240);
             BB.Button("Captures",panel,"Captures",BBButton.Variant.Tonal,new Vector2(130,14),Gallery,width:216);
+#endif
             int n = 0;
             foreach(int duration in new[]{30,60,120})
             {
@@ -112,8 +129,11 @@ namespace BombayBlues.Shell
             full=BB.Button("Full",panel,"Full system",BBButton.Variant.Tonal,new Vector2(133,-129),
                 ()=>{microphone=true;Refresh();},width:248);
             stopButton=BB.Button("Stop",panel,"Stop recording",BBButton.Variant.Text,new Vector2(0,-129),Stop,width:233);
+            prepare=BB.Button("Prepare",panel,"Prepare for VR",BBButton.Variant.Text,new Vector2(0,-189),
+                Prepare,width:320);
             BB.Text("Audio limit",panel,"Only apps that allow audio capture are heard.",BBTheme.Type.Caption,
-                new Vector2(0,-177),new Vector2(550,35)).gameObject.SetActive(SnapNative.HasAudio);
+                new Vector2(0,186),new Vector2(550,35)).gameObject.SetActive(SnapNative.HasAudio);
+#if !UNITY_ANDROID || UNITY_EDITOR
             saved=BB.Canvas("Saved",transform,new Vector2(580,78),1.4f,BBTheme.Surface,BBTheme.k_ShapePanel);
             saved.gameObject.AddComponent<GazeCanvas>();
             BB.Button("View",saved,"View",BBButton.Variant.Filled,new Vector2(-178,0),()=>Browse(0),width:146);
@@ -121,6 +141,7 @@ namespace BombayBlues.Shell
             BB.Button("Dismiss",saved,"Dismiss",BBButton.Variant.Text,new Vector2(176,0),()=>saved.gameObject.SetActive(false),width:160);
             foreach(var t in saved.GetComponentsInChildren<Transform>(true))t.gameObject.layer=5;
             saved.gameObject.SetActive(false);
+#endif
             var strip=BB.Canvas("Recording status",transform,new Vector2(268,52),1.45f,BBTheme.Surface,BBTheme.k_ShapeFull);
             strip.gameObject.AddComponent<GazeCanvas>();
             badge=BB.Text("Elapsed",strip,"",BBTheme.Type.Caption,new Vector2(-52,0),new Vector2(156,46),new Color(1,.36f,.34f));
@@ -136,34 +157,59 @@ namespace BombayBlues.Shell
             if (!panel) return;
             BBPlace.Around(panel,core.Head.position,BBFollow.HeadingOf(core.Head,0),-6,1.3f);
             panel.gameObject.SetActive(true);
+#if !UNITY_ANDROID || UNITY_EDITOR
             saved.gameObject.SetActive(false);
             CloseGallery();
+#endif
             Refresh();
         }
 
         void Refresh()
         {
             string space=(SnapNative.Free(Folder)/1e9).ToString("F1")+" GB free";
+            if (SnapNative.HasAudio) space="Files · Bombay Blues · "+space;
             string source=!SnapNative.HasAudio?"Silent video":microphone?"Device audio + microphone":"Device audio · Mic off";
+            prepare.gameObject.SetActive(SnapNative.HasAudio && !recording);
+            prepare.Text=armed?"Cancel VR approval":"Prepare for VR";
+            prepare.Interactable=!Busy && (armed || Eligible(true));
+            if (armed) source="Ready · "+source;
             status.text = Eligible(false) ? source+"\n"+space : "ScreenSnap is unavailable for this feature";
             device.gameObject.SetActive(SnapNative.HasAudio && !recording);
             full.gameObject.SetActive(SnapNative.HasAudio && !recording);
             device.Selected=!microphone;
             full.Selected=microphone;
-            device.Interactable=full.Interactable=Eligible(true) && !Busy;
+            device.Interactable=full.Interactable=Eligible(true) && !Busy && !armed;
             stopButton.gameObject.SetActive(recording);
             for (int i=0;i<4;i++) actions[i].Interactable = !Busy && Eligible(i!=0);
         }
+        void Prepare()
+        {
+            if (armed) { CancelRequest(); Refresh(); return; }
+            if (Busy || !Eligible(true)) return;
+            consentRoute=Route;
+            awaiting=-1;
+            Refresh();
+            try { SnapNative.Request(microphone); }
+            catch(Exception ex){ CancelRequest(); Open(); Debug.LogWarning("[Snap] "+ex.Message); }
+        }
         void CancelRequest()
         {
-            if(awaiting!=0)SnapNative.Cancel();
+            if(awaiting!=0 || armed)SnapNative.Cancel();
+            armed=false;
             awaiting=0;
             microphone=false;
         }
-        public void Close() { if(saved)saved.gameObject.SetActive(false); if (panel) panel.gameObject.SetActive(false); CloseGallery(); }
-        void Block() { changing=true; CancelRequest(); Invalidate(); }
+        public void Close()
+        {
+            if (panel) panel.gameObject.SetActive(false);
+#if !UNITY_ANDROID || UNITY_EDITOR
+            if(saved)saved.gameObject.SetActive(false);
+            CloseGallery();
+#endif
+        }
+        void Block() { changing=true; if(!armed)CancelRequest(); Invalidate(); }
         void Invalidate() { generation++; Stop(); Close(); }
-        void OnApplicationPause(bool paused) { if (paused) Invalidate(); }
+        void OnApplicationPause(bool paused) { if (paused) { if(armed)CancelRequest(); Invalidate(); } }
         void OnApplicationFocus(bool focus) { if (!focus) Invalidate(); }
         void OnDestroy() { CancelRequest(); Invalidate(); ReleaseTarget(); }
         void ReleaseTarget()
@@ -184,11 +230,18 @@ namespace BombayBlues.Shell
             if (Busy || !Eligible(seconds!=0) || seconds is not (0 or 30 or 60 or 120)) return;
             try
             {
-                if (SnapNative.Free(Folder) < 32000000L + seconds*1750000L) { status.text="Not enough free storage"; return; }
+                if (SnapNative.Free(Folder) < 32000000L + seconds*2600000L) { status.text="Not enough free storage"; return; }
                 synthetic=test;
                 if(seconds>0 && SnapNative.HasAudio && !test)
                 {
                     if(!CapturePolicy.Resolve(Route,core.State.Passthrough,true).AllowsAudioCapture)return;
+                    if (armed)
+                    {
+                        if (SnapNative.State!=2) { CancelRequest(); Open(); status.text="VR approval expired"; return; }
+                        armed=false;
+                        StartTake(seconds);
+                        return;
+                    }
                     consentRoute=Route;
                     awaiting=seconds;
                     Refresh();
@@ -222,6 +275,10 @@ namespace BombayBlues.Shell
                 until=start+seconds;
                 frames=0;
                 slow=0;
+                stopReason=null;
+                fps=30;
+                thermalCheck=Time.unscaledTime;
+                averageMs=16.67f;
                 if (!recording) StartCoroutine(Photo(generation));
                 else
                 {
@@ -241,9 +298,25 @@ namespace BombayBlues.Shell
             if(token==generation && Eligible(false)) Read(false); else ReleaseTarget();
         }
 
+        float averageMs;
         void LateUpdate()
         {
+            if (Time.unscaledTime>=nextRefresh)
+            {
+                nextRefresh=Time.unscaledTime+.5f;
+                if (armed && (SnapNative.State!=2 || core.State.Passthrough))
+                {
+                    CancelRequest();
+                    if (panel.gameObject.activeSelf) Refresh();
+                    BBToasts.Show("apps","VR recording approval ended");
+                }
+                int exported=SnapNative.Published;
+                if(exported!=0 && Application.isFocused)
+                    BBToasts.Show("apps",exported>0?"Saved to phone · Bombay Blues":"Phone save failed · Retrying on next launch");
+            }
+#if !UNITY_ANDROID || UNITY_EDITOR
             if(saved && saved.gameObject.activeSelf && Time.unscaledTime>savedUntil)saved.gameObject.SetActive(false);
+#endif
             if(awaiting!=0 && Application.isFocused)
             {
                 int state=SnapNative.State;
@@ -257,6 +330,13 @@ namespace BombayBlues.Shell
                 }
                 int seconds=awaiting;
                 awaiting=0;
+                if(seconds<0)
+                {
+                    armed=true;
+                    Open();
+                    BBToasts.Show("apps","Ready for one recording · Start within 5 minutes");
+                    return;
+                }
                 StartTake(seconds);
                 return;
             }
@@ -272,15 +352,28 @@ namespace BombayBlues.Shell
                 }
             }
             if (!recording) return;
-            if(SnapNative.HasAudio && !synthetic && SnapNative.State!=3){Stop();return;}
+            if(SnapNative.HasAudio && !synthetic && SnapNative.State!=3){stopReason="Audio sharing ended";Stop();return;}
             badge.text = (microphone?"● MIC ":"● ")+Mathf.CeilToInt(until-Time.unscaledTime)+"s";
-            slow = Mathf.Max(0,slow + (Time.unscaledDeltaTime > 1f/40 ? 1 : -1) * Time.unscaledDeltaTime);
-            if (slow>3 || !Eligible(true) || Time.unscaledTime >= until) { Stop(); return; }
+            if (!Eligible(true) || Time.unscaledTime >= until) { Stop(); return; }
+            // Back off spectator renders before sacrificing a recording. The
+            // headset and encoder have different cadence requirements.
+            float dt=Mathf.Min(.1f,Time.unscaledDeltaTime);
+            averageMs=Mathf.Lerp(averageMs,dt*1000,dt*2);
+            if (Time.unscaledTime>=thermalCheck)
+            {
+                thermalCheck=Time.unscaledTime+1;
+                int thermal=SnapNative.Thermal;
+                if (thermal>=3) {stopReason="Phone too warm";Stop();return;}
+                int limit=CaptureRate(thermal,averageMs);
+                if (limit!=fps) {fps=limit;Debug.Log($"[Snap] Capture {fps} fps thermal={thermal}");}
+            }
+            slow=Mathf.Max(0,slow+(averageMs>65 ? dt : -dt));
+            if (slow>4) {stopReason="Performance too low";Stop();return;}
             if(panel.gameObject.activeSelf) status.text = "● Recording   "+Mathf.CeilToInt(until-Time.unscaledTime)+"s";
             // An asynchronous readback can span several display frames. Limit outstanding
             // transfers and skip deadlines instead of blocking head tracking.
             if(queued >= 3 || Time.unscaledTime<next)return;
-            next += (1 + Mathf.FloorToInt((Time.unscaledTime-next)*30f))/30f;
+            next=NextFrame(next,Time.unscaledTime,fps);
             Read(true);
         }
 
@@ -311,7 +404,7 @@ namespace BombayBlues.Shell
                             // The encoder session begins with its first image, after warm-up.
                             start=Time.unscaledTime;
                             until=start+requestedSeconds;
-                            next=start+1f/30;
+                            next=start+1f/fps;
                         }
                     }
                     else
@@ -343,14 +436,22 @@ namespace BombayBlues.Shell
             try
             {
                 File.Move(output+".partial",output);
+                SnapNative.Publish(output);
+                if(output.EndsWith(".mp4") && stopReason!=null)
+                    Debug.LogWarning("[Snap] Stopped early: "+stopReason);
                 Debug.Log("[Snap] Saved "+Path.GetFileName(output)+" frames="+frames);
                 if(!Application.isFocused || changing)return;
-                BBToasts.Show("apps",output.EndsWith(".jpg")?"Snapshot saved":silent?"Video saved without audio":"Recording saved");
+#if UNITY_ANDROID && !UNITY_EDITOR
+                if(output.EndsWith(".mp4") && (stopReason!=null || silent))
+                    BBToasts.Show("apps",stopReason!=null?stopReason+" · Saving short clip":"Saving video without sound");
+#else
+                BBToasts.Show("apps",output.EndsWith(".jpg")?"Snapshot saved":stopReason!=null?stopReason+" · Short clip saved":silent?"Video saved without audio":"Recording saved");
                 savedFile=output;savedUntil=Time.unscaledTime+6;
                 if(!panel.gameObject.activeSelf){
                     BBPlace.Around(saved,core.Head.position,BBFollow.HeadingOf(core.Head,0),-18,1.4f);
                     saved.gameObject.SetActive(true);
                 }
+#endif
             }
             catch(IOException ex){Debug.LogWarning("[Snap] "+ex.Message);}
         }
@@ -367,6 +468,7 @@ namespace BombayBlues.Shell
             }
         }
 
+#if !UNITY_ANDROID || UNITY_EDITOR
         RectTransform gallery;
         Texture2D preview;
         VideoPlayer player;
@@ -423,10 +525,11 @@ namespace BombayBlues.Shell
             bool confirm=false;
             BBButton delete=null;
             delete=BB.Button("Delete",gallery,"Delete",BBButton.Variant.Tonal,new Vector2(126,-219),()=>{
-                if(!confirm){confirm=true;delete.Text="Confirm";return;}
+                if(!confirm){confirm=true;delete.Text="In app?";return;}
                 CloseGallery();File.Delete(file);Browse(index);
             },width:138);
             BB.Button("Close",gallery,"Close",BBButton.Variant.Text,new Vector2(282,-219),Close,width:122);
         }
+#endif
     }
 }

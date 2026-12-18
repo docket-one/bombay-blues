@@ -47,7 +47,20 @@ namespace CardboardXR.Stereo
 
         void OnEnable() => m_Scanner.CodeFound += OnCodeFound;
 
-        void OnDisable() => m_Scanner.CodeFound -= OnCodeFound;
+        void OnDisable()
+        {
+            m_Scanner.CodeFound -= OnCodeFound;
+            if (Scanning) SetScanning(false);
+        }
+        public bool Scanning => m_ScanPanel && m_ScanPanel.activeSelf;
+        public void PhoneFrame(Unity.Collections.NativeArray<byte> data,int w,int h,bool flipped)
+        {
+            if (Scanning && m_Scanner.enabled) m_Scanner.PhoneFrame(data,w,h,flipped);
+        }
+        void OnApplicationPause(bool paused)
+        {
+            if (paused && Scanning) SetScanning(false);
+        }
 
         void Update()
         {
@@ -89,13 +102,28 @@ namespace CardboardXR.Stereo
             }
 
             ShowScanPanel(scanning);
-            m_Session.enabled = scanning || m_SessionWasEnabled;
-            m_CameraManager.enabled = scanning || m_CameraWasEnabled;
+            if (!m_Scanner.PhoneSource)
+            {
+                m_Session.enabled = scanning || m_SessionWasEnabled;
+                m_CameraManager.enabled = scanning || m_CameraWasEnabled;
+            }
             m_Scanner.enabled = scanning;
+            if (!scanning)
+            {
+                m_Scanner.PhoneSource = false;
+                m_Preview.texture = null;
+            }
         }
 
         // Scans the viewer's QR code, from Bombay Blues' Settings page.
-        public void StartScan() => SetScanning(true);
+        public void CancelScan() => SetScanning(false);
+        public void StartScan() => StartScan(false);
+        public void StartScan(bool phone)
+        {
+            if (Scanning) return;
+            m_Scanner.PhoneSource = phone;
+            SetScanning(true);
+        }
 
         void ShowScanPanel(bool show)
         {
@@ -112,7 +140,7 @@ namespace CardboardXR.Stereo
             m_Resolving = true;
             m_Scanner.enabled = false;
             m_Status.text = "Reading viewer...";
-            Debug.Log($"[Viewer] Scanned: {text}");
+            Debug.Log("[Viewer] QR detected");
 
             var (status, url) = await ViewerUrlResolver.ResolveAsync(text);
             m_Resolving = false;

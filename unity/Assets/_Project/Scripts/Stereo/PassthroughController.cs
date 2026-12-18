@@ -64,6 +64,10 @@ namespace CardboardXR.Stereo
         float m_ShownDistance;
 
         public bool IsOn => m_On;
+        // Advance only after a usable frame has been drawn. Hand inference can
+        // legitimately reject the same frame when its pose timestamp differs.
+        public uint DrawnFrames { get; private set; }
+        long? m_LastStamp;
 
         // Where the image should be, in meters from the camera, or null for m_Distance. It eases there.
         public float? FocusDistance
@@ -124,6 +128,8 @@ namespace CardboardXR.Stereo
                 return;
 
             m_On = on;
+            m_HasImage = false;
+            m_LastStamp = null;
             if (on)
             {
                 m_Fusion.SetMode(HeadPoseFusion.Mode.SixDof);
@@ -168,6 +174,11 @@ namespace CardboardXR.Stereo
             var size = max - min;
             EnsureTexture(Screen.width * size.x / (Screen.height * size.y));
             DrawCameraImage();
+            if (!args.timestampNs.HasValue || args.timestampNs != m_LastStamp)
+            {
+                m_LastStamp = args.timestampNs;
+                DrawnFrames++;
+            }
 
             // Screen UV maps to NDC as 2uv - 1, which ARCore's projection maps to camera space at unit
             // distance as (ndc + p02) / p00 across and (ndc + p12) / p11 up.
@@ -245,28 +256,6 @@ namespace CardboardXR.Stereo
             m_Screen.material.mainTexture = m_Texture;
         }
 
-        // Reads one pixel back from the middle of the passthrough texture, once. A black quad in the
-        // viewer has two quite different causes, and the frame rate and logs look identical for both:
-        // either the camera image never reaches this texture, or it does and the screen that shows it
-        // is what fails. This says which half of the pipeline to look at.
-        Color SampleTextureCentre()
-        {
-            var previous = RenderTexture.active;
-            var probe = new Texture2D(1, 1, TextureFormat.RGBA32, false);
-            try
-            {
-                RenderTexture.active = m_Texture;
-                probe.ReadPixels(new Rect(m_Texture.width / 2f, m_Texture.height / 2f, 1f, 1f), 0, 0);
-                probe.Apply();
-                return probe.GetPixel(0, 0);
-            }
-            finally
-            {
-                RenderTexture.active = previous;
-                Destroy(probe);
-            }
-        }
-
         // ARKit ships one background shader for both render pipelines and chooses between them with a
         // keyword. Without it the shader takes its built-in-pipeline branch, which draws black in a
         // URP project: the image arrives, the draw succeeds, and nothing reports a failure. AR
@@ -306,9 +295,6 @@ namespace CardboardXR.Stereo
                       $"passes {m_CameraMaterial.passCount}, " +
                       $"keywords {(keywords.Length == 0 ? "none" : string.Join(" ", keywords))}, " +
                       $"{args.textures.Count} textures: {string.Join(", ", textures)}");
-            Debug.Log($"[Passthrough] Texture centre reads {SampleTextureCentre()}, " +
-                      $"display transform {m_CameraMaterial.GetMatrix(k_DisplayTransformId).GetRow(0)} " +
-                      $"{m_CameraMaterial.GetMatrix(k_DisplayTransformId).GetRow(1)}");
         }
 
         // Draws the camera image into the texture the way ARCameraBackground draws the screen: a unit

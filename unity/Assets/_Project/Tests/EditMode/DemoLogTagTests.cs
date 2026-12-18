@@ -29,6 +29,45 @@ namespace CardboardXR.Stereo.Tests
             Assert.IsFalse(BombayBlues.Shell.CapturePolicy.Resolve(route,false,false).AllowsAudioCapture);
         }
 
+        [TestCase(15)]
+        [TestCase(24)]
+        [TestCase(30)]
+        public void CaptureDeadlinesAdvanceWithoutBursting(int rate)
+        {
+            float next=0;
+            int frames=0;
+            for (int i=0;i<1800;i++)
+            {
+                float now=i/60f;
+                if(now<next)continue;
+                next=BombayBlues.Shell.ScreenSnap.NextFrame(next,now,rate);
+                Assert.Greater(next,now);
+                frames++;
+            }
+            Assert.That(frames,Is.InRange(30*rate-1,30*rate+1));
+            float late=BombayBlues.Shell.ScreenSnap.NextFrame(1,1.51f,rate);
+            Assert.Greater(late,1.51f);
+            Assert.LessOrEqual(late,1.51f+1f/rate);
+        }
+
+        [TestCase(0,16f,30)]
+        [TestCase(1,16f,24)]
+        [TestCase(2,27f,15)]
+        [TestCase(0,34f,15)]
+        public void RecordingAdaptsToLoad(int thermal,float ms,int rate)
+        {
+            Assert.AreEqual(rate,BombayBlues.Shell.ScreenSnap.CaptureRate(thermal,ms));
+        }
+
+        [Test]
+        public void MenusStayInFrontOfTheNextSeat()
+        {
+            var dock=BombayBlues.Shell.BBPlace.HallDistance(1.1f);
+            var glass=BombayBlues.Shell.BBPlace.HallDistance(2.12f);
+            Assert.Less(dock,glass);
+            Assert.Less(glass,.85f);
+        }
+
         [Test]
         public void TagIsTheScenesName()
         {

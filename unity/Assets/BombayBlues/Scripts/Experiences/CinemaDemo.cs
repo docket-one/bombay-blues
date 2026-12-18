@@ -32,7 +32,7 @@ namespace BombayBlues.Experiences
     public class CinemaDemo : Demo, IPointerDownHandler
     {
         const float k_ControlsSeconds = 3f;
-        const float k_LibraryDistance = 1.35f;
+        const float k_LibraryDistance = .78f;
         const int k_PerPage = 6;
 
         [SerializeField] Shader m_ScreenShader;
@@ -122,6 +122,7 @@ namespace BombayBlues.Experiences
         public override void OnDemoEnter(CoreServices core)
         {
             m_Core = core;
+            BBCanvas.InHall = true;
             m_Center = core.Head.position;
             m_Yaw = core.Head.eulerAngles.y;
             m_Active = true;
@@ -222,6 +223,7 @@ namespace BombayBlues.Experiences
 #endif
             StopAllCoroutines();
             m_Active = false;
+            BBCanvas.InHall = false;
             StopPlayer();
             ReleaseMedia();
             if (m_Texture != null)
@@ -235,7 +237,11 @@ namespace BombayBlues.Experiences
             BBEnvironment.SetDim(0f, instant: true);
         }
 
-        void OnDestroy() => ReleaseMedia();
+        void OnDestroy()
+        {
+            if (m_Active) BBCanvas.InHall = false;
+            ReleaseMedia();
+        }
 
         void ReleaseMedia()
         {
@@ -1063,7 +1069,7 @@ namespace BombayBlues.Experiences
         void BuildControls()
         {
             var size = new Vector2(620f, 206f);
-            m_Controls = BB.Canvas("Controls", transform, size, 1.18f, new Color(0.08f, 0.06f, 0.105f, 0.98f), BBTheme.k_ShapePanel);
+            m_Controls = BB.Canvas("Controls", transform, size, .73f, new Color(0.08f, 0.06f, 0.105f, 0.98f), BBTheme.k_ShapePanel);
             m_Controls.gameObject.AddComponent<GazeCanvas>();
             m_NowPlaying = BB.Text("Now Playing", m_Controls, "", BBTheme.Type.Headline, new Vector2(-100f, 83f), new Vector2(365f, 25f),
                 alignment: TextAlignmentOptions.Left);
@@ -1100,7 +1106,7 @@ namespace BombayBlues.Experiences
             m_SeatButtons[m_Seat].Selected = true;
             m_ShapeButtons[0].Selected = true;
             m_FormatButtons[0].Selected = true;
-            Place(m_Controls, m_Yaw, 10f, 1.18f);
+            Place(m_Controls, m_Yaw, 10f, .73f);
             m_Controls.gameObject.SetActive(false);
         }
 

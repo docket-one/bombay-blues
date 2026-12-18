@@ -11,6 +11,17 @@ from cryptography.exceptions import InvalidSignature
 import store
 
 class StoreTests(unittest.TestCase):
+    def test_usb_link_is_scoped_and_preserves_existing_routes(self):
+        with patch("store.subprocess.check_output",return_value="UsbFfs tcp:18765 tcp:18765") as adb:
+            store.connect_usb("phone")
+            self.assertEqual(adb.call_count,1)
+            adb.return_value=""
+            store.connect_usb("phone")
+            self.assertEqual(adb.call_args.args[0],
+                ["adb","-s","phone","reverse","--no-rebind","tcp:18765","tcp:18765"])
+            with self.assertRaises(ValueError):
+                store.connect_usb("192.0.2.1:5555")
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

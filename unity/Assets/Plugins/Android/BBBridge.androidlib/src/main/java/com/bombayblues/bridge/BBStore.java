@@ -88,6 +88,18 @@ public final class BBStore extends JobService {
                 edit.putString("app."+id,a.toString());
             }
             if(!edit.commit())throw new IOException("Index not saved");
+            // Resume only previously requested network interruptions after a
+            // verified reconnect. Never retry a user pause or integrity failure.
+            synchronized(BBStore.class){
+                for(String key:p.getAll().keySet()){
+                    if(!key.startsWith("queue.") || !"offline".equals(p.getString(key,"")))continue;
+                    String id=key.substring(6);
+                    JSONObject app=new JSONObject(p.getString("app."+id,"{}"));
+                    if(!compatible(app))continue;
+                    p.edit().putString(key,"downloading").apply();
+                    schedule(c);
+                }
+            }
             notice="Not available";
             android.util.Log.i("BBStore","Verified revision "+revision);
         }catch(Exception ex){
@@ -154,7 +166,15 @@ public final class BBStore extends JobService {
                 if(!compatible(a)){state="incompatible";message="Requires Android API "+a.getInt("minApi")+" and runtime "+a.getInt("runtime");}
                 else {
                     if(version<a.getInt("version")){state=version>0?"update":"available";message=version>0?"Update available":"Download";}
-                    if(p.contains(queue)){state=p.getString(queue,"");message=state;}
+                    if(p.contains(queue)){
+                        state=p.getString(queue,"");
+                        message=state;
+                        if("offline".equals(state)){
+                            state="failed";
+                            message=config(c).getString("origin").startsWith("http://127.0.0.1:")
+                                ?"QA Store offline · Reconnect USB and retry":"Store offline · Retry when connected";
+                        }
+                    }
                     long done=0,total=0;
                     JSONArray list=objects(a);
                     for(int i=0;i<list.length();i++){
@@ -241,7 +261,11 @@ public final class BBStore extends JobService {
                     collect(this);
                 }catch(Exception ex){
                     android.util.Log.e("BBStore","Download "+id,ex);
-                    if(wanted(this,id))p.edit().putString(k,"failed").apply();
+                    synchronized(BBStore.class){
+                        boolean offline=ex instanceof SocketException || ex instanceof SocketTimeoutException ||
+                            ex instanceof UnknownHostException;
+                        if(wanted(this,id))p.edit().putString(k,offline?"offline":"failed").apply();
+                    }
                 }
             }
             if(!stopped){

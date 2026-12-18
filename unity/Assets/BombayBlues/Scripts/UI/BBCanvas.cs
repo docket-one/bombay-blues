@@ -11,6 +11,7 @@ namespace BombayBlues.UI
         [Tooltip("How far from the viewer it's meant to be seen, in meters.")]
         [SerializeField] float m_Distance = BBTheme.k_PanelDistance;
 
+        public static bool InHall { get; set; }
         public float Distance => m_Distance;
 
         void Awake() => Apply();
