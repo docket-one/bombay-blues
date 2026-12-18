@@ -215,7 +215,7 @@ namespace BombayBlues.Experiences
             m_Live = live;
             m_Picking = true;
             m_WaitSince = Time.unscaledTime;
-            m_LibraryNote.text = live ? "Choose one app on the phone, then return here." : "Choose a photo on the phone.";
+            m_LibraryNote.text = live ? "Finish Android setup before mounting." : "Choose a photo on the phone.";
             try { m_Media.Pick(live); }
             catch (System.Exception) { ShowLibrary("Could not open the phone picker."); }
         }
@@ -227,8 +227,12 @@ namespace BombayBlues.Experiences
             if (status != "waiting" && status != "active") { ShowLibrary(status); return; }
             if (!m_Media.Read(ref m_Upload))
             {
-                if (Time.unscaledTime - m_WaitSince > (m_Picking ? 120f : 12f))
-                    ShowLibrary("No new frames. Try another source.");
+                if (m_Picking && Time.unscaledTime - m_WaitSince > 120f)
+                    ShowLibrary("Source unavailable. Retry before mounting.");
+                // An unchanged app can legitimately produce no frames. The foreground
+                // service owns the inactivity cutoff and invalidates revoked grants.
+                else if (m_External && m_Live && Time.unscaledTime - m_WaitSince > 5f)
+                    m_Time.text = "No motion";
                 return;
             }
             m_WaitSince = Time.unscaledTime;
@@ -243,7 +247,11 @@ namespace BombayBlues.Experiences
                 m_Texture.Create();
             }
             Graphics.Blit(m_Upload,m_Texture,new Vector2(1,-1),new Vector2(0,1));
-            if (!first && !resize) return;
+            if (!first && !resize)
+            {
+                if(m_Live && m_Time.text != "Live")m_Time.text="Live";
+                return;
+            }
             m_External = true;
             m_Picking = false;
             m_Shape = Shape.Screen;
@@ -1113,7 +1121,7 @@ namespace BombayBlues.Experiences
                     m_Previous.gameObject.SetActive(false);
                     m_Next.gameObject.SetActive(false);
                     BB.Button("App",m_Library,"My Phone",BBButton.Variant.Filled,new Vector2(0,70),()=>PickVisual(true),width:270f);
-                    BB.Text("Privacy",m_Library,"Select one app in Android, then return here.\nProtected video may appear black.",BBTheme.Type.Callout,new Vector2(0,0),new Vector2(540,72));
+                    BB.Text("Privacy",m_Library,"Choose one app before mounting your phone.\nProtected video may appear black.",BBTheme.Type.Callout,new Vector2(0,0),new Vector2(540,72));
                     BB.Text("Together",m_Library,"Mirror Together  ·  Screen broadcast unavailable",BBTheme.Type.Caption,new Vector2(0,-85),new Vector2(570,50));
                 }
             }

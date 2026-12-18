@@ -30,10 +30,20 @@ def inspect(path):
     if path.suffix==".mp4":
         if s["codec_name"]!="h264":
             raise RuntimeError("Unexpected codec")
-        subprocess.run(["ffmpeg","-v","error","-xerror","-i",str(path),"-f","null","-"],check=True)
+        subprocess.run(["ffmpeg","-v","error","-xerror","-i",str(path),"-enc_time_base","demux","-fps_mode","passthrough","-f","null","-"],check=True)
     return s
 
+def thermal_status():
+    match=re.search(r"Thermal Status:\s*(\d+)",adb("shell","dumpsys","thermalservice"))
+    if not match:
+        raise RuntimeError("Cannot determine device thermal status")
+    return int(match[1])
+
 def run(folder,seconds=30,offline=False):
+    if thermal_status()>=2:
+        raise RuntimeError("Wait for the device to cool before launching the QA trial")
+    if re.search(r"ServiceRecord.*BBProjection",adb("shell","dumpsys","activity","services",PKG)):
+        raise RuntimeError("Finish the current projection before testing")
     subprocess.run([sys.executable,"-B",str(ROOT/"tools/store/verify_export.py")],check=True)
     subprocess.run([sys.executable,"-B",str(ROOT/"unity/Tools/verify_qa.py"),"--only"],check=True,cwd=ROOT)
     folder.mkdir(parents=True,exist_ok=False)
@@ -56,6 +66,10 @@ def run(folder,seconds=30,offline=False):
         previous=""
         while time.monotonic()<deadline:
             time.sleep(3)
+            if thermal_status()>=3:
+                if re.search(r"mCurrentFocus=.*"+re.escape(PKG)+"/com.unity3d",adb("shell","dumpsys","window")):
+                    adb("shell","input","keyevent","KEYCODE_HOME")
+                raise RuntimeError("Severe thermal throttling. QA trial suspended.")
             log=adb("logcat","-d","--pid="+pid,"-s","Unity:V","BBStore:V","BBSnap:V","AndroidRuntime:E")
             (folder/"runtime.log").write_text(log,encoding="utf8")
             selected="\n".join(row for row in log.splitlines() if re.search(
@@ -83,7 +97,7 @@ def run(folder,seconds=30,offline=False):
     if {Path(name).suffix for name in evidence}!={".jpg",".mp4"}:
         raise RuntimeError("Both new capture files are required")
     clip=next(v for k,v in evidence.items() if k.endswith(".mp4"))
-    if abs(float(clip["duration"])-seconds)>.25:
+    if abs(float(clip["duration"])-seconds)>.001:
         raise RuntimeError("Recording ended early or exceeded the timing tolerance")
     print("Inspect orientation, distortion, precise duration and frame pacing separately.")
 

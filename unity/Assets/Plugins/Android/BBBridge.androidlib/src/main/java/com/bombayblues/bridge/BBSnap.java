@@ -17,6 +17,7 @@ public final class BBSnap {
     private static final ExecutorService worker=Executors.newSingleThreadExecutor();
     private static final AtomicBoolean busy=new AtomicBoolean();
     private static MediaRecorder recorder;
+    private static String recordingPath;
     private static Surface input;
     private static Bitmap bitmap;
     private static ByteBuffer rgba;
@@ -33,6 +34,7 @@ public final class BBSnap {
             recorder=new MediaRecorder();
             recorder.setVideoSource(MediaRecorder.VideoSource.SURFACE);
             recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            recordingPath=path;
             recorder.setOutputFile(path);
             recorder.setVideoSize(w,h);
             recorder.setVideoFrameRate(30);
@@ -71,9 +73,55 @@ public final class BBSnap {
         if(recorder!=null)recorder.release();
         input=null;bitmap=null;recorder=null;rgba=null;busy.set(false);
     }
-    public static void end(){
+    // Keep original sample times. Only a normal timer completion may set the
+    // duration of the last image. Reject large gaps instead of hiding stalls.
+    private static void finishTimed(int duration) throws Exception {
+        long endUs=duration*1000000L;
+        File temp=new File(recordingPath+".mux");
+        MediaExtractor reader=new MediaExtractor();
+        MediaMuxer writer=null;
+        try{
+            reader.setDataSource(recordingPath);
+            reader.selectTrack(0);
+            MediaFormat format=reader.getTrackFormat(0);
+            writer=new MediaMuxer(temp.getPath(),MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            int index=writer.addTrack(format);
+            writer.start();
+            ByteBuffer buffer=ByteBuffer.allocateDirect(4194304);
+            MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();
+            long last=-1;
+            while(reader.getSampleTime()>=0 && reader.getSampleTime()<endUs){
+                buffer.clear();
+                int n=reader.readSampleData(buffer,0);
+                long t=reader.getSampleTime();
+                if(n<0 || t<=last)throw new java.io.IOException("Invalid frame timestamp");
+                last=t;
+                int flags=(reader.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_SYNC)!=0 ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0;
+                info.set(0,n,t,flags);
+                writer.writeSampleData(index,buffer,info);
+                if(!reader.advance())break;
+            }
+            if(last<0 || endUs-last>250000)throw new java.io.IOException("Incomplete recording");
+            info.set(0,0,endUs,MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+            writer.writeSampleData(index,buffer,info);
+            writer.stop();
+            writer.release();writer=null;
+            java.nio.file.Files.move(temp.toPath(),new File(recordingPath).toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        }finally{
+            reader.release();
+            if(writer!=null)writer.release();
+            java.nio.file.Files.deleteIfExists(temp.toPath());
+        }
+    }
+    public static void end(int duration){
         worker.execute(()->{
-            try{recorder.stop();}catch(Exception ex){failed=true;android.util.Log.e("BBSnap","stop",ex);}
+            try{
+                recorder.stop();
+                if(!failed && duration>0){
+                    try{finishTimed(duration);}
+                    catch(Exception ex){android.util.Log.w("BBSnap","Keeping original recording timing",ex);}
+                }
+            }catch(Exception ex){failed=true;android.util.Log.e("BBSnap","stop",ex);}
             finally{release();result=failed?-1:1;}
         });
     }

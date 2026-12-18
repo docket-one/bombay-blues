@@ -24,7 +24,7 @@ namespace BombayBlues.Shell
             API.CallStatic("post");
             return true;
         }
-        public static void Stop() => API.CallStatic("end");
+        public static void Stop(int duration) => API.CallStatic("end",duration);
         public static int Result() => API.CallStatic<int>("result");
         public static void Share(string path)
         {
@@ -34,17 +34,18 @@ namespace BombayBlues.Shell
         }
 #elif UNITY_IOS && !UNITY_EDITOR
         [DllImport("__Internal",EntryPoint="BBSnapFree")] public static extern long Free(string path);
-        [DllImport("__Internal",EntryPoint="BBSnapBegin")] public static extern bool Start(string path,int w,int h);
-        [DllImport("__Internal",EntryPoint="BBSnapFrame")] public static extern bool Push(System.IntPtr data);
+        [DllImport("__Internal",EntryPoint="BBSnapBegin")] [return: MarshalAs(UnmanagedType.I1)] public static extern bool Start(string path,int w,int h);
+        [DllImport("__Internal",EntryPoint="BBSnapFrame")] [return: MarshalAs(UnmanagedType.I1)] public static extern bool Push(System.IntPtr data);
         public static unsafe bool Frame(NativeArray<byte> data)=>Push((System.IntPtr)data.GetUnsafeReadOnlyPtr());
-        [DllImport("__Internal",EntryPoint="BBSnapEnd")] public static extern void Stop();
+        [DllImport("__Internal",EntryPoint="BBSnapEnd")] static extern void Finish();
+        public static void Stop(int duration)=>Finish();
         [DllImport("__Internal",EntryPoint="BBSnapResult")] public static extern int Result();
         [DllImport("__Internal",EntryPoint="BBSnapShare")] public static extern void Share(string path);
 #else
         public static long Free(string path)=>new DriveInfo(Path.GetPathRoot(path)).AvailableFreeSpace;
         public static bool Start(string path,int w,int h)=>false;
         public static bool Frame(NativeArray<byte> data)=>false;
-        public static void Stop(){}
+        public static void Stop(int duration){}
         public static int Result()=>-1;
         public static void Share(string path)=>Application.OpenURL(new System.Uri(path).AbsoluteUri);
 #endif

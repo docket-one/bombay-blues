@@ -82,7 +82,11 @@ namespace BombayBlues.Shell
                     m_Quick.Open();
                 }
                 if (menuStart >= 0 && pad.selectButton.wasReleasedThisFrame) { menuStart = -1; GoHome(); return; }
-                if (pad.leftStickButton.isPressed && pad.rightShoulder.wasPressedThisFrame) snap.Open();
+                if (pad.leftStickButton.isPressed && pad.rightShoulder.wasPressedThisFrame)
+                {
+                    m_Quick.Close();
+                    snap.Open();
+                }
                 if (pad.buttonSouth.wasPressedThisFrame || pad.rightTrigger.wasPressedThisFrame)
                     if (GazePointer.IsInteractive(m_Core.Gaze.Target)) m_Core.Gaze.TryControllerClick();
                 if (m_State == State.Home)

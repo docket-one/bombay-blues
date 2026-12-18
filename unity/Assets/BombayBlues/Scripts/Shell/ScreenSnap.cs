@@ -51,7 +51,9 @@ namespace BombayBlues.Shell
         public bool Busy => pending || recording || finalizing;
         TMP_Text status;
         BBButton[] actions;
-        bool changing = true, pending, recording, finalizing;
+        bool changing = true, recording, finalizing;
+        int queued, requestedSeconds;
+        bool pending => queued > 0;
         int generation, frames;
         float until, next, start;
         string output;
@@ -141,6 +143,7 @@ namespace BombayBlues.Shell
                 Close();
                 target = new RenderTexture(W,H,24,RenderTextureFormat.ARGB32);
                 spectator.targetTexture=target;
+                requestedSeconds=seconds;
                 start = next = Time.unscaledTime;
                 until=start+seconds;
                 frames=0;
@@ -159,9 +162,9 @@ namespace BombayBlues.Shell
 
         IEnumerator Photo(int token)
         {
-            pending=true;
+            queued++;
             yield return new WaitForEndOfFrame();
-            pending=false;
+            queued--;
             if(token==generation && Eligible(false)) Read(false); else ReleaseTarget();
         }
 
@@ -182,8 +185,10 @@ namespace BombayBlues.Shell
             slow = Mathf.Max(0,slow + (Time.unscaledDeltaTime > 1f/40 ? 1 : -1) * Time.unscaledDeltaTime);
             if (slow>3 || !Eligible(true) || Time.unscaledTime >= until) { Stop(); return; }
             if(panel.gameObject.activeSelf) status.text = "● Recording   "+Mathf.CeilToInt(until-Time.unscaledTime)+"s";
-            if(pending || Time.unscaledTime<next)return;
-            next = Mathf.Max(next+1f/30,Time.unscaledTime);
+            // An asynchronous readback can span several display frames. Limit outstanding
+            // transfers and skip deadlines instead of blocking head tracking.
+            if(queued >= 3 || Time.unscaledTime<next)return;
+            next += (1 + Mathf.FloorToInt((Time.unscaledTime-next)*30f))/30f;
             Read(true);
         }
 
@@ -191,14 +196,23 @@ namespace BombayBlues.Shell
         {
             var token=generation;
             spectator.Render();
-            pending=true;
+            queued++;
             AsyncGPUReadback.Request(target,0,TextureFormat.RGBA32,request=>{
-                pending=false;
+                queued--;
                 try
                 {
                     if (!this || request.hasError || token!=generation || !Eligible(video) || (video && !recording))return;
                     var data=request.GetData<byte>();
-                    if(video) { if(SnapNative.Frame(data))frames++; }
+                    if(video)
+                    {
+                        if(SnapNative.Frame(data) && ++frames==1)
+                        {
+                            // The encoder session begins with its first image, after warm-up.
+                            start=Time.unscaledTime;
+                            until=start+requestedSeconds;
+                            next=start+1f/30;
+                        }
+                    }
                     else
                     {
                         using var jpeg=ImageConversion.EncodeNativeArrayToJPG(data, UnityEngine.Experimental.Rendering.GraphicsFormat.R8G8B8A8_UNorm,W,H,0,92);
@@ -217,7 +231,7 @@ namespace BombayBlues.Shell
             recording=false;
             if(badge)badge.transform.parent.gameObject.SetActive(false);
             generation++;
-            SnapNative.Stop();
+            SnapNative.Stop(Time.unscaledTime>=until && frames>0 ? requestedSeconds : 0);
             finalizing=true;
             ReleaseTarget();
         }
