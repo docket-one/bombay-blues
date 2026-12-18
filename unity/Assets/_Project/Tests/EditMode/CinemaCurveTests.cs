@@ -33,7 +33,11 @@ public class CinemaCurveTests
             Assert.AreEqual(0f,uv[0].x);
             Assert.AreEqual(1f,uv[uv.Length-1].x);
             Assert.AreEqual(v[0].z,v[v.Length-1].z,.0001f);
-            Assert.That(9.3f-v[0].z,Is.InRange(.06f*width,.08f*width));
+            var centre = v[64];
+            Assert.AreEqual(9.3f*.84f,centre.z,.001f);
+            Assert.GreaterOrEqual(centre.y,.299f);
+            Assert.That(centre.z-v[0].z,Is.InRange(.12f*width,.14f*width));
+            Assert.Greater(Mathf.Abs(v[0].x)/v[0].z, width*.5f/9.3f);
         }
         finally { Object.DestroyImmediate(mesh); }
     }

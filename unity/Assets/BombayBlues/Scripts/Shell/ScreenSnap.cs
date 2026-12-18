@@ -195,7 +195,16 @@ namespace BombayBlues.Shell
         void Read(bool video)
         {
             var token=generation;
-            spectator.Render();
+            // The reticle belongs to the headset. Exclude it only during the
+            // centre-camera pass, even if rendering throws or the readback fails.
+            var dot = core.Gaze != null ? core.Gaze.Reticle : null;
+            int layer = dot != null ? dot.gameObject.layer : 0;
+            try
+            {
+                if (dot != null) dot.gameObject.layer = 5;
+                spectator.Render();
+            }
+            finally { if (dot != null) dot.gameObject.layer = layer; }
             queued++;
             AsyncGPUReadback.Request(target,0,TextureFormat.RGBA32,request=>{
                 queued--;

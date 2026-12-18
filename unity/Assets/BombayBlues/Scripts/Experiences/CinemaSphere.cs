@@ -13,7 +13,11 @@ namespace BombayBlues.Experiences
         public static Mesh Curve(float width, float height, float y, float z, float pad)
         {
             const int strips = 64;
-            const float angle = 32f * Mathf.Deg2Rad;
+            // Enlarge the apparent picture without stretching its texture. Bring
+            // the centre forward too, keeping the bottom clear of the next row.
+            const float angle = 60f * Mathf.Deg2Rad;
+            z *= .84f;
+            y = Mathf.Max(y*.84f, height*.5f + .30f);
             float radius = width / angle;
             var vertices = new Vector3[2*(strips+1)];
             var uv = new Vector2[vertices.Length];

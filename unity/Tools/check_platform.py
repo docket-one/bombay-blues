@@ -39,7 +39,7 @@ def thermal_status():
         raise RuntimeError("Cannot determine device thermal status")
     return int(match[1])
 
-def run(folder,seconds=30,offline=False):
+def run(folder,seconds=30,offline=False,pan=False):
     if thermal_status()>=2:
         raise RuntimeError("Wait for the device to cool before launching the QA trial")
     if re.search(r"ServiceRecord.*BBProjection",adb("shell","dumpsys","activity","services",PKG)):
@@ -55,7 +55,7 @@ def run(folder,seconds=30,offline=False):
     old=captures()
     adb("shell","am","force-stop",PKG)
     print(adb("shell","am","start","-W","-n",PKG+"/com.unity3d.player.UnityPlayerGameActivity",
-              "--ei","qaStore","1","--ei","qaDuration",str(seconds),"--ei","dof","3"),flush=True)
+              "--ei","qaStore","1","--ei","qaPan","1" if pan else "0","--ei","qaDuration",str(seconds),"--ei","dof","3"),flush=True)
     pid=adb("shell","pidof","-s",PKG).strip()
     if not pid.isdecimal():
         raise RuntimeError("QA player failed to start")
@@ -106,5 +106,6 @@ if __name__=="__main__":
     parser.add_argument("folder",type=Path)
     parser.add_argument("--seconds",type=int,choices=[30,60,120],default=30)
     parser.add_argument("--offline",action="store_true",help="Disconnect the QA content origin before launch")
+    parser.add_argument("--pan",action="store_true",help="Off-headset only. Script the Beach camera during the capture.")
     args=parser.parse_args()
-    run(args.folder,args.seconds,args.offline)
+    run(args.folder,args.seconds,args.offline,args.pan)

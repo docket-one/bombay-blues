@@ -258,10 +258,19 @@ namespace CardboardXR.Stereo
 
 #if DEVELOPMENT_BUILD
         bool m_QaTripod;
+        // Used only for a repeatable off-headset Store QA capture. The launcher
+        // releases the override before leaving Beach or entering Mirror.
+        public static float? QaPanStart { get; set; }
 #endif
         void UpdatePose()
         {
 #if DEVELOPMENT_BUILD
+            if (QaPanStart.HasValue && DrivesTransform)
+            {
+                float t = Time.unscaledTime - QaPanStart.Value;
+                transform.localRotation = Quaternion.Euler(0, 36f * Mathf.Sin(t * Mathf.PI / 30f), 0);
+                return;
+            }
             if (m_QaTripod && DrivesTransform)
             {
                 transform.localRotation = Quaternion.identity;

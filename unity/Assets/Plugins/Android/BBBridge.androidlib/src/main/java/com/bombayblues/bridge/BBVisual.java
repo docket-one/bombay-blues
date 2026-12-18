@@ -20,9 +20,15 @@ public final class BBVisual extends Activity {
         // A development launch can exercise the renderer without a projection grant.
         try{
             Activity a=(Activity)Class.forName("com.unity3d.player.UnityPlayer").getField("currentActivity").get(null);
-            if(a!=null && qa(a) && a.getIntent().getBooleanExtra("qaHall",false)){
+            if(a!=null && qa(a) && a.getIntent().getBooleanExtra("qaSetup",false)){
+                a.getIntent().removeExtra("qaSetup");
+                a.runOnUiThread(()->open(a,true));
+            }else if(a!=null && qa(a) && a.getIntent().getBooleanExtra("qaHall",false)){
                 a.getIntent().removeExtra("qaHall");
-                a.runOnUiThread(()->a.startActivity(new Intent(a,BBVisual.class).putExtra("chart",true)));
+                boolean blank=a.getIntent().getBooleanExtra("qaBlank",false);
+                boolean compare=a.getIntent().getBooleanExtra("qaCompare",false);
+                a.runOnUiThread(()->a.startActivity(new Intent(a,BBVisual.class)
+                    .putExtra("chart",true).putExtra("blankTest",blank).putExtra("compare",compare)));
             }
         }catch(ReflectiveOperationException ignored){}
     }
@@ -49,6 +55,8 @@ public final class BBVisual extends Activity {
             paint.setTextSize(29);c.drawText("LIVE CINEMA   /   DISPLAY TEST",640,405,paint);
             paint.setColor(0xfffac377);
             c.drawCircle(50+android.os.SystemClock.uptimeMillis()%6000*.196f,550,30,paint);
+            if(getIntent().getBooleanExtra("blankTest",false) &&
+                    android.os.SystemClock.elapsedRealtime()%20000<13000)c.drawColor(0xff000000);
         }finally{testSurface.unlockCanvasAndPost(c);}
         timer.postDelayed(this::testFrame,33);
     }
@@ -71,7 +79,8 @@ public final class BBVisual extends Activity {
         if(owner!=null)owner.runOnUiThread(()->owner.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE));
     }
     private int token;
-    private boolean live, headset;
+    private boolean live, headset, picking;
+    private android.widget.RadioButton curve;
 
     public static synchronized void open(Activity parent,boolean screen){
         stop(parent);
@@ -127,18 +136,44 @@ public final class BBVisual extends Activity {
         token=getIntent().getIntExtra("id",-1);
         live=getIntent().getBooleanExtra("live",false);
         if(!current(token)){finish();return;}
-        if(state!=null){headset=state.getBoolean("headset");return;}
+        if(state!=null && state.getBoolean("picking")){
+            headset=state.getBoolean("headset");picking=true;return;
+        }
         if(!live){pick();return;}
         if(Build.VERSION.SDK_INT<34){cancel("App sharing requires Android 14 or later");return;}
-        android.widget.CheckBox shape=new android.widget.CheckBox(this);
-        shape.setText("Curve the Live Cinema screen");
-        shape.setChecked(getSharedPreferences("cinema",MODE_PRIVATE).getBoolean("curve",false));
-        new AlertDialog.Builder(this).setTitle("My Phone · Set up before mounting")
-            .setView(shape)
-            .setMessage("Live Cinema keeps your game or video in front and puts it on the auditorium screen. Turn your head to look around. Hold the screen to recentre. Select ONE APP only. Never select the entire screen or Bombay Blues.\n\nUse the app’s own controller support. Double tap to use the phone. Tap ↩ Cinema to return. To exit, look down for 4 seconds or use Android’s stop control. Protected content can remain black. No recording or transmission.\n\nUnity view switches back to Bombay Blues. Apps that pause in the background will stop.")
+        // Keep the shape selector above the scrolling disclosure, even in landscape.
+        float dp=getResources().getDisplayMetrics().density;
+        android.widget.LinearLayout title=new android.widget.LinearLayout(this);
+        title.setOrientation(android.widget.LinearLayout.VERTICAL);
+        title.setPadding((int)(22*dp),(int)(14*dp),(int)(22*dp),0);
+        android.widget.TextView heading=new android.widget.TextView(this);
+        heading.setText("My Phone  ·  Live Cinema");
+        heading.setTextColor(0xffeef5ff);
+        heading.setTextSize(20);
+        title.addView(heading);
+        android.widget.RadioGroup shapes=new android.widget.RadioGroup(this);
+        shapes.setOrientation(android.widget.RadioGroup.HORIZONTAL);
+        android.widget.RadioButton flat=new android.widget.RadioButton(this);
+        curve=new android.widget.RadioButton(this);
+        flat.setId(android.view.View.generateViewId());
+        curve.setId(android.view.View.generateViewId());
+        flat.setText("Flat");
+        curve.setText("Curve · Larger");
+        for(android.widget.RadioButton option:new android.widget.RadioButton[]{flat,curve}){
+            option.setMinHeight((int)(48*dp));
+            option.setTextSize(17);
+            option.setTextColor(0xffeef5ff);
+            option.setButtonTintList(android.content.res.ColorStateList.valueOf(0xff72d8ff));
+            shapes.addView(option,new android.widget.RadioGroup.LayoutParams(0,-2,1f));
+        }
+        boolean saved=getSharedPreferences("cinema",MODE_PRIVATE).getBoolean("curve",false);
+        shapes.check((state!=null?state.getBoolean("curve",saved):saved)?curve.getId():flat.getId());
+        title.addView(shapes);
+        new AlertDialog.Builder(this).setCustomTitle(title)
+            .setMessage("Share ONE APP before mounting. Never select the whole display or Bombay Blues. Local only. No recording. Protected video may appear black.\n\nTap with two fingers to switch size. Double tap for phone controls. Tap ↩ Cinema to return. Hold to centre. Look down for 4 seconds or use Android’s stop control to exit.\n\nUnity view may pause the source app.")
             .setPositiveButton("Live Cinema",(d,w)->{
                 if(hall==null){cancel("Reopen Mirror to load Cinema");return;}
-                curved=shape.isChecked();
+                curved=curve.isChecked();
                 getSharedPreferences("cinema",MODE_PRIVATE).edit().putBoolean("curve",curved).apply();
                 headset=true;pick();
             })
@@ -148,12 +183,15 @@ public final class BBVisual extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle state){
         state.putBoolean("headset",headset);
+        state.putBoolean("picking",picking);
+        if(curve!=null)state.putBoolean("curve",curve.isChecked());
         super.onSaveInstanceState(state);
     }
     private void pick(){
         try{
             Intent request=live?getSystemService(MediaProjectionManager.class).createScreenCaptureIntent():
                 new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+            picking=true;
             startActivityForResult(request,41);
         }catch(RuntimeException e){cancel("Picker unavailable");}
     }

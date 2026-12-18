@@ -447,12 +447,23 @@ namespace BombayBlues.Shell
                     Debug.Log("[StoreQA] Mirror ready for manual consent");
                     yield break;
                 }
-                snap.Begin(0);
-                yield return new WaitForSecondsRealtime(2);
-                int duration = LaunchOptions.GetInt("qaDuration",30);
-                snap.Begin(duration == 120 || duration == 60 ? duration : 30);
-                yield return new WaitForSecondsRealtime(1);
-                while(snap.Busy)yield return null;
+                bool pan = LaunchOptions.GetInt("qaPan",0)==1;
+                try
+                {
+                    if (pan)
+                    {
+                        Debug.Log("[StoreQA] Off-headset camera sweep, physical tracking disabled for Beach capture");
+                        GyroHeadTracker.QaPanStart = Time.unscaledTime;
+                        yield return new WaitForSecondsRealtime(.5f);
+                    }
+                    snap.Begin(0);
+                    yield return new WaitForSecondsRealtime(2);
+                    int duration = LaunchOptions.GetInt("qaDuration",30);
+                    snap.Begin(duration == 120 || duration == 60 ? duration : 30);
+                    yield return new WaitForSecondsRealtime(1);
+                    while(snap.Busy)yield return null;
+                }
+                finally { if (pan) GyroHeadTracker.QaPanStart = null; }
                 demos.ExitToLobby();
                 yield return new WaitForSecondsRealtime(4);
             }
