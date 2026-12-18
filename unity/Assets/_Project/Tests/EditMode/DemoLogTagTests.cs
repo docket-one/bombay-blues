@@ -75,12 +75,27 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [TestCase(0,16f,30)]
-        [TestCase(1,16f,24)]
-        [TestCase(2,27f,15)]
-        [TestCase(0,34f,15)]
+        [TestCase(1,16f,30)]
+        [TestCase(2,27f,24)]
+        [TestCase(0,34f,24)]
+        [TestCase(0,45f,15)]
+        [TestCase(3,16f,10)]
         public void RecordingAdaptsToLoad(int thermal,float ms,int rate)
         {
             Assert.AreEqual(rate,BombayBlues.Shell.ScreenSnap.CaptureRate(thermal,ms));
+        }
+
+        [Test]
+        public void SmallDisplayJitterKeepsEveryOtherFrameAtThirty()
+        {
+            float next=0;
+            for(int i=0;i<1800;i++)
+            {
+                float now=i/60f + UnityEngine.Mathf.Sin(i*.34f)*.002f;
+                float clock=BombayBlues.Shell.ScreenSnap.CaptureClock(now,1f/60f);
+                Assert.AreEqual(i%2==0,clock>=next);
+                if(clock>=next) next=BombayBlues.Shell.ScreenSnap.NextFrame(next,clock,30);
+            }
         }
 
         [Test]

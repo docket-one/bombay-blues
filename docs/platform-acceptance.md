@@ -64,6 +64,14 @@ One live sample showed 558,941 KB process PSS, thermal status 1, skin 38.112 °C
 
 Outstanding checks include portrait and landscape resizing, notification stop, permission denial, task switching, background pause, thermal load, lag, battery, source audio and controller behaviour. Treat protected sources as unsupported. Shared screen transmission, participant invitations, host control, voice and connection recovery have no live approval.
 
+## Input and playback regression checks
+
+The wearer confirmed the restored viewing distances. Gesture reliability remains open. Check short pinches on a button while changing from pointing to pinching. The last visible control ray may be reused for 120 ms only on the same hand and if the same control still receives the ray. Dragging requires movement in two distinct tracker results. A pointing pose must never carry a panel as a grip.
+
+On Home use the D-pad to move between visible buttons, A or right trigger to activate, B to dismiss the active panel, and the shoulders to page through lists. Turn the head more than 12° to resume head aiming. Check reconnection and Quick Settings or ScreenSnap focus with a physical controller.
+
+For Immersive playback, check pause during a moving shot, resume, seek and switch source. A paused picture requires its own depth sample. The Android filter trims the outer 2% of sampled depths at each end to keep isolated extremes from changing the entire stereo range. A flat or invalid map contributes no parallax. Test the filter with `unity/Tools/DepthFilterTest.java` and the production `DepthFilter.java`. This does not exercise the headset optics or external Live Cinema renderer.
+
 ## Window interaction checks
 
 Check with the phone mounted and both eyes open. Home tiles should stay at 2 m, the dock at 1.1 m outside Cinema, and the Cinema and Mirror library at 0.78 m. The 0.48 m fingertip press depth is an input threshold only.
@@ -84,6 +92,20 @@ Android QA, 19 Dec. Installed and verified SHA-256 `356598cc340cf49d3e486576b085
 Repeat in low light. Check for missed or phantom presses after hand loss. The single camera estimates depth. Automated geometry checks cannot establish wearer comfort.
 
 ## ScreenSnap
+
+19 Dec QA on the connected phone, 110° centre view, 1280 × 720, 30 seconds with generated AAC tones. The cross-scene route was Beach → Home → Cinema chart → Home. The baseline and repeat used offline content. The middle run installed Cinema before recording. The separate Beach-only check produced 873 frames (29.1 fps) and a 67.46 ms maximum gap. That check used the pacing build before adding the Cinema preflight.
+
+| Trial | Frames | FPS | Median interval | 95th percentile | Maximum | Over 100 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Earlier wide capture | 519 | 17.30 | 50.48 ms | 84.67 ms | 1258.99 ms | 10 |
+| New pacing, cold start | 759 | 25.30 | 34.96 ms | 57.24 ms | 1225.51 ms | 3 |
+| New pacing, warm repeat | 755 | 25.17 | 34.60 ms | 60.96 ms | 1091.28 ms | 3 |
+
+Verified installed QA APK SHA-256 `2aea438b1ae196f1aef87ed8036f58735adee6d544bb0f9ac281acfebbc329de`. The longest gap in both new runs coincided with unloading Beach. The warm run held thermal status 1 during playback. The original run reached status 2. The baseline used the earlier close-panel layout. Results include those differences and are not a controlled isolation of individual changes. Audio and video track lengths matched, with both synthetic tones present at 1 and 28 seconds. Real device audio, microphone sync and long sessions need separate testing.
+
+The Android recorder targets 30 fps with mild or no heat, 24 fps at moderate heat and 10 fps at severe heat. Sustained frame load can reduce those targets. At critical heat recording stops. A two-slot buffer absorbs bursts without waiting on the render thread. The saved picture is a wide centre-eye view and excludes the lens distortion used in the headset.
+
+Run `python -B unity/Tools/check_platform.py <new-trial-folder> --pan --cross` for an off-headset QA pass. This requests missing Cinema content through the signed QA Store. Add `--offline` for subsequent trials with Cinema installed. Compare actual video frame count and presentation gaps in `captures.json` with display samples in `performance/frames.log`. A long scene transition may hold one frame. Verify the two clips use the same itinerary before comparing rates.
 
 On Android, choose **Prepare for VR** in ScreenSnap, approve Android’s prompts, then mount the phone. Starting a recording within five minutes consumes this one-time approval. It can be cancelled from the panel or Android. A new session requires new consent. Backgrounding clears the prepared grant. Changing VR experiences keeps it active. No audio source is opened while only prepared.
 

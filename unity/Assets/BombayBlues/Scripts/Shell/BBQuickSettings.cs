@@ -27,6 +27,7 @@ namespace BombayBlues.Shell
         System.Func<bool> m_PeekOn;
         System.Func<bool> m_HandsOn;
 
+        public Transform PanelRoot => m_Canvas;
         public bool IsOpen => m_Canvas != null && BBFade.IsShown(m_Canvas.gameObject);
 
         public void Initialize(Transform head, System.Action home, System.Action recenter, System.Action togglePeek, System.Func<bool> peekOn,

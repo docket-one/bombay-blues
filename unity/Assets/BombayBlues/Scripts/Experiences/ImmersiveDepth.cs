@@ -15,7 +15,7 @@ namespace BombayBlues.Experiences
         Texture2D map;
         int generation, submitted = -1;
         float next, sampled, validSince, gain;
-        bool pending, reset = true, disposed, valid, failed;
+        bool pending, reset = true, disposed, valid, failed, wasStill;
         public bool Failed => failed;
 
         public ImmersiveDepth(IVisualMedia media, Material left, Material right)
@@ -51,6 +51,10 @@ namespace BombayBlues.Experiences
             if (media == null || !SystemInfo.supportsAsyncGPUReadback) { Fail(); return; }
             try
             {
+                // A paused frame can differ from the last moving sample. Discard any
+                // in-flight result, then take one fresh sample for the paused picture.
+                if (still && !wasStill) Reset();
+                wasStill = still;
                 float now = Time.unscaledTime;
                 int state = media.DepthState;
                 if (state < 0) { Fail(); return; }

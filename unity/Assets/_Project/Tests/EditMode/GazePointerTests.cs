@@ -93,6 +93,48 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
+        public void ControllerSkipsDisabledButtonsAndReturnsToHeadAim()
+        {
+            var pointer = CreatePointer();
+            var canvas = CreateWorldCanvas(Vector3.forward * 2f);
+            var middle = CreateGraphic<Image>(canvas, "Centre", new Vector2(100, 80)).gameObject.AddComponent<Button>();
+            var disabled = CreateGraphic<Image>(canvas, "Disabled", new Vector2(100, 80)).gameObject.AddComponent<Button>();
+            disabled.transform.localPosition = Vector3.right * 150;
+            disabled.interactable = false;
+            var right = CreateGraphic<Image>(canvas, "Right", new Vector2(100, 80)).gameObject.AddComponent<Button>();
+            right.transform.localPosition = Vector3.right * 300;
+            var nav = new BombayBlues.Shell.BBPadFocus();
+            pointer.UpdateGaze();
+            Assert.AreSame(middle.gameObject, pointer.Target);
+            nav.Update(pointer, Vector2.right, null);
+            Assert.AreSame(right.gameObject, pointer.Target);
+            nav.Update(pointer, Vector2.left, null);
+            Assert.AreSame(middle.gameObject, pointer.Target);
+            pointer.transform.rotation = Quaternion.Euler(0, 15, 0);
+            nav.Update(pointer, Vector2.zero, null);
+            Assert.IsFalse(pointer.RayOverride.HasValue);
+        }
+
+        [Test]
+        public void ControllerStaysInsideModalPanel()
+        {
+            var pointer = CreatePointer();
+            var background = CreateWorldCanvas(Vector3.forward * 2f);
+            var other = CreateGraphic<Image>(background,"Behind",new Vector2(90,90)).gameObject.AddComponent<Button>();
+            other.transform.localPosition = Vector3.right * 180;
+            var modal = CreateWorldCanvas(Vector3.forward);
+            var selected = CreateGraphic<Image>(modal,"Confirm",new Vector2(80,80)).gameObject.AddComponent<Button>();
+            selected.transform.localPosition = Vector3.right * 250;
+            var nav = new BombayBlues.Shell.BBPadFocus();
+            pointer.UpdateGaze();
+            nav.Update(pointer, Vector2.right, modal.transform);
+            Assert.AreSame(selected.gameObject, pointer.Target);
+            selected.gameObject.SetActive(false);
+            nav.Update(pointer, Vector2.zero, modal.transform);
+            Assert.IsFalse(pointer.RayOverride.HasValue);
+        }
+
+        [Test]
         public void DragNeedsBothTimeAndMovement()
         {
             Assert.IsFalse(BombayBlues.Input.BBHandPinch.ShouldDrag(.05f, 12f));

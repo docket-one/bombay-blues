@@ -6,6 +6,8 @@ import java.nio.ByteBuffer;
 final class DepthFilter {
     static final int N=256*256;
     final float[] light=new float[N], last=new float[N], smooth=new float[N];
+    // One sample per 4x4 block, staggered so thin vertical lines do not dominate.
+    final float[] sample=new float[N/16];
     boolean history;
     float lo,hi;
 
@@ -34,14 +36,30 @@ final class DepthFilter {
             for(int i=0;i<N;i++)out.putInt(i*4,0);
             history=false;return;
         }
-        boolean cut=reset || !history || change/N>.125;
-        float a=cut?1:.22f;
-        lo+=a*((float)mean-2*dev-lo);
-        hi+=a*((float)mean+2*dev-hi);
+        // Avoid a single extreme depth collapsing the stereo range across a whole shot.
+        for(int k=0;k<sample.length;k++) {
+            int x=(k%64)*4+(k/64)%4, y=(k/64)*4+k%4;
+            sample[k]=depth.getFloat(4*(y*256+x));
+        }
+        java.util.Arrays.sort(sample);
+        int trim=sample.length/50;
+        float low=sample[trim], high=sample[sample.length-1-trim];
+        if(high-low<1e-5f) {
+            for(int i=0;i<N;i++)out.putInt(i*4,0);
+            history=false;return;
+        }
+        // Keep the inter-eye displacement bounded. A large change of the raw
+        // depth scale should not leave the new picture saturated for several frames.
+        float span=high-low;
+        float targetLo=low-.35f*span, targetHi=high+.35f*span;
+        boolean cut=reset || !history || change/N>.125 || low>hi || high<lo;
+        if(cut) { lo=targetLo; hi=targetHi; }
+        else { lo+=.22f*(targetLo-lo); hi+=.22f*(targetHi-hi); }
         for(int i=0;i<N;i++){
             int j=(i^0xff00)*4;
             float z=Math.max(0,Math.min(1,(depth.getFloat(i*4)-lo)/Math.max(hi-lo,1e-5f)));
-            float blend=cut?1:Math.min(1,.32f+5*Math.abs(light[i]-last[i]));
+            float blend=cut?1:Math.min(1,.32f+5*Math.abs(light[i]-last[i])
+                +2*Math.max(0,Math.abs(z-smooth[i])-.12f));
             smooth[i]+=blend*(z-smooth[i]);
             last[i]=light[i];
             out.put(j,(byte)Math.round(smooth[i]*255));

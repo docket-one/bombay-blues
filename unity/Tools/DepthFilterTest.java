@@ -24,6 +24,17 @@ public class DepthFilterTest {
         byte[] original = guide.array().clone();
         f.finish(z,guide,false);
         check(java.util.Arrays.equals(original,guide.array()),"static scene");
+        z.putFloat(0,1000000);
+        f.finish(z,guide,true);
+        check(guide.get(0)==original[0] && guide.get(4*n-8)==original[4*n-8],"extreme outlier");
+        for(int i=0;i<n;i++)z.putFloat(i*4,i<n/2?102:120);
+        f.finish(z,guide,false);
+        check((guide.get(0)&255)>(guide.get(4*n-4)&255),"depth cut with unchanged brightness");
+        for(int i=0;i<n;i++)z.putFloat(i*4,12);
+        z.putFloat(0,13);
+        f.finish(z,guide,false);
+        check(guide.getInt(4)==0,"flat depth with one outlier");
+        for(int i=0;i<n;i++)z.putFloat(i*4,i<n/2?20:2);
         z.putFloat(0,Float.NaN);
         f.finish(z,guide,false);
         for(int i=0;i<n;i++) check(guide.getInt(4*i)==0,"nonfinite input");

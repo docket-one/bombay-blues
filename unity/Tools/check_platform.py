@@ -21,6 +21,25 @@ def captures():
                           "\n".join(adb("shell", "ls '"+folder+"' 2>/dev/null || true")
                                     for folder in DIR.values()), re.M))
 
+def frame_pacing(path,duration):
+    # Encoder configuration is a ceiling. Inspect actual presentation times,
+    # including the last visible image, so a loading freeze is counted too.
+    result=subprocess.check_output(["ffprobe","-v","error","-select_streams","v:0",
+        "-show_entries","packet=pts_time","-of","json",str(path)])
+    times=sorted(float(p["pts_time"]) for p in json.loads(result)["packets"])
+    if len(times)<2 or times[0]<0 or times[-1]>=duration:
+        raise RuntimeError("Incomplete video time range")
+    gaps=[1000*(b-a) for a,b in zip(times,times[1:]+[duration])]
+    if min(gaps)<=0:
+        raise RuntimeError("Repeated video timestamp")
+    ordered=sorted(gaps)
+    return {"actual_fps":round(len(times)/duration,2),
+            "median_ms":round(ordered[len(gaps)//2],2),
+            "p95_ms":round(ordered[math.ceil(.95*len(gaps))-1],2),
+            "longest_ms":round(max(gaps),2),
+            "over_100ms":sum(g>100 for g in gaps),
+            "longest_at_seconds":times[gaps.index(max(gaps))]}
+
 def inspect(path):
     result = subprocess.check_output(["ffprobe","-v","error","-show_entries",
         "stream=codec_name,width,height,duration,nb_frames,avg_frame_rate","-of","json",str(path)])
@@ -58,6 +77,7 @@ def inspect(path):
         subprocess.run(["ffmpeg","-v","error","-xerror","-i",str(path),"-map","0:v:0","-enc_time_base","demux","-fps_mode","passthrough","-f","null","-"],check=True)
     if audio:
         s["audio"]=audio
+        s["pacing"]=frame_pacing(path,float(s["duration"]))
     return s
 
 def thermal_status():
@@ -83,6 +103,7 @@ def run(folder,seconds=30,offline=False,pan=False,cross=False):
     adb("shell","am","force-stop",PKG)
     print(adb("shell","am","start","-W","-n",PKG+"/com.unity3d.player.UnityPlayerGameActivity",
               "--ei","qaStore","1","--ei","qaCross","1" if cross else "0",
+              "--ei","qaInstallCinema","1" if cross and not offline else "0",
               "--ei","qaCurve","1" if cross else "0","--ei","qaPan","1" if pan else "0","--ei","qaDuration",str(seconds),"--ei","dof","3"),flush=True)
     pid=adb("shell","pidof","-s",PKG).strip()
     if not pid.isdecimal():
@@ -147,6 +168,6 @@ if __name__=="__main__":
     parser.add_argument("--seconds",type=int,choices=[30,60,120],default=30)
     parser.add_argument("--offline",action="store_true",help="Disconnect the QA content origin before launch")
     parser.add_argument("--pan",action="store_true",help="Off-headset only. Script the Beach camera during the capture.")
-    parser.add_argument("--cross",action="store_true",help="Record through Home and the Cinema QA grid. Requires Cinema installed.")
+    parser.add_argument("--cross",action="store_true",help="Record through Home and the Cinema QA grid. Installs Cinema from the QA Store if missing unless --offline.")
     args=parser.parse_args()
     run(args.folder,args.seconds,args.offline,args.pan,args.cross)

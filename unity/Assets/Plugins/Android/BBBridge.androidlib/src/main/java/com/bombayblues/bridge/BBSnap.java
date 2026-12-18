@@ -18,12 +18,13 @@ import androidx.core.content.FileProvider;
 import java.io.File;
 import java.nio.ByteBuffer;
 import java.util.concurrent.*;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 // Video always comes from the centre camera. Playback permission is for audio only.
 public final class BBSnap {
     private static final ExecutorService worker=Executors.newSingleThreadExecutor();
-    private static final AtomicBoolean busy=new AtomicBoolean();
+    // Only one producer (Unity). A second slot absorbs back-to-back readbacks
+    // without blocking the render thread or allowing a growing video backlog.
+    private static final ArrayBlockingQueue<ByteBuffer> available=new ArrayBlockingQueue<>(2);
     private static MediaRecorder recorder;
     private static String recordingPath;
     private static Surface input;
@@ -160,7 +161,8 @@ public final class BBSnap {
             recorder.prepare();
             input=recorder.getSurface();
             bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
-            rgba=ByteBuffer.allocateDirect(w*h*4);
+            available.clear();
+            for(int i=0;i<2;i++)available.add(ByteBuffer.allocateDirect(w*h*4));
             if(synthetic && !path.contains("/com.bombayblues.vr.qa/"))throw new SecurityException();
             audio=synthetic?BBSnapAudio.test(seconds):BBSnapSound.start(seconds);
             recorder.start();
@@ -168,29 +170,34 @@ public final class BBSnap {
         }catch(Exception e){android.util.Log.e("BBSnap","encoder",e);cancel();release();return false;}
     }
     public static ByteBuffer acquire(){
-        if(failed || rgba==null || !busy.compareAndSet(false,true))return null;
+        if(failed || rgba!=null)return null;
+        rgba=available.poll();
+        if(rgba==null)return null;
         rgba.clear();
         return rgba;
     }
     public static void post(){
+        final ByteBuffer frame=rgba;
+        rgba=null;
+        if(frame==null)return;
         worker.execute(()->{
             try{
                 audio.firstFrame();
-                bitmap.copyPixelsFromBuffer(rgba);
+                bitmap.copyPixelsFromBuffer(frame);
                 Canvas canvas=input.lockHardwareCanvas();
                 try{
                     canvas.scale(1,-1,0,bitmap.getHeight()/2f);
                     canvas.drawBitmap(bitmap,0,0,null);
                 }finally{input.unlockCanvasAndPost(canvas);}
             }catch(Exception e){failed=true;cancel();android.util.Log.e("BBSnap","frame",e);}
-            finally{busy.set(false);}
+            finally{available.offer(frame);}
         });
     }
     private static void release(){
         if(input!=null)input.release();
         if(bitmap!=null)bitmap.recycle();
         if(recorder!=null)recorder.release();
-        audio=null;input=null;bitmap=null;recorder=null;rgba=null;busy.set(false);
+        audio=null;input=null;bitmap=null;recorder=null;rgba=null;available.clear();
     }
     // Keep original sample times. Only a normal timer completion may set the
     // duration of the last image. Reject large gaps instead of hiding stalls.

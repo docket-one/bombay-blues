@@ -92,6 +92,10 @@ namespace BombayBlues.Input
         GameObject m_Sticky;
         readonly TouchPress m_Press = new();
         bool m_Touching;
+        GameObject m_VisibleControl;
+        Ray m_VisibleRay;
+        float m_VisibleAt;
+        int m_VisibleHand;
         float m_FlashUntil;
 
         // Require a deliberate approach to the same button. Landing behind a panel,
@@ -133,7 +137,7 @@ namespace BombayBlues.Input
         {
             button = null;
             gap = 0f;
-            if (m_Pinched || !m_Gaze.isActiveAndEnabled) return false;
+            if (m_Pinched || !m_Gaze.isActiveAndEnabled || (m_Feed && m_Feed.IsPinchingHand(m_Hand))) return false;
             var hand = m_Tracker.Primary;
             var joints = hand.Joints;
             var tip = joints[8];
@@ -367,6 +371,7 @@ namespace BombayBlues.Input
         void SwitchTo(int hand)
         {
             m_Press.Reset();
+            m_VisibleControl = null;
             m_Hand = hand;
             m_SwitchedAt = Time.unscaledTime;
             m_Sticky = null;
@@ -381,6 +386,16 @@ namespace BombayBlues.Input
             if (m_Gaze.Reticle != null)
                 m_Gaze.Reticle.HandSeen = m_Active;
             var shown = m_Active && m_Gaze.RayOverride.HasValue;
+            // Record exactly what the wearer saw, including a projected fingertip.
+            // Raw palm history is a poor substitute as fingers curl to pinch.
+            if (shown && !m_Pinched && m_Hand >= 0 && m_Aims[m_Hand].Has &&
+                GazePointer.IsInteractive(m_Gaze.Target) && m_Gaze.Target.GetComponentInParent<GazeCanvas>())
+            {
+                m_VisibleControl = m_Gaze.Target;
+                m_VisibleRay = m_Gaze.RayOverride.Value;
+                m_VisibleHand = m_Hand;
+                m_VisibleAt = Time.unscaledTime;
+            }
             ShowCursor(shown);
             ShowOther(shown && !m_Touching);
         }
@@ -488,6 +503,12 @@ namespace BombayBlues.Input
         // The cursor hand's aim from k_LockSeconds ago, settled on a control as it was then.
         void Lock()
         {
+            if (m_VisibleControl && m_VisibleHand == m_Hand && Time.unscaledTime - m_VisibleAt <= .12f &&
+                m_Gaze.Peek(m_VisibleRay, out var hit, out _) && hit == m_VisibleControl && GazePointer.IsInteractive(hit))
+            {
+                m_LockedRay = m_VisibleRay;
+                return;
+            }
             var history = m_Hand >= 0 ? m_Aims[m_Hand].History : null;
             m_LockedRay = history != null && history.TryGetAt(Time.unscaledTime - k_LockSeconds, out var before) ? Stick(before) : m_Ray;
         }
@@ -505,6 +526,7 @@ namespace BombayBlues.Input
                 m_Touching = false;
                 m_Handovers++;
                 m_LastShown = Vector3.zero;
+                m_VisibleControl = null;
                 m_Hand = -1;
                 if (m_Gaze != null)
                     m_Gaze.RayOverride = null;

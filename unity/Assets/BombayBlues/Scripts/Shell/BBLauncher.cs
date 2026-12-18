@@ -378,6 +378,15 @@ namespace BombayBlues.Shell
             BBFade.Show(m_Glass.gameObject);
         }
 
+        public bool TryBack()
+        {
+            if (!m_Open || m_Page == "") return false;
+            Back();
+            return true;
+        }
+
+        public void TurnPage(int step) => window.Page?.Invoke(step);
+
         void Back()
         {
             BBSound.Play(BBSound.Event.PanelClose, m_Header.position);

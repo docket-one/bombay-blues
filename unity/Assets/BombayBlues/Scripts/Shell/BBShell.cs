@@ -56,6 +56,7 @@ namespace BombayBlues.Shell
 
         float menuStart = -1;
         ScreenSnap snap;
+        readonly BBPadFocus padFocus = new();
         void Update()
         {
             if (m_State != State.Home && m_State != State.Experience)
@@ -64,6 +65,7 @@ namespace BombayBlues.Shell
             var pad = UnityEngine.InputSystem.Gamepad.current;
             if (m_PadConnected != (pad != null))
             {
+                padFocus.Clear(m_Core.Gaze);
                 m_PadConnected = pad != null;
                 menuStart = -1;
                 m_Core.Gaze.CancelPress();
@@ -88,11 +90,34 @@ namespace BombayBlues.Shell
                     m_Quick.Close();
                     snap.Open();
                 }
-                if (pad.buttonSouth.wasPressedThisFrame || pad.rightTrigger.wasPressedThisFrame)
-                    if (GazePointer.IsInteractive(m_Core.Gaze.Target)) m_Core.Gaze.TryControllerClick();
                 if (m_State == State.Home)
                 {
-                    if (pad.buttonEast.wasPressedThisFrame) { GoHome(); return; }
+                    var direction = pad.dpad.left.wasPressedThisFrame ? Vector2.left :
+                        pad.dpad.right.wasPressedThisFrame ? Vector2.right :
+                        pad.dpad.up.wasPressedThisFrame ? Vector2.up :
+                        pad.dpad.down.wasPressedThisFrame ? Vector2.down : Vector2.zero;
+                    padFocus.Update(m_Core.Gaze, direction, snap.PanelOpen ? snap.PanelRoot : m_Quick.IsOpen ? m_Quick.PanelRoot : null);
+                    if (m_Launcher.IsOpen && !m_Quick.IsOpen && !snap.PanelOpen && !pad.leftStickButton.isPressed)
+                    {
+                        if (pad.leftShoulder.wasPressedThisFrame) m_Launcher.TurnPage(-1);
+                        if (pad.rightShoulder.wasPressedThisFrame) m_Launcher.TurnPage(1);
+                    }
+                }
+                if (pad.buttonSouth.wasPressedThisFrame || pad.rightTrigger.wasPressedThisFrame)
+                {
+                    if (GazePointer.IsInteractive(m_Core.Gaze.Target)) m_Core.Gaze.TryControllerClick();
+                    padFocus.Clear(m_Core.Gaze);
+                }
+                if (m_State == State.Home)
+                {
+                    if (pad.buttonEast.wasPressedThisFrame)
+                    {
+                        padFocus.Clear(m_Core.Gaze);
+                        if (snap.PanelOpen) snap.Close();
+                        else if (m_Quick.IsOpen) m_Quick.Close();
+                        else if (!m_Launcher.TryBack()) GoHome();
+                        return;
+                    }
                     if (pad.startButton.wasPressedThisFrame) { Recenter(); return; }
 
                 }
@@ -180,6 +205,7 @@ namespace BombayBlues.Shell
 
         void OnLoaded(DemoCatalog.Entry entry)
         {
+            padFocus.Clear(m_Core.Gaze);
             if (m_State == State.Waiting)
             {
                 if (entry == null)
@@ -281,6 +307,7 @@ namespace BombayBlues.Shell
 
         public void Recenter()
         {
+            padFocus.Clear(m_Core.Gaze);
             if (m_Recentering || m_State == State.Intro || m_State == State.Waiting)
                 return;
             StartCoroutine(Countdown(1));
@@ -482,6 +509,29 @@ namespace BombayBlues.Shell
         IEnumerator ReviewStore()
         {
             var demos=m_Core.Demos;
+            // Check the full itinerary before starting the clock. A missing
+            // Cinema receipt must never turn a cross-scene trial into Beach only.
+            bool cross = LaunchOptions.GetInt("qaCross",0)==1;
+            if (cross && !StoreFiles.Ready("cinema"))
+            {
+                if (LaunchOptions.GetInt("qaInstallCinema",0)==1)
+                {
+                    Debug.Log("[StoreQA] Requesting Cinema from signed catalogue");
+                    StoreFiles.Request("cinema","install");
+                    float limit = Time.unscaledTime + 90;
+                    while (!StoreFiles.Ready("cinema") && Time.unscaledTime < limit)
+                    {
+                        yield return new WaitForSecondsRealtime(.5f);
+                        var status = StoreFiles.Request("cinema");
+                        if (status.state == "failed" || status.state == "incompatible") break;
+                    }
+                }
+                if (!StoreFiles.Ready("cinema"))
+                {
+                    Debug.LogError("[StoreQA] Install failed cinema. Run --cross online first.");
+                    yield break;
+                }
+            }
             foreach(string id in new[]{"escape-beach","mirror"})
             {
                 var state=StoreFiles.Request(id);
@@ -516,7 +566,7 @@ namespace BombayBlues.Shell
                     int duration = LaunchOptions.GetInt("qaDuration",30);
                     snap.TestVideo(duration == 120 || duration == 60 ? duration : 30);
                     yield return new WaitForSecondsRealtime(1);
-                    if (LaunchOptions.GetInt("qaCross",0)==1 && StoreFiles.Ready("cinema"))
+                    if (cross)
                     {
                         yield return new WaitForSecondsRealtime(4);
                         demos.ExitToLobby();

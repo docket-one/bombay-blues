@@ -69,7 +69,16 @@ namespace BombayBlues.Shell
         public static float NextFrame(float deadline,float now,int rate) =>
             deadline+(1f+Mathf.FloorToInt((now-deadline)*rate))/rate;
         public static int CaptureRate(int thermal,float averageFrameMs) =>
-            thermal>=3 || averageFrameMs>55 ? 10 : thermal>=2 || averageFrameMs>28 ? 15 : thermal==1 || averageFrameMs>21 ? 24 : 30;
+            thermal>=3 || averageFrameMs>55 ? 10 : averageFrameMs>42 ? 15 :
+            thermal>=2 || averageFrameMs>31 ? 24 : 30;
+
+        // Round to the nearest display opportunity instead of arriving a full
+        // display frame late when the two clocks drift by a fraction of a ms.
+        public static float CaptureClock(float now,float displaySeconds) =>
+            now + Mathf.Min(.008f, .45f * displaySeconds);
+
+        int recoveryChecks, submittedFrames, encoderDrops, queueMisses;
+        float lastCapture;
 
         public bool Busy => awaiting!=0 || pending || recording || finalizing;
         TMP_Text status;
@@ -211,6 +220,9 @@ namespace BombayBlues.Shell
             awaiting=0;
             microphone=false;
         }
+        public Transform PanelRoot => panel;
+        public bool PanelOpen => panel && panel.gameObject.activeInHierarchy;
+
         public void Close()
         {
             if (panel) panel.gameObject.SetActive(false);
@@ -304,6 +316,8 @@ namespace BombayBlues.Shell
                 frames=0;
                 stopReason=null;
                 fps=30;
+                recoveryChecks=submittedFrames=encoderDrops=queueMisses=0;
+                lastCapture=float.NegativeInfinity;
                 thermalCheck=Time.unscaledTime;
                 averageMs=16.67f;
                 if (!recording) StartCoroutine(Photo(generation));
@@ -396,20 +410,32 @@ namespace BombayBlues.Shell
             // Back off spectator renders before sacrificing a recording. The
             // headset and encoder have different cadence requirements.
             float dt=Mathf.Min(.1f,Time.unscaledDeltaTime);
-            averageMs=Mathf.Lerp(averageMs,dt*1000,dt*2);
+            // Loading stalls are not evidence of a sustained rendering overload.
+            if (!changing && dt < .09f) averageMs=Mathf.Lerp(averageMs,dt*1000,dt*1.4f);
             if (Time.unscaledTime>=thermalCheck)
             {
                 thermalCheck=Time.unscaledTime+1;
                 int thermal=SnapNative.Thermal;
                 if (thermal>=4) {stopReason="Critical phone temperature";Stop();return;}
                 int limit=CaptureRate(thermal,averageMs);
-                if (limit!=fps) {fps=limit;Debug.Log($"[Snap] Capture {fps} fps thermal={thermal}");}
+                if (limit<=fps) recoveryChecks=0;
+                if (limit<fps || (limit>fps && ++recoveryChecks>=2))
+                {
+                    recoveryChecks=0;
+                    fps=limit;
+                    Debug.Log($"[Snap] Capture {fps} fps thermal={thermal} render={averageMs:F1}ms");
+                }
             }
             if(panel.gameObject.activeSelf) status.text = "● Recording   "+Mathf.CeilToInt(until-Time.unscaledTime)+"s";
             // An asynchronous readback can span several display frames. Limit outstanding
             // transfers and skip deadlines instead of blocking head tracking.
-            if(changing || queued >= 3 || Time.unscaledTime<next)return;
-            next=NextFrame(next,Time.unscaledTime,fps);
+            float now=Time.unscaledTime;
+            float clock=CaptureClock(now,averageMs*.001f);
+            if(changing || clock<next || now-lastCapture<.5f/fps)return;
+            if(queued>=3){queueMisses++;return;}
+            lastCapture=now;
+            next=NextFrame(next,clock,fps);
+            submittedFrames++;
             Read(true);
         }
 
@@ -435,12 +461,13 @@ namespace BombayBlues.Shell
                     var data=request.GetData<byte>();
                     if(video)
                     {
-                        if(SnapNative.Frame(data) && ++frames==1)
+                        if(!SnapNative.Frame(data)){encoderDrops++;return;}
+                        if(++frames==1)
                         {
                             // The encoder session begins with its first image, after warm-up.
                             start=Time.unscaledTime;
                             until=start+requestedSeconds;
-                            next=start+1f/fps;
+                            next=Mathf.Max(next,start);
                         }
                     }
                     else
@@ -462,6 +489,7 @@ namespace BombayBlues.Shell
             if(badge)badge.transform.parent.gameObject.SetActive(false);
             generation++;
             microphone=false;
+            Debug.Log($"[Snap] Rendered {submittedFrames}, accepted {frames}, encoder drops {encoderDrops}, full queue ticks {queueMisses}");
             SnapNative.Stop(Time.unscaledTime>=until && frames>0 ? requestedSeconds : 0);
             finalizing=true;
             ReleaseTarget();

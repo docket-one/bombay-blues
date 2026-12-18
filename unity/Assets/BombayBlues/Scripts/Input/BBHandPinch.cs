@@ -32,6 +32,12 @@ namespace BombayBlues.Input
         BBSlider slider;
         int owner;
         bool dragging, grip;
+        int motionResult, movementVotes;
+        Vector3 filteredAim;
+        float lastMotion;
+        BBWindow gripCandidate;
+        float gripSince;
+        int gripHand;
         Vector3 startAim, startDirection, startHit, lastHit;
         float started;
         float blankPinch = float.NegativeInfinity;
@@ -43,7 +49,7 @@ namespace BombayBlues.Input
         {
             BBGestures.Started -= Gesture;
             End();
-            blankWindow = null;
+            blankWindow = gripCandidate = null;
         }
 
         static BBWindow WindowFor(GameObject target)
@@ -64,7 +70,11 @@ namespace BombayBlues.Input
             owner = m_Tracker.Primary.Index;
             pressed = target;
             slider = target.GetComponentInParent<BBSlider>();
-            startAim = Aim;
+            startAim = filteredAim = Aim;
+            motionResult = m_Tracker.Primary.ResultCount;
+            movementVotes = 0;
+            lastMotion = Time.unscaledTime;
+            gripCandidate = null;
             startDirection = (window.Centre - m_Gaze.transform.position).normalized;
             var ray = m_Gaze.RayOverride ?? new Ray(m_Gaze.transform.position, m_Gaze.transform.forward);
             startHit = lastHit = ray.GetPoint(m_Gaze.TargetDistance);
@@ -88,7 +98,14 @@ namespace BombayBlues.Input
                 case BBGestures.Gesture.SwipeRight: panel.Page?.Invoke(-1); break;
                 case BBGestures.Gesture.ThumbsUp: panel.Confirm?.Invoke(); break;
                 case BBGestures.Gesture.Grip:
-                    if (!GazePointer.IsInteractive(target) && BeginWindow(target)) grip = true;
+                    // Point and fist also start with three curled fingers. Wait for
+                    // the pose to settle before deciding this is a window grab.
+                    if (!GazePointer.IsInteractive(target))
+                    {
+                        gripCandidate = panel;
+                        gripSince = Time.unscaledTime;
+                        gripHand = hand;
+                    }
                     break;
             }
         }
@@ -99,9 +116,18 @@ namespace BombayBlues.Input
         {
             if (!pressed || WindowFor(pressed) != window || owner != m_Tracker.Primary.Index ||
                 !m_Gaze.isActiveAndEnabled) { End(); return; }
-            var aim = Aim;
-            if (!dragging && !ShouldDrag(now - started, Vector3.Angle(startAim, aim))) return;
+            var result = m_Tracker.Primary.ResultCount;
+            if (motionResult != result)
+            {
+                motionResult = result;
+                filteredAim = Vector3.Slerp(filteredAim, Aim, 1f - Mathf.Exp(-22f * (now - lastMotion)));
+                lastMotion = now;
+                movementVotes = ShouldDrag(now - started, Vector3.Angle(startAim, filteredAim)) ? movementVotes + 1 : 0;
+            }
+            if (!dragging && movementVotes < 2) return;
+            if (!dragging) Debug.Log("[Window] Drag started");
             dragging = true;
+            var aim = filteredAim;
             blankWindow = null;
             window.KeepOpen?.Invoke();
             var eyes = m_Gaze.transform.position;
@@ -153,7 +179,7 @@ namespace BombayBlues.Input
                 return;
             }
             blankWindow = null;
-            if (m_Gaze.Target == target) PinchRouter.TryTouch(m_Gaze);
+            if (m_Gaze.Target == target && PinchRouter.TryTouch(m_Gaze)) Debug.Log("[Window] Pinch selected");
         }
 
         void Update()
@@ -170,6 +196,17 @@ namespace BombayBlues.Input
                 return;
 
             var pinched = m_Feed.IsPinching;
+            if (gripCandidate)
+            {
+                var gestures = BBGestures.Instance;
+                var target = m_Gaze.Target;
+                if (!gestures || pinched || gripHand != m_Tracker.Primary.Index ||
+                    !gestures.IsGrip(gripHand) || gestures.IsFist(gripHand) || gestures.IsPointing(gripHand) ||
+                    WindowFor(target) != gripCandidate || GazePointer.IsInteractive(target) ||
+                    BBHandCursor.IsBusy?.Invoke(gripHand) == true)
+                    gripCandidate = null;
+                else if (now - gripSince >= .18f && BeginWindow(target)) grip = true;
+            }
             if (window)
             {
                 if (grip && (pinched || !BBGestures.Instance || !BBGestures.Instance.IsGrip(owner))) End();
@@ -194,6 +231,7 @@ namespace BombayBlues.Input
 
         void End()
         {
+            gripCandidate = null;
             Drop(false);
             m_Pinched = false;
             if (!m_Claimed)
