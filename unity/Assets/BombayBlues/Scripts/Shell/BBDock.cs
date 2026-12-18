@@ -49,6 +49,7 @@ namespace BombayBlues.Shell
             m_Battery = BB.Text("Battery", m_Canvas, "", BBTheme.Type.Caption, new Vector2(statusX + 32f, 0f), new Vector2(52f, 24f),
                 BBTheme.OnSurfaceVariant);
             m_Clock.fontStyle = FontStyles.Normal;
+            foreach(var item in m_Canvas.GetComponentsInChildren<Transform>(true)) item.gameObject.layer=5;
             m_Canvas.gameObject.SetActive(false);
         }
 

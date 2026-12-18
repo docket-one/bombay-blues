@@ -49,11 +49,15 @@ if r.tag != "test-run" or r.get("result") != "Passed" or n < 1 or r.get("failed"
 PY
 fi
 
+python -B ../tools/store/store.py configure || fail "Store configuration failed (Python 3.11+ and cryptography required)"
 echo "== build"
 rm -f "$LOGS/build.log" || fail "Cannot reset log"
 "$U" -batchmode -projectPath "$P" -buildTarget Android -executeMethod ProjectBootstrap.StereoBuilder.BuildAndroid -logFile "$LOGS/build.log" || fail "Unity build failed. See $LOGS/build.log"
 grep -Eiq '\[Build\] (Development build|Build) Succeeded:' "$LOGS/build.log" || fail "Missing success marker in $LOGS/build.log"
 [ -s Builds/BombayBlues.apk ] || fail "No APK produced"
+python -B ../tools/store/store.py publish || fail "Could not publish QA content"
+python -B ../tools/store/verify_export.py || fail "The APK or its published content failed verification"
+echo "For USB downloads run tools/store/qa_origin.ps1 from the repository root."
 
 echo "== install"
 # Updating a foreground GameActivity can recreate it before the explicit cold start.

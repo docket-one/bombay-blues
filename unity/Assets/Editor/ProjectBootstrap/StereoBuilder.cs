@@ -61,11 +61,38 @@ namespace ProjectBootstrap
         // Invoke with: -executeMethod ProjectBootstrap.StereoBuilder.BuildAndroid
         public static void BuildAndroid()
         {
-            BuildAndExit(BuildScenes(), AndroidApk, BuildTarget.Android);
+            var scenes = BuildScenes();
+            if (scenes.Length < 3) throw new BuildFailedException("No store scenes");
+            var catalog = AssetDatabase.LoadAssetAtPath<DemoCatalog>(DemoScenes.CatalogPath);
+            var packs = new System.Collections.Generic.List<AssetBundleBuild>();
+            foreach (var entry in catalog.Demos)
+                packs.Add(new AssetBundleBuild { assetBundleName = entry.Id + ".bundle", assetNames = new[] { entry.ScenePath } });
+            const string folder = "Builds/StoreInput";
+            System.IO.Directory.CreateDirectory(folder);
+            var result = BuildPipeline.BuildAssetBundles(folder, packs.ToArray(),
+                BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.StrictMode, BuildTarget.Android);
+            if (!result || result.GetAllAssetBundles().Length != packs.Count)
+                throw new BuildFailedException("Incomplete Android store export");
+            foreach (var pack in packs)
+                if (result.GetAllDependencies(pack.assetBundleName).Length != 0)
+                    throw new BuildFailedException("Unpublished dependency for " + pack.assetBundleName);
+            if (System.IO.File.Exists(HandModelsFolder + "/midas-small.tflite"))
+                throw new BuildFailedException("Move legacy depth model to StoreSource before building");
+            BuildAndExit(new[] { CoreScene, catalog.LobbyScenePath }, AndroidApk, BuildTarget.Android);
         }
 
         // The same scenes as an Xcode project for the iPhone, which Xcode then builds and signs.
         // Invoke with: -buildTarget iOS -executeMethod ProjectBootstrap.StereoBuilder.BuildIos
+        public static void RebuildQaRuntime()
+        {
+            // For a runtime-only change after a full export in this checkout.
+            if (System.Environment.GetEnvironmentVariable("CARDBOARDXR_BUNDLE_ID") != BBBranding.k_AppId + ".qa" ||
+                System.Environment.GetEnvironmentVariable("CARDBOARDXR_DEVELOPMENT") != "1" ||
+                !System.IO.File.Exists("Builds/StoreInput/StoreInput.manifest"))
+                throw new BuildFailedException("Requires an existing QA export and a development QA build.");
+            BuildAndExit(new[] { CoreScene, DemoScenes.LobbyFolder + "/Lobby.unity" }, AndroidApk, BuildTarget.Android);
+        }
+
         public static void BuildIos()
         {
             BuildAndExit(BuildScenes(), XcodeProject, BuildTarget.iOS);
@@ -103,6 +130,7 @@ namespace ProjectBootstrap
                 report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
                     scenes = scenePaths,
+                    assetBundleManifestPath = target == BuildTarget.Android ? "Builds/StoreInput/StoreInput.manifest" : null,
                     locationPathName = outputPath,
                     target = target,
                     options = development ? BuildOptions.Development : BuildOptions.None,

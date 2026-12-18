@@ -72,9 +72,9 @@ public final class BBVisual extends Activity {
         if(state!=null)return;
         if(!live){pick();return;}
         if(Build.VERSION.SDK_INT<34){cancel("App sharing requires Android 14 or later");return;}
-        new AlertDialog.Builder(this).setTitle("Share one app")
-            .setMessage("Choose a single app other than Bombay Blues. Sharing the entire screen creates a feedback loop. Return to Cinema after choosing. Frames are processed on this phone. Stop from Library or the system notification.")
-            .setPositiveButton("Choose app",(d,w)->pick()).setNegativeButton("Cancel",(d,w)->cancel(""))
+        new AlertDialog.Builder(this).setTitle("My Phone")
+            .setMessage("Set up before mounting. Select one app, never the entire screen or Bombay Blues. We will request a return to VR. If Android keeps the other app open, use Recents before mounting. Apps can pause or block video in the background. Frames stay on this phone.")
+            .setPositiveButton("Choose and return",(d,w)->pick()).setNegativeButton("Cancel",(d,w)->cancel(""))
             .setOnCancelListener(d->cancel("")).show();
     }
     private void pick(){
@@ -90,8 +90,30 @@ public final class BBVisual extends Activity {
         if(!current(token)){finish();return;}
         if(code!=41 || result!=RESULT_OK || data==null){cancel("");return;}
         if(live){
-            try{startForegroundService(new Intent(this,BBProjection.class).putExtra("id",token).putExtra("grant",data));}
-            catch(RuntimeException e){cancel("Could not start sharing");return;}
+            try{
+                startForegroundService(new Intent(this,BBProjection.class)
+                    .putExtra("id",token).putExtra("grant",data));
+            }catch(RuntimeException e){
+                cancel("Could not start sharing. Try again before mounting.");return;
+            }
+            try{
+                // Only after this user's explicit grant, once, and only our own existing task.
+                // Android can reject the request. No repeated relaunches or overlay permissions.
+                int taskId=getTaskId();
+                for(android.app.ActivityManager.AppTask task :
+                        getSystemService(android.app.ActivityManager.class).getAppTasks()){
+                    android.app.ActivityManager.RecentTaskInfo info=task.getTaskInfo();
+                    if(info.id==taskId && info.baseActivity!=null &&
+                            getPackageName().equals(info.baseActivity.getPackageName())){
+                        task.moveToFront();
+                        android.util.Log.i("BBProjection","Requested return to existing VR task");
+                        break;
+                    }
+                }
+            }
+            catch(RuntimeException e){
+                android.util.Log.w("BBProjection","Automatic return unavailable: "+e.getClass().getSimpleName());
+            }
         }else{
             Context ctx=getApplicationContext();
             int id=token;

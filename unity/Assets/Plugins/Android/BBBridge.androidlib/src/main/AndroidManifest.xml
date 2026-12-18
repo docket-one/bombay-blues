@@ -14,7 +14,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
-    <application>
+    <application android:networkSecurityConfig="@xml/bb_network">
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.captures"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/bb_captures"/>
+        </provider>
+        <service android:name="com.bombayblues.bridge.BBStore" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
         <meta-data android:name="unityplayer.SkipPermissionsDialog" android:value="true" />
         <activity android:name="com.bombayblues.bridge.BBVisual" android:exported="false"
             android:theme="@android:style/Theme.Material.NoActionBar" />

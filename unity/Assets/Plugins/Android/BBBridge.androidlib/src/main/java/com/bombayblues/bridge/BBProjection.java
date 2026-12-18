@@ -18,12 +18,16 @@ public final class BBProjection extends Service {
     private ImageReader reader;
     private HandlerThread frames;
     private volatile boolean ended;
-    private long last;
+    private long last, interval;
+    private int accepted;
     private ByteBuffer pixels;
     private final Handler watchdog = new Handler(Looper.getMainLooper());
     private final Runnable idle = () -> end("App sharing timed out");
     private final MediaProjection.Callback events=new MediaProjection.Callback(){
         @Override public void onStop(){end("App sharing ended");}
+        @Override public void onCapturedContentVisibilityChanged(boolean visible){
+            android.util.Log.i("BBProjection","Selected source visible="+visible);
+        }
         @Override public void onCapturedContentResize(int w,int h){
             if(!ended && display!=null && w>0 && h>0){
                 try{resize(w,h);}catch(RuntimeException e){end("Could not resize app view");}
@@ -86,12 +90,20 @@ public final class BBProjection extends Service {
             }
             pixels.rewind();last=now;
             BBVisual.publish(id,pixels,w,h);
+            accepted++;
+            if(interval==0 || now-interval>=3000){
+                android.util.Log.i("BBProjection","Transport "+w+"x"+h+" frames="+accepted+" windowMs="+(interval==0?0:now-interval));
+                interval=now;accepted=0;
+            }
             watchdog.removeCallbacks(idle);
             if(!ended)watchdog.postDelayed(idle,45000);
         }catch(IllegalStateException ignored){ /* old surface during resize */ }
     }
     private void end(String reason){
-        if(!ended){ended=true;BBVisual.finishSession(id,reason);}
+        if(!ended){
+            android.util.Log.i("BBProjection","Session ended: "+reason);
+            ended=true;BBVisual.finishSession(id,reason);
+        }
         stopSelf();
     }
     @Override public void onDestroy(){

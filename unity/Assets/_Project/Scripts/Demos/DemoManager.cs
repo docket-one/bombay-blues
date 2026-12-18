@@ -49,6 +49,7 @@ namespace CardboardXR.Demos
         {
             if (m_Catalog == null)
                 return;
+            StoreFiles.Init(m_Catalog);
             foreach (var entry in m_Catalog.Demos)
                 SessionLog.KeepTag(entry.LogTag);
         }
@@ -64,7 +65,7 @@ namespace CardboardXR.Demos
                 yield break;
             }
             var index = LaunchOptions.GetInt("demo", -1);
-            if (m_Catalog.TryGet(index, out var entry))
+            if (m_Catalog.TryGet(index, out var entry) && StoreFiles.Ready(entry.Id))
             {
                 Debug.Log($"[Demos] Starting in demo {index} ({entry.Id}), from the launch option");
                 yield return Switch(entry);
@@ -109,6 +110,11 @@ namespace CardboardXR.Demos
         // Unloads what's loaded and loads the demo, or the lobby for null.
         IEnumerator Switch(DemoCatalog.Entry next)
         {
+            if (next != null && !StoreFiles.Ready(next.Id))
+            {
+                Debug.LogWarning("[Store] Install first: " + next.Id);
+                yield break;
+            }
             m_Busy = true;
             var started = Time.realtimeSinceStartup;
             // The first scene comes up out of black; any later one fades the last out first.
@@ -123,6 +129,16 @@ namespace CardboardXR.Demos
             var fromDemo = m_Current != null;
             yield return Unload(restore: next == null);
 
+            if (next != null)
+            {
+                yield return StoreFiles.Mount(next);
+                if (StoreFiles.Active == null)
+                {
+                    Debug.LogError("[Store] Mount failed: " + next.Id);
+                    m_Core.Apply(CoreState.Resolve(m_Core.State, m_Catalog.LobbyRequirements));
+                    next = null;
+                }
+            }
             if (next != null)
             {
                 // From the lobby, what to put back on leaving; from another demo, that's kept.
@@ -208,6 +224,7 @@ namespace CardboardXR.Demos
 
             SceneManager.SetActiveScene(gameObject.scene);
             yield return SceneManager.UnloadSceneAsync(scene);
+            StoreFiles.Unmount();
             // Demo assets, such as a video's textures, are only unloaded once nothing refers to them.
             yield return Resources.UnloadUnusedAssets();
         }

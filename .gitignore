@@ -42,3 +42,6 @@ third_party/tools/
 /CLAUDE-*.md.txt
 __pycache__/
 *.pyc
+
+# Generated store origin and public verification key
+**/bb_store.json

@@ -42,6 +42,7 @@ namespace BombayBlues.Experiences
 
             dock=BB.Canvas("Quiet dock",transform,new Vector2(270,62),DockDistance,BBTheme.Surface,BBTheme.k_ShapeFull);
             dock.gameObject.AddComponent<GazeCanvas>();
+            dock.gameObject.layer=5;
             Place(dock,head.position,yaw,-16f,DockDistance);
             controls=BB.Button("Options",dock,"Options",BBButton.Variant.Text,new Vector2(-66,0),ToggleOptions,width:126);
             BB.Button("Home",dock,"Home",BBButton.Variant.Text,new Vector2(66,0),Leave,width:126);
@@ -77,7 +78,7 @@ namespace BombayBlues.Experiences
             var pad=Gamepad.current;
             if(pad==null)return;
             if(pad.buttonEast.wasPressedThisFrame){Leave();return;}
-            if(pad.buttonSouth.wasPressedThisFrame){ToggleOptions();return;}
+            if(pad.buttonSouth.wasPressedThisFrame && !GazePointer.IsInteractive(services.Gaze.Target)){ToggleOptions();return;}
             if(!opened)return;
             if(pad.buttonWest.wasPressedThisFrame)CycleSound();
             if(pad.buttonNorth.wasPressedThisFrame)AdvanceGuide();

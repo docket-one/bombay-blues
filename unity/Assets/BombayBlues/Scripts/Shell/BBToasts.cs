@@ -40,6 +40,7 @@ namespace BombayBlues.Shell
             m_Icon = BB.Icon("Icon", m_Canvas, "bell", 22f, new Vector2(-k_Size.x / 2f + 32f, 0f), BBTheme.AccentText);
             m_Text = BB.Text("Text", m_Canvas, "", BBTheme.Type.Body, new Vector2(16f, 0f), new Vector2(k_Size.x - 88f, 40f),
                 alignment: TextAlignmentOptions.Left);
+            foreach(var part in m_Canvas.GetComponentsInChildren<Transform>(true)) part.gameObject.layer=5;
             m_Canvas.gameObject.SetActive(false);
         }
 

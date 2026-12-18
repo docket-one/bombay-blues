@@ -31,7 +31,7 @@ namespace BombayBlues.Input
         void Update()
         {
             var now = Time.unscaledTime;
-            if (m_Tracker.IsTracking)
+            if (m_Tracker.enabled && m_Tracker.IsTracking)
                 m_LastSeen = now;
             else if (now - m_LastSeen > k_LostSeconds)
             {

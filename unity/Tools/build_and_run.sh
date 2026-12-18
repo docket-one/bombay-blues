@@ -15,7 +15,9 @@ P=${0:A:h:h}
 U=${UNITY:-/Applications/Unity/Hub/Editor/6000.6.8f1/Unity.app/Contents/MacOS/Unity}
 # Another app id (an iOS bundle id belongs to the Apple team that first signed it):
 #   CARDBOARDXR_BUNDLE_ID=com.example.cardboardxr zsh Tools/...
-PKG=${CARDBOARDXR_BUNDLE_ID:-com.brenpoly.cardboardxr}
+export CARDBOARDXR_BUNDLE_ID=${CARDBOARDXR_BUNDLE_ID:-com.bombayblues.vr.qa}
+export CARDBOARDXR_DEVELOPMENT=${CARDBOARDXR_DEVELOPMENT:-1}
+PKG=$CARDBOARDXR_BUNDLE_ID
 LOGS=${TMPDIR:-/tmp}/cardboardxr
 mkdir -p $LOGS
 cd $P || exit 1
@@ -37,20 +39,21 @@ sys.exit(0 if root.get('failed') == '0' else 1)
 EOF
 
 echo "== build"
-zsh $P/Tools/make_videos.sh || exit 1
+python3 -B ../tools/store/store.py configure || exit 1
 # Removed first: a build that never runs would otherwise leave the last one's log to report success.
 rm -f $LOGS/build.log
 $U -batchmode -projectPath $P -buildTarget Android -executeMethod ProjectBootstrap.StereoBuilder.BuildAndroid -logFile $LOGS/build.log
 grep -E "\[Build\]|error CS" $LOGS/build.log | head -20
-grep -q "Build Succeeded" $LOGS/build.log || exit 1
+grep -iq "build Succeeded" $LOGS/build.log || exit 1
 
+python3 -B ../tools/store/store.py publish || exit 1
 echo "== install"
 adb start-server >/dev/null 2>&1
 # Stop it first: installing over the running app and then launching crashes Unity's activity.
 adb shell am force-stop $PKG
 # Stop unless it installs: launching anyway would start the build already on the phone, and its logs
 # would look like the new one's. USB drops are common, so this happens.
-INSTALL=$(adb install -r Builds/CardboardXR.apk 2>&1 | tail -1)
+INSTALL=$(adb install -r Builds/BombayBlues.apk 2>&1 | tail -1)
 echo "$INSTALL"
 case "$INSTALL" in
     *Success*) ;;

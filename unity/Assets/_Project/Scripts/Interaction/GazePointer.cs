@@ -130,6 +130,50 @@ namespace CardboardXR.Interaction
 
         // Releases the press, and clicks if the gaze is still on what was pressed.
         public void TriggerUp() => Release(click: true);
+        public void CancelPress() => Release(click: false);
+
+        GameObject dwelling;
+        Vector3 anchor;
+        float started;
+        bool fired;
+        public static float DwellSeconds
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetFloat("BB.Dwell", 1.8f), 1.2f, 3f);
+            set => PlayerPrefs.SetFloat("BB.Dwell", Mathf.Clamp(value, 1.2f, 3f));
+        }
+
+        // Require a stable fixation. A changed label on a held button must not fire twice.
+        public void Dwell(bool enabledForMode)
+        {
+            if (m_Reticle) m_Reticle.DwellProgress = 0;
+            var target = enabledForMode && !m_Held && IsInteractive(m_Target)
+                ? ExecuteEvents.GetEventHandler<IPointerClickHandler>(m_Target) : null;
+            if (target != dwelling || !target)
+            {
+                dwelling = target;
+                started = Time.unscaledTime;
+                anchor = transform.forward;
+                fired = false;
+                return;
+            }
+            if (fired) return;
+            if (Vector3.Angle(anchor, transform.forward) > 1.3f)
+            {
+                started = Time.unscaledTime;
+                anchor = transform.forward;
+                return;
+            }
+            float delay = DwellSeconds;
+            if (target.name is "Remove" or "App" or "Allow" or "Share" or "Delete" or "Action" or "Record")
+                delay = Mathf.Max(delay, 3f);
+            float progress = Mathf.Clamp01((Time.unscaledTime - started) / delay);
+            if (m_Reticle) m_Reticle.DwellProgress = progress;
+            if (progress >= 1f)
+            {
+                fired = true;
+                TryControllerClick();
+            }
+        }
 
         // One gamepad click uses the same press/target checks, but never releases a hand or viewer press.
         public bool TryControllerClick()

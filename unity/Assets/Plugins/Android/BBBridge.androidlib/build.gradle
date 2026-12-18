@@ -3,6 +3,7 @@
 apply plugin: 'com.android.library'
 
 dependencies {
+    implementation 'androidx.core:core:1.13.1'
     // Unity probes AssetPackManager during Android initialization, including standalone APKs.
     implementation 'com.google.android.play:asset-delivery:2.3.0'
     // LiteRT (TensorFlow Lite) 1.4.2, Apache-2.0: runs MediaPipe's hand models. Chosen over MediaPipe

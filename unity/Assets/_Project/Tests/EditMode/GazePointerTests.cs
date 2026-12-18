@@ -23,6 +23,19 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
+        public void InputModeSwitchCancelsWithoutClick()
+        {
+            var pointer = CreatePointer();
+            var cube = CreateCube(new Vector3(0f, 0f, 2f));
+            var recorder = cube.AddComponent<PointerEventRecorder>();
+            pointer.UpdateGaze();
+            pointer.TriggerDown();
+            pointer.CancelPress();
+            pointer.TriggerUp();
+            Assert.AreEqual("enter down up", recorder.ToString());
+        }
+
+        [Test]
         public void Collider_GetsEnterDownUpClickExit()
         {
             var pointer = CreatePointer();

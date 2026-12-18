@@ -18,7 +18,7 @@ namespace BombayBlues.Shell
     //              launcher leaves the room, the clock and the dock (idle);
     //   Experience something from the launcher is open; the launcher and clock step aside, the dock stays.
     // Recenter (palm hold, quick settings, Settings) re-runs a 1 s version and places Home at the new
-    // forward. The hand is the cursor (BBHandCursor); when it isn't seen, a toast says to look and tap.
+    // forward. The hand is the cursor (BBHandCursor); when it isn't seen, a toast says to look and hold.
     // Logs [Shell].
     public class BBShell : MonoBehaviour
     {
@@ -54,6 +54,8 @@ namespace BombayBlues.Shell
         float m_LastArTime;
         bool m_PadConnected;
 
+        float menuStart = -1;
+        ScreenSnap snap;
         void Update()
         {
             if (m_State != State.Home && m_State != State.Experience)
@@ -62,17 +64,32 @@ namespace BombayBlues.Shell
             if (m_PadConnected != (pad != null))
             {
                 m_PadConnected = pad != null;
-                BBToasts.Show("apps", m_PadConnected ? "Gamepad connected. Select for Home" : "Gamepad disconnected. Look and tap");
+                menuStart = -1;
+                m_Core.Gaze.CancelPress();
+                if (m_Cursor) m_Cursor.enabled = !m_PadConnected;
+                if (m_Palm) m_Palm.enabled = !m_PadConnected;
+                m_Core.HandTracker.enabled = !m_PadConnected && m_HandsOn;
+                BBToasts.Show("apps", m_PadConnected ? "Gamepad connected. Select for Home" : "Gamepad disconnected. Look and hold");
                 Debug.Log($"[Shell] Gamepad connected: {m_PadConnected}");
             }
             if (pad != null)
             {
-                if (pad.selectButton.wasPressedThisFrame) { GoHome(); return; }
+                if (m_Core.HandTracker.enabled) m_Core.HandTracker.enabled = false;
+                if (pad.selectButton.wasPressedThisFrame) menuStart = Time.unscaledTime;
+                if (menuStart >= 0 && pad.selectButton.isPressed && Time.unscaledTime - menuStart >= .9f)
+                {
+                    menuStart = -1;
+                    m_Quick.Open();
+                }
+                if (menuStart >= 0 && pad.selectButton.wasReleasedThisFrame) { menuStart = -1; GoHome(); return; }
+                if (pad.leftStickButton.isPressed && pad.rightShoulder.wasPressedThisFrame) snap.Open();
+                if (pad.buttonSouth.wasPressedThisFrame || pad.rightTrigger.wasPressedThisFrame)
+                    if (GazePointer.IsInteractive(m_Core.Gaze.Target)) m_Core.Gaze.TryControllerClick();
                 if (m_State == State.Home)
                 {
                     if (pad.buttonEast.wasPressedThisFrame) { GoHome(); return; }
                     if (pad.startButton.wasPressedThisFrame) { Recenter(); return; }
-                    if (pad.buttonSouth.wasPressedThisFrame) m_Core.Gaze.TryControllerClick();
+
                 }
             }
             if (m_State != State.Home || !m_YourRoom || !m_HandsOn)
@@ -122,8 +139,10 @@ namespace BombayBlues.Shell
             m_Clock = gameObject.AddComponent<BBClock>();
             m_Clock.Initialize();
 
+            snap = gameObject.AddComponent<ScreenSnap>();
+            snap.Initialize(m_Core);
             m_Quick = gameObject.AddComponent<BBQuickSettings>();
-            m_Quick.Initialize(head, GoHome, () => Recenter(), ToggleYourRoom, () => m_YourRoom, ToggleHands, () => m_HandsOn, OpenLessons);
+            m_Quick.Initialize(head, GoHome, () => Recenter(), ToggleYourRoom, () => m_YourRoom, ToggleHands, () => m_HandsOn, OpenLessons, snap.Open);
             PinchRouter.OverlayOpen = () => m_Quick.IsOpen;
 
             m_Dock = gameObject.AddComponent<BBDock>();
@@ -203,6 +222,8 @@ namespace BombayBlues.Shell
             yield return Countdown(3);
             m_State = State.Home;
 #if DEVELOPMENT_BUILD
+            if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaStore", 0) == 1)
+                yield return ReviewStore();
             if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaTour", 0) == 1)
                 yield return Tour();
 #endif
@@ -270,8 +291,12 @@ namespace BombayBlues.Shell
         void OpenLessons()
         {
             var index = m_Core.Demos.Catalog.IndexOf("hand-lessons");
-            if (index >= 0)
-                m_Core.Demos.Enter(index);
+            if (!StoreFiles.Ready("hand-lessons"))
+            {
+                BBToasts.Show("apps", "Install Gestures from the Store");
+                return;
+            }
+            if (index >= 0) m_Core.Demos.Enter(index);
         }
 
         void GoHome()
@@ -316,9 +341,14 @@ namespace BombayBlues.Shell
                     Open = page ? () => launcher.OpenCategory(category, title) : () => m_Core.Demos.Enter(launcher.First(category)),
                 });
             }
+            #if UNITY_ANDROID && !UNITY_EDITOR
+            tiles.Add(new BBLauncher.Tile { Title = "Store", Line = "Browse and install", Art = BBArt.Tile("cinema"), Open = () => launcher.OpenCategory("*", "Store") });
+            tiles.Add(new BBLauncher.Tile { Title = "Library", Line = "Installed on this phone", Art = BBArt.Tile("escape"), Open = () => launcher.OpenCategory("+", "Library") });
+#else
             Category("cinema", "Cinema", "Your private theatre", "cinema", false);
             Category("escape", "Escapes", "Scenery and guided breathing", "escape", true);
             Category("memories", "Memories", "Your photos, life-size", "memories", false);
+#endif
             tiles.Add(new BBLauncher.Tile
             {
                 Title = "Your room", Line = "See around you", Art = BBArt.Tile("your-room"), Open = ToggleYourRoom,
@@ -348,7 +378,7 @@ namespace BombayBlues.Shell
         }
 
         // Hands off frees the camera: no hand cursor or 6DoF, and the display goes back to 120 Hz
-        // (Android holds 60 Hz while the camera runs). Clicking is then look and tap.
+        // (Android holds 60 Hz while the camera runs). Clicking is then look and hold.
         void ToggleHands()
         {
             m_HandsOn = !m_HandsOn;
@@ -356,14 +386,14 @@ namespace BombayBlues.Shell
             var state = m_Core.State;
             m_Core.Apply(new CoreState(state.SixDof, state.Passthrough, m_HandsOn));
             BBToasts.Show(m_HandsOn ? "hand" : "eye",
-                m_HandsOn ? "Hands on: point and pinch" : "Hands off: look and tap to click");
+                m_HandsOn ? "Hands on: point and pinch" : "Hands off: look and hold to click");
             Debug.Log($"[Shell] Hands {(m_HandsOn ? "on" : "off")}");
         }
 
         void OnHandChanged(bool handIsCursor)
         {
             if (!handIsCursor && m_HandsOn && m_State == State.Home)
-                BBToasts.Show("hand", "Hand not seen: raise it in front of you, or look and tap");
+                BBToasts.Show("hand", "Hand not seen: raise it in front of you, or look and hold");
         }
 
         // The wordmark in the display face and the line under it.
@@ -390,6 +420,40 @@ namespace BombayBlues.Shell
         // The countdown stays straight ahead of the eyes, wherever they look, until Go.
 #if DEVELOPMENT_BUILD
         // Explicit device smoke tour. Only visit loaded scenes, never approve permissions or play media.
+        IEnumerator ReviewStore()
+        {
+            var demos=m_Core.Demos;
+            foreach(string id in new[]{"escape-beach","mirror"})
+            {
+                var state=StoreFiles.Request(id);
+                Debug.Log($"[StoreQA] {id} {state.state} {state.message}");
+                if(!state.Installed)
+                {
+                    StoreFiles.Request(id,"install");
+                    float deadline=Time.unscaledTime+90;
+                    while(!StoreFiles.Ready(id) && Time.unscaledTime<deadline)
+                        yield return new WaitForSecondsRealtime(.5f);
+                }
+                if(!StoreFiles.Ready(id)) {Debug.LogError("[StoreQA] Install failed "+id);yield break;}
+                demos.Enter(demos.Catalog.IndexOf(id));
+                yield return new WaitForSecondsRealtime(5);
+                if(demos.Current?.Id!=id){Debug.LogError("[StoreQA] Entry failed "+id);yield break;}
+                if(id=="mirror")
+                {
+                    Debug.Log("[StoreQA] Mirror ready for manual consent");
+                    yield break;
+                }
+                snap.Begin(0);
+                yield return new WaitForSecondsRealtime(2);
+                int duration = LaunchOptions.GetInt("qaDuration",30);
+                snap.Begin(duration == 120 || duration == 60 ? duration : 30);
+                yield return new WaitForSecondsRealtime(1);
+                while(snap.Busy)yield return null;
+                demos.ExitToLobby();
+                yield return new WaitForSecondsRealtime(4);
+            }
+        }
+
         IEnumerator Tour()
         {
             yield return new WaitForSecondsRealtime(5f);
@@ -423,6 +487,9 @@ namespace BombayBlues.Shell
 
         void LateUpdate()
         {
+            if (m_Core && m_Core.Gaze)
+                m_Core.Gaze.Dwell((m_State == State.Home || m_State == State.Experience) &&
+                    Application.isFocused && !m_PadConnected && (!m_Cursor || !m_Cursor.IsActive));
             if (m_Countdown != null && m_Countdown.gameObject.activeSelf && m_State == State.Countdown)
                 BBPlace.Around(m_Countdown, Head.position, BBFollow.HeadingOf(Head, 0f), -Mathf.DeltaAngle(0f, Head.eulerAngles.x), k_LogoDistance);
         }

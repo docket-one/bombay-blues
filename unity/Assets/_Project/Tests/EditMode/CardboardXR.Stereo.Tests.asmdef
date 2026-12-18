@@ -14,7 +14,8 @@
         "Unity.XR.Hands",
         "BombayBlues.UI",
         "Unity.TextMeshPro",
-        "BombayBlues.Input"
+        "BombayBlues.Input",
+        "BombayBlues.Shell"
     ],
     "includePlatforms": [
         "Editor"

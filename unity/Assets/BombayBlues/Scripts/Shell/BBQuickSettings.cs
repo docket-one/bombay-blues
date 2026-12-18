@@ -14,7 +14,7 @@ namespace BombayBlues.Shell
     {
         const float k_Distance = BBTheme.k_OverlayDistance;
         const float k_Pitch = -8f;
-        static readonly Vector2 k_Size = new(360f, 416f);
+        static readonly Vector2 k_Size = new(360f, 480f);
         const float k_Padding = 16f;
 
         Transform m_Head;
@@ -30,7 +30,7 @@ namespace BombayBlues.Shell
         public bool IsOpen => m_Canvas != null && BBFade.IsShown(m_Canvas.gameObject);
 
         public void Initialize(Transform head, System.Action home, System.Action recenter, System.Action togglePeek, System.Func<bool> peekOn,
-            System.Action toggleHands, System.Func<bool> handsOn, System.Action gestures)
+            System.Action toggleHands, System.Func<bool> handsOn, System.Action gestures, System.Action capture)
         {
             m_Head = head;
             m_PeekOn = peekOn;
@@ -66,6 +66,8 @@ namespace BombayBlues.Shell
                 BBFade.SetReducedMotion(!BBFade.ReduceMotion);
                 Refresh();
             }, null, 320f);
+            BB.Button("ScreenSnap", m_Canvas, "ScreenSnap", BBButton.Variant.Filled, new Vector2(0,y-128f),
+                () => { Close(); capture(); }, width: 320f);
             m_Status = BB.Text("Status", m_Canvas, "", BBTheme.Type.Caption, new Vector2(0f, -k_Size.y / 2f + 28f),
                 new Vector2(k_Size.x - 2f * k_Padding, 22f), BBTheme.OnSurfaceVariant);
             m_Canvas.gameObject.SetActive(false);

@@ -43,6 +43,7 @@ namespace CardboardXR.Interaction
 
         // Whether a pinch is held on this cursor.
         public bool Pressed { get; set; }
+        public float DwellProgress { get; set; }
 
         // Multiplies the colour's alpha: the other hand's faint dot (design.md section 6, two hands).
         public float Alpha { get; set; } = 1f;
@@ -72,10 +73,11 @@ namespace CardboardXR.Interaction
             transform.localPosition = new Vector3(0f, 0f, m_Distance);
             var size = 2f * quadRadius * m_Distance;
             transform.localScale = new Vector3(size, size, 1f);
-            m_Block.SetFloat(k_Inner, inner / quadRadius);
+            m_Block.SetFloat(k_Inner, inner / quadRadius * (1f - DwellProgress));
             m_Block.SetFloat(k_Outer, outer / quadRadius);
             m_Block.SetFloat(k_Outline, outline / quadRadius);
             var color = Pressed ? m_PressedColor : HandSeen ? m_HandColor : m_Color;
+            color = Color.Lerp(color, m_PressedColor, DwellProgress);
             color.a *= Alpha;
             m_Block.SetColor(k_Color, color);
             m_Renderer.SetPropertyBlock(m_Block);

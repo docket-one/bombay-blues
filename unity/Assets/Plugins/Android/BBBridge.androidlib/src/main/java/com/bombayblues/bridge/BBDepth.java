@@ -25,7 +25,7 @@ public final class BBDepth {
         thread.start();
         worker=new Handler(thread.getLooper());
         worker.post(()->{
-            try(InputStream stream=context.getAssets().open("bb_models/midas-small.tflite")) {
+            try(InputStream stream=new java.io.FileInputStream(BBStore.depth(context))) {
                 model=direct(66338288);
                 byte[] bytes=new byte[65536];
                 for(int n;(n=stream.read(bytes))>0;) model.put(bytes,0,n);

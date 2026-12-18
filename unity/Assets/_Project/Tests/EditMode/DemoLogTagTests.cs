@@ -6,6 +6,23 @@ namespace CardboardXR.Stereo.Tests
     // A demo's log lines reach the session log by its scene's name, with no list of demo tags to keep.
     public class DemoLogTagTests
     {
+        [TestCase("home",true)]
+        [TestCase("escape-beach",true)]
+        [TestCase("mirror",false)]
+        [TestCase("cinema",false)]
+        [TestCase("unknown",false)]
+        public void CaptureFailsClosed(string route,bool expected)
+        {
+            var policy = BombayBlues.Shell.CapturePolicy.Resolve(route,false,true);
+            Assert.AreEqual(expected,policy.Allows(false));
+            Assert.AreEqual(expected,policy.Allows(true));
+            Assert.IsFalse(BombayBlues.Shell.CapturePolicy.Resolve(route,true,true).Allows(false));
+            Assert.IsFalse(BombayBlues.Shell.CapturePolicy.Resolve(route,false,false).Allows(true));
+            policy.HasEyeSpecificContent=true;
+            Assert.IsFalse(policy.Allows(false));
+            Assert.IsFalse(policy.AllowsAudioCapture);
+        }
+
         [Test]
         public void TagIsTheScenesName()
         {

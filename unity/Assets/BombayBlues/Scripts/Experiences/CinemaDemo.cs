@@ -250,7 +250,7 @@ namespace BombayBlues.Experiences
             m_Format = Format.Flat;
             m_LeftMaterial.mainTexture = m_RightMaterial.mainTexture = m_GlowMaterial.mainTexture = m_Texture;
             m_GlowMaterial.SetFloat("_GlowMip",Mathf.Max(3f,Mathf.Log(Mathf.Max(m_Texture.width,m_Texture.height),2f)-4));
-            m_NowPlaying.text = m_Live ? "Shared app" : "Photo";
+            m_NowPlaying.text = m_Live ? "My Phone" : "Photo";
             m_Time.text = m_Live ? "Live" : "";
             BBFade.Hide(m_Library.gameObject);
             SetTransport(false);
@@ -300,8 +300,11 @@ namespace BombayBlues.Experiences
 
         // ---- Library ----
 
+        bool Personal => StoreFiles.Active == "mirror";
+
         void OpenLibrary()
         {
+            if (Personal) { ShowLibrary("Only this phone. Choose a single app."); return; }
             var library = MediaLibrary.Instance;
             if (library.Access == MediaAccess.Granted)
             {
@@ -333,12 +336,13 @@ namespace BombayBlues.Experiences
             m_Videos.Clear();
             foreach (var bundled in m_Bundled)
             {
+                if (!Application.isEditor && string.IsNullOrEmpty(StoreFiles.Video)) continue;
                 var parts = bundled.Split('|');
                 m_Videos.Add(new PhoneVideo
                 {
                     Id = -1 - m_Videos.Count,
                     Title = parts.Length > 1 ? parts[1] : Path.GetFileNameWithoutExtension(parts[0]),
-                    Path = Path.Combine(Application.streamingAssetsPath, "Cinema", parts[0]),
+                    Path = Application.isEditor ? Path.GetFullPath(Path.Combine(Application.dataPath, "../StoreSource", parts[0])) : StoreFiles.Video,
                 });
             }
             var library = MediaLibrary.Instance;
@@ -397,6 +401,12 @@ namespace BombayBlues.Experiences
             m_Cards.Clear();
             var pages = Mathf.Max(1, Mathf.CeilToInt(m_Videos.Count / (float)k_PerPage));
             m_Page = Mathf.Clamp(m_Page, 0, pages - 1);
+            if (Personal)
+            {
+                m_LibraryTitle.text = "Mirror";
+                m_LibraryStatus.text = "PRIVATE VIEW";
+                return;
+            }
             m_LibraryTitle.text = "Cinema";
             m_LibraryStatus.text = pages == 1 ? (m_Videos.Count == 1 ? "1 FILM AVAILABLE" : $"{m_Videos.Count} FILMS AVAILABLE")
                 : $"{m_Videos.Count} FILMS  /  PAGE {m_Page + 1} OF {pages}";
@@ -817,7 +827,7 @@ namespace BombayBlues.Experiences
         {
 #if ENABLE_INPUT_SYSTEM
             var pad = UnityEngine.InputSystem.Gamepad.current;
-            if (pad == null)
+            if (pad == null || (pad.buttonSouth.wasPressedThisFrame && GazePointer.IsInteractive(m_Core.Gaze.Target)))
                 return;
             if (m_External || m_Picking)
             {
@@ -1098,7 +1108,14 @@ namespace BombayBlues.Experiences
                 m_LibraryTitle.overflowMode = TextOverflowModes.Ellipsis;
                 m_LibraryTitle.textWrappingMode = TextWrappingModes.NoWrap;
                 BB.Button("Photo",m_Library,"Photo",BBButton.Variant.Tonal,new Vector2(-31f,195f),()=>PickVisual(false),width:118f);
-                BB.Button("App",m_Library,"Share app",BBButton.Variant.Tonal,new Vector2(109f,195f),()=>PickVisual(true),width:146f);
+                if (Personal)
+                {
+                    m_Previous.gameObject.SetActive(false);
+                    m_Next.gameObject.SetActive(false);
+                    BB.Button("App",m_Library,"My Phone",BBButton.Variant.Filled,new Vector2(0,70),()=>PickVisual(true),width:270f);
+                    BB.Text("Privacy",m_Library,"Select one app in Android, then return here.\nProtected video may appear black.",BBTheme.Type.Callout,new Vector2(0,0),new Vector2(540,72));
+                    BB.Text("Together",m_Library,"Mirror Together  ·  Screen broadcast unavailable",BBTheme.Type.Caption,new Vector2(0,-85),new Vector2(570,50));
+                }
             }
             m_Grid = BB.Group("Grid", m_Library, new Vector2(0f, -6f), new Vector2(size.x - 32f, 300f));
             m_LibraryNote = BB.Text("Note", m_Library, "", BBTheme.Type.Callout, new Vector2(-12f, -size.y / 2f + 40f),

@@ -115,6 +115,7 @@ namespace BombayBlues.Shell
             if (!m_Open)
                 return;
             m_Open = false;
+            if (detail) Destroy(detail.gameObject);
             BBEnvironment.SetDim(0f);
             BBFade.Hide(m_Glass.gameObject);
             BBFade.Hide(m_Header.gameObject);
@@ -130,14 +131,16 @@ namespace BombayBlues.Shell
             var tiles = new List<Tile>();
             foreach (var entry in m_Demos.Catalog.Demos)
             {
-                if (entry.Category != category)
+                if (category == "+" ? !StoreFiles.Ready(entry.Id) : category != "*" && entry.Category != category)
                     continue;
                 var e = entry;
-                tiles.Add(new Tile { Title = e.Title, Line = e.Tagline, Art = e.Art, Open = () => m_Demos.Enter(e) });
+                tiles.Add(new Tile { Title = e.Title, Line = e.Tagline, Art = e.Art, Open = () => { if (category == "*" || category == "+") Details(e); else m_Demos.Enter(e); } });
             }
             if (tiles.Count == 0)
             {
-                if (m_Open) ShowPage("", m_TopLevel, null);
+                if (m_Open && category == "+")
+                    ShowPage("+", new[] { new Tile { Title = "Open Store", Line = "No apps installed yet", Art = BBArt.Tile("cinema"), Open = () => OpenCategory("*", "Store") } }, "Library");
+                else if (m_Open) ShowPage("", m_TopLevel, null);
                 return;
             }
             m_CategoryTiles = tiles.ToArray();
@@ -192,10 +195,68 @@ namespace BombayBlues.Shell
             Debug.Log("[Launcher] Settings");
         }
 
+        RectTransform detail;
+        void Details(DemoCatalog.Entry entry)
+        {
+            StopAllCoroutines();
+            m_Page = "detail";
+            foreach (var tile in m_Tiles) BBFade.Hide(tile.gameObject);
+            BBFade.Hide(m_Glass.gameObject);
+            SetHeader(entry.Title, entry.Tagline, true);
+            detail = BB.Canvas("App detail", m_Root, new Vector2(740,390), k_Distance, BBTheme.SurfaceContainer, BBTheme.k_ShapePanel);
+            detail.gameObject.AddComponent<GazeCanvas>();
+            BBPlace.Around(detail, m_Center, m_Yaw, k_Pitch, k_Distance);
+            var art = BB.Surface("Artwork", detail, new Vector2(-195,62), new Vector2(300,170), Color.white, BBTheme.k_ShapeCard);
+            art.sprite = entry.Art;
+            var summary = BB.Text("Description", detail, entry.Description, BBTheme.Type.Callout, new Vector2(148,90), new Vector2(336,150));
+            var indicator = BB.Text("Progress", detail, "", BBTheme.Type.Caption, new Vector2(0,-50), new Vector2(700,55));
+            string action = "";
+            bool confirm = false;
+            var primary = BB.Button("Action", detail, "Checking", BBButton.Variant.Filled, new Vector2(-210,-125), () => {
+                if (action == "open") m_Demos.Enter(entry);
+                else if (action != "") StoreFiles.Request(entry.Id, action);
+            }, width: 190);
+            var open = BB.Button("Play", detail, "Open", BBButton.Variant.Tonal, new Vector2(0,-125), () => m_Demos.Enter(entry), width: 178);
+            BBButton remove = null;
+            remove = BB.Button("Remove", detail, "Remove", BBButton.Variant.Tonal, new Vector2(210,-125), () => {
+                if (confirm) StoreFiles.Request(entry.Id, "remove");
+                confirm = !confirm;
+                remove.Text = confirm ? "Confirm" : "Remove";
+            }, width: 190);
+            StartCoroutine(Poll());
+            IEnumerator Poll()
+            {
+                while (m_Open && m_Page == "detail")
+                {
+                    var item = StoreFiles.Request(entry.Id);
+                    var running = entry.Id == StoreFiles.Active;
+                    if (!string.IsNullOrEmpty(item.description)) summary.text = item.description;
+                    (action, primary.Text) = item.state switch
+                    {
+                        "available" => ("install", "Install"),
+                        "installed" => ("open", "Open"),
+                        "update" => ("install", "Update"),
+                        "downloading" => ("pause", "Pause"),
+                        "paused" => ("resume", "Resume"),
+                        "failed" => ("resume", "Retry"),
+                        "incompatible" => ("", "Unsupported"),
+                        _ => ("refresh", "Refresh")
+                    };
+                    primary.Interactable = !running && action != "";
+                    open.gameObject.SetActive(item.Installed && !running && action != "open");
+                    remove.gameObject.SetActive(!running && (item.Installed || item.state == "paused" || item.state == "failed"));
+                    indicator.text = running ? "Currently open" : item.message + (item.total > 0 ?
+                        $"   ·   {item.bytes / 1e6:F1} / {item.total / 1e6:F1} MB" : "") + (item.version > 0 ? $"   ·   v{item.version}" : "");
+                    yield return new WaitForSecondsRealtime(.45f);
+                }
+            }
+        }
+
         void ShowPage(string page, Tile[] tiles, string title, string subtitle = null)
         {
             StopAllCoroutines(); // A page switch can interrupt the staggered tile entrance.
             m_Page = page;
+            if (detail) Destroy(detail.gameObject);
             BBFade.Hide(m_Settings.gameObject);
             if (m_Open)
                 ShowGlass(tiles.Length);
@@ -365,7 +426,12 @@ namespace BombayBlues.Shell
                 RefreshSettings();
             });
             Row("eye", "Headset", "Scan your viewer's QR code", ref y, width, () => ScanHeadset?.Invoke());
-            Row("profile", "About", $"Bombay Blues {Application.version}", ref y, width, null);
+            var dwell = Row("eye", "Gaze selection", $"{GazePointer.DwellSeconds:F1} seconds", ref y, width, null);
+            dwell.item.Button.interactable = true;
+            dwell.item.Button.onClick.AddListener(() => {
+                GazePointer.DwellSeconds = GazePointer.DwellSeconds >= 3f ? 1.2f : GazePointer.DwellSeconds + .6f;
+                dwell.supporting.text = $"{GazePointer.DwellSeconds:F1} seconds";
+            });
             m_Settings.gameObject.SetActive(false);
         }
 
@@ -384,7 +450,7 @@ namespace BombayBlues.Shell
         void RefreshSettings()
         {
             var hands = HandsOn == null || HandsOn();
-            m_HandsRow.supporting.text = hands ? "On: point and pinch" : "Off: look and tap";
+            m_HandsRow.supporting.text = hands ? "On: point and pinch" : "Off: look and hold";
             m_SoundsRow.supporting.text = BBSound.Enabled ? "On" : "Off";
         }
     }

@@ -6,7 +6,7 @@ import urllib.request
 
 URL = "https://github.com/isl-org/MiDaS/releases/download/v2_1/model_opt.tflite"
 SHA = "93d871071edff1218973ce25ee27ce95ccd20450c70a55e1b89efa3f5a772cdd"
-DEST = Path(__file__).resolve().parents[1] / "Assets/Plugins/Android/BBBridge.androidlib/src/main/assets/bb_models/midas-small.tflite"
+DEST = Path(__file__).resolve().parents[1] / "StoreSource/midas-small.tflite"
 
 def valid(path):
     if not path.is_file() or path.stat().st_size != 66338288:
