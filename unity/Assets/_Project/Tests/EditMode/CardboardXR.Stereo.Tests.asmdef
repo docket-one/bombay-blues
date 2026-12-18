@@ -15,6 +15,7 @@
         "BombayBlues.UI",
         "Unity.TextMeshPro",
         "BombayBlues.Input",
+        "BombayBlues.Experiences",
         "BombayBlues.Shell"
     ],
     "includePlatforms": [

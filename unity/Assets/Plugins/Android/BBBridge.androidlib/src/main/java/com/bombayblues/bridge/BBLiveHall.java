@@ -24,15 +24,25 @@ final class BBLiveHall {
         "precision highp float;in vec3 pos;in vec3 normal;in vec2 tex;in vec4 shade;"+
         "uniform sampler2D finishMap;uniform vec4 screen;uniform int light;"+
         "uniform float gloss;uniform float twinkle;out vec4 color;"+
-        "void main(){if(light!=0){color=vec4(shade.rgb*shade.a*(light==1?twinkle:2.2),1.);return;}"+
+        "void main(){if(light!=0){color=vec4(shade.rgb*shade.a*(light==1?twinkle:1.65),1.);return;}"+
         "vec3 base=texture(finishMap,tex).rgb*shade.rgb;"+
         "vec3 l=normalize(vec3(0.,screen.y,screen.x)-pos),v=normalize(-pos),n=normalize(normal);"+
         "float cove=1./(1.+abs(10.7-abs(pos.x))*.65);"+
-        "vec3 fill=vec3(.22,.25,.34)+cove*vec3(.53,.30,.16);"+
+        "vec3 fill=vec3(.15,.18,.25)+cove*vec3(.035,.065,.115);"+
         "float edge=pow(1.-clamp(dot(n,v),0.,1.),3.)*gloss;"+
         "float spec=pow(max(0.,dot(normalize(l+v),n)),24.)*gloss;"+
-        "vec3 spill=vec3(.53,.67,.89)*(.28+max(0.,dot(n,l)));"+
-        "color=vec4(base*(fill+spill)+vec3(.08,.52,.96)*(.18*edge+.021*cove)+spec*.14,1.);}";
+        "vec3 spill=vec3(.29,.43,.65)*(.28+max(0.,dot(n,l)));"+
+        // SharedHall's oak has a high red channel. Keep the slat grain in a dark
+        // blue-black finish, with indirect light at the screen and cove.
+        "float wall=smoothstep(10.50,10.65,abs(pos.x));"+
+        "float grain=dot(base,vec3(.299,.587,.114));"+
+        "vec3 oak=grain*vec3(.23,.44,.78);"+
+        "base=mix(base,oak,wall);"+
+        "float reveal=abs(pos.z-screen.x+.09);"+
+        "float top=abs(pos.y-(screen.y+5.82+1.35-max(0.,screen.x-3.8)*.13636));"+
+        "vec3 cyan=vec3(.08,.57,1.);"+
+        "vec3 wash=cyan*wall*(.21*exp(-reveal*2.7)+.055*exp(-top*2.));"+
+        "color=vec4(base*(fill+spill)+cyan*(.18*edge+.019*cove)+spec*.12+wash,1.);}";
     private static ByteBuffer take(ByteBuffer b,int bytes){
         ByteBuffer v=b.slice().order(ByteOrder.LITTLE_ENDIAN);
         v.limit(bytes);b.position(b.position()+bytes);return v;

@@ -26,8 +26,8 @@ namespace BombayBlues.Experiences
     //     screen or the bar, or pinch, to bring them back.
     //   Sizes: Large (70 degrees) and IMAX (100 degrees, taller); 3D: off, side-by-side, top-bottom, with
     //     each eye shown its own half through the rig's eye-only layers.
-    //   Shapes: the screen, or 180 / 360 around you (the theatre hides; a sphere centred on the head).
-    //     Guessed from the file name (180, vr180, 360, sbs, tb), changeable from the controls.
+    //   Shapes: flat or gently curved in the hall, or 360 around the head.
+    //     Guessed from the file name (curve, 360, sbs, tb), changeable from the controls.
     // Logs [Cinema].
     public class CinemaDemo : Demo, IPointerDownHandler
     {
@@ -44,13 +44,13 @@ namespace BombayBlues.Experiences
         AudioSource m_Sound;
         float m_Level;
         Color m_Light;
-        [Tooltip("The theatre, hidden while a 180 or 360 video surrounds the viewer.")]
+        [Tooltip("The theatre, hidden while a 360 video surrounds the viewer.")]
         [SerializeField] GameObject m_Room;
         [Tooltip("Films bundled in StreamingAssets/Cinema, with their credit line.")]
         [SerializeField] string[] m_Bundled = { "Sintel trailer.mp4|Sintel (trailer) - Blender Foundation, CC BY 3.0" };
 
         enum Format { Flat, SideBySide, TopBottom }
-        enum Shape { Screen, Half180, Full360 }
+        enum Shape { Screen, Curve, Full360 }
         const float k_SphereRadius = 12f;
 
         CoreServices m_Core;
@@ -79,7 +79,6 @@ namespace BombayBlues.Experiences
         GameObject m_SphereRoot;
         MeshFilter m_SphereLeft;
         MeshFilter m_SphereRight;
-        Mesh m_Half;
         Mesh m_Full;
 
         RectTransform m_Library;
@@ -117,7 +116,7 @@ namespace BombayBlues.Experiences
         Texture2D m_Upload;
         bool m_Picking, m_External, m_Live, m_WantsDepth, m_ActiveDepth;
         float m_WaitSince;
-        bool Eligible => m_Format == Format.Flat && m_Shape == Shape.Screen;
+        bool Eligible => m_Format == Format.Flat && m_Shape != Shape.Full360;
         bool Viewing => m_External || (m_Player != null && m_Player.isPrepared);
 
         public override void OnDemoEnter(CoreServices core)
@@ -132,6 +131,13 @@ namespace BombayBlues.Experiences
             m_Sound.playOnAwake = false;
             m_Seat = Mathf.Clamp(PlayerPrefs.GetInt("Cinema.Seat", 1), 0, 2);
             PlaceHall();
+            var wall = m_Room.transform.Find("SharedHall/Hall_Walls");
+            if (wall != null)
+            {
+                var finish = new MaterialPropertyBlock();
+                finish.SetColor("_Color", new Color(.12f,.37f,.78f));
+                wall.GetComponent<Renderer>().SetPropertyBlock(finish);
+            }
 #if UNITY_ANDROID && !UNITY_EDITOR
             if (Personal) PrepareLiveHall();
 #endif
@@ -144,7 +150,9 @@ namespace BombayBlues.Experiences
             ApplyBrightness();
             OpenLibrary();
 #if DEVELOPMENT_BUILD && UNITY_ANDROID && !UNITY_EDITOR
-            if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaTour", 0) == 1)
+            if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaCurve", 0) == 1)
+                StartCoroutine(ReviewCurve());
+            else if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaTour", 0) == 1)
                 StartCoroutine(ReviewBundledPlayback());
 #endif
         }
@@ -156,6 +164,33 @@ namespace BombayBlues.Experiences
             foreach (var video in m_Videos)
                 if (video.Id < 0) { Play(video); return; }
             Debug.LogError("[Cinema] Missing bundled movie");
+        }
+
+        // A square grid and circular target make accidental stretching easy to see.
+        IEnumerator ReviewCurve()
+        {
+            yield return new WaitForSecondsRealtime(1);
+            var chart = new Texture2D(1280,720,TextureFormat.RGBA32,false);
+            var pixels = new Color32[1280*720];
+            for (int y=0;y<720;y++)
+                for (int x=0;x<1280;x++)
+                {
+                    int r=(x-640)*(x-640)+(y-360)*(y-360);
+                    pixels[y*1280+x] = r>39000 && r<41000 ? new Color32(255,195,119,255) :
+                        x%80<3 || y%80<3 ? new Color32(102,176,211,255) : new Color32(10,52,90,255);
+                }
+            chart.SetPixels32(pixels);
+            chart.Apply();
+            m_Texture = new RenderTexture(1280,720,0){useMipMap=true,autoGenerateMips=true};
+            Graphics.Blit(chart,m_Texture);
+            Destroy(chart);
+            m_External = true;
+            m_LeftMaterial.mainTexture = m_RightMaterial.mainTexture = m_GlowMaterial.mainTexture = m_Texture;
+            m_GlowMaterial.SetFloat("_GlowMip",6);
+            BBFade.Hide(m_Library.gameObject);
+            m_BrightnessTarget = 1;
+            SetShape((int)Shape.Curve);
+            Debug.Log($"[Cinema] Curve chart {m_Left.sharedMesh.vertexCount} vertices aspect={m_Aspect}");
         }
 
         IEnumerator ReviewBundledPlayback()
@@ -196,7 +231,6 @@ namespace BombayBlues.Experiences
             }
             foreach (var thumb in m_Thumbs.Values)
                 Destroy(thumb);
-            Destroy(m_Half);
             Destroy(m_Full);
             BBEnvironment.SetDim(0f, instant: true);
         }
@@ -682,14 +716,13 @@ namespace BombayBlues.Experiences
             }
         }
 
-        // The usual naming of 360, VR180 and 3D files; anything else plays flat on the screen, and the
-        // controls can change it. A 180 video is side by side unless it says otherwise (VR180 cameras).
+        // Shape and stereo packing are independent. Curving never splits a mono frame.
         static (Shape, Format) GuessFormat(PhoneVideo video)
         {
             var name = (video.Title + " " + Path.GetFileNameWithoutExtension(video.Path ?? "")).ToLowerInvariant();
             var tokens = new HashSet<string>(System.Text.RegularExpressions.Regex.Split(name, "[^a-z0-9]+"));
-            var shape = tokens.Contains("180") || tokens.Contains("vr180") ? Shape.Half180
-                : tokens.Contains("360") || tokens.Contains("vr360") ? Shape.Full360 : Shape.Screen;
+            var shape = tokens.Contains("360") || tokens.Contains("vr360") ? Shape.Full360
+                : tokens.Contains("curve") || tokens.Contains("curved") ? Shape.Curve : Shape.Screen;
             Format? format = null;
             if (tokens.Contains("tb") || tokens.Contains("ou") || tokens.Contains("3dv") || name.Contains("top bottom") || name.Contains("over under"))
                 format = Format.TopBottom;
@@ -697,7 +730,7 @@ namespace BombayBlues.Experiences
                 format = Format.SideBySide;
             else if (tokens.Contains("2d") || tokens.Contains("mono"))
                 format = Format.Flat;
-            return (shape, format ?? (shape == Shape.Half180 ? Format.SideBySide : Format.Flat));
+            return (shape, format ?? Format.Flat);
         }
 
         void OnPrepared(VideoPlayer player)
@@ -831,7 +864,10 @@ namespace BombayBlues.Experiences
             m_Led.SetFloat("_Intensity", playing ? .55f + m_Level : 1.55f);
             m_Strips.SetPropertyBlock(m_Led);
             m_Plinth.SetPropertyBlock(m_Led);
-            var target = playing ? m_Ambient * m_Brightness : new Color(.35f, .48f, .68f);
+            // Cap screen spill even during a bright scene, while paused and in the library.
+            var target = new Color(.12f,.19f,.29f);
+            if (playing)
+                target += new Color(.12f,.16f,.20f,0f) * Mathf.Clamp01(m_Ambient.grayscale*m_Brightness);
             m_Light = Color.Lerp(m_Light, target, Time.unscaledDeltaTime * 4);
             Shader.SetGlobalColor("_HallLight", m_Light);
         }
@@ -993,14 +1029,14 @@ namespace BombayBlues.Experiences
         // The theatre and its screen, or the video all round (only while one plays).
         void ShowShape(bool playing)
         {
-            var around = playing && m_Shape != Shape.Screen;
+            var around = playing && m_Shape == Shape.Full360;
             m_ScreenRoot.SetActive(!around);
             m_SphereRoot.SetActive(around);
             if (m_Room != null)
                 m_Room.SetActive(!around);
             if (around)
             {
-                var mesh = m_Shape == Shape.Half180 ? m_Half : m_Full;
+                var mesh = m_Full;
                 m_SphereLeft.sharedMesh = mesh;
                 m_SphereRight.sharedMesh = mesh;
             }
@@ -1059,7 +1095,7 @@ namespace BombayBlues.Experiences
             m_Immersive.gameObject.SetActive(m_Media != null);
             y = -64f;
             m_SeatButtons = BB.Segments("Seat", m_Controls, new[] { "Front", "Middle", "Back" }, new Vector2(-207f, y), 61f, SetSeat);
-            m_ShapeButtons = BB.Segments("Shape", m_Controls, new[] { "Screen", "180°", "360°" }, new Vector2(-4f, y), 61f, SetShape);
+            m_ShapeButtons = BB.Segments("Shape", m_Controls, new[] { "Screen", "Curve", "360°" }, new Vector2(-4f, y), 61f, SetShape);
             m_FormatButtons = BB.Segments("Format", m_Controls, new[] { "2D", "3D SBS", "3D TB" }, new Vector2(196f, y), 62f, SetFormat);
             m_SeatButtons[m_Seat].Selected = true;
             m_ShapeButtons[0].Selected = true;
@@ -1086,10 +1122,8 @@ namespace BombayBlues.Experiences
             m_Left.gameObject.AddComponent<CinemaScreenTarget>().Initialize(this);
             RebuildScreen();
 
-            // 180 / 360: the same two eye materials on a sphere (or half) round the head; a pinch anywhere
-            // on the whole sphere brings the controls.
-            m_Half = CinemaSphere.Build(true, k_SphereRadius);
-            m_Full = CinemaSphere.Build(false, k_SphereRadius);
+            // Only full equirectangular video leaves the auditorium.
+            m_Full = CinemaSphere.Build(k_SphereRadius);
             m_SphereRoot = new GameObject("Around");
             m_SphereRoot.transform.SetParent(transform, false);
             m_SphereLeft = SpherePart("Left Eye", m_LeftMaterial, StereoRig.LeftEyeOnlyLayer);
@@ -1143,7 +1177,7 @@ namespace BombayBlues.Experiences
             float maxWidth = HallSpec.ScreenWidth;
             float width = Mathf.Min(maxWidth, HallSpec.ScreenHeight * m_Aspect);
             float height = width / m_Aspect;
-            if (Mathf.Abs(m_Aspect - HallSpec.ScreenAspect) < .0001f) width = maxWidth;
+            if (m_Shape == Shape.Screen && Mathf.Abs(m_Aspect - HallSpec.ScreenAspect) < .0001f) width = maxWidth;
             float middle = HallSpec.ScreenCentreY - HallSpec.EyeHeight;
             Replace(m_Left, Picture(width, height, middle, 0));
             Replace(m_Right, Picture(width, height, middle, 0));
@@ -1163,6 +1197,8 @@ namespace BombayBlues.Experiences
         {
             float x = width * (.5f + pad), h = height * (.5f + pad);
             float z = HallSpec.ViewerDistanceFromScreen(m_Seat) + (pad > 0 ? .005f : 0);
+            if (m_Shape == Shape.Curve)
+                return CinemaSphere.Curve(width, height, y, z, pad);
             return new Mesh {
                 name = "Auditorium screen",
                 vertices = new Vector3[] { new(-x,y-h,z), new(-x,y+h,z), new(x,y+h,z), new(x,y-h,z) },

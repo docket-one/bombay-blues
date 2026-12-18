@@ -14,6 +14,7 @@ import java.nio.ByteBuffer;
 // Each picker gets a new generation. Late callbacks cannot publish into another session.
 public final class BBVisual extends Activity {
     static volatile byte[] hall;
+    static volatile boolean curved;
     public static void prepareHall(byte[] data){
         hall=data;
         // A development launch can exercise the renderer without a projection grant.
@@ -129,9 +130,18 @@ public final class BBVisual extends Activity {
         if(state!=null){headset=state.getBoolean("headset");return;}
         if(!live){pick();return;}
         if(Build.VERSION.SDK_INT<34){cancel("App sharing requires Android 14 or later");return;}
+        android.widget.CheckBox shape=new android.widget.CheckBox(this);
+        shape.setText("Curve the Live Cinema screen");
+        shape.setChecked(getSharedPreferences("cinema",MODE_PRIVATE).getBoolean("curve",false));
         new AlertDialog.Builder(this).setTitle("My Phone · Set up before mounting")
-            .setMessage("Live Cinema keeps your game or video in front and puts it on the auditorium screen. Turn your head to look around. Hold the screen to recentre. Select ONE APP only. Never select the entire screen or Bombay Blues.\n\nUse the app’s own controller support. Hold a downward look to exit, tap the view or use Android’s stop control. Protected content can remain black. No recording or transmission.\n\nUnity view switches back to Bombay Blues. Apps that pause in the background will stop.")
-            .setPositiveButton("Live Cinema",(d,w)->{if(hall==null){cancel("Reopen Mirror to load Cinema");return;}headset=true;pick();})
+            .setView(shape)
+            .setMessage("Live Cinema keeps your game or video in front and puts it on the auditorium screen. Turn your head to look around. Hold the screen to recentre. Select ONE APP only. Never select the entire screen or Bombay Blues.\n\nUse the app’s own controller support. Double tap to use the phone. Tap ↩ Cinema to return. To exit, look down for 4 seconds or use Android’s stop control. Protected content can remain black. No recording or transmission.\n\nUnity view switches back to Bombay Blues. Apps that pause in the background will stop.")
+            .setPositiveButton("Live Cinema",(d,w)->{
+                if(hall==null){cancel("Reopen Mirror to load Cinema");return;}
+                curved=shape.isChecked();
+                getSharedPreferences("cinema",MODE_PRIVATE).edit().putBoolean("curve",curved).apply();
+                headset=true;pick();
+            })
             .setNeutralButton("Unity view",(d,w)->{headset=false;pick();})
             .setNegativeButton("Cancel",(d,w)->cancel(""))
             .setOnCancelListener(d->cancel("")).show();

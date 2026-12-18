@@ -19,7 +19,7 @@ import static android.opengl.GLES30.*;
 import static android.view.WindowManager.LayoutParams.*;
 
 // A tracked stereo cinema. Only the selected activity owns key/gamepad focus.
-// The headset window consumes touch to exit. No event forwarding, synthetic input,
+// Double tap shrinks the window so the source can receive ordinary touches. No event forwarding, synthetic input,
 // recording, pixel readback, cross-app control or network access.
 final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
     private final BBProjection service;
@@ -45,14 +45,16 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
     private int poses,draws;
     private long lastPoseLog;
     private final boolean preview;
-    private long pressed;
+    private long pressed,lastTap;
+    private float pressX,pressY,lastX,lastY;
+    private boolean moved,compact;
     private final Runnable center=()->{
         synchronized(pose){tracking.reset();}
         armed=false;
         downSince=0;
         hideMessage();
     };
-    private final Runnable hide=()->{if(!closed && downSince==0)hideMessage();};
+    private final Runnable hide=()->{if(!closed && !compact && downSince==0)hideMessage();};
 
     BBLiveView(Context owner, Consumer<SurfaceTexture> connect, Runnable stop){
         preview=owner instanceof BBVisual;
@@ -85,18 +87,61 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
         label.bottomMargin=40;
         root.addView(message,label);
         root.setOnTouchListener((v,event)->{
-            if(event.getActionMasked()==MotionEvent.ACTION_DOWN)pressed=event.getEventTime();
-            if(event.getActionMasked()==MotionEvent.ACTION_UP){
-                if(event.getEventTime()-pressed>=600)center.run();else stop.run();
+            int action=event.getActionMasked();
+            float x=event.getX(),y=event.getY();
+            long now=event.getEventTime();
+            if(action==MotionEvent.ACTION_DOWN){
+                pressed=now;pressX=x;pressY=y;moved=false;
+            }
+            ViewConfiguration cfg=ViewConfiguration.get(v.getContext());
+            if(event.getPointerCount()!=1 || action==MotionEvent.ACTION_CANCEL ||
+                    Math.hypot(x-pressX,y-pressY)>cfg.getScaledTouchSlop()){
+                moved=true;lastTap=0;
+            }
+            if(action==MotionEvent.ACTION_UP && !moved){
+                if(compact){setCompact(false);return true;}
+                if(now-pressed>=600){lastTap=0;center.run();}
+                else if(lastTap!=0 && now-lastTap<=ViewConfiguration.getDoubleTapTimeout() &&
+                        Math.hypot(x-lastX,y-lastY)<=cfg.getScaledDoubleTapSlop()){
+                    lastTap=0;
+                    if(!preview)setCompact(true);
+                }else{lastTap=now;lastX=x;lastY=y;}
             }
             return true;
         });
+    }
+    // A small, opaque return button leaves the rest of the selected app exposed.
+    // Keep the same SurfaceTexture and projection. Never forward touches through VR.
+    private void setCompact(boolean small){
+        if(closed || !attached || preview)return;
+        WindowManager.LayoutParams params=(WindowManager.LayoutParams)root.getLayoutParams();
+        float density=root.getResources().getDisplayMetrics().density;
+        compact=small;downSince=0;armed=false;
+        main.removeCallbacks(hide);
+        params.width=small?Math.round(112*density):-1;
+        params.height=small?Math.round(48*density):-1;
+        params.gravity=small?Gravity.TOP|Gravity.END:Gravity.CENTER;
+        params.y=small?Math.round(48*density):0;
+        FrameLayout.LayoutParams label=(FrameLayout.LayoutParams)message.getLayoutParams();
+        label.width=small?-1:-2;label.height=small?-1:-2;label.bottomMargin=small?0:40;
+        message.setLayoutParams(label);
+        if(small){
+            message.setBackgroundColor(0xff081323);
+            message.setText("↩  Cinema");
+            message.setVisibility(View.VISIBLE);
+        }else{
+            center.run();
+        }
+        try{
+            wm.updateViewLayout(root,params);
+            Log.i("BBLiveHall",small?"Phone controls":"Cinema restored");
+        }catch(IllegalArgumentException ex){failure(ex);}
     }
     void show(){
         WindowManager.LayoutParams params=new WindowManager.LayoutParams(-1,-1,TYPE_APPLICATION_OVERLAY,
             FLAG_NOT_FOCUSABLE|FLAG_SECURE|FLAG_KEEP_SCREEN_ON|FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
         params.setTitle("Bombay Blues · Live headset");
-        message.setText("LIVE CINEMA   ·   Hold to centre   ·   Tap to exit");
+        message.setText("LIVE CINEMA   ·   Double tap for phone controls   ·   Hold to centre");
         Sensor rotationSensor=sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
         if(rotationSensor==null)rotationSensor=sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         if(rotationSensor==null || !sensors.registerListener(this,rotationSensor,SensorManager.SENSOR_DELAY_GAME))
@@ -131,6 +176,7 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
             gl.requestRender();
             return;
         }
+        if(compact)return;
         float z=event.values[2];
         if(Math.abs(z)<4.0f)armed=true; // Laying flat at setup never triggers exit.
         if(!armed || preview)return;
@@ -142,7 +188,7 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
         if(z<8.3f && downSince==0)return;
         long now=SystemClock.elapsedRealtime();
         if(downSince==0)downSince=now;
-        long remaining=2500-(now-downSince);
+        long remaining=4000-(now-downSince);
         if(remaining<=0){armed=false;stop.run();return;}
         message.setText("Look up to cancel   ·   Closing in "+(1+remaining/1000));
         message.setVisibility(View.VISIBLE);
@@ -155,7 +201,7 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
         "#extension GL_OES_EGL_image_external_essl3 : require\n"+
         "precision highp float;uniform samplerExternalOES feed;uniform mat4 st;"+
         "uniform vec2 viewport;uniform float aspect;uniform float ipd;out vec4 color;"+
-        "uniform int turn;uniform sampler2D room;uniform mat3 pose;uniform vec4 screen;"+
+        "uniform bool curved;uniform int turn;uniform sampler2D room;uniform mat3 pose;uniform vec4 screen;"+
         "void main(){vec2 p=gl_FragCoord.xy/viewport;vec2 size=viewport;"+
         "if(turn==1){p=vec2(1.-p.y,p.x);size=size.yx;}"+
         "else if(turn==2)p=1.-p;"+
@@ -168,8 +214,20 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
         "if(fade<=0.){color=vec4(0.,0.,0.,1.);return;}"+
         "vec3 ray=pose*vec3(q,1.),eye=pose[0]*(side*.03);"+
         "vec2 hit=eye.xy+ray.xy*((screen.x-eye.z)/max(ray.z,.001))-vec2(0.,screen.y);"+
-        "if(ray.z>0. && all(lessThan(abs(hit),screen.zw))){"+
         "vec2 halfSize=min(screen.zw,screen.wz*vec2(aspect,1./aspect));"+
+        // Ray against a vertical cylinder. Arc length matches the fitted picture width.
+        // Select the front intersection and use height directly, with no latitude warp.
+        "if(curved && ray.z>.001){"+
+        "float r=halfSize.x/radians(16.);"+
+        "vec2 offset=eye.xz-vec2(0.,screen.x-r);"+
+        "float a=dot(ray.xz,ray.xz),b=dot(ray.xz,offset);"+
+        "float disc=b*b-a*(dot(offset,offset)-r*r);"+
+        "float t=(sqrt(max(0.,disc))-b)/a;"+
+        "vec2 radial=offset+t*ray.xz;"+
+        "if(t>0.&&disc>=0.&&radial.y>0.)"+
+        "hit=vec2(r*atan(radial.x,radial.y),eye.y+t*ray.y-screen.y);"+
+        "}"+
+        "if(ray.z>0. && all(lessThan(abs(hit),screen.zw))){"+
         "vec2 uv=.5+.5*hit/halfSize;"+
         "if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))){"+
         "color=vec4(.004,.005,.009,1.);return;}"+
@@ -254,6 +312,7 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
             glViewport(0,0,width,height);
             glUseProgram(program);
             glUniform1i(glGetUniformLocation(program,"turn"),turn);
+            glUniform1i(glGetUniformLocation(program,"curved"),preview || BBVisual.curved?1:0);
             glUniform1i(glGetUniformLocation(program,"room"),1);
             glUniformMatrix3fv(glGetUniformLocation(program,"pose"),1,false,drawPose,0);
             glUniform4fv(glGetUniformLocation(program,"screen"),1,hall.screen,0);
