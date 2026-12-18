@@ -13,6 +13,52 @@ import java.nio.ByteBuffer;
 
 // Each picker gets a new generation. Late callbacks cannot publish into another session.
 public final class BBVisual extends Activity {
+    static volatile byte[] hall;
+    public static void prepareHall(byte[] data){
+        hall=data;
+        // A development launch can exercise the renderer without a projection grant.
+        try{
+            Activity a=(Activity)Class.forName("com.unity3d.player.UnityPlayer").getField("currentActivity").get(null);
+            if(a!=null && qa(a) && a.getIntent().getBooleanExtra("qaHall",false)){
+                a.getIntent().removeExtra("qaHall");
+                a.runOnUiThread(()->a.startActivity(new Intent(a,BBVisual.class).putExtra("chart",true)));
+            }
+        }catch(ReflectiveOperationException ignored){}
+    }
+    private static boolean qa(Activity a){
+        return a.getPackageName().equals("com.bombayblues.vr.qa") &&
+            (a.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0;
+    }
+    private BBLiveView chart;
+    private android.graphics.SurfaceTexture testInput;
+    private android.view.Surface testSurface;
+    private final android.os.Handler timer=new android.os.Handler(android.os.Looper.getMainLooper());
+    private void testFrame(){
+        if(testSurface==null || isFinishing())return;
+        android.graphics.Canvas c=testSurface.lockCanvas(null);
+        try{
+            android.graphics.Paint paint=new android.graphics.Paint(1);
+            c.drawColor(0xff0a345a);
+            paint.setColor(0xff458cb2);
+            for(int i=0;i<=1280;i+=80)c.drawLine(i,0,i,720,paint);
+            for(int i=0;i<=720;i+=80)c.drawLine(0,i,1280,i,paint);
+            paint.setTextAlign(android.graphics.Paint.Align.CENTER);
+            paint.setColor(0xffffffff);paint.setTextSize(58);
+            c.drawText("BOMBAY BLUES",640,335,paint);
+            paint.setTextSize(29);c.drawText("LIVE CINEMA   /   DISPLAY TEST",640,405,paint);
+            paint.setColor(0xfffac377);
+            c.drawCircle(50+android.os.SystemClock.uptimeMillis()%6000*.196f,550,30,paint);
+        }finally{testSurface.unlockCanvasAndPost(c);}
+        timer.postDelayed(this::testFrame,33);
+    }
+    @Override protected void onDestroy(){
+        timer.removeCallbacksAndMessages(null);
+        if(chart!=null)chart.close();
+        if(testSurface!=null)testSurface.release();
+        if(testInput!=null)testInput.release();
+        super.onDestroy();
+    }
+    public static void clearHall(){hall=null;}
     private static int generation;
     private static String status="";
     private static ByteBuffer pending;
@@ -66,6 +112,17 @@ public final class BBVisual extends Activity {
 
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
+        if(qa(this) && getIntent().getBooleanExtra("chart",false)){
+            if(hall==null){finish();return;}
+            chart=new BBLiveView(this,input->{
+                testInput=input;input.setDefaultBufferSize(1280,720);
+                testSurface=new android.view.Surface(input);
+                chart.sourceSize(1280,720);
+                testFrame();
+            },this::finish);
+            chart.show();
+            return;
+        }
         token=getIntent().getIntExtra("id",-1);
         live=getIntent().getBooleanExtra("live",false);
         if(!current(token)){finish();return;}
@@ -73,9 +130,9 @@ public final class BBVisual extends Activity {
         if(!live){pick();return;}
         if(Build.VERSION.SDK_INT<34){cancel("App sharing requires Android 14 or later");return;}
         new AlertDialog.Builder(this).setTitle("My Phone · Set up before mounting")
-            .setMessage("Live headset keeps your game or video in front. Bombay Blues draws a private two-eye view over it. Select ONE APP only. Never select the entire screen or Bombay Blues.\n\nUse the app’s own controller support. Hold a downward look to exit, tap the view or use Android’s stop control. Protected content can remain black. No recording or transmission.\n\nTheatre switches back to Unity. Apps that pause in the background will stop.")
-            .setPositiveButton("Live headset",(d,w)->{headset=true;pick();})
-            .setNeutralButton("Theatre",(d,w)->{headset=false;pick();})
+            .setMessage("Live Cinema keeps your game or video in front and puts it on the auditorium screen. Turn your head to look around. Hold the screen to recentre. Select ONE APP only. Never select the entire screen or Bombay Blues.\n\nUse the app’s own controller support. Hold a downward look to exit, tap the view or use Android’s stop control. Protected content can remain black. No recording or transmission.\n\nUnity view switches back to Bombay Blues. Apps that pause in the background will stop.")
+            .setPositiveButton("Live Cinema",(d,w)->{if(hall==null){cancel("Reopen Mirror to load Cinema");return;}headset=true;pick();})
+            .setNeutralButton("Unity view",(d,w)->{headset=false;pick();})
             .setNegativeButton("Cancel",(d,w)->cancel(""))
             .setOnCancelListener(d->cancel("")).show();
     }

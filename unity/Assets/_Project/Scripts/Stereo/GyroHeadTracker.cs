@@ -138,9 +138,9 @@ namespace CardboardXR.Stereo
                 return;
             }
 
-            // The gyroscope also drives prediction for the game rotation vector, and checks the
-            // native sensors' axes.
-            EnableSensor(m_Gyro);
+            // Native fusion already samples the gyro. A duplicate Input System stream
+            // queues megabytes of events while Android owns the foreground.
+            if (!m_UseNative) EnableSensor(m_Gyro);
             if (m_Source == Source.GameRotationVector)
             {
                 EnableSensor(m_Attitude);
@@ -171,12 +171,21 @@ namespace CardboardXR.Stereo
         // The native sensors keep running in the background otherwise.
         void OnApplicationPause(bool paused)
         {
-            if (!m_UseNative || !isActiveAndEnabled)
-                return;
+            if (!isActiveAndEnabled) return;
             if (paused)
+            {
                 StopNativeImu();
+                DisableSensor(m_Gyro);
+                DisableSensor(m_Accelerometer);
+                DisableSensor(m_Attitude);
+            }
+            else if (m_UseNative) StartNativeImu();
             else
-                StartNativeImu();
+            {
+                EnableSensor(m_Gyro);
+                if (m_Source == Source.GameRotationVector) EnableSensor(m_Attitude);
+                else EnableSensor(m_Accelerometer);
+            }
         }
 
         bool StartNativeImu()

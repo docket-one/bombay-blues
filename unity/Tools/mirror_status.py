@@ -12,6 +12,9 @@ def summarize(log):
             continue
         t=float(event[1])
         text=event[2]
+        if text.startswith("Cinema meshes="):
+            # The local QA chart also loads geometry. It never starts capture.
+            continue
         # A system stop can omit the service end marker. Each new renderer
         # resets its reporting interval, even when the same process survives.
         restart = (text.startswith("Transport ") and text.endswith(" windowMs=0")

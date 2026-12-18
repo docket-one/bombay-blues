@@ -18,7 +18,7 @@ import javax.microedition.khronos.opengles.GL10;
 import static android.opengl.GLES30.*;
 import static android.view.WindowManager.LayoutParams.*;
 
-// A head-locked stereo monitor. Only the selected activity owns key/gamepad focus.
+// A tracked stereo cinema. Only the selected activity owns key/gamepad focus.
 // The headset window consumes touch to exit. No event forwarding, synthetic input,
 // recording, pixel readback, cross-app control or network access.
 final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
@@ -39,20 +39,36 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
     private long since,lastPulse,downSince;
     private boolean ready,attached,armed;
     private SurfaceTexture source;
+    private BBLiveHall hall;
+    private final float[] rotation=new float[9], pose=new float[9], drawPose=new float[9];
+    private final BBHallPose tracking=new BBHallPose();
+    private int poses,draws;
+    private long lastPoseLog;
+    private final boolean preview;
+    private long pressed;
+    private final Runnable center=()->{
+        synchronized(pose){tracking.reset();}
+        armed=false;
+        downSince=0;
+        hideMessage();
+    };
     private final Runnable hide=()->{if(!closed && downSince==0)hideMessage();};
 
-    BBLiveView(BBProjection service, Consumer<SurfaceTexture> connect, Runnable stop){
+    BBLiveView(Context owner, Consumer<SurfaceTexture> connect, Runnable stop){
+        preview=owner instanceof BBVisual;
+        BBProjection service=preview?null:(BBProjection)owner;
         this.service=service;
         this.connect=connect;
         this.stop=stop;
-        Context context=service.createDisplayContext(service.getSystemService(
+        pose[0]=1;pose[4]=pose[8]=.920505f;pose[5]=-.390731f;pose[7]=.390731f;
+        Context context=preview?owner:owner.createDisplayContext(owner.getSystemService(
             android.hardware.display.DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY))
             .createWindowContext(TYPE_APPLICATION_OVERLAY,null);
         wm=context.getSystemService(WindowManager.class);
         sensors=context.getSystemService(SensorManager.class);
         root=new FrameLayout(context);
         gl=new GLSurfaceView(context);
-        gl.setSecure(true);
+        gl.setSecure(!preview);
         gl.setEGLContextClientVersion(3);
         gl.setEGLConfigChooser(8,8,8,8,0,0);
         gl.getHolder().setFormat(PixelFormat.TRANSLUCENT);
@@ -69,7 +85,10 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
         label.bottomMargin=40;
         root.addView(message,label);
         root.setOnTouchListener((v,event)->{
-            if(event.getActionMasked()==MotionEvent.ACTION_UP)stop.run();
+            if(event.getActionMasked()==MotionEvent.ACTION_DOWN)pressed=event.getEventTime();
+            if(event.getActionMasked()==MotionEvent.ACTION_UP){
+                if(event.getEventTime()-pressed>=600)center.run();else stop.run();
+            }
             return true;
         });
     }
@@ -77,8 +96,13 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
         WindowManager.LayoutParams params=new WindowManager.LayoutParams(-1,-1,TYPE_APPLICATION_OVERLAY,
             FLAG_NOT_FOCUSABLE|FLAG_SECURE|FLAG_KEEP_SCREEN_ON|FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
         params.setTitle("Bombay Blues · Live headset");
-        message.setText("LIVE HEADSET   ·   Look down and hold or tap to exit");
-        wm.addView(root,params);
+        message.setText("LIVE CINEMA   ·   Hold to centre   ·   Tap to exit");
+        Sensor rotationSensor=sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
+        if(rotationSensor==null)rotationSensor=sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        if(rotationSensor==null || !sensors.registerListener(this,rotationSensor,SensorManager.SENSOR_DELAY_GAME))
+            throw new IllegalStateException("Head tracking unavailable");
+        if(preview)((BBVisual)root.getContext()).setContentView(root);
+        else wm.addView(root,params);
         attached=true;
         Sensor gravity=sensors.getDefaultSensor(Sensor.TYPE_GRAVITY);
         if(gravity!=null)sensors.registerListener(this,gravity,SensorManager.SENSOR_DELAY_UI);
@@ -91,16 +115,25 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
         sensors.unregisterListener(this);
         if(attached){
             attached=false;
-            try{wm.removeViewImmediate(root);}catch(IllegalArgumentException ignored){}
+            try{if(!preview)wm.removeViewImmediate(root);}catch(IllegalArgumentException ignored){}
         }
     }
     private void hideMessage(){message.setVisibility(View.GONE);}
     @Override public void onAccuracyChanged(Sensor s,int n){}
     @Override public void onSensorChanged(SensorEvent event){
         if(closed)return;
+        if(event.sensor.getType()!=Sensor.TYPE_GRAVITY){
+            SensorManager.getRotationMatrixFromVector(rotation,event.values);
+            synchronized(pose){
+                tracking.update(rotation,wm.getDefaultDisplay().getRotation(),pose);
+                poses++;
+            }
+            gl.requestRender();
+            return;
+        }
         float z=event.values[2];
         if(Math.abs(z)<4.0f)armed=true; // Laying flat at setup never triggers exit.
-        if(!armed)return;
+        if(!armed || preview)return;
         if(z<6.8f){
             if(downSince!=0)hideMessage();
             downSince=0;
@@ -122,17 +155,29 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
         "#extension GL_OES_EGL_image_external_essl3 : require\n"+
         "precision highp float;uniform samplerExternalOES feed;uniform mat4 st;"+
         "uniform vec2 viewport;uniform float aspect;uniform float ipd;out vec4 color;"+
+        "uniform int turn;uniform sampler2D room;uniform mat3 pose;uniform vec4 screen;"+
         "void main(){vec2 p=gl_FragCoord.xy/viewport;vec2 size=viewport;"+
-        "if(size.y>size.x){p=vec2(1.-p.y,p.x);size=size.yx;}"+
+        "if(turn==1){p=vec2(1.-p.y,p.x);size=size.yx;}"+
+        "else if(turn==2)p=1.-p;"+
+        "else if(turn==3){p=vec2(p.y,1.-p.x);size=size.yx;}"+
         "float side=p.x<.5? -1.:1.;"+
         "vec2 d=(p-.5)*size-vec2(side*ipd*.5,0.);"+
-        "float halfW=min(ipd*.48,(size.x-ipd)*.47);"+
-        "vec2 extent=vec2(min(halfW,size.y*.44*aspect),min(size.y*.44,halfW/aspect));"+
-        "vec2 ray=d/(ipd*.70);float rr=dot(ray,ray);"+
-        "vec2 uv=.5+.5*d*(1.+.441*rr+.156*rr*rr)/extent;"+
+        "vec2 q=d/(ipd*.70);float rr=dot(q,q);"+
+        "q*=1.+.441*rr+.156*rr*rr;"+
+        "float fade=1.-smoothstep(1.38,1.59,max(abs(q.x),abs(q.y)));"+
+        "if(fade<=0.){color=vec4(0.,0.,0.,1.);return;}"+
+        "vec3 ray=pose*vec3(q,1.),eye=pose[0]*(side*.03);"+
+        "vec2 hit=eye.xy+ray.xy*((screen.x-eye.z)/max(ray.z,.001))-vec2(0.,screen.y);"+
+        "if(ray.z>0. && all(lessThan(abs(hit),screen.zw))){"+
+        "vec2 halfSize=min(screen.zw,screen.wz*vec2(aspect,1./aspect));"+
+        "vec2 uv=.5+.5*hit/halfSize;"+
         "if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))){"+
-        "color=vec4(.012,.022,.052,1.);return;}"+
-        "color=vec4(texture(feed,(st*vec4(uv,0.,1.)).xy).rgb,1.);}";
+        "color=vec4(.004,.005,.009,1.);return;}"+
+        "color=vec4(texture(feed,(st*vec4(uv,0.,1.)).xy).rgb*fade,1.);return;}"+
+        "vec2 atlas=.5+q/3.2;atlas.x=.5*atlas.x+(side>0.?.5:0.);"+
+        "vec3 wall=texture(room,atlas).rgb;"+
+        "vec3 spill=texture(feed,(st*vec4(.5+.21*side,.44,0.,1.)).xy).rgb;"+
+        "color=vec4(wall*fade*(.93+.24*spill),1.);}";
     private static int shader(int kind,String code){
         int shader=glCreateShader(kind);
         glShaderSource(shader,code);
@@ -142,17 +187,23 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
         if(ok[0]==0)throw new IllegalStateException(glGetShaderInfoLog(shader));
         return shader;
     }
-    @Override public void onSurfaceCreated(GL10 unused,EGLConfig config){
-        if(closed)return;
-        try{
-            ready=false;dirty.set(false);
-            program=glCreateProgram();
-            int v=shader(GL_VERTEX_SHADER,VERTEX),f=shader(GL_FRAGMENT_SHADER,FRAGMENT);
+    static int link(String vertex,String fragment){
+            int program=glCreateProgram();
+            int v=shader(GL_VERTEX_SHADER,vertex),f=shader(GL_FRAGMENT_SHADER,fragment);
             glAttachShader(program,v);glAttachShader(program,f);glLinkProgram(program);
             glDeleteShader(v);glDeleteShader(f);
             int[] id=new int[1];
             glGetProgramiv(program,GL_LINK_STATUS,id,0);
             if(id[0]==0)throw new IllegalStateException(glGetProgramInfoLog(program));
+            return program;
+    }
+    @Override public void onSurfaceCreated(GL10 unused,EGLConfig config){
+        if(closed)return;
+        try{
+            ready=false;dirty.set(false);
+            hall=new BBLiveHall(BBVisual.hall);
+            program=link(VERTEX,FRAGMENT);
+            int[] id=new int[1];
             glGenTextures(1,id,0);external=id[0];
             int target=GLES11Ext.GL_TEXTURE_EXTERNAL_OES;
             glBindTexture(target,external);
@@ -183,7 +234,29 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
                 ready=true;
             }
             if(!ready)return;
+            int count,turn;
+            synchronized(pose){
+                System.arraycopy(pose,0,drawPose,0,9);count=poses;
+                turn=tracking.turn(wm.getDefaultDisplay().getRotation(),height>width);
+            }
+            if(preview){
+                // Deterministic sweep for inspecting the hall with a stationary QA phone.
+                int step=(int)((SystemClock.elapsedRealtime()/5000)%4);
+                float yaw=(float)Math.toRadians(step==1?65:step==2?160:0);
+                float pitch=(float)Math.toRadians(step==0?23:step==1?2:step==2?0:68);
+                float c=(float)Math.cos(yaw),s=(float)Math.sin(yaw);
+                float u=(float)Math.cos(pitch),v=(float)Math.sin(pitch);
+                drawPose[0]=c;drawPose[1]=0;drawPose[2]=-s;
+                drawPose[3]=-s*v;drawPose[4]=u;drawPose[5]=-c*v;
+                drawPose[6]=s*u;drawPose[7]=v;drawPose[8]=c*u;
+            }
+            hall.draw(drawPose);
+            glViewport(0,0,width,height);
             glUseProgram(program);
+            glUniform1i(glGetUniformLocation(program,"turn"),turn);
+            glUniform1i(glGetUniformLocation(program,"room"),1);
+            glUniformMatrix3fv(glGetUniformLocation(program,"pose"),1,false,drawPose,0);
+            glUniform4fv(glGetUniformLocation(program,"screen"),1,hall.screen,0);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES,external);
             glUniform1i(glGetUniformLocation(program,"feed"),0);
@@ -195,8 +268,13 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
             glUniform1f(glGetUniformLocation(program,"ipd"),Math.min(span*.5f,Math.max(span*.36f,60*dpi/25.4f)));
             glDrawArrays(GL_TRIANGLES,0,3);
             if(glGetError()!=GL_NO_ERROR)throw new IllegalStateException("External texture drawing failed");
-            if(!fresh)return;
             long now=SystemClock.elapsedRealtime();
+            draws++;
+            if(now-lastPoseLog>=5000){
+                Log.i("BBLiveHall","draws="+draws+" poses="+count+" elapsedMs="+(lastPoseLog==0?0:now-lastPoseLog));
+                draws=0;lastPoseLog=now;
+            }
+            if(!fresh || preview)return;
             if(now-lastPulse>=1000){lastPulse=now;main.post(service::liveFrame);}
             frames++;
             if(since==0 || now-since>=3000){
