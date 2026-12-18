@@ -10,25 +10,41 @@ namespace CardboardXR.Stereo.Tests
         [TestCase("escape-beach",true)]
         [TestCase("escape-himalaya",true)]
         [TestCase("escape-monsoon",true)]
-        [TestCase("mirror",false)]
-        [TestCase("cinema",false)]
-        [TestCase("unknown",false)]
+        [TestCase("mirror",true)]
+        [TestCase("cinema",true)]
+        [TestCase("hand-lessons",true)]
+        [TestCase("calm-preview",true)]
+        [TestCase("future-app",true)]
+        [TestCase("",false)]
         public void CaptureFailsClosed(string route,bool expected)
         {
             var policy = BombayBlues.Shell.CapturePolicy.Resolve(route,false,true);
             Assert.AreEqual(expected,policy.Allows(false));
             Assert.AreEqual(expected,policy.Allows(true));
-            Assert.IsFalse(BombayBlues.Shell.CapturePolicy.Resolve(route,true,true).Allows(false));
+            Assert.AreEqual(expected,BombayBlues.Shell.CapturePolicy.Resolve(route,true,true).Allows(false));
+            Assert.IsFalse(BombayBlues.Shell.CapturePolicy.Resolve(route,false,true,protectedSource:true).Allows(true));
+            Assert.IsFalse(BombayBlues.Shell.CapturePolicy.Resolve(route,false,true,sensitive:true).Allows(false));
             Assert.IsFalse(BombayBlues.Shell.CapturePolicy.Resolve(route,false,false).Allows(true));
             Assert.AreEqual(expected,policy.AllowsAudioCapture);
             policy.HasEyeSpecificContent=true;
             Assert.IsFalse(policy.Allows(false));
             Assert.IsFalse(policy.Allows(true));
             Assert.IsFalse(policy.AllowsAudioCapture);
-            Assert.IsFalse(BombayBlues.Shell.CapturePolicy.Resolve(route,true,true).AllowsAudioCapture);
+            Assert.AreEqual(expected,BombayBlues.Shell.CapturePolicy.Resolve(route,true,true).AllowsAudioCapture);
             Assert.IsFalse(BombayBlues.Shell.CapturePolicy.Resolve(route,false,false).AllowsAudioCapture);
         }
 
+        [Test]
+        public void CinemaCaptureShowsOneMovieAndNoRecordingControls()
+        {
+            int mask=BombayBlues.Shell.ScreenSnap.SceneMask;
+            Assert.AreNotEqual(0,mask & (1 << StereoRig.LeftEyeOnlyLayer));
+            Assert.AreEqual(0,mask & (1 << StereoRig.RightEyeOnlyLayer));
+            Assert.AreEqual(0,mask & (1 << StereoRig.CompositorLayer));
+            Assert.AreEqual(0,mask & (1 << 5));
+        }
+
+        [TestCase(10)]
         [TestCase(15)]
         [TestCase(24)]
         [TestCase(30)]

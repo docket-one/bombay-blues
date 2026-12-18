@@ -4,20 +4,29 @@ using UnityEngine;
 
 namespace CardboardXR.Stereo.Tests
 {
-    // design.md 6 (Ray): the cursor lies on the ray from the hand camera through the palm centre, tilted
-    // up a little. It moves with the hand in a straight line, and neither the hand's guessed distance nor
-    // the head's turn moves it.
     public class HandCursorTests
     {
         static float Yaw(Vector3 d) => Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
         static float Pitch(Vector3 d) => Mathf.Asin(d.y) * Mathf.Rad2Deg;
 
         [Test]
-        public void HandStraightAheadOfTheCamera_PointsAheadAndALittleUp()
+        public void HandStraightAhead_PointsStraightAhead()
         {
             var aim = BBHandCursor.Aim(Vector3.zero, new Vector3(0f, 0f, 0.4f));
             Assert.AreEqual(0f, Yaw(aim), 0.01f);
-            Assert.AreEqual(15f, Pitch(aim), 0.01f, "the ray lift");
+            Assert.AreEqual(0f, Pitch(aim), 0.01f, "no lift");
+        }
+
+        [Test]
+        public void CursorUsesDisplayedPalmWithoutFingerOffset()
+        {
+            var joints=new Vector3[21];
+            joints[0]=new Vector3(.1f,-.2f,.5f);
+            joints[9]=new Vector3(.1f,-.1f,.5f);
+            joints[8]=Vector3.left;
+            var palm=CardboardXR.Hands.HandSkeleton.PalmPosition(joints);
+            var eyes=new Vector3(.02f,.03f,.01f);
+            Assert.Less((BBHandCursor.Aim(eyes,palm)-(new Vector3(.1f,-.15f,.5f)-eyes).normalized).magnitude,.00001f);
         }
 
         [Test]

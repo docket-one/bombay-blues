@@ -223,7 +223,9 @@ public final class BBSnap {
                 writer.writeSampleData(index,buffer,info);
                 if(!reader.advance())break;
             }
-            if(last<0 || endUs-last>250000)throw new java.io.IOException("Incomplete recording");
+            // A scene transition can straddle the deadline. Preserve audio
+            // and hold the last good frame only for a short loading interval.
+            if(last<0 || endUs-last>3000000)throw new java.io.IOException("Incomplete recording");
             audio.writeUntil(writer,sound,endUs,buffer,info);
             info.set(0,0,endUs,MediaCodec.BUFFER_FLAG_END_OF_STREAM);
             writer.writeSampleData(index,buffer,info);

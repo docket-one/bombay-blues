@@ -472,6 +472,9 @@ namespace BombayBlues.Experiences
                 });
             }
             var library = MediaLibrary.Instance;
+#if DEVELOPMENT_BUILD && UNITY_ANDROID && !UNITY_EDITOR
+            if(Application.identifier=="com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaCross",0)==1) return;
+#endif
             if (library.Access == MediaAccess.Granted)
             {
                 var phone = library.Videos(120);

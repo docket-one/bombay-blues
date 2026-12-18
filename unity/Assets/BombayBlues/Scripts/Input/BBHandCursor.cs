@@ -5,78 +5,26 @@ using UnityEngine;
 
 namespace BombayBlues.Input
 {
-    // The hand is the cursor (founder rule, design.md section 6). While the camera sees a hand, the
-    // pointer that hovers and clicks (GazePointer) aims along the hand's ray instead of the head's, and a
-    // cursor dot shows where it lands, with a thin ray from the hand to it. When no hand has been seen
-    // for k_LostSeconds, the pointer goes back to the head and the reticle at the view's centre, with a
-    // tap or the headset button to click; the hand takes over again by itself as soon as it's seen.
-    //
-    // How each hand points (design.md 6, "Ray"): from the hand camera through the palm centre, tilted up
-    // k_LiftDegrees, so the cursor sits just above the hand as you see it and moves with it in a straight
-    // line. Only the hand's place in the camera image sets it, which the model reads precisely: not the
-    // hand's guessed distance (it jumps when the hand turns and the palm looks smaller), nor the
-    // fingertips (they move as the hand turns or pinches). No gain around a fixed direction, so the
-    // cursor stays with the hand wherever the head turns. Smoothed with a One Euro filter (steady when
-    // slow, quick when fast).
-    //
-    // Two hands, one cursor (design.md 6): the cursor hand is HandTracker.Primary. Only it hovers and
-    // clicks; the other hand shows a faint dot where it points. When the other hand pinches while the
-    // cursor hand isn't pinching, it becomes the cursor hand on that pinch, and the click lands where it
-    // pointed (its own aim history). A cursor hand holding a pinch is never interrupted.
-    //
-    // Within k_StickyDegrees of a control the cursor settles on it, and lets go past
-    // k_StickyReleaseDegrees. As a pinch closes (PinchRouter.Beginning) the click is aimed from
-    // k_LockSeconds before, since closing the fingers moves the point between them; the cursor stays
-    // there while the pinch is held. Values from design/tokens.json interaction.*. Runs after
-    // HandTracker (-120) and before HandSubsystemFeed (-115) and BBHandPinch (-110). Logs [Cursor].
+    // The active palm is the pointer. A single dot sits on the XR palm joint.
+    // Use the same joint for hit testing and freeze the current hit on pinch.
+    // HandTracker runs first, then this component, then pinch dispatch.
     [DefaultExecutionOrder(-118)]
     public class BBHandCursor : MonoBehaviour
     {
-        // tokens: interaction.rayLiftDeg, otherHandDotAlpha, rayWidthMm.
-        const float k_LiftDegrees = 15f;
-        const float k_OtherAlpha = 0.4f;
-        // tokens: interaction.oneEuro, in degrees.
-        const float k_MinCutoff = 1f;
-        const float k_Beta = 0.02f;
-        const float k_DerivativeCutoff = 1f;
-        // tokens: interaction.stickyDeg, stickyReleaseDeg, lostHandMs.
-        const float k_StickyDegrees = 2f;
-        const float k_StickyReleaseDegrees = 3f;
         const float k_LostSeconds = 0.5f;
-        // How far back a click aims from: before the fingers started closing. CardboardXR measured a
-        // median 5.6 degree swing of the fingertip point as a pinch closes.
-        const float k_LockSeconds = 0.2f;
-        const float k_HistorySeconds = 0.5f;
-        // How quickly the cursor eases back onto the hand after a pinch, as a time constant.
-        const float k_ReturnSeconds = 0.08f;
         // A pinch by the other hand this recent takes the cursor.
         const float k_SwitchWindowSeconds = 0.25f;
 
-        static readonly Vector2[] k_StickyRing =
-        {
-            new(1f, 0f), new(0.707f, 0.707f), new(0f, 1f), new(-0.707f, 0.707f),
-            new(-1f, 0f), new(-0.707f, -0.707f), new(0f, -1f), new(0.707f, -0.707f),
-        };
-
-        [SerializeField] HeadPoseFusion m_Fusion;
         [SerializeField] HandTracker m_Tracker;
         [SerializeField] HandSubsystemFeed m_Feed;
         [SerializeField] GazePointer m_Gaze;
         [Tooltip("The cursor dot: a GazeReticle on a quad, child of this object's pivot.")]
         [SerializeField] GazeReticle m_Cursor;
-        [Tooltip("The other hand's faint dot: a GazeReticle on a quad, child of its own pivot.")]
-        [SerializeField] GazeReticle m_OtherCursor;
-        [Tooltip("The thin ray from the cursor hand to the cursor (tokens: interaction.rayWidthMm).")]
-        [SerializeField] LineRenderer m_RayLine;
-
-        // One hand's aim, kept for both so either can take the cursor with its own history.
         sealed class HandAim
         {
-            public readonly OneEuroFilter Filter = new(k_MinCutoff, k_Beta, k_DerivativeCutoff);
-            public readonly AimHistory History = new(k_HistorySeconds);
             public Ray Ray;
             public bool Has;
-            public float LastYaw;
+            public Vector3 Palm;
         }
 
         readonly HandAim[] m_Aims = { new(), new() };
@@ -87,9 +35,6 @@ namespace BombayBlues.Input
         float m_SwitchedAt = float.NegativeInfinity;
         Ray m_Ray;
         Ray m_LockedRay;
-        float m_Return = 1f;
-        GameObject m_Sticky;
-
         // For the [Cursor] line every k_StatsSeconds: how long the hand pointed, how often the head took
         // over, and how much the cursor shook while the hand was nearly still (under k_StillDegrees/s).
         const float k_StatsSeconds = 10f;
@@ -107,8 +52,7 @@ namespace BombayBlues.Input
         // Which of HandTracker.Hands is the cursor hand, or -1 while no hand points.
         public int CursorHand => m_Active ? m_Hand : -1;
 
-        // A hand's own filtered aim (camera through its palm centre, lifted), whether or not it holds the
-        // cursor: a held prop aims with it (design.md 6, props), since the wrist's turn is too noisy.
+        // Dragging and held props follow the same palm direction as selection.
         public bool TryGetAim(int hand, out Ray ray)
         {
             if (hand >= 0 && hand < m_Aims.Length && m_Aims[hand].Has)
@@ -133,6 +77,7 @@ namespace BombayBlues.Input
         {
             PinchRouter.Beginning -= OnPinchBeginning;
             SetActive(false);
+            if (m_Cursor) m_Cursor.gameObject.SetActive(false);
         }
 
         void Update()
@@ -142,7 +87,7 @@ namespace BombayBlues.Input
             var eyes = m_Gaze.transform;
             var tracking = m_Tracker != null && m_Tracker.isActiveAndEnabled;
             for (var i = 0; i < m_Aims.Length; i++)
-                UpdateAim(i, tracking, eyes, now);
+                UpdateAim(i, tracking, eyes);
 
             if (tracking)
                 TakeCursorOnPinch(now);
@@ -166,7 +111,7 @@ namespace BombayBlues.Input
                 if (primary != m_Hand)
                     SwitchTo(primary);
                 m_LastSeen = now;
-                m_Ray = Stick(m_Aims[primary].Ray);
+                m_Ray = m_Aims[primary].Ray;
                 SetActive(true);
             }
             else if (m_Active && now - m_LastSeen > k_LostSeconds)
@@ -178,16 +123,7 @@ namespace BombayBlues.Input
                 return;
 
             UpdatePinch();
-            var shown = m_Ray;
-            if (m_Pinched)
-            {
-                shown = m_LockedRay;
-            }
-            else if (m_Return < 1f)
-            {
-                m_Return = 1f - (1f - m_Return) * Mathf.Exp(-Time.unscaledDeltaTime / k_ReturnSeconds);
-                shown = new Ray(m_Ray.origin, Vector3.Slerp(m_LockedRay.direction, m_Ray.direction, m_Return));
-            }
+            var shown = m_Pinched ? m_LockedRay : m_Ray;
             // The cursor keeps its place for a moment while the hand is briefly lost.
             m_Gaze.RayOverride = shown;
             Measure(shown.direction);
@@ -230,48 +166,23 @@ namespace BombayBlues.Input
             m_StillFrames = 0;
         }
 
-        void UpdateAim(int index, bool tracking, Transform eyes, float now)
+        void UpdateAim(int index, bool tracking, Transform eyes)
         {
             var aim = m_Aims[index];
             var hand = tracking && index < m_Tracker.Hands.Length ? m_Tracker.Hands[index] : null;
-            if (hand == null || !hand.IsTracking)
-            {
-                if (aim.Has)
-                {
-                    aim.Has = false;
-                    aim.Filter.Reset();
-                    aim.History.Clear();
-                }
-                return;
-            }
-            var direction = Aim(hand.CameraPosition, hand.PalmCentre);
-            var yaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
-            var pitch = Mathf.Asin(Mathf.Clamp(direction.y, -1f, 1f)) * Mathf.Rad2Deg;
-            // Kept continuous across north for the filter.
-            yaw = aim.Has ? aim.LastYaw + Mathf.DeltaAngle(aim.LastYaw, yaw) : yaw;
-            aim.LastYaw = yaw;
-            var filtered = aim.Filter.Filter(new Vector3(yaw, pitch, 0f), now);
-            aim.Ray = new Ray(eyes.position, Direction(filtered.x, filtered.y));
-            aim.History.Add(now, aim.Ray);
-            aim.Has = true;
+            aim.Has = hand != null && hand.IsTracking;
+            if (!aim.Has) return;
+            // Reuse the already filtered and predicted joints that drive the visible mesh.
+            // Extra angular smoothing here would put the pointer behind the hand.
+            aim.Palm = HandSkeleton.PalmPosition(hand.Joints);
+            aim.Ray = new Ray(eyes.position, Aim(eyes.position, aim.Palm));
         }
 
-        // A hand's pointing direction: from the camera through its palm centre, tilted up k_LiftDegrees.
-        // The direction to a joint is its pixel's ray, so the hand's distance doesn't change it. Pure,
-        // for testing.
-        public static Vector3 Aim(Vector3 camera, Vector3 palmCentre)
+        public static Vector3 Aim(Vector3 eyes, Vector3 palmCentre)
         {
-            var toHand = palmCentre - camera;
-            if (toHand.sqrMagnitude < 1e-6f)
-                return Vector3.forward;
-            toHand.Normalize();
-            var yaw = Mathf.Atan2(toHand.x, toHand.z) * Mathf.Rad2Deg;
-            var pitch = Mathf.Asin(Mathf.Clamp(toHand.y, -1f, 1f)) * Mathf.Rad2Deg;
-            return Direction(yaw, Mathf.Min(pitch + k_LiftDegrees, 85f));
+            var delta = palmCentre - eyes;
+            return delta.sqrMagnitude < 1e-6f ? Vector3.forward : delta.normalized;
         }
-
-        public static Vector3 Direction(float yawDegrees, float pitchDegrees) =>
-            Quaternion.Euler(-pitchDegrees, yawDegrees, 0f) * Vector3.forward;
 
         // The other hand takes the cursor with a fresh pinch while the cursor hand isn't pinching.
         void TakeCursorOnPinch(float now)
@@ -292,98 +203,26 @@ namespace BombayBlues.Input
         {
             m_Hand = hand;
             m_SwitchedAt = Time.unscaledTime;
-            m_Sticky = null;
-            m_Return = 1f;
-            // The new hand's pinch, if it brought one, is aimed from its own history (OnPinchBeginning).
             m_Pinched = false;
         }
 
         void LateUpdate()
         {
-            // The head's reticle shows a hand is seen too, so it's clear a pinch will register.
-            if (m_Gaze.Reticle != null)
-                m_Gaze.Reticle.HandSeen = m_Active;
-            var shown = m_Active && m_Gaze.RayOverride.HasValue;
-            ShowCursor(shown);
-            ShowOther(shown);
-        }
-
-        void ShowCursor(bool shown)
-        {
-            if (m_Cursor != null && m_Cursor.gameObject.activeSelf != shown)
-                m_Cursor.gameObject.SetActive(shown);
-            if (m_RayLine != null && m_RayLine.enabled != shown)
-                m_RayLine.enabled = shown;
-            if (!shown)
-                return;
-            var ray = m_Gaze.RayOverride.Value;
-            if (m_Cursor != null)
-            {
-                var pivot = m_Cursor.transform.parent;
-                pivot.SetPositionAndRotation(ray.origin, Quaternion.LookRotation(ray.direction, m_Gaze.transform.up));
-                m_Cursor.SetTarget(m_Gaze.TargetDistance, GazePointer.IsInteractive(m_Gaze.Target));
-                m_Cursor.HandSeen = true;
-                m_Cursor.Pressed = m_Pinched;
-            }
-            if (m_RayLine != null)
-            {
-                // From the hand's pinch point as shown now (not the locked aim), fading out 60% of the way.
-                var from = m_Tracker.Primary.IsTracking ? m_Tracker.Primary.PinchPoint : ray.origin;
-                var to = ray.origin + ray.direction * m_Gaze.TargetDistance;
-                m_RayLine.SetPosition(0, from);
-                m_RayLine.SetPosition(1, Vector3.Lerp(from, to, 0.6f));
-            }
-        }
-
-        // The other hand's faint dot where it points: no ring, no hover, nothing reacts to it.
-        void ShowOther(bool cursorShown)
-        {
-            if (m_OtherCursor == null)
-                return;
-            var other = m_Hand >= 0 ? 1 - m_Hand : -1;
-            var shown = cursorShown && other >= 0 && m_Aims[other].Has;
-            if (m_OtherCursor.gameObject.activeSelf != shown)
-                m_OtherCursor.gameObject.SetActive(shown);
-            if (!shown)
-                return;
-            var ray = m_Aims[other].Ray;
-            var distance = m_Gaze.Peek(ray, out _, out var hitDistance) ? hitDistance : 3f;
-            var pivot = m_OtherCursor.transform.parent;
-            pivot.SetPositionAndRotation(ray.origin, Quaternion.LookRotation(ray.direction, m_Gaze.transform.up));
-            m_OtherCursor.SetTarget(distance, false);
-            m_OtherCursor.HandSeen = true;
-            m_OtherCursor.Alpha = k_OtherAlpha;
-        }
-
-        // Settles the ray on a control within k_StickyDegrees when it's on none, and keeps it on the one
-        // it settled on until past k_StickyReleaseDegrees.
-        Ray Stick(Ray ray)
-        {
-            if (m_Gaze.Peek(ray, out var hit, out _) && GazePointer.IsInteractive(hit))
-            {
-                m_Sticky = null;
-                return ray;
-            }
-            var reach = m_Sticky != null ? k_StickyReleaseDegrees : k_StickyDegrees;
-            var up = Vector3.Cross(ray.direction, Vector3.right).sqrMagnitude > 1e-4f ? Vector3.up : Vector3.forward;
-            var basis = Quaternion.LookRotation(ray.direction, up);
-            for (var step = 1; step <= 2; step++)
-            {
-                var degrees = reach * step / 2f;
-                for (var i = 0; i < k_StickyRing.Length; i++)
-                {
-                    var offset = k_StickyRing[i] * degrees;
-                    var probe = new Ray(ray.origin, basis * Quaternion.Euler(-offset.y, offset.x, 0f) * Vector3.forward);
-                    if (!m_Gaze.Peek(probe, out var near, out _) || !GazePointer.IsInteractive(near))
-                        continue;
-                    if (m_Sticky != null && near != m_Sticky && step == 1)
-                        continue;
-                    m_Sticky = near;
-                    return probe;
-                }
-            }
-            m_Sticky = null;
-            return ray;
+            if (!m_Cursor) return;
+            bool shown=m_Active && m_Gaze.enabled && m_Hand>=0 && m_Aims[m_Hand].Has;
+            if (m_Cursor.gameObject.activeSelf!=shown) m_Cursor.gameObject.SetActive(shown);
+            if (!shown) return;
+            var palm=m_Aims[m_Hand].Palm;
+            var eyes=m_Gaze.transform;
+            var direction=Aim(eyes.position,palm);
+            // Reticle has a minimum target distance. Offset its pivot so the
+            // marker still lands on the hand even inside that distance.
+            float depth=Mathf.Max(.3f,Vector3.Distance(eyes.position,palm));
+            m_Cursor.transform.parent.SetPositionAndRotation(palm-direction*depth,
+                Quaternion.LookRotation(direction,eyes.up));
+            m_Cursor.SetTarget(depth,GazePointer.IsInteractive(m_Gaze.Target));
+            m_Cursor.HandSeen=true;
+            m_Cursor.Pressed=m_Pinched;
         }
 
         void UpdatePinch()
@@ -393,8 +232,6 @@ namespace BombayBlues.Input
                 return;
             if (pinched)
                 Lock();
-            else
-                m_Return = 0f;
             m_Pinched = pinched;
         }
 
@@ -409,12 +246,7 @@ namespace BombayBlues.Input
             m_Gaze.UpdateGaze();
         }
 
-        // The cursor hand's aim from k_LockSeconds ago, settled on a control as it was then.
-        void Lock()
-        {
-            var history = m_Hand >= 0 ? m_Aims[m_Hand].History : null;
-            m_LockedRay = history != null && history.TryGetAt(Time.unscaledTime - k_LockSeconds, out var before) ? Stick(before) : m_Ray;
-        }
+        void Lock() => m_LockedRay = m_Ray;
 
         void SetActive(bool active)
         {
@@ -422,7 +254,6 @@ namespace BombayBlues.Input
                 return;
             m_Active = active;
             m_Pinched = false;
-            m_Sticky = null;
             if (!active)
             {
                 m_Handovers++;

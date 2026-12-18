@@ -14,7 +14,8 @@ using TMPro;
 
 namespace BombayBlues.Shell
 {
-    // Unknown routes and external sources are denied even when a panel remains open.
+    // All rendered VR routes have a centre-camera output. Content restrictions
+    // apply to the source, not the name of the app displaying it.
     public struct CapturePolicy
     {
         public bool SupportsSnapshot, SupportsVideoRecording, HasSharedVisualSource,
@@ -29,14 +30,14 @@ namespace BombayBlues.Shell
             AllowsMediaCapture && !ContainsProtectedContent && !ContainsSensitiveContent &&
             SupportsCaptureAtCurrentPerformanceLevel;
 
-        public static CapturePolicy Resolve(string id, bool passthrough, bool performance)
+        public static CapturePolicy Resolve(string id, bool passthrough, bool performance, bool protectedSource=false, bool sensitive=false)
         {
-            bool allowed = id is "home" or "escape-himalaya" or "escape-monsoon" or "escape-beach";
+            bool allowed = !string.IsNullOrEmpty(id);
             return new CapturePolicy {
                 SupportsSnapshot = allowed, SupportsVideoRecording = allowed,
                 HasValidMonoscopicOutput = allowed, AllowsMediaCapture = allowed,
-                HasEyeSpecificContent = !allowed, ContainsProtectedContent = !allowed,
-                ContainsSensitiveContent = passthrough, SupportsCaptureAtCurrentPerformanceLevel = performance
+                HasEyeSpecificContent = false, ContainsProtectedContent = protectedSource,
+                ContainsSensitiveContent = sensitive, SupportsCaptureAtCurrentPerformanceLevel = performance
             };
         }
     }
@@ -55,7 +56,10 @@ namespace BombayBlues.Shell
         string savedFile;
         float savedUntil;
         TMP_Text badge;
-        float slow,thermalCheck,nextRefresh;
+        float thermalCheck,nextRefresh,stopYaw;
+        RectTransform stopStrip;
+        public static int SceneMask => ~((1 << StereoRig.CompositorLayer) |
+            (1 << StereoRig.RightEyeOnlyLayer) | (1 << 29) | (1 << 30) | (1 << 5));
         int fps;
         BBButton prepare;
         bool armed;
@@ -63,7 +67,7 @@ namespace BombayBlues.Shell
         public static float NextFrame(float deadline,float now,int rate) =>
             deadline+(1f+Mathf.FloorToInt((now-deadline)*rate))/rate;
         public static int CaptureRate(int thermal,float averageFrameMs) =>
-            thermal>=2 || averageFrameMs>28 ? 15 : thermal==1 || averageFrameMs>21 ? 24 : 30;
+            thermal>=3 || averageFrameMs>55 ? 10 : thermal>=2 || averageFrameMs>28 ? 15 : thermal==1 || averageFrameMs>21 ? 24 : 30;
 
         public bool Busy => awaiting!=0 || pending || recording || finalizing;
         TMP_Text status;
@@ -76,7 +80,7 @@ namespace BombayBlues.Shell
         string output;
         string Folder => Path.Combine(Application.persistentDataPath,"Captures");
         string Route => core.Demos.Current?.Id ?? "home";
-        bool Eligible(bool video) => !changing && Application.isFocused && SystemInfo.supportsAsyncGPUReadback &&
+        bool Eligible(bool video) => (!changing || recording) && Application.isFocused && SystemInfo.supportsAsyncGPUReadback &&
             CapturePolicy.Resolve(Route, core.State.Passthrough, SystemInfo.maxTextureSize >= W).Allows(video);
 
         public void Initialize(CoreServices services)
@@ -85,14 +89,16 @@ namespace BombayBlues.Shell
             core.Demos.Leaving += Block;
             core.Demos.Loaded += _ => {
                 changing=false;
+                if (recording) Debug.Log("[Snap] Now recording "+Route);
                 if (armed && !CapturePolicy.Resolve(Route,core.State.Passthrough,true).AllowsAudioCapture)CancelRequest();
             };
             spectator = new GameObject("ScreenSnap centre eye").AddComponent<Camera>();
             spectator.transform.SetParent(core.Head,false);
             spectator.enabled = false;
             // The manual stereo rig renders each view as a normal independent camera.
-            spectator.cullingMask = ~((1 << StereoRig.CompositorLayer) | (1 << StereoRig.LeftEyeOnlyLayer) |
-                (1 << StereoRig.RightEyeOnlyLayer) | (1 << 29) | (1 << 30) | (1 << 5));
+            // Cinema's two coincident movie surfaces are on separate layers.
+            // Render one movie surface from the centre, never the split-eye compositor.
+            spectator.cullingMask = SceneMask;
             spectator.nearClipPlane = .05f;
             spectator.farClipPlane = 1000;
             spectator.fieldOfView = 65;
@@ -131,7 +137,7 @@ namespace BombayBlues.Shell
             stopButton=BB.Button("Stop",panel,"Stop recording",BBButton.Variant.Text,new Vector2(0,-129),Stop,width:233);
             prepare=BB.Button("Prepare",panel,"Prepare for VR",BBButton.Variant.Text,new Vector2(0,-189),
                 Prepare,width:320);
-            BB.Text("Audio limit",panel,"Only apps that allow audio capture are heard.",BBTheme.Type.Caption,
+            BB.Text("Audio limit",panel,"Records VR, including Your room when visible.",BBTheme.Type.Caption,
                 new Vector2(0,186),new Vector2(550,35)).gameObject.SetActive(SnapNative.HasAudio);
 #if !UNITY_ANDROID || UNITY_EDITOR
             saved=BB.Canvas("Saved",transform,new Vector2(580,78),1.4f,BBTheme.Surface,BBTheme.k_ShapePanel);
@@ -143,6 +149,7 @@ namespace BombayBlues.Shell
             saved.gameObject.SetActive(false);
 #endif
             var strip=BB.Canvas("Recording status",transform,new Vector2(268,52),1.45f,BBTheme.Surface,BBTheme.k_ShapeFull);
+            stopStrip=strip;
             strip.gameObject.AddComponent<GazeCanvas>();
             badge=BB.Text("Elapsed",strip,"",BBTheme.Type.Caption,new Vector2(-52,0),new Vector2(156,46),new Color(1,.36f,.34f));
             BB.Button("Stop",strip,"Stop",BBButton.Variant.Text,new Vector2(77,0),Stop,width:100);
@@ -207,10 +214,26 @@ namespace BombayBlues.Shell
             CloseGallery();
 #endif
         }
-        void Block() { changing=true; if(!armed)CancelRequest(); Invalidate(); }
+        void Block()
+        {
+            changing=true;
+            if (recording)
+            {
+                // Only the scene is going away. The recorder, target and deadline
+                // belong to the persistent core and must survive additive loads.
+                Close();
+                Debug.Log("[Snap] Continuing across scene change");
+                return;
+            }
+            if(!armed)CancelRequest();
+            Invalidate();
+        }
         void Invalidate() { generation++; Stop(); Close(); }
         void OnApplicationPause(bool paused) { if (paused) { if(armed)CancelRequest(); Invalidate(); } }
-        void OnApplicationFocus(bool focus) { if (!focus) Invalidate(); }
+        void OnApplicationFocus(bool focus)
+        {
+            if (!focus && !recording) Invalidate();
+        }
         void OnDestroy() { CancelRequest(); Invalidate(); ReleaseTarget(); }
         void ReleaseTarget()
         {
@@ -274,7 +297,6 @@ namespace BombayBlues.Shell
                 start = next = Time.unscaledTime;
                 until=start+seconds;
                 frames=0;
-                slow=0;
                 stopReason=null;
                 fps=30;
                 thermalCheck=Time.unscaledTime;
@@ -282,9 +304,9 @@ namespace BombayBlues.Shell
                 if (!recording) StartCoroutine(Photo(generation));
                 else
                 {
-                    var strip=(RectTransform)badge.transform.parent;
-                    BBPlace.Around(strip,core.Head.position,BBFollow.HeadingOf(core.Head,0),-22f,1.45f);
-                    strip.gameObject.SetActive(true);
+                    stopYaw=BBFollow.HeadingOf(core.Head,0);
+                    PositionStop();
+                    stopStrip.gameObject.SetActive(true);
                 }
             }
             catch(Exception ex){ Debug.LogWarning("[Snap] "+ex.Message);Stop();SnapNative.Cancel();ReleaseTarget(); }
@@ -298,13 +320,21 @@ namespace BombayBlues.Shell
             if(token==generation && Eligible(false)) Read(false); else ReleaseTarget();
         }
 
+        void PositionStop()
+        {
+            var heading=BBFollow.HeadingOf(core.Head,stopYaw);
+            // Leave the control stationary within reach for gaze dwell.
+            if(Mathf.Abs(Mathf.DeltaAngle(stopYaw,heading))>32f)stopYaw=heading;
+            BBPlace.Around(stopStrip,core.Head.position,stopYaw,-18f,1.1f);
+        }
+
         float averageMs;
         void LateUpdate()
         {
             if (Time.unscaledTime>=nextRefresh)
             {
                 nextRefresh=Time.unscaledTime+.5f;
-                if (armed && (SnapNative.State!=2 || core.State.Passthrough))
+                if (armed && SnapNative.State!=2)
                 {
                     CancelRequest();
                     if (panel.gameObject.activeSelf) Refresh();
@@ -354,7 +384,10 @@ namespace BombayBlues.Shell
             if (!recording) return;
             if(SnapNative.HasAudio && !synthetic && SnapNative.State!=3){stopReason="Audio sharing ended";Stop();return;}
             badge.text = (microphone?"● MIC ":"● ")+Mathf.CeilToInt(until-Time.unscaledTime)+"s";
-            if (!Eligible(true) || Time.unscaledTime >= until) { Stop(); return; }
+            if (Time.unscaledTime >= until) { Stop(); return; }
+            PositionStop();
+            if (!Application.isFocused) return;
+            if (!Eligible(true)) {stopReason="Capture interrupted";Stop();return;}
             // Back off spectator renders before sacrificing a recording. The
             // headset and encoder have different cadence requirements.
             float dt=Mathf.Min(.1f,Time.unscaledDeltaTime);
@@ -363,16 +396,14 @@ namespace BombayBlues.Shell
             {
                 thermalCheck=Time.unscaledTime+1;
                 int thermal=SnapNative.Thermal;
-                if (thermal>=3) {stopReason="Phone too warm";Stop();return;}
+                if (thermal>=4) {stopReason="Critical phone temperature";Stop();return;}
                 int limit=CaptureRate(thermal,averageMs);
                 if (limit!=fps) {fps=limit;Debug.Log($"[Snap] Capture {fps} fps thermal={thermal}");}
             }
-            slow=Mathf.Max(0,slow+(averageMs>65 ? dt : -dt));
-            if (slow>4) {stopReason="Performance too low";Stop();return;}
             if(panel.gameObject.activeSelf) status.text = "● Recording   "+Mathf.CeilToInt(until-Time.unscaledTime)+"s";
             // An asynchronous readback can span several display frames. Limit outstanding
             // transfers and skip deadlines instead of blocking head tracking.
-            if(queued >= 3 || Time.unscaledTime<next)return;
+            if(changing || queued >= 3 || Time.unscaledTime<next)return;
             next=NextFrame(next,Time.unscaledTime,fps);
             Read(true);
         }

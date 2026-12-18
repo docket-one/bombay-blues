@@ -516,6 +516,15 @@ namespace BombayBlues.Shell
                     int duration = LaunchOptions.GetInt("qaDuration",30);
                     snap.TestVideo(duration == 120 || duration == 60 ? duration : 30);
                     yield return new WaitForSecondsRealtime(1);
+                    if (LaunchOptions.GetInt("qaCross",0)==1 && StoreFiles.Ready("cinema"))
+                    {
+                        yield return new WaitForSecondsRealtime(4);
+                        demos.ExitToLobby();
+                        yield return new WaitForSecondsRealtime(4);
+                        demos.Enter(demos.Catalog.IndexOf("cinema"));
+                        yield return new WaitForSecondsRealtime(12);
+                        demos.ExitToLobby();
+                    }
                     while(snap.Busy)yield return null;
                 }
                 finally { if (pan) GyroHeadTracker.QaPanStart = null; }

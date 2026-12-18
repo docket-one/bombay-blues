@@ -66,7 +66,7 @@ def thermal_status():
         raise RuntimeError("Cannot determine device thermal status")
     return int(match[1])
 
-def run(folder,seconds=30,offline=False,pan=False):
+def run(folder,seconds=30,offline=False,pan=False,cross=False):
     if thermal_status()>=2:
         raise RuntimeError("Wait for the device to cool before launching the QA trial")
     if re.search(r"ServiceRecord.*(BBProjection|BBSnapSound)",adb("shell","dumpsys","activity","services",PKG)):
@@ -82,7 +82,8 @@ def run(folder,seconds=30,offline=False,pan=False):
     old=captures()
     adb("shell","am","force-stop",PKG)
     print(adb("shell","am","start","-W","-n",PKG+"/com.unity3d.player.UnityPlayerGameActivity",
-              "--ei","qaStore","1","--ei","qaPan","1" if pan else "0","--ei","qaDuration",str(seconds),"--ei","dof","3"),flush=True)
+              "--ei","qaStore","1","--ei","qaCross","1" if cross else "0",
+              "--ei","qaCurve","1" if cross else "0","--ei","qaPan","1" if pan else "0","--ei","qaDuration",str(seconds),"--ei","dof","3"),flush=True)
     pid=adb("shell","pidof","-s",PKG).strip()
     if not pid.isdecimal():
         raise RuntimeError("QA player failed to start")
@@ -114,6 +115,10 @@ def run(folder,seconds=30,offline=False,pan=False):
             raise RuntimeError("Smoke test timed out")
     finally:
         monitor.wait(timeout=seconds+70)
+    if cross:
+        routes=re.findall(r"\[Snap\] Now recording ([a-z-]+)",log)
+        if routes!=["home","cinema","home"] or "[Cinema] Curve chart" not in log:
+            raise RuntimeError(f"Unexpected ScreenSnap route changes {routes}")
     evidence={}
     # A cold start may also recover older clips. Only retrieve this trial's saves.
     created=set(re.findall(r"\[Snap\] Saved (\d{8}-\d{6}-\d{3}_escape-beach\.(?:jpg|mp4)) frames=",log))
@@ -142,5 +147,6 @@ if __name__=="__main__":
     parser.add_argument("--seconds",type=int,choices=[30,60,120],default=30)
     parser.add_argument("--offline",action="store_true",help="Disconnect the QA content origin before launch")
     parser.add_argument("--pan",action="store_true",help="Off-headset only. Script the Beach camera during the capture.")
+    parser.add_argument("--cross",action="store_true",help="Record through Home and the Cinema QA grid. Requires Cinema installed.")
     args=parser.parse_args()
-    run(args.folder,args.seconds,args.offline,args.pan)
+    run(args.folder,args.seconds,args.offline,args.pan,args.cross)

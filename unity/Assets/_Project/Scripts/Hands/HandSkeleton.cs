@@ -27,6 +27,8 @@ namespace CardboardXR.Hands
         static readonly Vector3[] s_Chain = new Vector3[k_FingerJoints];
 
         // The joints' poses in the landmarks' space.
+        public static Vector3 PalmPosition(Vector3[] landmarks) => (landmarks[0]+landmarks[9])*.5f;
+
         public static void Build(Vector3[] landmarks, bool rightHand, Pose[] joints)
         {
             var wrist = landmarks[0];
@@ -38,7 +40,7 @@ namespace CardboardXR.Hands
                 back = Vector3.up;
             var handRotation = Look(along, back, Vector3.forward);
             joints[Wrist] = new Pose(wrist, handRotation);
-            joints[Palm] = new Pose((wrist + middleKnuckle) / 2f, handRotation);
+            joints[Palm] = new Pose(PalmPosition(landmarks), handRotation);
 
             for (var i = 0; i < 4; i++)
                 s_Chain[i] = landmarks[1 + i];
