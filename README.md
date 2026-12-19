@@ -4,7 +4,7 @@ Phone VR for a Cardboard-style viewer. Open [unity/](unity/) in Unity 6000.6.8f1
 
 ## Start here
 
-- [Co-founder onboarding and work split](docs/codex-prompts/cofounder.md) includes the current lane G assignment and a copyable coding prompt.
+- [Mandatory session rules](AGENTS.md) require reading both the [founder](docs/founder-tracker.md) and [co-founder](docs/cofounder-tracker.md) trackers. Run `python tools/founder_status.py` for the latest published updates. See [product ownership and the copyable co-founder prompt](docs/codex-prompts/cofounder.md).
 
 - [Build tracker](docs/build-tracker.md) lists progress and open tests. Check the [build plan](docs/build-plan.md) and [design system](docs/design.md) before changing behavior.
 - [Contributor instructions](CLAUDE.md) cover ownership, review and device testing.

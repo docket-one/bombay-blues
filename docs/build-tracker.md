@@ -92,13 +92,9 @@ Branch `lane/a-cursor-lessons`, one commit on top of `main` holding two kinds of
 
 ## Team board
 
-**19 December 2026 · Two-founder work split.** [Copy the co-founder prompt and see the ten milestones](codex-prompts/cofounder.md). Current priority is universal controls. The 9 December handover above is historical. The co-founder owns the practice experience in G, including `HandLessons.cs` from the earlier A handover. The integration owner handles shared input, shell changes, Android packaging and phone verification. Coordinate changes in those files before editing.
+**Current assignments, 19 December 2026.** Follow [product ownership](codex-prompts/cofounder.md) and [mandatory session rules](../AGENTS.md). Read the [founder tracker](founder-tracker.md) and [co-founder tracker](cofounder-tracker.md) every session. The founder handles all Android tests. The earlier assignments and open lanes below are historical.
 
-How to join (details in `CLAUDE.md`):
-1. Pull `main` and read this file, `docs/build-plan.md` and `docs/design.md`.
-2. Take an **open** lane: write your name and branch in its row, commit only that change to `main` and push it straight away.
-3. Work on your branch (`lane/<letter>-<short-name>`), and update your lane's rows below after every step.
-4. Finished work goes to `main` through a pull request when it is stable (tests pass, it runs on a phone without exceptions). The founder approves every merge.
+### Historical team board
 
 | Lane | Scope (rows below) | Owner | Branch | Status | Notes |
 |---|---|---|---|---|---|
@@ -108,8 +104,6 @@ How to join (details in `CLAUDE.md`):
 | D | Multitasking windows: bars, focus mode, throw to close (R9.1–R9.4), Home "Windows" (shell 23) | **open** | | ⬜ | New code in `BombayBlues/Scripts/Windows/`; touches BBShell (hot file) |
 | E | Voice (R3: "Hey Bombay", `BBCommands` registry) and off-head / "Welcome back" / saved place (R1.1–R1.4) | **open** | | ⬜ | sherpa-onnx (Apache-2.0); ask before downloading the models |
 | F | Screen recorder (R4) and the Phone apps window with the DRM hand-off (shell 21, R7) | **open** | | ⬜ | Mostly Java in `BBBridge.androidlib` behind `IPlatform` |
-| G | Controls onboarding, gesture practice and recovery (first milestone) | Co-founder | `lane/g-controls-onboarding` | Assigned | Start with the [practice and recovery brief](codex-prompts/cofounder.md). Use real interaction events. Coordinate integration with QA. |
-| QA | Platform integration, shared input and navigation, Android builds and release checks | Founder + Codex | `lane/qa-device` | In progress | Owns shared input and shell. Verify G on the reference phone before merge. |
 | H | Content: Memories, environment picker (R5.4), AR experiences in your room (R6.2: wall cinema) | **open** | | ⬜ | Rooms must be rich in every direction (design.md 3.2a). Portal moved to lane I. Balloon Pop is removed and Penalty Shootout is held by Revision 6 (neither is in the ten-game catalogue), so neither is scheduled here |
 | I | 6DoF, XR foundation and the CardboardXR apps: Air Paint, Cube Sandbox, Orb Rush, Portal (R13) | **open** | | ⬜ | Spike R13.1 on the G57 first. Touches `HeadPoseFusion` and lane A's hand camera (`HandCamera`, `BBCamera.java`): agree with lane A first. `StereoBuilder.cs` is a hot file |
 

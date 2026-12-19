@@ -4,23 +4,9 @@ Phone VR for the phone you already own: a Cardboard-class headset, hand tracking
 games and experiences. Unity 6000.6.8f1 (URP) in `unity/`, built on a fork of CardboardXR (Apache-2.0).
 Android first (reference phone: moto g57), iOS later behind the same interfaces.
 
-Several people and Claude accounts build this at once. **`docs/build-tracker.md` is the one shared tracker**:
-what is done, what is being built, and by whom. **`docs/build-plan.md` is the plan** (newest revision wins).
+## Mandatory session workflow
 
-## Joining and working (every account, every session)
-1. `git pull` on `main`. Read `docs/build-tracker.md` (Team board first), then `docs/design.md` for anything visual.
-2. **Claim a lane** on the Team board before writing code: put your name in its Owner cell and your branch name,
-   then commit only that change to `main` and push it straight away (`Tracker: <name> takes lane <X>`).
-   If the push is rejected, pull, check nobody took the lane meanwhile, and push again. Don't work in a lane someone else owns;
-   ask them through the founder.
-3. Work on your own branch, `lane/<letter>-<short-name>`. Keep it close to `main` (rebase or merge `main` often).
-4. **Hot files** are shared by every lane. Change them in small separate commits, pull right before, and say so in
-   the Team board's Notes column: `unity/Assets/Editor/ProjectBootstrap/StereoBuilder.cs`, `BombayBlues/Scripts/Shell/BBShell.cs`,
-   `Editor/ProjectBootstrap/HomeScene.cs`, `WorldBuilder.cs`, `docs/design.md`, `design/tokens.json`,
-   `unity/Packages/manifest.json`, `unity/THIRD_PARTY_NOTICES.md`.
-5. Update your lane's rows in the tracker after every step (status emoji, one line on what changed). Edit only your rows.
-6. Finished and stable means: EditMode tests pass, the APK builds, it runs on a phone with no exceptions, and the
-   tracker says what is not done. Then open a pull request to `main`. **The founder decides every merge.**
+Follow [AGENTS.md](AGENTS.md) every session. Run `python tools/founder_status.py` first and report both founders' progress. Follow [exclusive product ownership](docs/codex-prompts/cofounder.md). Update your own tracker, commit, push and verify before context runs low and at session end. Android testing for both accounts belongs to the founder. The old team board is historical. Read docs/build-plan.md and docs/design.md for product requirements.
 
 ## Founder rules (they override everything)
 1. User experience is everything: no shortcut that makes it worse. Say every shortcut and its downside.
