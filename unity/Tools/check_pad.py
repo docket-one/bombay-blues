@@ -11,7 +11,7 @@ STEPS = (
     "[PadQA] ScreenSnap Back stayed in Cinema",
     "[Shell] Back home",
     "[Shell] Gamepad connected: False",
-    "[PadQA] Returned Home, disconnect and hand model recoveryed",
+    "[PadQA] Returned Home and disconnected",
 )
 
 

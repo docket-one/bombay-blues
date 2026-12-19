@@ -4,6 +4,55 @@ using UnityEngine;
 
 namespace CardboardXR.Stereo.Tests
 {
+    public class HandTrackerShutdownTests
+    {
+        sealed class LoadingRunner : IHandModelRunner
+        {
+            public int Lookups, Disposals;
+            public bool IsReady => false;
+            public bool IsDone => false;
+            public string Error => null;
+            public string Description => "loading";
+            public float LastRunMs => float.NaN;
+            public void Schedule(float[] input) => Assert.Fail("Unready runner scheduled");
+            public int OutputIndex(string name, int fallback) { Lookups++; return fallback; }
+            public void ReadOutput(int index, float[] values) => Assert.Fail("Unready output read");
+            public void Dispose() => Disposals++;
+        }
+
+        [Test]
+        public void CancelledSetupDisposesAllLoadingModelsWithoutReadingOutputs()
+        {
+            var original = HandModelRunners.Factory;
+            var runners = new System.Collections.Generic.List<LoadingRunner>();
+            var root = new GameObject("Cancelled tracker");
+            root.SetActive(false);
+            try
+            {
+                HandModelRunners.Factory = _ =>
+                {
+                    var runner = new LoadingRunner();
+                    runners.Add(runner);
+                    return runner;
+                };
+                var tracker = root.AddComponent<HandTracker>();
+                // Model the stopped state at the point where the readiness loop exits.
+                typeof(HandTracker).GetMethod("RunLoop", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(tracker, null);
+                Assert.GreaterOrEqual(runners.Count, 2);
+                foreach (var runner in runners)
+                {
+                    Assert.Zero(runner.Lookups);
+                    Assert.AreEqual(1, runner.Disposals);
+                }
+            }
+            finally
+            {
+                HandModelRunners.Factory = original;
+                Object.DestroyImmediate(root);
+            }
+        }
+    }
+
     public class PalmCalibrationTests
     {
         static readonly Vector2 k_Focal = new(453f, 453f);
