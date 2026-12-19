@@ -211,8 +211,7 @@ namespace BombayBlues.Input
         void Update()
         {
             LogStats();
-            var core = CardboardXR.Demos.CoreServices.Instance;
-            bool passthrough = core && core.Passthrough && core.Passthrough.IsOn;
+            bool passthrough = m_Fusion && m_Fusion.EyesAtCamera;
             if (passthrough != room)
             {
                 room = passthrough;
