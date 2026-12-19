@@ -31,4 +31,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Virtual controller passed on phone. Quick settings and ScreenSnap both dismissed to Cinema without playback. Short Select returned Home. Camera stayed off during controller use. Detector initialized 4.86 s after disconnect. No unintended clicks in the six-second stationary check. No new recording. Returned phone to launcher, thermal status 1. Earlier extended use reached thermal status 3.
 - Next, test real Bluetooth and hands in Cinema and a game. Check the 2 degree gaze reset in a headset and investigate the hand restart delay and sustained heat. ScreenSnap frame pacing is still open. No co-founder Android requests as of this check.
 
+## 2026-12-19 | lane/qa-device | d02e420
+
+- Your Room now uses a reduced stereo baseline, camera-textured hand meshes and index fingertip aiming. Preserved panel positions, projected press at 48 cm, pinch and drag. Normal VR retains its existing cursor and full baseline.
+- Checkpoint pending build, Unity tests, camera frame check and headset alignment. A single camera supplies the background. Hand boundaries approximate the tracked mesh. No co-founder Android requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
