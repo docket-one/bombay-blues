@@ -144,6 +144,22 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
+        public void CinemaStickWaitsForReleaseAndCancelsAfterScreenSnapOrTileChange()
+        {
+            var stick = new BombayBlues.Experiences.CinemaDemo.StickConfirm();
+            Assert.IsFalse(stick.Update(0, true, false, true));
+            Assert.IsFalse(stick.Update(0, false, false, true));
+            stick = default; // ScreenSnap opened while held
+            Assert.IsFalse(stick.Update(0, false, true, false));
+            Assert.IsFalse(stick.Update(0, true, false, true));
+            Assert.IsFalse(stick.Update(1, false, true, false));
+            Assert.IsFalse(stick.Update(1, true, false, true));
+            Assert.IsTrue(stick.Update(1, false, true, false));
+            Assert.IsFalse(stick.Update(1, false, true, false));
+            Assert.IsTrue(stick.Update(0, true, true, false));
+        }
+
+        [Test]
         public void ControllerStaysInsideModalPanel()
         {
             var pointer = CreatePointer();

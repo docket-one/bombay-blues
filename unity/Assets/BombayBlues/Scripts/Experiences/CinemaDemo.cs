@@ -105,6 +105,20 @@ namespace BombayBlues.Experiences
         bool m_Seeking;
         bool m_Active;
         int m_Selected;
+        StickConfirm stickConfirm;
+
+        // A stick press may still become the global ScreenSnap chord.
+        public struct StickConfirm
+        {
+            int pending;
+            public bool Update(int index, bool pressed, bool released, bool held)
+            {
+                if (pressed) pending = index + 1;
+                bool confirm = released && pending != 0 && pending == index + 1;
+                if (released || !held) pending = 0;
+                return confirm;
+            }
+        }
         TMP_Text m_State;
         TMP_Text m_LibraryStatus;
         readonly List<BBButton> m_Cards = new();
@@ -957,10 +971,14 @@ namespace BombayBlues.Experiences
         void ReadController()
         {
 #if ENABLE_INPUT_SYSTEM
-            if (CardboardXR.Interaction.GazePointer.SystemInputActive) return;
             var pad = UnityEngine.InputSystem.Gamepad.current;
-            if (pad == null || (pad.buttonSouth.wasPressedThisFrame && GazePointer.IsInteractive(m_Core.Gaze.Target)))
+            if (CardboardXR.Interaction.GazePointer.SystemInputActive || pad == null || !Application.isFocused ||
+                (pad.buttonSouth.wasPressedThisFrame && GazePointer.IsInteractive(m_Core.Gaze.Target)))
+            {
+                stickConfirm = default;
                 return;
+            }
+            if (m_External || m_Picking || m_Player != null) stickConfirm = default;
             if (m_External || m_Picking)
             {
                 if (pad.buttonEast.wasPressedThisFrame) ShowLibrary(null);
@@ -997,10 +1015,12 @@ namespace BombayBlues.Experiences
                 if (page != m_Page) { m_Page = page; FillPage(); }
                 else for (var i = 0; i < m_Cards.Count; i++) m_Cards[i].Selected = i == m_Selected;
             }
-            // Stick click always confirms the D-pad highlight; A also confirms off the library panel.
+            // Confirm only on release if the same tile is still selected and no overlay intervened.
             var index = m_Page * k_PerPage + m_Selected;
             var pointed = m_Core.Gaze.Target;
-            if ((pad.leftStickButton.wasPressedThisFrame || (pad.buttonSouth.wasPressedThisFrame
+            var stick = pad.leftStickButton;
+            bool confirm = stickConfirm.Update(index, stick.wasPressedThisFrame, stick.wasReleasedThisFrame, stick.isPressed);
+            if ((confirm || (pad.buttonSouth.wasPressedThisFrame
                 && (pointed == null || !pointed.transform.IsChildOf(m_Library)))) && index < m_Videos.Count)
                 Play(m_Videos[index]);
 #endif

@@ -1,4 +1,8 @@
 using System.Collections;
+#if DEVELOPMENT_BUILD
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+#endif
 using BombayBlues.Input;
 using BombayBlues.UI;
 using CardboardXR.Demos;
@@ -274,6 +278,11 @@ namespace BombayBlues.Shell
             yield return Countdown(3);
             m_State = State.Home;
 #if DEVELOPMENT_BUILD
+            if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaPad", 0) == 1)
+            {
+                yield return ReviewPad();
+                yield break;
+            }
             if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaHomeSettings", 0) == 1)
             {
                 yield return new WaitForSecondsRealtime(.8f);
@@ -534,6 +543,59 @@ namespace BombayBlues.Shell
         // The countdown stays straight ahead of the eyes, wherever they look, until Go.
 #if DEVELOPMENT_BUILD
         // Explicit device smoke tour. Only visit loaded scenes, never approve permissions or play media.
+        // QA-only input follows the normal Input System update loop, including held frames.
+        IEnumerator ReviewPad()
+        {
+            if (Gamepad.current != null || !StoreFiles.Ready("cinema"))
+            {
+                Debug.LogWarning("[PadQA] Requires installed Cinema and no physical gamepad");
+                yield break;
+            }
+            var demos = m_Core.Demos;
+            var pad = InputSystem.AddDevice<Gamepad>();
+            IEnumerator Send(GamepadState state, float seconds = .15f)
+            {
+                InputSystem.QueueStateEvent(pad, state);
+                yield return null;
+                yield return new WaitForSecondsRealtime(seconds);
+            }
+            var back = new GamepadState().WithButton(GamepadButton.East);
+            var select = new GamepadState().WithButton(GamepadButton.Select);
+            var stick = new GamepadState().WithButton(GamepadButton.LeftStick);
+            try
+            {
+                yield return Send(default);
+                if (!m_PadConnected) { Debug.LogError("[PadQA] Detection failed"); yield break; }
+                demos.Enter(demos.Catalog.IndexOf("cinema"));
+                float deadline = Time.realtimeSinceStartup + 20;
+                while (m_State != State.Experience && Time.realtimeSinceStartup < deadline) yield return null;
+                yield return new WaitForSecondsRealtime(2);
+                if (demos.Current?.Id != "cinema") { Debug.LogError("[PadQA] Cinema entry failed"); yield break; }
+                yield return Send(select, 1.25f);
+                yield return Send(default, .45f);
+                if (!m_Quick.IsOpen) { Debug.LogError("[PadQA] Long Select failed"); yield break; }
+                yield return Send(back);
+                yield return Send(default, .35f);
+                if (ActivePanel() || demos.Current?.Id != "cinema") { Debug.LogError("[PadQA] Quick Back failed"); yield break; }
+                Debug.Log("[PadQA] Quick Back stayed in Cinema");
+                yield return Send(stick, .35f);
+                yield return Send(stick.WithButton(GamepadButton.RightShoulder));
+                yield return Send(default, .45f);
+                if (!snap.PanelOpen) { Debug.LogError("[PadQA] ScreenSnap shortcut failed"); yield break; }
+                yield return Send(back);
+                yield return Send(default, .45f);
+                if (ActivePanel() || demos.Current?.Id != "cinema") { Debug.LogError("[PadQA] ScreenSnap Back failed"); yield break; }
+                Debug.Log("[PadQA] ScreenSnap Back stayed in Cinema");
+                yield return Send(select);
+                yield return Send(default, 2);
+                if (m_State != State.Home || demos.Current != null) { Debug.LogError("[PadQA] Short Select failed"); yield break; }
+            }
+            finally { InputSystem.RemoveDevice(pad); }
+            yield return new WaitForSecondsRealtime(.4f);
+            if (m_PadConnected) Debug.LogError("[PadQA] Disconnect failed");
+            else Debug.Log("[PadQA] Returned Home and disconnected");
+        }
+
         IEnumerator ReviewStore()
         {
             var demos=m_Core.Demos;
