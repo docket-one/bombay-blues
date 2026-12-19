@@ -589,6 +589,9 @@ namespace CardboardXR.Hands
                 Hands[i].Landmarker = HandModelRunners.Create(HandModel.Landmarker, m_Landmarker);
             while (m_Running && !AllReady())
                 await Awaitable.NextFrameAsync();
+            // A scene or controller change can stop us while the native runners load.
+            // Their output tables only exist once AllReady succeeds. RunLoop owns disposal.
+            if (!m_Running) return;
             var landmarker = Hands[0].Landmarker;
             m_BoxesIndex = m_DetectorRunner.OutputIndex(k_BoxesOutput.name, k_BoxesOutput.index);
             m_ScoresIndex = m_DetectorRunner.OutputIndex(k_ScoresOutput.name, k_ScoresOutput.index);

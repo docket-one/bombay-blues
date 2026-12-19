@@ -80,6 +80,7 @@ namespace BombayBlues.Shell
             {
                 padFocus.Clear(m_Core.Gaze);
                 m_PadConnected = pad != null;
+                m_Core.ControllerActive = m_PadConnected;
                 menuStart = -1;
                 m_Core.Gaze.CancelPress();
                 if (m_Cursor) m_Cursor.enabled = !m_PadConnected;
@@ -223,6 +224,7 @@ namespace BombayBlues.Shell
         {
             if (GazePointer.SystemPanel == ActivePanel)
             {
+                if (m_Core) m_Core.ControllerActive = false;
                 GazePointer.SystemPanel = null;
                 PinchRouter.OverlayOpen = null;
             }
@@ -592,7 +594,7 @@ namespace BombayBlues.Shell
             }
             finally { InputSystem.RemoveDevice(pad); }
             yield return new WaitForSecondsRealtime(.4f);
-            if (m_PadConnected) Debug.LogError("[PadQA] Disconnect failed");
+            if (m_PadConnected || !m_Core.HandTracker.enabled) Debug.LogError("[PadQA] Disconnect failed");
             else Debug.Log("[PadQA] Returned Home and disconnected");
         }
 

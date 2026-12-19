@@ -25,6 +25,7 @@ namespace CardboardXR.Demos
         public RoomBoundary Boundary => m_Boundary;
         public GazePointer Gaze => m_Gaze;
         public HandTracker HandTracker => m_HandTracker;
+        public bool ControllerActive { get; set; }
         public DemoManager Demos => m_Demos;
         // The head: where the user is and which way they look.
         public Transform Head => m_Fusion.transform;
@@ -44,7 +45,7 @@ namespace CardboardXR.Demos
         // then 6DoF, which passthrough needs; then passthrough, as a choice 6DoF won't undo.
         public void Apply(CoreState state)
         {
-            m_HandTracker.enabled = state.Hands;
+            m_HandTracker.enabled = state.Hands && !ControllerActive;
             if (!state.Passthrough)
                 m_Passthrough.Choose(false);
             m_Fusion.SetMode(state.SixDof ? HeadPoseFusion.Mode.SixDof : HeadPoseFusion.Mode.ThreeDof);
