@@ -33,6 +33,23 @@ namespace CardboardXR.Stereo.Tests
             Assert.Less(Vector3.Distance(ray.GetPoint(1.8f / ray.direction.z), eyes + new Vector3(.4f, -.08f, 1.8f)), .0001f);
         }
 
+        [TestCase(.23f)]
+        [TestCase(.52f)]
+        public void RoomPressRequiresSameButtonStrokeAndRetraction(float depth)
+        {
+            var touch = new BBHandCursor.RoomPress();
+            var a = new object();
+            var b = new object();
+            Assert.IsFalse(touch.Step(a, depth, 0));
+            Assert.IsFalse(touch.Step(b, depth + .05f, .1f));
+            Assert.IsFalse(touch.Step(b, depth, .15f));
+            Assert.IsTrue(touch.Step(b, depth + .05f, .25f));
+            Assert.IsFalse(touch.Step(b, depth + .09f, .35f));
+            Assert.IsFalse(touch.Step(b, depth, .45f));
+            Assert.IsTrue(touch.Step(b, depth + .05f, .55f));
+            Assert.IsFalse(touch.Step(b, depth + .1f, .9f));
+        }
+
         [Test]
         public void TouchRequiresApproachAndRetraction()
         {

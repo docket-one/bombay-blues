@@ -29,6 +29,7 @@ namespace BombayBlues.Input
 
         void LateUpdate()
         {
+            if (m_Renderer) m_Renderer.forceRenderingOff = BBHandCursor.DrawingRoomHand;
             if (m_Renderer == null || !m_Renderer.enabled)
             {
                 m_Shown = 0f;

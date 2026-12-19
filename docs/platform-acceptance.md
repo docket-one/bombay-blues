@@ -168,4 +168,19 @@ In Your Room the rear camera texture is sampled within a tracked hand mesh. Its 
 
 The display uses 35% of the lens separation during passthrough and restores the normal separation on exit. The background is a single camera plane. The tracked geometry estimates hand boundaries. Neither pixel-accurate segmentation nor environmental depth reconstruction is provided. Check for double images and outline shift with a headset before accepting visual alignment.
 
-On an unlocked QA phone, launch with the Android integer extra `qaRoom=1` to exercise eight seconds of passthrough after Home. The RoomQA log shows drawn frames, images accepted by the hand tracker, frames matched against the displayed camera during initialization, peak hands, and eye separation before and after exit. A zero peak cannot validate hand alignment. No recording is needed.
+On an unlocked QA phone, launch with the Android integer extra `qaRoom=1` to exercise approximately eighteen seconds of passthrough after Home. The RoomQA log shows drawn frames, images accepted by the hand tracker, frames matched against the displayed camera during initialization, peak hands, and eye separation before and after exit. A zero peak cannot validate hand alignment. No recording is needed.
+
+### Room toolbar and placement
+
+1. Open Your Room. The launcher should remain at its usual distance with a translucent panel and compact app icons. Look down to find the toolbar. Turn the palm toward the camera and pinch to bring the toolbar back in front. Controls opens Quick settings.
+2. Slowly move the camera sideways facing a textured, well-lit table. Choose Scan and check that Stop is available even while localizing. Check the surface count. The full scan times out after 75 seconds if localization stalls. Hand tracking stays enabled in passthrough.
+3. Pin the launcher after tracking starts. Move sideways and verify the window stays in place. Change pages without losing the pin. Pinch and drag the header to detach, then press Pin again. Recenter or closing Apps releases the pin.
+4. Choose Clock after the scan has found a horizontal surface. Point at the interior of the table and pinch. Pick up the clock by grip or pinch and release it above another scanned area. Check the clock returns to its last surface for an invalid drop. Remove clears it. Anchors live for this room session.
+5. Return Home and verify the room toolbar, clock and scanning are gone. Check full stereo separation and the original Home dock. The QA launch option qaRoom=1 tests toolbar state, scan start and end, hand pause state, tracking, frame count and return. It attempts one launcher anchor during tracking and reports whether it was located. It never simulates a physical pinch or saves camera imagery.
+
+### Your Room hand acceptance
+
+1. Hold the phone in landscape. Show one whole hand about 30–50 cm from the rear camera. Pass the hand across a panel. Camera pixels inside the tracked outline should cover the panel in both eyes. Check gaps between fingers, edges and tracking delay. The cutout is a landmark approximation.
+2. Aim the index fingertip at Controls. The white dot should turn mint. Push forward about 4 cm without leaving the control. Confirm one settings panel opens and holding still does not select again. Repeat by closing and releasing a pinch. Check that holding the palm toward you does not steal the button pinch.
+3. Check dragging on the window header, slider adjustment and recovery from a lost hand. Check the normal Home hand after exit.
+4. The RoomQA foreground counter counts frames for which the renderer was submitted, not verified pixels. Hover counts require a tracked hand and an interactive target. Compare these with click counts and the wearer's report. Zero hands, missing highlight or a failed activation leaves acceptance open.

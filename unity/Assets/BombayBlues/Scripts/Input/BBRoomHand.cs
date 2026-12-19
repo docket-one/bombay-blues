@@ -1,0 +1,151 @@
+using System.Collections.Generic;
+using CardboardXR.Hands;
+using UnityEngine;
+
+namespace BombayBlues.Input
+{
+    // A camera cutout, independent of the XR skeleton driver. Draw both outlines first,
+    // then cover internal seams with opaque live pixels from the same camera texture.
+    public sealed class BBRoomHand : MonoBehaviour
+    {
+        readonly List<Vector3> vertices = new(1600);
+        readonly List<Color32> colors = new(1600);
+        readonly List<int> indices = new(5000);
+        readonly Vector3[] joints = new Vector3[21];
+        readonly float[] sizes = new float[21];
+        static readonly int[] palm = { 0, 1, 2, 5, 9, 13, 17 };
+        static readonly Vector2[] circle = Circle();
+        Mesh mesh;
+        MeshRenderer surface;
+        Material material;
+        int lastFrame = -1;
+        public static int RenderFrames { get; private set; }
+
+        static Vector2[] Circle()
+        {
+            var result = new Vector2[12];
+            for (int i = 0; i < result.Length; i++)
+            {
+                float angle = i * Mathf.PI * 2 / result.Length;
+                result[i] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+            }
+            return result;
+        }
+
+        public static BBRoomHand Create()
+        {
+            var shader = Resources.Load<Shader>("BBRoomHand");
+            if (!shader || !shader.isSupported)
+            {
+                Debug.LogError("[RoomHand] Foreground shader unavailable");
+                return null;
+            }
+            var root = new GameObject("Room hand foreground");
+            var hand = root.AddComponent<BBRoomHand>();
+            hand.mesh = new Mesh { name = "Room hand mask" };
+            hand.mesh.MarkDynamic();
+            root.AddComponent<MeshFilter>().sharedMesh = hand.mesh;
+            hand.surface = root.AddComponent<MeshRenderer>();
+            hand.material = new Material(shader);
+            hand.surface.sharedMaterial = hand.material;
+            hand.surface.sortingOrder = 30000;
+            hand.surface.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            hand.surface.receiveShadows = false;
+            hand.surface.allowOcclusionWhenDynamic = false;
+            return hand;
+        }
+
+        void OnWillRenderObject()
+        {
+            if (lastFrame == Time.frameCount) return;
+            lastFrame = Time.frameCount;
+            RenderFrames++;
+        }
+
+        void OnDestroy()
+        {
+            if (mesh) Destroy(mesh);
+            if (material) Destroy(material);
+        }
+
+        public void Draw(HandTracker tracker, Transform eyes, int active, float strength)
+        {
+            vertices.Clear();
+            colors.Clear();
+            indices.Clear();
+            for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < tracker.Hands.Length; i++)
+            {
+                var hand = tracker.Hands[i];
+                if (hand.IsTracking)
+                    AddHand(hand.Joints, eyes, pass == 0, active == i ? strength : 0f);
+            }
+            mesh.Clear();
+            surface.enabled = vertices.Count > 0;
+            if (!surface.enabled) return;
+            mesh.SetVertices(vertices);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(indices, 0);
+        }
+
+        void AddHand(Vector3[] source, Transform eyes, bool border, float strength)
+        {
+            // Flatten along optical rays so overlapping joints have identical image UVs.
+            float depth = eyes.InverseTransformPoint(source[8]).z;
+            if (depth < .08f) return;
+            float width = Mathf.Clamp(Vector3.Distance(source[5], source[17]), .05f, .095f);
+            for (int i = 0; i < 21; i++)
+            {
+                var local = eyes.InverseTransformPoint(source[i]);
+                if (local.z < .04f) return;
+                float ratio = depth / local.z;
+                joints[i] = local * ratio;
+                float radius = i == 0 ? .38f : i == 1 ? .25f : i <= 4 ? .16f :
+                    (i % 4 == 1 ? .16f : i % 4 == 0 ? .105f : .125f) * (i >= 17 ? .84f : 1f);
+                sizes[i] = (width * radius + (border ? depth * .0032f : 0f)) * ratio;
+            }
+            Color32 ink = border ? new Color32(255, 0, 0, 255) : new Color32(0, 0, 0, 255);
+            int start = vertices.Count;
+            foreach (int index in palm) Add(eyes, joints[index], ink);
+            for (int i = 2; i < palm.Length; i++) Triangle(start, start+i-1, start+i);
+            for (int i = 0; i < 21; i++)
+            {
+                start = vertices.Count;
+                Add(eyes, joints[i], ink);
+                foreach (var v in circle) Add(eyes, joints[i] + (Vector3)v * sizes[i], ink);
+                for (int j = 0; j < circle.Length; j++)
+                    Triangle(start, start+1+j, start+1+(j+1)%circle.Length);
+                if (i == 0) continue;
+                int prev = i % 4 == 1 ? 0 : i-1;
+                var normal = Vector3.Cross(Vector3.forward, joints[i] - joints[prev]).normalized;
+                start = vertices.Count;
+                Add(eyes, joints[i] + normal * sizes[i], ink);
+                Add(eyes, joints[i] - normal * sizes[i], ink);
+                Add(eyes, joints[prev] + normal * sizes[prev], ink);
+                Add(eyes, joints[prev] - normal * sizes[prev], ink);
+                Triangle(start, start+1, start+2);
+                Triangle(start+2, start+1, start+3);
+            }
+            if (border || strength <= 0) return;
+            start = vertices.Count;
+            ink = new Color32(0, (byte)(strength * 255), 0, 255);
+            Add(eyes, joints[8], ink);
+            foreach (var v in circle) Add(eyes, joints[8] + (Vector3)v * depth * .007f, ink);
+            for (int j = 0; j < circle.Length; j++)
+                Triangle(start, start+1+j, start+1+(j+1)%circle.Length);
+        }
+
+        void Add(Transform eyes, Vector3 position, Color32 color)
+        {
+            vertices.Add(eyes.TransformPoint(position));
+            colors.Add(color);
+        }
+
+        void Triangle(int a, int b, int c)
+        {
+            indices.Add(a);
+            indices.Add(b);
+            indices.Add(c);
+        }
+    }
+}

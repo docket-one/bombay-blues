@@ -299,7 +299,8 @@ namespace BombayBlues.Shell
                 yield return new WaitForSecondsRealtime(2f);
                 if (desk.Active) desk.ToggleScan();
                 Debug.Log($"[RoomQA] toolbar={desk.Active} scan={m_Core.Boundary.FullScan} handsPaused={m_Core.Boundary.PausesHands}");
-                float end = Time.unscaledTime + 6f;
+                float end = Time.unscaledTime + 16f;
+                int beforeDraw = BBRoomHand.RenderFrames, beforeHover = BBHandCursor.RoomHoverFrames;
                 int peakHands = 0;
                 bool triedPin = false, located = false;
                 while (Time.unscaledTime < end)
@@ -313,6 +314,7 @@ namespace BombayBlues.Shell
                     located |= desk.WindowLocated;
                     yield return null;
                 }
+                Debug.Log($"[RoomQA] foregroundFrames={BBRoomHand.RenderFrames-beforeDraw} hoverFrames={BBHandCursor.RoomHoverFrames-beforeHover}");
                 Debug.Log($"[RoomQA] attemptedPin={triedPin} located={located} needsLight={m_Core.Fusion.NeedsLight}");
                 Debug.Log($"[RoomQA] detectorImages={m_Core.HandTracker.ArImageCount} cameraRelative={m_Core.HandTracker.CameraRelativeImages} peakHands={peakHands}");
                 Debug.Log($"[RoomQA] active={m_Core.Passthrough.IsOn} frames={m_Core.Passthrough.DrawnFrames} baseline={m_Core.Rig.EyeSeparation} hands={m_Core.HandTracker.TrackedCount}");

@@ -93,6 +93,57 @@ namespace BombayBlues.Input
         readonly TouchPress m_Press = new();
         bool m_Touching;
         bool room;
+        BBRoomHand foreground;
+        public static bool DrawingRoomHand { get; private set; }
+        public static int RoomHoverFrames { get; private set; }
+
+        void OnDestroy()
+        {
+            if (foreground) Destroy(foreground.gameObject);
+        }
+
+        void HideForeground()
+        {
+            DrawingRoomHand = false;
+            if (foreground) foreground.gameObject.SetActive(false);
+        }
+
+        // Measure the forward stroke from where this finger settled on this control.
+        // A held finger must retract before it can fire again.
+        public sealed class RoomPress
+        {
+            object target;
+            float start, last, near, peak;
+            bool pressed;
+
+            public bool Step(object button, float depth, float now)
+            {
+                if (button == null || !ReferenceEquals(button, target) || now - last > .2f)
+                {
+                    target = button;
+                    start = last = now;
+                    near = depth;
+                    pressed = false;
+                    return false;
+                }
+                last = now;
+                if (pressed)
+                {
+                    peak = Mathf.Max(peak, depth);
+                    if (depth > peak - .035f) return false;
+                    near = depth;
+                    pressed = false;
+                    start = now;
+                    return false;
+                }
+                near = Mathf.Min(depth, near);
+                if (now - start < .09f || depth - near < .038f) return false;
+                peak = depth;
+                pressed = true;
+                return true;
+            }
+        }
+        readonly RoomPress roomPress = new();
         static readonly int RoomTip = Shader.PropertyToID("_BBRoomTip");
 
         public static Vector3 RoomDirection(Vector3 eye, Vector3 tip) => (tip - eye).normalized;
@@ -155,8 +206,8 @@ namespace BombayBlues.Input
             if (!m_Gaze.Peek(probe, out var hit, out var distance) || distance > 3f ||
                 !GazePointer.IsInteractive(hit) || hit.GetComponentInParent<GazeCanvas>() == null)
                 return false;
-            gap = TouchDepth(distance) - depth;
-            if (gap < -.10f || gap > .14f) return false;
+            gap = room ? depth : TouchDepth(distance) - depth;
+            if (!room && (gap < -.10f || gap > .14f)) return false;
             button = ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit);
             ray = probe;
             return true;
@@ -204,6 +255,8 @@ namespace BombayBlues.Input
         void OnDisable()
         {
             PinchRouter.Beginning -= OnPinchBeginning;
+            HideForeground();
+            room = false;
             Shader.SetGlobalVector(RoomTip, Vector4.zero);
             SetActive(false);
         }
@@ -215,6 +268,8 @@ namespace BombayBlues.Input
             if (passthrough != room)
             {
                 room = passthrough;
+                if (!room) HideForeground();
+                else if (!foreground) foreground = BBRoomHand.Create();
                 SetActive(false);
                 foreach (var aim in m_Aims)
                 {
@@ -277,7 +332,7 @@ namespace BombayBlues.Input
             float gap = 0f;
             m_Touching = primary >= 0 && m_Aims[primary].Has && TryFinger(eyes, ref shown, out button, out gap);
             m_Gaze.RayOverride = shown;
-            if (m_Press.Step(button, gap, now))
+            if (room ? roomPress.Step(button, gap, now) : m_Press.Step(button, gap, now))
             {
                 m_Gaze.UpdateGaze();
                 if (m_Gaze.Target != null && ExecuteEvents.GetEventHandler<IPointerClickHandler>(m_Gaze.Target) == button &&
@@ -429,6 +484,14 @@ namespace BombayBlues.Input
                 contact = new Vector4(tip.x, tip.y, tip.z, power);
             }
             Shader.SetGlobalVector(RoomTip, contact);
+            if (room && foreground && m_Tracker && m_Tracker.isActiveAndEnabled && m_Tracker.TrackedCount > 0)
+            {
+                foreground.gameObject.SetActive(true);
+                foreground.Draw(m_Tracker, m_Gaze.transform, m_Hand, contact.w);
+                DrawingRoomHand = true;
+                if (shown && GazePointer.IsInteractive(m_Gaze.Target)) RoomHoverFrames++;
+            }
+            else if (DrawingRoomHand) HideForeground();
             ShowCursor(shown && !room);
             ShowOther(shown && !room && !m_Touching);
         }
@@ -536,7 +599,7 @@ namespace BombayBlues.Input
         // The cursor hand's aim from k_LockSeconds ago, settled on a control as it was then.
         void Lock()
         {
-            if (m_VisibleControl && m_VisibleHand == m_Hand && Time.unscaledTime - m_VisibleAt <= .12f &&
+            if (m_VisibleControl && m_VisibleHand == m_Hand && Time.unscaledTime - m_VisibleAt <= (room ? .22f : .12f) &&
                 m_Gaze.Peek(m_VisibleRay, out var hit, out _) && hit == m_VisibleControl && GazePointer.IsInteractive(hit))
             {
                 m_LockedRay = m_VisibleRay;
@@ -556,6 +619,7 @@ namespace BombayBlues.Input
             if (!active)
             {
                 m_Press.Reset();
+                roomPress.Step(null, 0f, 0f);
                 m_Touching = false;
                 m_Handovers++;
                 m_LastShown = Vector3.zero;

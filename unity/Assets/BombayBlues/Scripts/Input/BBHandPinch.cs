@@ -124,6 +124,7 @@ namespace BombayBlues.Input
                 lastMotion = now;
                 movementVotes = ShouldDrag(now - started, Vector3.Angle(startAim, filteredAim)) ? movementVotes + 1 : 0;
             }
+            if (BBHandCursor.DrawingRoomHand && !slider && GazePointer.IsInteractive(pressed)) return;
             if (!dragging && movementVotes < 2) return;
             if (!dragging) Debug.Log("[Window] Drag started");
             dragging = true;
