@@ -14,4 +14,10 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Cinema now defers left stick selection until release. Added an EditMode regression and a development-only virtual controller run for Cinema, Quick settings, ScreenSnap and returning Home.
 - Checkpoint before Android verification. Pending Unity tests and phone run with qaPad. Physical Bluetooth and hand input remain open. No co-founder requests received.
 
+## 2026-12-19 | lane/qa-device | a7d885c
+
+- First phone run of 84fb160 on Moto G57 Power, Android 17 failed. Both system panels dismissed and no movie started. Scene transitions restarted hand tracking twice while a virtual pad was present. LiteRT output lookup threw ArgumentNullException on each cancelled setup.
+- Added controller suppression to CoreServices and an early return during cancelled HandTracker setup. Building for repeat verification. Updated the session reader to pick up pending founder checkpoints.
+- Next, repeat qaPad and check camera stays off between connect and disconnect and the detector returns afterward. Physical controller and gesture tests pending.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.

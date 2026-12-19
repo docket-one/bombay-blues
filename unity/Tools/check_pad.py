@@ -11,7 +11,7 @@ STEPS = (
     "[PadQA] ScreenSnap Back stayed in Cinema",
     "[Shell] Back home",
     "[Shell] Gamepad connected: False",
-    "[PadQA] Returned Home and disconnected",
+    "[PadQA] Returned Home, disconnect and hand model recoveryed",
 )
 
 
@@ -30,7 +30,11 @@ def check(log):
         if pos < 0:
             raise RuntimeError(f"Missing or out-of-order event {step}")
         pos += len(step)
-    return True
+    active, _, after = log.partition(STEPS[-2])
+    camera = "[Hands] Phone camera open:"
+    if camera in active.partition(STEPS[0])[2]:
+        raise RuntimeError("Hand camera reopened in controller mode")
+    return camera in after and "[Hands] Detector:" in after
 
 
 if __name__ == "__main__":
@@ -40,7 +44,7 @@ if __name__ == "__main__":
     for _ in range(30):
         log = adb("logcat", "-d", "--pid=" + pid, "-s", "Unity:I", "AndroidRuntime:E")
         if check(log):
-            print("PASS Virtual gamepad, panel dismissal, no playback, Home and disconnect")
+            print("PASS Virtual gamepad, panel dismissal, no playback, Home, disconnect and hand model recovery")
             break
         time.sleep(1.5)
     else:
