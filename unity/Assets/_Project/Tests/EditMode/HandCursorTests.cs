@@ -10,6 +10,17 @@ namespace CardboardXR.Stereo.Tests
     public class HandCursorTests
     {
         [Test]
+        public void RoomAimPassesThroughFingerWithoutPalmLift()
+        {
+            var eyes = new Vector3(1.5f, 1.7f, -.3f);
+            var tip = eyes + new Vector3(.1f, -.02f, .45f);
+            var ray = new Ray(eyes, BBHandCursor.RoomDirection(eyes, tip));
+            Assert.Less(Vector3.Distance(tip, ray.GetPoint(Vector3.Distance(eyes, tip))), .0001f);
+            Assert.Less(ray.direction.y, 0f);
+            Assert.Less(Vector3.Distance(ray.GetPoint(1.8f / ray.direction.z), eyes + new Vector3(.4f, -.08f, 1.8f)), .0001f);
+        }
+
+        [Test]
         public void TouchRequiresApproachAndRetraction()
         {
             var touch = new BBHandCursor.TouchPress();

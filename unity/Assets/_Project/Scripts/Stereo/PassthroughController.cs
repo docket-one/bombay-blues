@@ -19,11 +19,8 @@ namespace CardboardXR.Stereo
     // with it on. While it's on, the eyes move onto the camera (HeadPoseFusion.EyesAtCamera), so the
     // image is seen from where it was taken. The image is flat, so things in it only line up in both
     // eyes at its own distance; FocusDistance moves it to what the user is looking at, such as a
-    // tracked hand. Anything else drawn keeps its own depth and fights that flat image, which is seen
-    // as doubling, so while passthrough is on the rig's eyes move together (StereoRig.MonoEyes) and
-    // the whole view becomes one flat, self-consistent window. In the single phone view the view also
-    // takes the AR camera's pose itself, as an ordinary AR app does: the image then sits still on the
-    // screen, at the price of the image's delay, which only matters in a viewer.
+    // tracked hand. Headset mode uses a reduced stereo baseline for virtual UI.
+    // A single phone view follows the AR pose without stereo.
     public class PassthroughController : MonoBehaviour
     {
         static readonly int k_DisplayTransformId = Shader.PropertyToID("_UnityDisplayTransform");
@@ -64,6 +61,17 @@ namespace CardboardXR.Stereo
         float m_ShownDistance;
 
         public bool IsOn => m_On;
+        public const float RoomBaseline = .35f;
+        static readonly int RoomImage = Shader.PropertyToID("_BBRoomImage");
+        static readonly int RoomCamera = Shader.PropertyToID("_BBRoomCamera");
+        static readonly int RoomFrustum = Shader.PropertyToID("_BBRoomFrustum");
+        static readonly int RoomVisible = Shader.PropertyToID("_BBRoomVisible");
+
+        static void ClearRoomImage()
+        {
+            Shader.SetGlobalFloat(RoomVisible, 0f);
+            Shader.SetGlobalTexture(RoomImage, Texture2D.blackTexture);
+        }
         // Advance only after a usable frame has been drawn. Hand inference can
         // legitimately reject the same frame when its pose timestamp differs.
         public uint DrawnFrames { get; private set; }
@@ -98,6 +106,7 @@ namespace CardboardXR.Stereo
 
         void OnDestroy()
         {
+            ClearRoomImage();
             if (m_On)
                 m_CameraManager.frameReceived -= OnCameraFrame;
             if (m_Texture != null)
@@ -143,7 +152,8 @@ namespace CardboardXR.Stereo
             m_PoseDriver.enabled = on;
             m_Fusion.EyesAtCamera = on;
             if (m_Rig != null)
-                m_Rig.MonoEyes = on;
+                m_Rig.EyeSeparation = on ? RoomBaseline : 1f;
+            ClearRoomImage();
             // Shown once the first image has arrived.
             m_Screen.enabled = on && m_HasImage;
             VirtualEnvironment.SetAllHidden(on);
@@ -361,6 +371,12 @@ namespace CardboardXR.Stereo
             var step = 1f - Mathf.Exp(-Time.unscaledDeltaTime / k_FocusSeconds);
             m_ShownDistance = Mathf.Exp(Mathf.Lerp(Mathf.Log(m_ShownDistance), Mathf.Log(target), step));
             var d = m_ShownDistance;
+            // Project the live texture back onto only the tracked hand silhouette.
+            // This uses the exact off-centre frustum of the widened camera quad.
+            Shader.SetGlobalMatrix(RoomCamera, m_ArCamera.transform.worldToLocalMatrix);
+            Shader.SetGlobalVector(RoomFrustum, new Vector4(m_FrustumCenter.x, m_FrustumCenter.y, m_FrustumSize.x, m_FrustumSize.y));
+            Shader.SetGlobalTexture(RoomImage, m_Texture);
+            Shader.SetGlobalFloat(RoomVisible, 1f);
             var screen = m_Screen.transform;
             screen.SetLocalPositionAndRotation(new Vector3(m_FrustumCenter.x * d, m_FrustumCenter.y * d, d), Quaternion.identity);
             screen.localScale = new Vector3(m_FrustumSize.x * d, m_FrustumSize.y * d, 1f);

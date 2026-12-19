@@ -7,6 +7,20 @@ namespace CardboardXR.Stereo.Tests
 {
     public class PassthroughTests
     {
+        [Test]
+        public void RoomKeepsStereoCentredAndReturnsToFullLensSeparation()
+        {
+            var centre = new Vector3(0, 0, .012f);
+            var left = centre - Vector3.right * .032f;
+            var right = centre + Vector3.right * .032f;
+            var a = StereoRig.EyePosition(centre, left, PassthroughController.RoomBaseline);
+            var b = StereoRig.EyePosition(centre, right, PassthroughController.RoomBaseline);
+            Assert.AreEqual(centre, (a+b)/2);
+            Assert.Greater(b.x - a.x, 0);
+            Assert.Less(b.x - a.x, right.x - left.x);
+            Assert.AreEqual(left, StereoRig.EyePosition(centre, left, 1));
+        }
+
         sealed class Lamp : BBEnvironment.ISwitch
         {
             public BBEnvironment.Setting Group => BBEnvironment.Setting.Lamps;

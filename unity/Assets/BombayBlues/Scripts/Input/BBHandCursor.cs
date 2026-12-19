@@ -92,6 +92,10 @@ namespace BombayBlues.Input
         GameObject m_Sticky;
         readonly TouchPress m_Press = new();
         bool m_Touching;
+        bool room;
+        static readonly int RoomTip = Shader.PropertyToID("_BBRoomTip");
+
+        public static Vector3 RoomDirection(Vector3 eye, Vector3 tip) => (tip - eye).normalized;
         GameObject m_VisibleControl;
         Ray m_VisibleRay;
         float m_VisibleAt;
@@ -144,7 +148,7 @@ namespace BombayBlues.Input
             var offset = tip - eyes.position;
             var depth = offset.magnitude;
             if (depth < .16f || depth > .8f ||
-                Vector3.Dot(tip - hand.PalmCentre, offset.normalized) < .02f ||
+                (!room && Vector3.Dot(tip - hand.PalmCentre, offset.normalized) < .02f) ||
                 Vector3.Dot((tip - joints[7]).normalized, (joints[7] - joints[5]).normalized) < .65f)
                 return false;
             var probe = new Ray(eyes.position, offset.normalized);
@@ -200,12 +204,26 @@ namespace BombayBlues.Input
         void OnDisable()
         {
             PinchRouter.Beginning -= OnPinchBeginning;
+            Shader.SetGlobalVector(RoomTip, Vector4.zero);
             SetActive(false);
         }
 
         void Update()
         {
             LogStats();
+            var core = CardboardXR.Demos.CoreServices.Instance;
+            bool passthrough = core && core.Passthrough && core.Passthrough.IsOn;
+            if (passthrough != room)
+            {
+                room = passthrough;
+                SetActive(false);
+                foreach (var aim in m_Aims)
+                {
+                    aim.Has = false;
+                    aim.Filter.Reset();
+                    aim.History.Clear();
+                }
+            }
             var now = Time.unscaledTime;
             var eyes = m_Gaze.transform;
             var tracking = m_Tracker != null && m_Tracker.isActiveAndEnabled;
@@ -234,7 +252,7 @@ namespace BombayBlues.Input
                 if (primary != m_Hand)
                     SwitchTo(primary);
                 m_LastSeen = now;
-                m_Ray = Stick(m_Aims[primary].Ray);
+                m_Ray = room ? m_Aims[primary].Ray : Stick(m_Aims[primary].Ray);
                 SetActive(true);
             }
             else if (m_Active && now - m_LastSeen > k_LostSeconds)
@@ -324,6 +342,13 @@ namespace BombayBlues.Input
                 }
                 return;
             }
+            if (room)
+            {
+                aim.Ray = new Ray(eyes.position, RoomDirection(eyes.position, hand.Joints[8]));
+                aim.History.Add(now, aim.Ray);
+                aim.Has = true;
+                return;
+            }
             var direction = Aim(hand.CameraPosition, hand.PalmCentre);
             var yaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
             var pitch = Mathf.Asin(Mathf.Clamp(direction.y, -1f, 1f)) * Mathf.Rad2Deg;
@@ -396,8 +421,17 @@ namespace BombayBlues.Input
                 m_VisibleHand = m_Hand;
                 m_VisibleAt = Time.unscaledTime;
             }
-            ShowCursor(shown);
-            ShowOther(shown && !m_Touching);
+            Vector4 contact = Vector4.zero;
+            if (room && shown && m_Hand >= 0 && m_Aims[m_Hand].Has)
+            {
+                var tip = m_Tracker.Hands[m_Hand].Joints[8];
+                float power = m_Pinched || Time.unscaledTime < m_FlashUntil ? 1f :
+                    GazePointer.IsInteractive(m_Gaze.Target) ? .8f : .25f;
+                contact = new Vector4(tip.x, tip.y, tip.z, power);
+            }
+            Shader.SetGlobalVector(RoomTip, contact);
+            ShowCursor(shown && !room);
+            ShowOther(shown && !room && !m_Touching);
         }
 
         void ShowCursor(bool shown)
@@ -510,7 +544,7 @@ namespace BombayBlues.Input
                 return;
             }
             var history = m_Hand >= 0 ? m_Aims[m_Hand].History : null;
-            m_LockedRay = history != null && history.TryGetAt(Time.unscaledTime - k_LockSeconds, out var before) ? Stick(before) : m_Ray;
+            m_LockedRay = history != null && history.TryGetAt(Time.unscaledTime - k_LockSeconds, out var before) ? (room ? before : Stick(before)) : m_Ray;
         }
 
         void SetActive(bool active)

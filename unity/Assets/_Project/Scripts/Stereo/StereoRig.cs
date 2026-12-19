@@ -49,7 +49,6 @@ namespace CardboardXR.Stereo
 
         readonly Camera[] m_EyeCameras = new Camera[2];
         readonly Vector3[] m_EyeOffsets = new Vector3[2];
-        bool m_MonoEyes;
         readonly RenderTexture[] m_EyeTextures = new RenderTexture[2];
         readonly Mesh[] m_Meshes = new Mesh[2];
         readonly Material[] m_Materials = new Material[2];
@@ -64,23 +63,21 @@ namespace CardboardXR.Stereo
         // viewer's lenses.
         public bool IsMono => m_Mono;
 
-        // Puts both eyes at one point, so nothing the eye cameras draw has any disparity. Passthrough
-        // turns it on: its picture is one flat image shown to both eyes at a single depth, and virtual
-        // objects drawn with real depth fight it, which is seen as doubling. With the eyes together the
-        // whole view agrees with itself, as a flat window. It costs the stereo depth of virtual
-        // objects, so VR leaves it off. Each eye keeps its own lens frustum, which its distortion
-        // expects; only the separation goes.
-        public bool MonoEyes
+        // A phone has one room image. Keep some disparity for panels and hands
+        // while limiting the separation against the single camera background.
+        float separation = 1f;
+        public float EyeSeparation
         {
-            get => m_MonoEyes;
+            get => separation;
             set
             {
-                if (m_MonoEyes == value)
-                    return;
-                m_MonoEyes = value;
+                separation = Mathf.Clamp01(value);
                 PlaceEyes();
             }
         }
+
+        public static Vector3 EyePosition(Vector3 middle, Vector3 lens, float fraction) =>
+            Vector3.Lerp(middle, lens, fraction);
 
         public ViewerParams Viewer
         {
@@ -265,14 +262,14 @@ namespace CardboardXR.Stereo
             Debug.Log("[Stereo] Post-processing on: tonemapping, bloom, vignette, grade (the \"post\" launch option 0 turns it off)");
         }
 
-        // Each eye at its lens offset, or both at the point between them while MonoEyes.
+        // Keep the optical centre fixed as the baseline changes.
         void PlaceEyes()
         {
             var together = (m_EyeOffsets[0] + m_EyeOffsets[1]) / 2f;
             for (var i = 0; i < 2; i++)
             {
                 if (m_EyeCameras[i] != null)
-                    m_EyeCameras[i].transform.localPosition = m_MonoEyes ? together : m_EyeOffsets[i];
+                    m_EyeCameras[i].transform.localPosition = EyePosition(together, m_EyeOffsets[i], separation);
             }
         }
 

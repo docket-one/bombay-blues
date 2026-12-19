@@ -64,6 +64,13 @@ Shader "BombayBlues/Hand"
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
+            TEXTURE2D(_BBRoomImage);
+            SAMPLER(sampler_BBRoomImage);
+            float4x4 _BBRoomCamera;
+            float4 _BBRoomFrustum;
+            float _BBRoomVisible;
+            float4 _BBRoomTip;
+
             CBUFFER_START(UnityPerMaterial)
                 half4 _Fill;
                 half4 _Rim;
@@ -110,6 +117,19 @@ Shader "BombayBlues/Hand"
                 half3 rimColor = lerp(_Rim.rgb, _PinchRim.rgb, _Pinch);
                 half3 color = lerp(_Fill.rgb, rimColor, rim);
                 half alpha = lerp(_Fill.a, _Rim.a, rim);
+                if (_BBRoomVisible > 0.5)
+                {
+                    float3 cam = mul(_BBRoomCamera, float4(input.positionWS, 1)).xyz;
+                    float2 uv = .5 + (cam.xy / max(cam.z, .001) - _BBRoomFrustum.xy) / _BBRoomFrustum.zw;
+                    half3 live = SAMPLE_TEXTURE2D(_BBRoomImage, sampler_BBRoomImage, saturate(uv)).rgb;
+                    half inside = all(uv >= 0) && all(uv <= 1) && cam.z > 0;
+                    half tip = (1 - smoothstep(.006, .022, distance(input.positionWS, _BBRoomTip.xyz))) * _BBRoomTip.w;
+                    half edge = smoothstep(.12h, .52h, rim);
+                    half3 ice = half3(.38h, .87h, 1);
+                    half3 accent = lerp(ice, half3(1, .65h, .24h), max(_Pinch, step(.9h,tip)));
+                    color = lerp(live, accent, saturate(edge + .75h * tip + .035h));
+                    alpha = inside * lerp(.96h, 1, edge);
+                }
                 // Fades out from the wrist back up the forearm.
                 float along = dot(input.positionWS - _WristPos.xyz, normalize(_WristDir.xyz));
                 alpha *= saturate((along + _WristFade) / _WristFade);

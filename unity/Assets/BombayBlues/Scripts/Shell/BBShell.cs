@@ -281,6 +281,16 @@ namespace BombayBlues.Shell
             yield return Countdown(3);
             m_State = State.Home;
 #if DEVELOPMENT_BUILD
+            if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaRoom", 0) == 1)
+            {
+                m_Core.Gaze.RequireNewAim();
+                ToggleYourRoom();
+                yield return new WaitForSecondsRealtime(8f);
+                Debug.Log($"[RoomQA] active={m_Core.Passthrough.IsOn} frames={m_Core.Passthrough.DrawnFrames} baseline={m_Core.Rig.EyeSeparation} hands={m_Core.HandTracker.TrackedCount}");
+                if (m_YourRoom) ToggleYourRoom();
+                Debug.Log($"[RoomQA] restored baseline={m_Core.Rig.EyeSeparation}");
+                yield break;
+            }
             if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaPad", 0) == 1)
             {
                 yield return ReviewPad();
