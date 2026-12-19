@@ -285,7 +285,14 @@ namespace BombayBlues.Shell
             {
                 m_Core.Gaze.RequireNewAim();
                 ToggleYourRoom();
-                yield return new WaitForSecondsRealtime(8f);
+                float end = Time.unscaledTime + 8f;
+                int peakHands = 0;
+                while (Time.unscaledTime < end)
+                {
+                    peakHands = Mathf.Max(peakHands, m_Core.HandTracker.TrackedCount);
+                    yield return null;
+                }
+                Debug.Log($"[RoomQA] detectorImages={m_Core.HandTracker.ArImageCount} cameraRelative={m_Core.HandTracker.CameraRelativeImages} peakHands={peakHands}");
                 Debug.Log($"[RoomQA] active={m_Core.Passthrough.IsOn} frames={m_Core.Passthrough.DrawnFrames} baseline={m_Core.Rig.EyeSeparation} hands={m_Core.HandTracker.TrackedCount}");
                 if (m_YourRoom) ToggleYourRoom();
                 Debug.Log($"[RoomQA] restored baseline={m_Core.Rig.EyeSeparation}");

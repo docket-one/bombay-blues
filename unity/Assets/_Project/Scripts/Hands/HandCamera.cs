@@ -87,6 +87,13 @@ namespace CardboardXR.Hands
 
         readonly ARCameraManager m_CameraManager;
         readonly ArPoseSource m_PoseSource;
+        readonly Transform m_SessionRoot;
+        long m_DisplayedNs;
+        public bool AllowCameraRelative { get; set; }
+        public uint CameraRelativeImages { get; private set; }
+
+        public static bool CanUseDisplayedPose(bool room, bool tracking, long frame, long image) =>
+            room && !tracking && frame > 0 && image > 0 && Math.Abs(frame - image) <= 50_000_000;
         readonly int m_MaxWidth;
         readonly int m_AxesVariant;
         readonly List<ArPoseSource.Sample> m_Poses = new();
@@ -100,10 +107,11 @@ namespace CardboardXR.Hands
         public int InterpolatedPoses { get; set; }
         public int WithoutPose { get; set; }
 
-        public ArHandCamera(ARCameraManager cameraManager, ArPoseSource poseSource, int maxWidth)
+        public ArHandCamera(ARCameraManager cameraManager, ArPoseSource poseSource, int maxWidth, Transform sessionRoot)
         {
             m_CameraManager = cameraManager;
             m_PoseSource = poseSource;
+            m_SessionRoot = sessionRoot;
             m_MaxWidth = maxWidth;
             // The "handAxes" launch option (1 to 8) overrides how the camera image's axes lie on the screen.
             m_AxesVariant = LaunchOptions.GetInt("handAxes", 0);
@@ -135,10 +143,13 @@ namespace CardboardXR.Hands
                 m_CameraManager.frameReceived -= OnCameraFrame;
             m_Subscribed = false;
             m_Poses.Clear();
+            m_DisplayedNs = 0;
+            m_HasAxes = false;
         }
 
         void OnCameraFrame(ARCameraFrameEventArgs args)
         {
+            m_DisplayedNs = args.timestampNs ?? 0;
             if (m_HasAxes || !args.displayMatrix.HasValue)
                 return;
             if (m_AxesVariant is >= 1 and <= 8)
@@ -161,8 +172,20 @@ namespace CardboardXR.Hands
                 m_LastImageNs = timestampNs;
                 if (!TryFindPose(timestampNs, out var pose))
                 {
-                    WithoutPose++;
-                    return false;
+                    // Before ARCore establishes a world pose, Your Room can still
+                    // place fingers relative to the visible camera quad. Never
+                    // use this approximation for room mapping or stale images.
+                    bool tracking = m_PoseSource.isActiveAndEnabled && m_PoseSource.TryGetLatest(out _);
+                    if (!CanUseDisplayedPose(AllowCameraRelative, tracking, m_DisplayedNs, timestampNs))
+                    {
+                        WithoutPose++;
+                        return false;
+                    }
+                    var camera = m_CameraManager.transform;
+                    pose.position = m_SessionRoot.InverseTransformPoint(camera.position);
+                    pose.rotation = Quaternion.Inverse(m_SessionRoot.rotation) * camera.rotation;
+                    pose.timestampNs = timestampNs;
+                    CameraRelativeImages++;
                 }
                 var divisor = Mathf.Max(1, Mathf.CeilToInt(image.width / (float)m_MaxWidth));
                 var size = new Vector2Int(image.width / divisor, image.height / divisor);

@@ -249,6 +249,7 @@ namespace CardboardXR.Hands
         // Counts usable AR images, independently of whether anyone is holding up a hand.
         public event System.Action<NativeArray<byte>,int,int,bool> ViewerFrame;
         public uint ArImageCount { get; private set; }
+        public uint CameraRelativeImages => m_ArCamera?.CameraRelativeImages ?? 0;
         int m_Images;
         int m_Results;
         int m_Detections;
@@ -282,7 +283,7 @@ namespace CardboardXR.Hands
 
         void Awake()
         {
-            m_ArCamera = new ArHandCamera(m_CameraManager, m_PoseSource, m_MaxImageWidth);
+            m_ArCamera = new ArHandCamera(m_CameraManager, m_PoseSource, m_MaxImageWidth, transform);
             m_PhoneCamera = new PhoneHandCamera(m_Fusion, transform, m_PhoneCameraSize, m_PhoneCameraFps);
         }
 
@@ -349,6 +350,7 @@ namespace CardboardXR.Hands
             {
                 wanted = m_PhoneCamera;
             }
+            m_ArCamera.AllowCameraRelative = m_Fusion.EyesAtCamera;
             UseCamera(wanted);
             m_Camera?.Tick();
             var paused = IsPaused;

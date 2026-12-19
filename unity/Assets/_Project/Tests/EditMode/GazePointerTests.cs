@@ -225,6 +225,36 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
+        public void RoomFingerSelectsOffsetButtonInsteadOfHeadTarget()
+        {
+            var pointer = CreatePointer();
+            var canvas = CreateWorldCanvas(Vector3.forward * 2f);
+            var centre = CreateGraphic<Image>(canvas, "Centre", new Vector2(130,90)).gameObject.AddComponent<Button>();
+            var tile = CreateGraphic<Image>(canvas, "Right", new Vector2(130,90)).gameObject.AddComponent<Button>();
+            tile.transform.localPosition = Vector3.right * 240;
+            int headClicks = 0, fingerClicks = 0;
+            centre.onClick.AddListener(() => headClicks++);
+            tile.onClick.AddListener(() => fingerClicks++);
+            pointer.UpdateGaze();
+            Assert.AreSame(centre.gameObject, pointer.Target);
+            var press = new BombayBlues.Input.BBHandCursor.TouchPress();
+            float now = 0;
+            foreach (float depth in new[] { .39f, .43f, .48f, .49f })
+            {
+                var tip = new Vector3(.12f, 0, 1).normalized * depth;
+                pointer.RayOverride = new Ray(Vector3.zero,
+                    BombayBlues.Input.BBHandCursor.RoomDirection(Vector3.zero, tip));
+                pointer.UpdateGaze();
+                Assert.AreSame(tile.gameObject, pointer.Target);
+                if (press.Step(pointer.Target, BombayBlues.Input.BBHandCursor.TouchDepth(pointer.TargetDistance) - tip.magnitude, now))
+                    Assert.IsTrue(pointer.TryControllerClick());
+                now += .05f;
+            }
+            Assert.Zero(headClicks);
+            Assert.AreEqual(1, fingerClicks);
+        }
+
+        [Test]
         public void TouchPressClicksReachableButtonOnce()
         {
             var pointer = CreatePointer();
