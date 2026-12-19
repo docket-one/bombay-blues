@@ -46,4 +46,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Moto G57 Power Android 17. Verified installed QA APK d3c597381409a8dab9d20488f4e21f9274e01a71a3ef1065da840fd60ff27c5e. All 283 EditMode tests passed. The startup check timed out without focus on the first launch. After retry, Your Room displayed 187 frames in eight seconds and sent 46 camera-relative frames to hand tracking. Baseline 0.35 in the room and 1 on exit. No capture saved.
 - Peak hands was zero. Pending physical headset acceptance for outline alignment, hovering, forward press, pinch drag and comfortable stereo separation. The initial 35% spacing is provisional. Review these with a visible hand before signing off. No co-founder Android requests.
 
+## 2026-12-19 | lane/qa-device | reference review against 33ccf95
+
+- Compared five supplied frames with CardboardXR documentation, our imported source at 09340d6 and the current Your Room path. See [reference review](your-room-reference.md). Direct video playback unavailable. No runtime changes or additional phone tests.
+- Found the removed app library, palm settings and anchor placement paths. The existing RoomBoundary scan has no dock action. Next, verify real fingertip alignment and palm pinch before accepting the new rendering. Treat world anchoring as a separate test. No co-founder QA requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
