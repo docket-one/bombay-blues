@@ -25,4 +25,10 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Moto G57 Power Android 17, a7d885c with a virtual gamepad. Both panels returned to Cinema, no playback started, short Select returned Home. Camera remained off throughout controller mode and the detector recovered 4.46 seconds after disconnect. No exceptions. 278 EditMode tests passed. Fixed a verifier marker typo and checked the same phone log.
 - Follow-up found idle gaze clicking through tiles into Monsoon after disconnect. 122078c adds a 2 degree re-aim requirement after disconnect and dwell selection. Added a stationary Home check. Pending fresh build, phone retest and EditMode run. No physical controller test yet.
 
+## 2026-12-19 | lane/qa-device to main | 122078c verified
+
+- Moto G57 Power, Android 17. APK SHA-256 e5cf27e03d0f9a4dcab19a44bafcae1b0f62bb20e7ffaee12e32fec45621f541 verified after install. Unity EditMode 279/279. Export validated, 242,492,416 bytes, above target.
+- Virtual controller passed on phone. Quick settings and ScreenSnap both dismissed to Cinema without playback. Short Select returned Home. Camera stayed off during controller use. Detector initialized 4.86 s after disconnect. No unintended clicks in the six-second stationary check. No new recording. Returned phone to launcher, thermal status 1. Earlier extended use reached thermal status 3.
+- Next, test real Bluetooth and hands in Cinema and a game. Check the 2 degree gaze reset in a headset and investigate the hand restart delay and sustained heat. ScreenSnap frame pacing is still open. No co-founder Android requests as of this check.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
