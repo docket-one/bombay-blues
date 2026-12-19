@@ -91,6 +91,14 @@ Android QA, 19 Dec. Installed and verified SHA-256 `356598cc340cf49d3e486576b085
 
 Repeat in low light. Check for missed or phantom presses after hand loss. The single camera estimates depth. Automated geometry checks cannot establish wearer comfort.
 
+## Penthouse and return to Home
+
+On 19 Dec, installed QA SHA-256 `64926ba24c090ffa90602a4d787612eb68c5d1ca09eef0c4cb558d8d3555fd3c` on the moto g57 power. Verified the Settings view with the QA tripod and checked the saved Sunset, Bright and Open selections. Individual lamps and curtains can differ. The group selector clears when their states differ. The screen stays at 2 m. All 275 EditMode tests passed.
+
+Only the single static Home environment may remain inactive across app changes on devices reporting at least 5,500 MB. An OS low-memory signal discards it and prevents further parking for that session. Device low-memory eviction still needs hardware validation.
+
+Offline Beach → Home → Cinema → Home completed with two Home resumes. Recording resumed after 162 ms on leaving Beach and 55 ms on leaving Cinema. The 30 s H.264 clip had 796 frames (26.53 fps), a 34.6 ms median interval and a 355.79 ms maximum interval entering Cinema. The 30 s AAC track passed the synthetic tone checks. Sampled peak process PSS was 629,625 KiB compared with 578,109 KiB in the previous warm offline run. This run started cooler. Frame sampling and thermal differences limit comparisons. The headset still renders separately.
+
 ## ScreenSnap
 
 19 Dec QA on the connected phone, 110° centre view, 1280 × 720, 30 seconds with generated AAC tones. The cross-scene route was Beach → Home → Cinema chart → Home. The baseline and repeat used offline content. The middle run installed Cinema before recording. The separate Beach-only check produced 873 frames (29.1 fps) and a 67.46 ms maximum gap. That check used the pacing build before adding the Cinema preflight.

@@ -1,11 +1,73 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using BombayBlues.World;
 using UnityEngine;
 
 namespace CardboardXR.Stereo.Tests
 {
     public class PassthroughTests
     {
+        sealed class Lamp : BBEnvironment.ISwitch
+        {
+            public BBEnvironment.Setting Group => BBEnvironment.Setting.Lamps;
+            public int Choice { get; private set; }
+            public void Select(int choice) => Choice = choice;
+        }
+
+        [Test]
+        public void RoomControlsRespectIndividualLampsAndApplyGroupedChanges()
+        {
+            var left = new Lamp();
+            var right = new Lamp();
+            BBEnvironment.Register(left);
+            BBEnvironment.Register(right);
+            try
+            {
+                right.Select(2);
+                Assert.AreEqual(-1, BBEnvironment.Choice(BBEnvironment.Setting.Lamps));
+                BBEnvironment.Select(BBEnvironment.Setting.Lamps,1);
+                Assert.AreEqual(1, left.Choice);
+                Assert.AreEqual(1, right.Choice);
+                Assert.AreEqual(1, BBEnvironment.Choice(BBEnvironment.Setting.Lamps));
+                BBEnvironment.Select(BBEnvironment.Setting.View,0);
+                Assert.AreEqual(1, left.Choice);
+            }
+            finally
+            {
+                BBEnvironment.Unregister(left);
+                BBEnvironment.Unregister(right);
+            }
+        }
+
+        [Test]
+        public void ParkedHomeStaysHiddenWhenPassthroughEnds()
+        {
+            var root = new GameObject("Test Home");
+            var room = root.AddComponent<VirtualEnvironment>();
+            // In EditMode Unity doesn't dispatch the runtime lifecycle.
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic;
+            typeof(VirtualEnvironment).GetMethod("Awake",flags).Invoke(room,null);
+            try
+            {
+                room.Suspend(true);
+                VirtualEnvironment.SetAllHidden(true);
+                VirtualEnvironment.SetAllHidden(false);
+                Assert.IsFalse(root.activeSelf);
+                VirtualEnvironment.SetAllHidden(true);
+                room.Suspend(false);
+                Assert.IsFalse(root.activeSelf);
+                VirtualEnvironment.SetAllHidden(false);
+                Assert.IsTrue(root.activeSelf);
+            }
+            finally
+            {
+                typeof(VirtualEnvironment).GetMethod("OnDestroy",flags).Invoke(room,null);
+                VirtualEnvironment.SetAllHidden(false);
+                Object.DestroyImmediate(root);
+            }
+        }
+
         [TestCase(false, 0, 3)]
         [TestCase(false, 5, 2)]
         [TestCase(true, 0, 2)]

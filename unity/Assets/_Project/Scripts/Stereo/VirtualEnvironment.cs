@@ -11,6 +11,14 @@ namespace CardboardXR.Stereo
     {
         static readonly List<VirtualEnvironment> s_All = new();
         static bool s_Hidden;
+        bool suspended;
+
+        // A parked lobby must stay invisible when another scene leaves passthrough.
+        public void Suspend(bool value)
+        {
+            suspended = value;
+            gameObject.SetActive(!value && !s_Hidden);
+        }
 
         // Awake and OnDestroy rather than OnEnable and OnDisable, since hiding deactivates it.
         void Awake()
@@ -26,7 +34,7 @@ namespace CardboardXR.Stereo
         {
             s_Hidden = hidden;
             foreach (var environment in s_All)
-                environment.gameObject.SetActive(!hidden);
+                environment.gameObject.SetActive(!hidden && !environment.suspended);
         }
     }
 }

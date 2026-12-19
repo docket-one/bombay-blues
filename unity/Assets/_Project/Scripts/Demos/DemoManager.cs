@@ -28,6 +28,36 @@ namespace CardboardXR.Demos
         CoreState m_BeforeDemo;
         bool m_Busy;
         Coroutine m_Fading;
+        VirtualEnvironment parkedHome;
+        bool memoryPressure;
+        AsyncOperation releasingHome;
+
+        void OnEnable() => Application.lowMemory += ReleaseHome;
+        void OnDisable() => Application.lowMemory -= ReleaseHome;
+
+        void ReleaseHome()
+        {
+            memoryPressure = true;
+            if (!parkedHome) return;
+            var scene = parkedHome.gameObject.scene;
+            parkedHome = null;
+            releasingHome = SceneManager.UnloadSceneAsync(scene);
+            Debug.Log("[Demos] Released inactive Home on low memory");
+        }
+
+        bool ParkHome(Scene scene)
+        {
+            // Only the static single-environment Home is eligible. Never retain an app.
+            if (memoryPressure || SystemInfo.systemMemorySize < 5500 || scene.rootCount != 1 ||
+                scene.path != m_Catalog.LobbyScenePath) return false;
+            var root = scene.GetRootGameObjects()[0];
+            if (!root.TryGetComponent<VirtualEnvironment>(out var environment) ||
+                root.GetComponentInChildren<Demo>(true) != null) return false;
+            parkedHome = environment;
+            parkedHome.Suspend(true);
+            Debug.Log("[Demos] Parked Home");
+            return true;
+        }
 
         // Fading out of a scene, quickly, then into the next more slowly, once it has started.
         const float k_FadeOutSeconds = 0.3f;
@@ -153,16 +183,31 @@ namespace CardboardXR.Demos
             }
 
             var path = next != null ? next.ScenePath : m_Catalog.LobbyScenePath;
-            var loading = SceneManager.LoadSceneAsync(path, LoadSceneMode.Additive);
-            if (loading == null)
+            if (next == null && releasingHome != null)
             {
-                Debug.LogError($"[Demos] Couldn't load {path}: is it in the build?");
-                m_Busy = false;
-                if (m_Fade != null)
-                    m_Fade.Alpha = 0f;
-                yield break;
+                yield return releasingHome;
+                releasingHome = null;
             }
-            yield return loading;
+            if (next == null && parkedHome)
+            {
+                var home = parkedHome;
+                parkedHome = null;
+                home.Suspend(false);
+                Debug.Log("[Demos] Resumed Home");
+            }
+            else
+            {
+                var loading = SceneManager.LoadSceneAsync(path, LoadSceneMode.Additive);
+                if (loading == null)
+                {
+                    Debug.LogError($"[Demos] Couldn't load {path}: is it in the build?");
+                    m_Busy = false;
+                    if (m_Fade != null)
+                        m_Fade.Alpha = 0f;
+                    yield break;
+                }
+                yield return loading;
+            }
 
             var scene = SceneManager.GetSceneByPath(path);
             // What the demo creates goes into its own scene, so unloading it cleans up.
@@ -223,6 +268,7 @@ namespace CardboardXR.Demos
             }
 
             SceneManager.SetActiveScene(gameObject.scene);
+            if (leaving == null && !restore && ParkHome(scene)) yield break;
             yield return SceneManager.UnloadSceneAsync(scene);
             StoreFiles.Unmount();
             // Demo assets, such as a video's textures, are only unloaded once nothing refers to them.

@@ -12,6 +12,45 @@ namespace BombayBlues.World
         const float k_Seconds = 0.3f;
 
         static readonly int s_Dim = Shader.PropertyToID("_BBEnvDim");
+        // Room controls live in the additive Home scene. The shell uses the
+        // same switches as a person pointing at the furnishings.
+        public enum Setting { View, Lamps, Curtains }
+        public interface ISwitch
+        {
+            Setting Group { get; }
+            int Choice { get; }
+            void Select(int choice);
+        }
+        static readonly System.Collections.Generic.List<ISwitch> switches = new();
+        public static event System.Action Changed;
+        public static void Register(ISwitch item) { if (!switches.Contains(item)) switches.Add(item); }
+        public static void Unregister(ISwitch item) => switches.Remove(item);
+
+        public static int Choice(Setting setting)
+        {
+            int result = -1;
+            foreach (var item in switches)
+            {
+                if (item.Group != setting) continue;
+                if (result >= 0 && result != item.Choice) return -1;
+                result = item.Choice;
+            }
+            return result;
+        }
+
+        public static void Select(Setting setting, int choice)
+        {
+            foreach (var item in switches)
+                if (item.Group == setting) item.Select(choice);
+            PlayerPrefs.Save();
+            Changed?.Invoke();
+        }
+
+        public static void ChangedInRoom()
+        {
+            PlayerPrefs.Save();
+            Changed?.Invoke();
+        }
         static float s_Current;
         static float s_Target;
 

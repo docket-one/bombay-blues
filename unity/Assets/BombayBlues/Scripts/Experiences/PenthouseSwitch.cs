@@ -6,10 +6,15 @@ using UnityEngine.EventSystems;
 namespace BombayBlues.Experiences
 {
     // A switch is part of the furnishing. All input routes use the core pointer dispatcher.
-    public sealed class PenthouseSwitch : MonoBehaviour, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
+    public sealed class PenthouseSwitch : MonoBehaviour, BBEnvironment.ISwitch, IPointerClickHandler, IPointerEnterHandler, IPointerExitHandler
     {
         public enum Control { Lamp, Curtain, Outlook }
         public Control Mode;
+        public BBEnvironment.Setting Group => Mode == Control.Lamp ? BBEnvironment.Setting.Lamps :
+            Mode == Control.Curtain ? BBEnvironment.Setting.Curtains : BBEnvironment.Setting.View;
+        public int Choice => Mode == Control.Lamp ? (target < .1f ? 2 : target < .9f ? 1 : 0) :
+            (target > .5f ? 1 : 0);
+        void OnDestroy() => BBEnvironment.Unregister(this);
         public Renderer Surface;
         public BBLamps Lamps;
         public int LampIndex;
@@ -32,14 +37,20 @@ namespace BombayBlues.Experiences
             rest = transform.localRotation;
             emission = Surface.sharedMaterial.GetColor("_Emission");
             if (Mode == Control.Lamp) light = Lamps.ColorOf(LampIndex);
+            BBEnvironment.Register(this);
             Apply();
         }
 
         public void OnPointerClick(PointerEventData data)
         {
-            target = Mode == Control.Lamp ? (target < .1f ? .6f : target < .9f ? 1 : 0) : 1 - target;
+            Select(Mode == Control.Lamp ? (Choice + 2) % 3 : 1 - Choice);
+            BBEnvironment.ChangedInRoom();
+        }
+
+        public void Select(int choice)
+        {
+            target = Mode == Control.Lamp ? (choice == 0 ? 1f : choice == 1 ? .6f : 0f) : Mathf.Clamp01(choice);
             PlayerPrefs.SetFloat(Key, target);
-            PlayerPrefs.Save();
             if (Mode == Control.Outlook) { amount = target; Apply(); }
         }
 

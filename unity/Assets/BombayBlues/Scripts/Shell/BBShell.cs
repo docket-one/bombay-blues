@@ -253,6 +253,11 @@ namespace BombayBlues.Shell
             yield return Countdown(3);
             m_State = State.Home;
 #if DEVELOPMENT_BUILD
+            if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaHomeSettings", 0) == 1)
+            {
+                yield return new WaitForSecondsRealtime(.8f);
+                if (m_State == State.Home && m_Launcher.IsOpen) m_Launcher.OpenSettings();
+            }
             if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaSnap", 0) == 1)
                 snap.Open();
             if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaStore", 0) == 1)

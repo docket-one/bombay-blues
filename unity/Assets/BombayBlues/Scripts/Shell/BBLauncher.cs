@@ -447,11 +447,18 @@ namespace BombayBlues.Shell
         // Settings: a list on glass, where the tiles were.
         void BuildSettings()
         {
-            var size = new Vector2(DegreesToDp(30f), 360f);
+            var size = new Vector2(776f, 360f);
             m_Settings = BB.Canvas("Settings", m_Root, size, k_Distance, BBTheme.SurfaceContainer, BBTheme.k_ShapePanel);
             m_Settings.gameObject.AddComponent<GazeCanvas>();
-            var width = size.x - 32f;
+            var width = size.x / 2 - 32f;
             var y = size.y / 2f - 16f - BB.k_ListItemHeight / 2f;
+            BB.Surface("Divider", m_Settings, Vector2.zero, new Vector2(1,310), BBTheme.OutlineVariant,0);
+            BB.Text("Penthouse",m_Settings,"Penthouse",BBTheme.Type.Headline,
+                new Vector2(194,145),new Vector2(342,34),BBTheme.AccentText,TextAlignmentOptions.Left);
+            RoomRow("Marine Drive", BBEnvironment.Setting.View, new[] { "Rain", "Sunset" }, 101);
+            RoomRow("Floor lamps", BBEnvironment.Setting.Lamps, new[] { "Off", "Dim", "Bright" }, 5);
+            RoomRow("Curtains", BBEnvironment.Setting.Curtains, new[] { "Open", "Drawn" }, -91);
+            BBEnvironment.Changed += RefreshRoom;
             Row("recenter", "Recenter", "Make where you look forward", ref y, width, () => Recenter?.Invoke());
             m_HandsRow = Row("hand", "Hands", "", ref y, width, () => { ToggleHands?.Invoke(); RefreshSettings(); });
             m_SoundsRow = Row("volume", "Interface sounds", "", ref y, width, () =>
@@ -475,15 +482,38 @@ namespace BombayBlues.Shell
 
         (BBButton item, TMP_Text supporting) Row(string icon, string title, string supporting, ref float y, float width, System.Action onClick)
         {
-            var row = BB.ListItem(title, m_Settings, icon, new Vector2(0f, y), width, onClick != null ? () => onClick() : null);
+            var row = BB.ListItem(title, m_Settings, icon, new Vector2(-194f, y), width, onClick != null ? () => onClick() : null);
             row.item.Text = title;
             row.supporting.text = supporting;
             y -= BB.k_ListItemHeight + 4f;
             return row;
         }
 
+        readonly BBButton[][] roomButtons = new BBButton[3][];
+        void RoomRow(string label, BBEnvironment.Setting group, string[] options, float y)
+        {
+            BB.Text(label, m_Settings, label, BBTheme.Type.Callout, new Vector2(194,y),
+                new Vector2(342,30), BBTheme.OnSurfaceVariant, TextAlignmentOptions.Left);
+            roomButtons[(int)group] = BB.Segments(label, m_Settings, options,
+                new Vector2(194,y-41), 344f / options.Length - 4f, value => BBEnvironment.Select(group,value));
+        }
+
+        void OnDestroy() => BBEnvironment.Changed -= RefreshRoom;
+
+        void RefreshRoom()
+        {
+            if (!m_Settings || !m_Settings.gameObject.activeInHierarchy) return;
+            for (int i=0;i<roomButtons.Length;i++)
+            {
+                var selected = BBEnvironment.Choice((BBEnvironment.Setting)i);
+                var row = roomButtons[i];
+                for (int k=0;k<row.Length;k++) row[k].Selected = k == selected;
+            }
+        }
+
         void RefreshSettings()
         {
+            RefreshRoom();
             var hands = HandsOn == null || HandsOn();
             m_HandsRow.supporting.text = hands ? "On: point and pinch" : "Off: look and hold";
             m_SoundsRow.supporting.text = BBSound.Enabled ? "On" : "Off";
