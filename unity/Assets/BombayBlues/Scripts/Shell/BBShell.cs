@@ -81,6 +81,7 @@ namespace BombayBlues.Shell
                 padFocus.Clear(m_Core.Gaze);
                 m_PadConnected = pad != null;
                 m_Core.ControllerActive = m_PadConnected;
+                if (!m_PadConnected) m_Core.Gaze.RequireNewAim();
                 menuStart = -1;
                 m_Core.Gaze.CancelPress();
                 if (m_Cursor) m_Cursor.enabled = !m_PadConnected;
@@ -596,6 +597,9 @@ namespace BombayBlues.Shell
             yield return new WaitForSecondsRealtime(.4f);
             if (m_PadConnected || !m_Core.HandTracker.enabled) Debug.LogError("[PadQA] Disconnect failed");
             else Debug.Log("[PadQA] Returned Home and disconnected");
+            yield return new WaitForSecondsRealtime(6);
+            if (m_State != State.Home) Debug.LogError("[PadQA] Idle Home failed");
+            else Debug.Log("[PadQA] Idle Home checked");
         }
 
         IEnumerator ReviewStore()

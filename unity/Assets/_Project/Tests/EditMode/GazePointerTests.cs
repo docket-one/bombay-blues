@@ -116,6 +116,25 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
+        public void StationaryGazeStaysLockedThroughPanelChangesButExplicitClicksWork()
+        {
+            var pointer = CreatePointer();
+            pointer.RequireNewAim();
+            pointer.Dwell(false);
+            var prop = CreateCube(Vector3.forward * 2);
+            var recorder = prop.AddComponent<PointerEventRecorder>();
+            pointer.transform.rotation = Quaternion.Euler(0, .5f, 0);
+            pointer.UpdateGaze();
+            pointer.Dwell(true);
+            Assert.IsTrue(pointer.WaitingForNewAim);
+            Assert.IsTrue(pointer.TryControllerClick());
+            StringAssert.Contains("click", recorder.ToString());
+            pointer.transform.rotation = Quaternion.Euler(0, 3, 0);
+            pointer.Dwell(true);
+            Assert.IsFalse(pointer.WaitingForNewAim);
+        }
+
+        [Test]
         public void SystemPanelBlocksSceneAndClosingClick()
         {
             var pointer = CreatePointer();

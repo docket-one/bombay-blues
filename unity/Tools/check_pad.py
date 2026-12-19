@@ -34,7 +34,9 @@ def check(log):
     camera = "[Hands] Phone camera open:"
     if camera in active.partition(STEPS[0])[2]:
         raise RuntimeError("Hand camera reopened in controller mode")
-    return camera in after and "[Hands] Detector:" in after
+    if "[Gaze] Clicked" in after.partition("[PadQA] Idle Home checked")[0]:
+        raise RuntimeError("Stationary gaze clicked after disconnect")
+    return camera in after and "[Hands] Detector:" in after and "[PadQA] Idle Home checked" in after
 
 
 if __name__ == "__main__":

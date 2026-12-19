@@ -144,7 +144,17 @@ namespace CardboardXR.Interaction
         GameObject dwelling;
         Vector3 anchor;
         float started;
-        bool fired;
+        Vector3? dwellLock;
+
+        // Keep the lock across fades and replacement canvases. Button presses still work.
+        public void RequireNewAim()
+        {
+            dwellLock = transform.forward;
+            dwelling = null;
+            if (m_Reticle) m_Reticle.DwellProgress = 0;
+        }
+
+        public bool WaitingForNewAim => dwellLock.HasValue;
         public static float DwellSeconds
         {
             get => Mathf.Clamp(PlayerPrefs.GetFloat("BB.Dwell", 1.8f), 1.2f, 3f);
@@ -155,6 +165,11 @@ namespace CardboardXR.Interaction
         public void Dwell(bool enabledForMode)
         {
             if (m_Reticle) m_Reticle.DwellProgress = 0;
+            if (dwellLock.HasValue)
+            {
+                if (!enabledForMode || Vector3.Angle(dwellLock.Value, transform.forward) < 2f) return;
+                dwellLock = null;
+            }
             var target = enabledForMode && !m_Held && IsInteractive(m_Target)
                 ? ExecuteEvents.GetEventHandler<IPointerClickHandler>(m_Target) : null;
             if (target != dwelling || !target)
@@ -162,10 +177,8 @@ namespace CardboardXR.Interaction
                 dwelling = target;
                 started = Time.unscaledTime;
                 anchor = transform.forward;
-                fired = false;
                 return;
             }
-            if (fired) return;
             if (Vector3.Angle(anchor, transform.forward) > 1.3f)
             {
                 started = Time.unscaledTime;
@@ -179,7 +192,7 @@ namespace CardboardXR.Interaction
             if (m_Reticle) m_Reticle.DwellProgress = progress;
             if (progress >= 1f)
             {
-                fired = true;
+                RequireNewAim();
                 TryControllerClick();
             }
         }
