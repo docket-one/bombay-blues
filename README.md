@@ -4,6 +4,8 @@ Phone VR for a Cardboard-style viewer. Open [unity/](unity/) in Unity 6000.6.8f1
 
 ## Start here
 
+- [Co-founder onboarding and work split](docs/codex-prompts/cofounder.md) includes the current lane G assignment and a copyable coding prompt.
+
 - [Build tracker](docs/build-tracker.md) lists progress and open tests. Check the [build plan](docs/build-plan.md) and [design system](docs/design.md) before changing behavior.
 - [Contributor instructions](CLAUDE.md) cover ownership, review and device testing.
 - [DemoScenes.cs](unity/Assets/Editor/ProjectBootstrap/DemoScenes.cs) discovers experience builders. Change the builders and regenerate scenes in Unity using **Bombay Blues → Rebuild Scenes**.
