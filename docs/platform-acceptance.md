@@ -161,3 +161,11 @@ python -B unity/Tools/check_pad.py
 ```
 
 The virtual Unity controller enters Cinema, holds Select, dismisses Quick settings with B, then holds the left stick before pressing the right shoulder. ScreenSnap should open without starting a movie or a recording. B should return to Cinema. Tapping Select should return Home. The test removes the controller. The verifier checks the process log in memory and requires a populated library. It rejects any hand camera restart during controller mode and waits for camera and hand model initialization after disconnect. Grant camera access before the test. Leave the phone stationary after disconnect for six seconds. A dwell selection or controller disconnect requires moving the view by at least 2 degrees before the next dwell. Explicit clicks remain available. On a real controller also check that a normal left stick click opens the selected film on release, that Bluetooth reconnects, and that hand input returns after disconnect.
+
+### Your Room hand interaction
+
+In Your Room the rear camera texture is sampled within a tracked hand mesh. Its cool rim and index highlight warm on pinch or press. Index joint 8 sets the pointing direction without palm lift or a laser. Approach the same button with a straight finger from roughly 40 cm, extend to about 48 cm, then retract. Pinch and drag a movable window by its header. Verify aiming away from the centre of gaze, bright and dim lighting, both hands, a pinch crossing a button edge and a tracking interruption. Verify that release never clicks a second button.
+
+The display uses 35% of the lens separation during passthrough and restores the normal separation on exit. The background is a single camera plane. The tracked geometry estimates hand boundaries. Neither pixel-accurate segmentation nor environmental depth reconstruction is provided. Check for double images and outline shift with a headset before accepting visual alignment.
+
+On an unlocked QA phone, launch with the Android integer extra `qaRoom=1` to exercise eight seconds of passthrough after Home. The RoomQA log shows drawn frames, images accepted by the hand tracker, frames matched against the displayed camera during initialization, peak hands, and eye separation before and after exit. A zero peak cannot validate hand alignment. No recording is needed.

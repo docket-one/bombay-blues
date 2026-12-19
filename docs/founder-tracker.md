@@ -36,4 +36,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Your Room now uses a reduced stereo baseline, camera-textured hand meshes and index fingertip aiming. Preserved panel positions, projected press at 48 cm, pinch and drag. Normal VR retains its existing cursor and full baseline.
 - Checkpoint pending build, Unity tests, camera frame check and headset alignment. A single camera supplies the background. Hand boundaries approximate the tracked mesh. No co-founder Android requests.
 
+## 2026-12-19 | lane/qa-device | ea7bb0b
+
+- First Moto G57 Power Android 17 run of 92895fe drew 198 frames in eight seconds. Eye separation changed to 0.35 and returned to 1. The final hand count was zero with limited AR tracking. All 282 EditMode tests passed, including a fingertip press offset from head aim.
+- Added a camera-relative hand path limited to fresh passthrough frames during pose initialization and peak hand counts. Pending repeat phone check and tests. No co-founder requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
