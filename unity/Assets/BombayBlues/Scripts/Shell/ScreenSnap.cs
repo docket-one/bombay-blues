@@ -225,6 +225,7 @@ namespace BombayBlues.Shell
 
         public void Close()
         {
+            if (PanelOpen) GazePointer.ConsumeSystemInput();
             if (panel) panel.gameObject.SetActive(false);
 #if !UNITY_ANDROID || UNITY_EDITOR
             if(saved)saved.gameObject.SetActive(false);

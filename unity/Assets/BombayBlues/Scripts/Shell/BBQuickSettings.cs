@@ -96,6 +96,7 @@ namespace BombayBlues.Shell
         {
             if (!IsOpen)
                 return;
+            GazePointer.ConsumeSystemInput();
             BBFade.Hide(m_Canvas.gameObject);
             Debug.Log("[Quick] Closed");
         }

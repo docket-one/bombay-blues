@@ -344,6 +344,7 @@ namespace BombayBlues.Experiences
         void Update()
         {
             if(!CanAct())return;
+            if (CardboardXR.Interaction.GazePointer.SystemInputActive) return;
             Gamepad pad=Gamepad.current; Keyboard keyboard=Keyboard.current;
             if((pad!=null&&pad.buttonEast.wasPressedThisFrame)||(keyboard!=null&&keyboard.escapeKey.wasPressedThisFrame))
             {Leave();return;}

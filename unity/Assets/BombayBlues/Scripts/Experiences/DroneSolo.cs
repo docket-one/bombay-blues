@@ -315,6 +315,7 @@ namespace BombayBlues.Experiences
         void Update()
         {
             if(!entered)return;
+            if (CardboardXR.Interaction.GazePointer.SystemInputActive) return;
             var pad=Gamepad.current;
             RoomInput(pad);
             if(pad?.buttonEast.wasPressedThisFrame==true){core.Demos.ExitToLobby();return;}

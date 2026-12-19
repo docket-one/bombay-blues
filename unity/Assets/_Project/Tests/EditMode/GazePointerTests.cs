@@ -116,6 +116,34 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
+        public void SystemPanelBlocksSceneAndClosingClick()
+        {
+            var pointer = CreatePointer();
+            var prop = CreateCube(Vector3.forward * 2);
+            var recorder = prop.AddComponent<PointerEventRecorder>();
+            var panel = CreateWorldCanvas(Vector3.forward * 3);
+            var previous = GazePointer.SystemPanel;
+            try
+            {
+                pointer.UpdateGaze();
+                pointer.TriggerDown();
+                GazePointer.SystemPanel = () => panel.transform;
+                Assert.IsNull(pointer.Target);
+                pointer.TriggerUp();
+                Assert.IsFalse(recorder.ToString().Contains("click"));
+                Assert.IsFalse(pointer.Peek(new Ray(Vector3.zero, Vector3.forward), out _, out _));
+                var button = CreateGraphic<Image>(panel,"Panel button",new Vector2(120,80)).gameObject.AddComponent<Button>();
+                pointer.UpdateGaze();
+                Assert.AreSame(button.gameObject, pointer.Target);
+                Assert.IsTrue(GazePointer.SystemInputActive);
+                GazePointer.SystemPanel = null;
+                pointer.UpdateGaze();
+                Assert.AreSame(prop, pointer.Target);
+            }
+            finally { GazePointer.SystemPanel = previous; }
+        }
+
+        [Test]
         public void ControllerStaysInsideModalPanel()
         {
             var pointer = CreatePointer();

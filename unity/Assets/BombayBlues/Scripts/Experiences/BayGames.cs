@@ -102,6 +102,7 @@ namespace BombayBlues.Experiences
         void Update()
         {
             if(head==null)return;
+            if (CardboardXR.Interaction.GazePointer.SystemInputActive) return;
             var pad = Gamepad.current;
             if (pad?.buttonEast.wasPressedThisFrame == true) { services.Demos.ExitToLobby(); return; }
             if (pad?.startButton.wasPressedThisFrame == true ||

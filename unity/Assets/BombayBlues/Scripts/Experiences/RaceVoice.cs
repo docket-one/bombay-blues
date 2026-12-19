@@ -56,7 +56,7 @@ namespace BombayBlues.Experiences
         internal void Pump(RoomTransport socket)
         {
             bool down=Gamepad.current?.dpad.left.isPressed==true || Keyboard.current?.vKey.isPressed==true;
-            if(!down || !Application.isFocused){StopMic();return;}
+            if(CardboardXR.Interaction.GazePointer.SystemInputActive || !down || !Application.isFocused){StopMic();return;}
             if(!held)
             {
                 held=true;

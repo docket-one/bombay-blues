@@ -75,6 +75,7 @@ namespace BombayBlues.Experiences
         void Update()
         {
             if(services==null||leaving||!focused||suspended)return;
+            if (CardboardXR.Interaction.GazePointer.SystemInputActive) return;
             var pad=Gamepad.current;
             if(pad==null)return;
             if(pad.buttonEast.wasPressedThisFrame){Leave();return;}

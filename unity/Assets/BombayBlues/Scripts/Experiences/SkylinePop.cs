@@ -302,6 +302,7 @@ namespace BombayBlues.Experiences
         {
             if (m_Core == null)
                 return;
+            if (CardboardXR.Interaction.GazePointer.SystemInputActive) return;
             ReadGamepad();
             if (m_State != State.Playing || !Application.isFocused)
                 return;

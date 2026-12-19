@@ -957,6 +957,7 @@ namespace BombayBlues.Experiences
         void ReadController()
         {
 #if ENABLE_INPUT_SYSTEM
+            if (CardboardXR.Interaction.GazePointer.SystemInputActive) return;
             var pad = UnityEngine.InputSystem.Gamepad.current;
             if (pad == null || (pad.buttonSouth.wasPressedThisFrame && GazePointer.IsInteractive(m_Core.Gaze.Target)))
                 return;

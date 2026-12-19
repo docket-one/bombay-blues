@@ -49,7 +49,16 @@ namespace CardboardXR.Interaction
         }
 
         // What the gaze is on: a collider's GameObject or a Graphic's, or null.
-        public GameObject Target => m_Target;
+        // The system menu owns the pointer while open. Never aim through
+        // its empty space or dispatch its closing key to the underlying app.
+        public static System.Func<Transform> SystemPanel;
+        static int consumedFrame = -1;
+        public static void ConsumeSystemInput() => consumedFrame = Time.frameCount;
+        public static bool SystemInputActive => consumedFrame == Time.frameCount || SystemPanel?.Invoke() != null;
+
+        public static bool AllowedByPanel(GameObject target, Transform panel) =>
+            !panel || (target && target.transform.IsChildOf(panel));
+        public GameObject Target => AllowedByPanel(m_Target,SystemPanel?.Invoke()) ? m_Target : null;
 
         // The distance to the target along the ray, or the maximum distance when there's none.
         public float TargetDistance { get; private set; }
@@ -105,7 +114,7 @@ namespace CardboardXR.Interaction
         // Presses the target, as the viewer's button touching the screen does.
         public void TriggerDown()
         {
-            if (m_Held)
+            if (m_Held || !AllowedByPanel(m_Target,SystemPanel?.Invoke()))
                 return;
 
             m_Held = true;
@@ -178,7 +187,7 @@ namespace CardboardXR.Interaction
         // One gamepad click uses the same press/target checks, but never releases a hand or viewer press.
         public bool TryControllerClick()
         {
-            if (!isActiveAndEnabled || m_Held || m_Target == null)
+            if (!isActiveAndEnabled || m_Held || Target == null)
                 return false;
             TriggerDown();
             TriggerUp();
@@ -195,7 +204,7 @@ namespace CardboardXR.Interaction
             if (m_Pressed != null)
                 ExecuteEvents.Execute(m_Pressed, eventData, ExecuteEvents.pointerUpHandler);
 
-            var clickHandler = m_Target != null ? ExecuteEvents.GetEventHandler<IPointerClickHandler>(m_Target) : null;
+            var clickHandler = Target != null ? ExecuteEvents.GetEventHandler<IPointerClickHandler>(m_Target) : null;
             if (click && !m_ClickCancelled && eventData.eligibleForClick && m_Pressed != null && m_Pressed == clickHandler)
             {
                 ExecuteEvents.Execute(clickHandler, eventData, ExecuteEvents.pointerClickHandler);
@@ -243,7 +252,8 @@ namespace CardboardXR.Interaction
             result = default;
             // How far away a graphic can be and still be hit.
             var canvasReach = m_MaxDistance;
-            if (PhysicsRaycast(ray, out var hit))
+            var panel = SystemPanel?.Invoke();
+            if (!panel && PhysicsRaycast(ray, out var hit))
             {
                 if (!IsRealSurface(hit.collider))
                     canvasReach = hit.distance;
@@ -259,6 +269,7 @@ namespace CardboardXR.Interaction
             var canvases = GazeCanvas.Active;
             for (var i = 0; i < canvases.Count; i++)
             {
+                if (panel && !canvases[i].transform.IsChildOf(panel)) continue;
                 if (!canvases[i].Raycast(ray, canvasReach, out var graphic, out var distance))
                     continue;
                 canvasReach = distance;

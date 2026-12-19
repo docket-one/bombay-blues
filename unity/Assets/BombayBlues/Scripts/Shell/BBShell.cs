@@ -20,6 +20,7 @@ namespace BombayBlues.Shell
     // Recenter (palm hold, quick settings, Settings) re-runs a 1 s version and places Home at the new
     // forward. The hand is the cursor (BBHandCursor); when it isn't seen, a toast says to look and hold.
     // Logs [Shell].
+    [DefaultExecutionOrder(-55)]
     public class BBShell : MonoBehaviour
     {
         const float k_LogoDistance = 1.75f;
@@ -57,6 +58,14 @@ namespace BombayBlues.Shell
         float menuStart = -1;
         ScreenSnap snap;
         readonly BBPadFocus padFocus = new();
+        Transform ActivePanel() => snap && snap.PanelOpen ? snap.PanelRoot :
+            m_Quick && m_Quick.IsOpen ? m_Quick.PanelRoot : null;
+
+        void OpenQuick()
+        {
+            if (snap.PanelOpen) snap.Close();
+            m_Quick.Open();
+        }
         void Update()
         {
             if (m_State != State.Home && m_State != State.Experience)
@@ -82,7 +91,7 @@ namespace BombayBlues.Shell
                 if (menuStart >= 0 && pad.selectButton.isPressed && Time.unscaledTime - menuStart >= .9f)
                 {
                     menuStart = -1;
-                    m_Quick.Open();
+                    OpenQuick();
                 }
                 if (menuStart >= 0 && pad.selectButton.wasReleasedThisFrame) { menuStart = -1; GoHome(); return; }
                 if (pad.leftStickButton.isPressed && pad.rightShoulder.wasPressedThisFrame)
@@ -90,13 +99,16 @@ namespace BombayBlues.Shell
                     m_Quick.Close();
                     snap.Open();
                 }
-                if (m_State == State.Home)
+                var modal = ActivePanel();
+                if (modal) GazePointer.ConsumeSystemInput();
+                else if (m_State != State.Home) padFocus.Clear(m_Core.Gaze);
+                if (m_State == State.Home || modal)
                 {
                     var direction = pad.dpad.left.wasPressedThisFrame ? Vector2.left :
                         pad.dpad.right.wasPressedThisFrame ? Vector2.right :
                         pad.dpad.up.wasPressedThisFrame ? Vector2.up :
                         pad.dpad.down.wasPressedThisFrame ? Vector2.down : Vector2.zero;
-                    padFocus.Update(m_Core.Gaze, direction, snap.PanelOpen ? snap.PanelRoot : m_Quick.IsOpen ? m_Quick.PanelRoot : null);
+                    padFocus.Update(m_Core.Gaze, direction, modal);
                     if (m_Launcher.IsOpen && !m_Quick.IsOpen && !snap.PanelOpen && !pad.leftStickButton.isPressed)
                     {
                         if (pad.leftShoulder.wasPressedThisFrame) m_Launcher.TurnPage(-1);
@@ -105,10 +117,14 @@ namespace BombayBlues.Shell
                 }
                 if (pad.buttonSouth.wasPressedThisFrame || pad.rightTrigger.wasPressedThisFrame)
                 {
-                    if (GazePointer.IsInteractive(m_Core.Gaze.Target)) m_Core.Gaze.TryControllerClick();
+                    if (GazePointer.IsInteractive(m_Core.Gaze.Target))
+                    {
+                        GazePointer.ConsumeSystemInput();
+                        m_Core.Gaze.TryControllerClick();
+                    }
                     padFocus.Clear(m_Core.Gaze);
                 }
-                if (m_State == State.Home)
+                if (m_State == State.Home || modal)
                 {
                     if (pad.buttonEast.wasPressedThisFrame)
                     {
@@ -118,7 +134,7 @@ namespace BombayBlues.Shell
                         else if (!m_Launcher.TryBack()) GoHome();
                         return;
                     }
-                    if (pad.startButton.wasPressedThisFrame) { Recenter(); return; }
+                    if (!modal && pad.startButton.wasPressedThisFrame) { Recenter(); return; }
 
                 }
             }
@@ -173,7 +189,8 @@ namespace BombayBlues.Shell
             snap.Initialize(m_Core);
             m_Quick = gameObject.AddComponent<BBQuickSettings>();
             m_Quick.Initialize(head, GoHome, () => Recenter(), ToggleYourRoom, () => m_YourRoom, ToggleHands, () => m_HandsOn, OpenLessons, snap.Open);
-            PinchRouter.OverlayOpen = () => m_Quick.IsOpen;
+            GazePointer.SystemPanel = ActivePanel;
+            PinchRouter.OverlayOpen = () => ActivePanel() != null;
 
             m_Dock = gameObject.AddComponent<BBDock>();
             m_Dock.Initialize(head, new (string, System.Action)[]
@@ -186,7 +203,7 @@ namespace BombayBlues.Shell
 
             m_Palm = gameObject.AddComponent<BBPalmMenu>();
             m_Palm.Initialize(m_Core.Fusion, m_Core.HandTracker, () => GazePointer.IsInteractive(m_Core.Gaze.Target),
-                () => m_Quick.Open(), () => Recenter());
+                OpenQuick, () => Recenter());
 
             gameObject.AddComponent<BBToasts>().Initialize(head);
             BuildLogo();
@@ -200,7 +217,11 @@ namespace BombayBlues.Shell
 
         void OnDestroy()
         {
-            PinchRouter.OverlayOpen = null;
+            if (GazePointer.SystemPanel == ActivePanel)
+            {
+                GazePointer.SystemPanel = null;
+                PinchRouter.OverlayOpen = null;
+            }
         }
 
         void OnLoaded(DemoCatalog.Entry entry)
@@ -340,6 +361,8 @@ namespace BombayBlues.Shell
 
         void GoHome()
         {
+            padFocus.Clear(m_Core.Gaze);
+            snap.Close();
             m_Quick.Close();
             if (m_Core.Demos.Current != null)
             {

@@ -60,7 +60,7 @@ namespace BombayBlues.Input
         }
 
         // Whether a pinch by this hand now would take something (PinchRouter's canGrab).
-        public bool CanPinchGrab(int hand) => m_Held[hand] == null && Find(hand, byPinch: true) != null;
+        public bool CanPinchGrab(int hand) => !CardboardXR.Interaction.GazePointer.SystemInputActive && m_Held[hand] == null && Find(hand, byPinch: true) != null;
 
         // The pinch was routed to a grab: take what's in reach of the pinch point.
         public void GrabByPinch(int hand)
@@ -71,6 +71,7 @@ namespace BombayBlues.Input
 
         void OnStarted(int hand, BBGestures.Gesture gesture)
         {
+            if (CardboardXR.Interaction.GazePointer.SystemInputActive) return;
             if (gesture == BBGestures.Gesture.Grip && m_Held[hand] == null && Find(hand, byPinch: false) is { } item)
                 Take(hand, item, byPinch: false);
             else if (gesture == BBGestures.Gesture.Fist && m_Held[hand] is { ByPinch: false, LostSince: < 0f } held && held.Item != null)

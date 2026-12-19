@@ -326,6 +326,7 @@ namespace BombayBlues.Experiences
         void Update()
         {
             if (core == null || closing || inTransit || (!focused || paused) || m_SolidMaterial == null || blink == null) return;
+            if (CardboardXR.Interaction.GazePointer.SystemInputActive) return;
             var pad = Gamepad.current;
             var keyboard = Keyboard.current;
             int gaze = GazeLedge();
