@@ -61,8 +61,27 @@ namespace BombayBlues.Shell
         Transform m_Root;
         BBWindow window;
         Vector3 localCentre;
+        public BBWindow Window => window;
+        public bool Room { get; private set; }
+        public void SetRoom(bool value)
+        {
+            Room = value;
+            m_Glass.GetComponent<Image>().color = value ? new Color(.045f,.065f,.10f,.63f) : BBTheme.SurfaceContainer;
+        }
+
+        void Layout(Transform child, Vector3 centre, float yaw, float pitch, float distance)
+        {
+            BBPlace.Around(child, centre, yaw, pitch, distance);
+            if (!Room) return;
+            // Reapply the dragged or pinned group transform when switching pages.
+            var local = transform.InverseTransformPoint(child.position);
+            var rotation = Quaternion.Inverse(transform.rotation) * child.rotation;
+            child.SetLocalPositionAndRotation(local, rotation);
+        }
+
         void ResetWindow()
         {
+            if (Room) return;
             window.Restore();
             m_Root.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             localCentre = m_Root.InverseTransformPoint(m_Center + BBPlace.Direction(m_Yaw, k_Pitch) * k_Distance);
@@ -117,6 +136,9 @@ namespace BombayBlues.Shell
         // Opens facing yaw from center; the page resets to the top level.
         public void Open(Vector3 center, float yaw)
         {
+            window.Restore();
+            m_Root.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            localCentre = m_Root.InverseTransformPoint(center + BBPlace.Direction(yaw, k_Pitch) * k_Distance);
             m_Center = center;
             m_Yaw = yaw;
             m_Open = true;
@@ -206,7 +228,7 @@ namespace BombayBlues.Shell
             foreach (var tile in m_Tiles)
                 BBFade.Hide(tile.gameObject);
             SetHeader("Settings", "Comfort, controls and your headset", back: true);
-            BBPlace.Around(m_Settings, m_Center, m_Yaw, k_Pitch - 4f, k_Distance);
+            Layout(m_Settings, m_Center, m_Yaw, k_Pitch - 4f, k_Distance);
             BBFade.Show(m_Settings.gameObject);
             RefreshSettings();
             Debug.Log("[Launcher] Settings");
@@ -224,7 +246,7 @@ namespace BombayBlues.Shell
             SetHeader(entry.Title, entry.Tagline, true);
             detail = BB.Canvas("App detail", m_Root, new Vector2(740,390), k_Distance, BBTheme.SurfaceContainer, BBTheme.k_ShapePanel);
             detail.gameObject.AddComponent<GazeCanvas>();
-            BBPlace.Around(detail, m_Center, m_Yaw, k_Pitch, k_Distance);
+            Layout(detail, m_Center, m_Yaw, k_Pitch, k_Distance);
             var art = BB.Surface("Artwork", detail, new Vector2(-195,62), new Vector2(300,170), Color.white, BBTheme.k_ShapeCard);
             art.sprite = entry.Art;
             var summary = BB.Text("Description", detail, entry.Description, BBTheme.Type.Callout, new Vector2(148,90), new Vector2(336,150));
@@ -289,7 +311,8 @@ namespace BombayBlues.Shell
                 Destroy(tile.gameObject);
             m_Tiles.Clear();
             if (title == null)
-                SetHeader(Greeting(System.DateTime.Now.Hour), "Bombay Blues", back: false);
+                SetHeader(Room ? "Your Room" : Greeting(System.DateTime.Now.Hour),
+                    Room ? "Pinch and drag this bar to move" : "Bombay Blues", back: false);
             else
                 SetHeader(title, subtitle ?? (tiles.Length == 1 ? "1 to choose from" : $"{tiles.Length} to choose from"), back: true);
             StartCoroutine(Build(tiles));
@@ -308,7 +331,7 @@ namespace BombayBlues.Shell
                 var yawOffset = (column - (inRow - 1) / 2f) * (tileDeg + k_GapDegrees);
                 var pitch = k_Pitch + (0.5f - row) * (tileHeightDeg + k_GapDegrees);
                 var tile = BuildTile(tiles[i]);
-                BBPlace.Around(tile, m_Center, m_Yaw + yawOffset, pitch, k_Distance);
+                Layout(tile, m_Center, m_Yaw + yawOffset, pitch, k_Distance);
                 m_Tiles.Add(tile);
             }
             // The entrance (design.md 7.3): copies of one element 40 ms apart, top-left first.
@@ -331,7 +354,7 @@ namespace BombayBlues.Shell
             m_Subtitle.text = subtitle;
             m_Back.gameObject.SetActive(back);
             // Above the two rows of tiles, on the glass.
-            BBPlace.Around(m_Header, m_Center, m_Yaw, HeaderPitch, k_Distance);
+            Layout(m_Header, m_Center, m_Yaw, HeaderPitch, k_Distance);
             BBFade.Show(m_Header.gameObject);
         }
 
@@ -374,7 +397,7 @@ namespace BombayBlues.Shell
             if (count <= k_Columns)
                 bottom += TileHeightDegrees + k_GapDegrees;
             m_Glass.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, DegreesToDp(top - bottom));
-            BBPlace.Around(m_Glass, m_Center, m_Yaw, (top + bottom) / 2f, k_GlassDistance);
+            Layout(m_Glass, m_Center, m_Yaw, (top + bottom) / 2f, k_GlassDistance);
             BBFade.Show(m_Glass.gameObject);
         }
 
@@ -410,6 +433,19 @@ namespace BombayBlues.Shell
                 open?.Invoke();
             });
             var rect = (RectTransform)button.transform;
+            if (Room && m_Page == "" && title is "Store" or "Library" or "Settings" or "Your room")
+            {
+                var icon = title switch { "Store" => "apps", "Library" => "cinema", "Settings" => "settings", _ => "home" };
+                var tint = title switch {
+                    "Store" => new Color(.18f,.32f,.72f), "Library" => new Color(.44f,.25f,.68f),
+                    "Settings" => new Color(.23f,.31f,.42f), _ => new Color(.03f,.43f,.41f) };
+                BB.Surface("Badge", rect, new Vector2(0,16), new Vector2(61,61), tint, 18f);
+                BB.Icon("Symbol", rect, icon, 32f, new Vector2(0,16), Color.white);
+                BB.Text("Title",rect,title == "Your room" ? "Penthouse" : title, BBTheme.Type.Callout,
+                    new Vector2(0,-31),new Vector2(width-8,28),Color.white);
+                canvas.gameObject.SetActive(false);
+                return canvas;
+            }
             // Under the state layer: the art, masked to the card's corners. It covers the tile at its own
             // shape, cropped top and bottom (or at the sides), never stretched.
             var mask = BB.Surface("Art Mask", rect, Vector2.zero, size, Color.white, BBTheme.k_ShapeCard);

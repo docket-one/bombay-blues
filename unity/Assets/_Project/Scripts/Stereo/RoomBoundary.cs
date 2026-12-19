@@ -107,6 +107,68 @@ namespace CardboardXR.Stereo
 
         // Whether a scan for surfaces is running.
         public bool IsScanning => m_Scanning;
+        public bool FullScan => m_Scanning && !m_StopWhenFloorFound;
+        public bool TrackingRoom => m_Fusion.IsArTracking && m_Passthrough && m_Passthrough.IsOn;
+        ARAnchorManager anchors;
+
+        // A window must never become a child of an AR trackable. ARCore can
+        // destroy trackables on relocalization while the launcher is still open.
+        public async Awaitable<Transform> Pin(Pose pose)
+        {
+            if (!TrackingRoom) return null;
+            if (!anchors) anchors = GetComponent<ARAnchorManager>() ?? gameObject.AddComponent<ARAnchorManager>();
+            if (!anchors || anchors.subsystem == null || !anchors.subsystem.running) return null;
+            var result = await anchors.TryAddAnchorAsync(pose);
+            if (!result.status.IsSuccess() || !result.value) return null;
+            return result.value.transform;
+        }
+
+        public bool Located(Transform anchor) => anchor && TrackingRoom &&
+            anchor.TryGetComponent<ARAnchor>(out var a) && a.trackingState == TrackingState.Tracking;
+
+        public void Unpin(Transform anchor)
+        {
+            if (anchor && anchors && anchors.subsystem != null && anchors.subsystem.running &&
+                anchor.TryGetComponent<ARAnchor>(out var a)) anchors.TryRemoveAnchor(a);
+        }
+
+        // Use the measured polygon, not the much larger box collider.
+        public bool DeskPoint(Ray ray, out Vector3 point)
+        {
+            point = default;
+            if (!TrackingRoom) return false;
+            float nearest = 3f;
+            bool found = false;
+            foreach (var plane in m_Planes.trackables)
+            {
+                if (plane.subsumedBy || plane.trackingState != TrackingState.Tracking ||
+                    plane.alignment != PlaneAlignment.HorizontalUp) continue;
+                var surface = new Plane(plane.transform.up, plane.transform.position);
+                if (!surface.Raycast(ray, out float d) || d >= nearest || d < .02f) continue;
+                var hit = ray.GetPoint(d);
+                var local = plane.transform.InverseTransformPoint(hit);
+                var polygon = plane.boundary;
+                if (polygon.Length < 3) continue;
+                var xy = new Vector2(local.x, local.z);
+                bool inside = false, clear = true;
+                var a = polygon[polygon.Length - 1];
+                for (int i = 0; i < polygon.Length; i++)
+                {
+                    var b = polygon[i];
+                    if ((a.y > xy.y) != (b.y > xy.y) &&
+                        xy.x < (b.x-a.x)*(xy.y-a.y)/(b.y-a.y)+a.x) inside = !inside;
+                    var edge = b-a;
+                    float t = Mathf.Clamp01(Vector2.Dot(xy-a, edge) / Mathf.Max(.000001f, edge.sqrMagnitude));
+                    if ((xy-a-t*edge).sqrMagnitude < .01f) clear = false;
+                    a = b;
+                }
+                if (!inside || !clear) continue;
+                nearest = d;
+                found = true;
+                point = hit;
+            }
+            return found;
+        }
 
         // What's been found: tracked surfaces big enough to count, their area in square meters, and
         // whether one is the floor.
@@ -117,7 +179,8 @@ namespace CardboardXR.Stereo
         // Whether hand tracking should pause, leaving the CPU to plane detection: at the start of a room
         // scan (ScanRoom), for at most k_HandPauseSeconds of tracking. Never for the floor scan every 6DoF
         // start runs: in Bombay Blues the hand is the cursor, and Home appears right as 6DoF starts.
-        public bool PausesHands => m_Scanning && !m_StopWhenFloorFound && m_ScanTime < k_HandPauseSeconds;
+        public bool PausesHands => FullScan && !(m_Passthrough && m_Passthrough.IsOn) &&
+            m_ScanTime < k_HandPauseSeconds;
 
         // Whether a room scan (ScanRoom) has run its course since 6DoF began, so another isn't needed.
         public bool HasScannedRoom { get; private set; }
@@ -254,6 +317,12 @@ namespace CardboardXR.Stereo
             if (m_Scanning && sixDof)
             {
                 // Only time ARCore spends tracking counts: nothing can be found until it is.
+                if (FullScan && now - m_ScanStart >= m_MaxScanSeconds + 15f)
+                {
+                    StopScan("tracking timeout");
+                    m_Planes.enabled = false;
+                    return;
+                }
                 if (m_Fusion.IsArTracking)
                 {
                     m_ScanTime += Time.unscaledDeltaTime;

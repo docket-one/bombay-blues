@@ -21,6 +21,29 @@ namespace CardboardXR.Stereo.Tests
             Assert.AreEqual(left, StereoRig.EyePosition(centre, left, 1));
         }
 
+        [Test]
+        public void AnchorMovesWholeWindowAroundItsCentreWithoutJump()
+        {
+            var anchor = new Pose(new Vector3(1, 2, 3), Quaternion.Euler(0, 45, 0));
+            var root = new Pose(new Vector3(0, 1, -1), Quaternion.Euler(0, -25, 0));
+            var offset = BombayBlues.Shell.BBRoomDesk.Relative(anchor, root);
+            var initial = BombayBlues.Shell.BBRoomDesk.Follow(anchor, offset);
+            Assert.Less(Vector3.Distance(root.position, initial.position), .0001f);
+            Assert.Less(Quaternion.Angle(root.rotation, initial.rotation), .1f);
+            var turn = Quaternion.Euler(0, 30, 0);
+            var moved = new Pose(anchor.position + Vector3.right, turn * anchor.rotation);
+            var actual = BombayBlues.Shell.BBRoomDesk.Follow(moved, offset);
+            Assert.Less(Vector3.Distance(moved.position + turn * (root.position-anchor.position),actual.position),.0001f);
+        }
+
+        [Test]
+        public void RoomStatusRequiresRealTrackingAndExplainsPlacement()
+        {
+            StringAssert.DoesNotContain("active",BombayBlues.Shell.BBRoomDesk.Message(false,true,false,4));
+            StringAssert.Contains("1 surface",BombayBlues.Shell.BBRoomDesk.Message(true,true,false,1));
+            StringAssert.Contains("pinch",BombayBlues.Shell.BBRoomDesk.Message(true,false,true,1));
+        }
+
         sealed class Lamp : BBEnvironment.ISwitch
         {
             public BBEnvironment.Setting Group => BBEnvironment.Setting.Lamps;

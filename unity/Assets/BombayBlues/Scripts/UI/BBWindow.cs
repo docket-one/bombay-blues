@@ -9,6 +9,7 @@ namespace BombayBlues.UI
         public System.Action<int> Page;
         public System.Action Confirm;
         public System.Action KeepOpen;
+        public System.Action BeforeMove;
         public System.Func<Vector3> GroupCentre;
         public Vector3 Centre => GroupCentre != null ? GroupCentre() : transform.position;
         public bool Enlarged { get; private set; }
@@ -20,6 +21,7 @@ namespace BombayBlues.UI
             var centre = Centre;
             var from = centre - eye;
             if (from.sqrMagnitude < .01f || destination.sqrMagnitude < .01f) return;
+            BeforeMove?.Invoke();
             var rotation = Quaternion.LookRotation(destination, Vector3.up) *
                            Quaternion.Inverse(Quaternion.LookRotation(from, Vector3.up));
             transform.SetPositionAndRotation(eye + rotation * (transform.position - eye), rotation * transform.rotation);

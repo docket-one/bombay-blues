@@ -47,6 +47,7 @@ namespace BombayBlues.Shell
         BBLauncher m_Launcher;
         BBClock m_Clock;
         BBDock m_Dock;
+        BBRoomDesk desk;
         BBQuickSettings m_Quick;
         BBPalmMenu m_Palm;
         RectTransform m_Logo;
@@ -168,6 +169,7 @@ namespace BombayBlues.Shell
 
         void RestoreHomeCamera()
         {
+            desk.Leave();
             m_YourRoom = false;
             m_Core.Apply(new CoreState(false, false, m_HandsOn));
         }
@@ -207,16 +209,24 @@ namespace BombayBlues.Shell
                 ("brightness", () => m_Quick.Open()),
             });
 
+            desk = gameObject.AddComponent<BBRoomDesk>();
+            desk.Initialize(m_Core, m_Launcher, Recenter, OpenQuick, GoHome);
             m_Palm = gameObject.AddComponent<BBPalmMenu>();
             m_Palm.Initialize(m_Core.Fusion, m_Core.HandTracker, () => GazePointer.IsInteractive(m_Core.Gaze.Target),
-                OpenQuick, () => Recenter());
+                () =>
+                {
+                    if (!m_YourRoom) { OpenQuick(); return; }
+                    m_Quick.Close();
+                    snap.Close();
+                    desk.Summon();
+                }, () => Recenter());
 
             gameObject.AddComponent<BBToasts>().Initialize(head);
             BuildLogo();
             BuildCountdown();
 
             m_Core.Demos.Loaded += OnLoaded;
-            m_Core.Demos.Leaving += () => m_Quick.Close();
+            m_Core.Demos.Leaving += () => { m_Quick.Close(); desk.Leave(); };
             if (m_Cursor != null)
                 m_Cursor.ActiveChanged += OnHandChanged;
         }
@@ -250,6 +260,7 @@ namespace BombayBlues.Shell
             if (entry != null)
             {
                 m_State = State.Experience;
+                desk.Leave();
                 m_YourRoom = false;
                 m_Launcher.Close();
                 m_Clock.Show(false);
@@ -285,7 +296,10 @@ namespace BombayBlues.Shell
             {
                 m_Core.Gaze.RequireNewAim();
                 ToggleYourRoom();
-                float end = Time.unscaledTime + 8f;
+                yield return new WaitForSecondsRealtime(2f);
+                if (desk.Active) desk.ToggleScan();
+                Debug.Log($"[RoomQA] toolbar={desk.Active} scan={m_Core.Boundary.FullScan} handsPaused={m_Core.Boundary.PausesHands}");
+                float end = Time.unscaledTime + 6f;
                 int peakHands = 0;
                 while (Time.unscaledTime < end)
                 {
@@ -294,6 +308,8 @@ namespace BombayBlues.Shell
                 }
                 Debug.Log($"[RoomQA] detectorImages={m_Core.HandTracker.ArImageCount} cameraRelative={m_Core.HandTracker.CameraRelativeImages} peakHands={peakHands}");
                 Debug.Log($"[RoomQA] active={m_Core.Passthrough.IsOn} frames={m_Core.Passthrough.DrawnFrames} baseline={m_Core.Rig.EyeSeparation} hands={m_Core.HandTracker.TrackedCount}");
+                if (desk.Active && m_Core.Boundary.FullScan) desk.ToggleScan();
+                Debug.Log($"[RoomQA] tracking={m_Core.Boundary.TrackingRoom} surfaces={m_Core.Boundary.SurfaceCount} scanEnded={!m_Core.Boundary.FullScan}");
                 if (m_YourRoom) ToggleYourRoom();
                 Debug.Log($"[RoomQA] restored baseline={m_Core.Rig.EyeSeparation}");
                 yield break;
@@ -371,6 +387,12 @@ namespace BombayBlues.Shell
         // Home: the launcher open ahead at the zero frame, the clock and the dock.
         void ShowHome()
         {
+            if (m_YourRoom)
+            {
+                desk.Unpin();
+                desk.Summon();
+                return;
+            }
             m_Launcher.Open(m_ZeroCenter, m_ZeroYaw);
             m_Clock.Show(true);
             m_Dock.Show(true);
@@ -514,9 +536,18 @@ namespace BombayBlues.Shell
             }
             m_LastArImage = m_Core.Passthrough.DrawnFrames;
             m_LastArTime = Time.unscaledTime;
-            m_YourRoom = !m_YourRoom;
+            if (m_YourRoom)
+            {
+                RestoreHomeCamera();
+                ShowHome();
+                return;
+            }
+            m_YourRoom = true;
             m_Core.Apply(new CoreState(m_YourRoom, m_YourRoom, m_HandsOn));
-            BBToasts.Show(m_YourRoom ? "room" : "home", m_YourRoom ? "Your room: the penthouse steps aside" : "Back in the penthouse");
+            m_Quick.Close();
+            m_Clock.Show(false);
+            m_Dock.Show(false);
+            desk.Enter();
             Debug.Log($"[Shell] Your room {(m_YourRoom ? "on" : "off")}");
         }
 
