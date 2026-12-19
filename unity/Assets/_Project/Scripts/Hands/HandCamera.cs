@@ -93,7 +93,8 @@ namespace CardboardXR.Hands
         public uint CameraRelativeImages { get; private set; }
 
         public static bool CanUseDisplayedPose(bool room, bool tracking, long frame, long image) =>
-            room && !tracking && frame > 0 && image > 0 && Math.Abs(frame - image) <= 50_000_000;
+            room && frame > 0 && image > 0 &&
+            Math.Abs(frame - image) <= (tracking ? 35_000_000L : 50_000_000L);
         readonly int m_MaxWidth;
         readonly int m_AxesVariant;
         readonly List<ArPoseSource.Sample> m_Poses = new();
@@ -169,12 +170,12 @@ namespace CardboardXR.Hands
                 var timestampNs = (long)Math.Round(image.timestamp * 1e9);
                 if (timestampNs == m_LastImageNs || !m_CameraManager.TryGetIntrinsics(out var intrinsics))
                     return false;
-                m_LastImageNs = timestampNs;
+                // The CPU image can arrive after Tick but before ReadPose. Do
+                // not permanently reject a frame just because its pose is late.
                 if (!TryFindPose(timestampNs, out var pose))
                 {
-                    // Before ARCore establishes a world pose, Your Room can still
-                    // place fingers relative to the visible camera quad. Never
-                    // use this approximation for room mapping or stale images.
+                    // Limit the camera-relative fallback to the displayed frame
+                    // or its immediate neighbour. This never drives world anchors.
                     bool tracking = m_PoseSource.isActiveAndEnabled && m_PoseSource.TryGetLatest(out _);
                     if (!CanUseDisplayedPose(AllowCameraRelative, tracking, m_DisplayedNs, timestampNs))
                     {
@@ -187,6 +188,7 @@ namespace CardboardXR.Hands
                     pose.timestampNs = timestampNs;
                     CameraRelativeImages++;
                 }
+                m_LastImageNs = timestampNs;
                 var divisor = Mathf.Max(1, Mathf.CeilToInt(image.width / (float)m_MaxWidth));
                 var size = new Vector2Int(image.width / divisor, image.height / divisor);
                 HandCameraDevices.Resize(ref rgba, size.x * size.y * 4);
@@ -220,6 +222,9 @@ namespace CardboardXR.Hands
 
         bool TryFindPose(long timestampNs, out ArPoseSource.Sample pose)
         {
+            if (m_PoseSource.isActiveAndEnabled && m_PoseSource.TryGetLatest(out pose) &&
+                pose.timestampNs > 0 && Math.Abs(pose.timestampNs - timestampNs) <= k_PoseMatchNs)
+                return true;
             for (var i = m_Poses.Count - 1; i >= 0; i--)
             {
                 if (Math.Abs(m_Poses[i].timestampNs - timestampNs) <= k_PoseMatchNs)

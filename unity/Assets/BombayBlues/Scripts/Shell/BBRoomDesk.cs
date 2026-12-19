@@ -29,6 +29,7 @@ namespace BombayBlues.Shell
         Vector3 lastPoint;
         bool wasOpen;
         int minute = -1;
+        public bool WindowLocated => windowAnchor && room.Located(windowAnchor);
         public bool Active => bar && bar.gameObject.activeSelf;
 
         public void Initialize(CoreServices services, BBLauncher library, UnityEngine.Events.UnityAction recenter,
@@ -289,7 +290,8 @@ namespace BombayBlues.Shell
             pin.Label.text = windowAnchor ? "Unpin" : pinning ? "Cancel" : "Pin";
             clock.Selected = placing || prop || addingClock;
             clock.Label.text = placing || addingClock ? "Cancel" : prop ? "Remove" : "Clock";
-            status.text = Message(room.TrackingRoom,room.FullScan,placing,room.SurfaceCount);
+            status.text = core.Fusion.NeedsLight ? "More light needed   ·   Face a brighter surface" :
+                Message(room.TrackingRoom,room.FullScan,placing,room.SurfaceCount);
             refresh = Time.unscaledTime + .3f;
         }
 

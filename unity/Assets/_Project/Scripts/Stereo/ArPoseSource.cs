@@ -33,6 +33,9 @@ namespace CardboardXR.Stereo
         long m_CameraTimestampNs;
         TrackingState m_TrackingState = TrackingState.None;
 
+        public bool NeedsLight => isActiveAndEnabled && m_Session && m_Session.subsystem != null &&
+            m_Session.subsystem.notTrackingReason == NotTrackingReason.InsufficientLight;
+
         // Statistics for the [AR] log.
         int m_PoseUpdates;
         int m_CameraFrames;

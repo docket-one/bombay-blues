@@ -105,6 +105,7 @@ namespace CardboardXR.Stereo
         public event System.Action<Mode> ModeChanging;
 
         // Whether ARCore is tracking the phone in 6DoF right now.
+        public bool NeedsLight => m_ArPose && m_ArPose.NeedsLight;
         public bool IsArTracking => m_Mode == Mode.SixDof && m_Tracking;
 
         // Where ARCore's session space sits in the world, for placing what ARCore detects, such as

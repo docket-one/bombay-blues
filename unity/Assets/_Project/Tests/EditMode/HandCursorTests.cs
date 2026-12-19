@@ -10,13 +10,15 @@ namespace CardboardXR.Stereo.Tests
     public class HandCursorTests
     {
         [Test]
-        public void OnlyFreshRoomFramesCanUseCameraRelativeHandsBeforeTracking()
+        public void OnlyFreshRoomFramesCanUseCameraRelativeHands()
         {
             const long frame = 200_000_000;
             Assert.IsTrue(CardboardXR.Hands.ArHandCamera.CanUseDisplayedPose(true, false, frame, frame - 33_000_000));
             Assert.IsFalse(CardboardXR.Hands.ArHandCamera.CanUseDisplayedPose(true, false, frame, frame - 80_000_000));
             Assert.IsFalse(CardboardXR.Hands.ArHandCamera.CanUseDisplayedPose(false, false, frame, frame));
-            Assert.IsFalse(CardboardXR.Hands.ArHandCamera.CanUseDisplayedPose(true, true, frame, frame));
+            Assert.IsTrue(CardboardXR.Hands.ArHandCamera.CanUseDisplayedPose(true, true, frame, frame));
+            Assert.IsTrue(CardboardXR.Hands.ArHandCamera.CanUseDisplayedPose(true, true, frame, frame - 33_000_000));
+            Assert.IsFalse(CardboardXR.Hands.ArHandCamera.CanUseDisplayedPose(true, true, frame, frame - 40_000_000));
             Assert.IsFalse(CardboardXR.Hands.ArHandCamera.CanUseDisplayedPose(true, false, 0, 0));
         }
 
