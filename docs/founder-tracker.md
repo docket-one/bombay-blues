@@ -41,4 +41,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - First Moto G57 Power Android 17 run of 92895fe drew 198 frames in eight seconds. Eye separation changed to 0.35 and returned to 1. The final hand count was zero with limited AR tracking. All 282 EditMode tests passed, including a fingertip press offset from head aim.
 - Added a camera-relative hand path limited to fresh passthrough frames during pose initialization and peak hand counts. Pending repeat phone check and tests. No co-founder requests.
 
+## 2026-12-19 | lane/qa-device to main | ea7bb0b verification
+
+- Moto G57 Power Android 17. Verified installed QA APK d3c597381409a8dab9d20488f4e21f9274e01a71a3ef1065da840fd60ff27c5e. All 283 EditMode tests passed. The startup check timed out without focus on the first launch. After retry, Your Room displayed 187 frames in eight seconds and sent 46 camera-relative frames to hand tracking. Baseline 0.35 in the room and 1 on exit. No capture saved.
+- Peak hands was zero. Pending physical headset acceptance for outline alignment, hovering, forward press, pinch drag and comfortable stereo separation. The initial 35% spacing is provisional. Review these with a visible hand before signing off. No co-founder Android requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
