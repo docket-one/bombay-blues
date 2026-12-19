@@ -1,0 +1,47 @@
+using NUnit.Framework;
+
+namespace CardboardXR.Stereo.Tests
+{
+    public class PowerBudgetTests
+    {
+        [TestCase(0,false,-1f,true,false,0)]
+        [TestCase(0,true,.70f,true,false,1)]
+        [TestCase(0,false,.18f,true,false,1)]
+        [TestCase(0,false,.07f,false,false,0)]
+        [TestCase(0,false,.07f,true,false,2)]
+        [TestCase(0,false,.7f,false,true,2)]
+        [TestCase(1,false,.7f,false,false,1)]
+        [TestCase(2,false,.7f,false,false,1)]
+        [TestCase(3,false,.7f,false,false,2)]
+        [TestCase(4,true,.7f,false,true,3)]
+        public void UsesStrongestSignal(int heat, bool saver, float charge, bool draining, bool memory, int level)
+        {
+            Assert.AreEqual(level, PowerBudget.Demand(heat, saver, charge, draining, memory));
+        }
+
+        [Test]
+        public void HeatIsImmediateAndRecoveryRequiresContinuousCooling()
+        {
+            var budget = new PowerBudget();
+            Assert.AreEqual(2, budget.Step(2, 0));
+            Assert.AreEqual(2, budget.Step(0, 2));
+            Assert.AreEqual(2, budget.Step(2, 29));
+            Assert.AreEqual(2, budget.Step(0, 32));
+            Assert.AreEqual(2, budget.Step(0, 60));
+            Assert.AreEqual(1, budget.Step(0, 62));
+            Assert.AreEqual(0, budget.Step(0, 92));
+            Assert.AreEqual(3, budget.Step(3, 93));
+        }
+
+        [Test]
+        public void PreservesLowerTargetsAndScalesBothEyesEqually()
+        {
+            Assert.AreEqual(24, PowerBudget.Fps(24, 3));
+            Assert.AreEqual(60, PowerBudget.Fps(60, 1));
+            Assert.AreEqual(30, PowerBudget.Fps(60, 2));
+            Assert.AreEqual(1f, PowerBudget.Scale(0));
+            for (int i = 1; i <= 3; i++)
+                Assert.Less(PowerBudget.Scale(i), PowerBudget.Scale(i-1));
+        }
+    }
+}

@@ -715,7 +715,7 @@ namespace CardboardXR.Hands
             m_SampleMs += stopwatch.Elapsed.TotalMilliseconds;
             stopwatch.Restart();
             if (track)
-                m_NextTrack = now + m_TrackInterval;
+                m_NextTrack = now + Mathf.Max(m_TrackInterval, PowerBudget.HandInterval);
             while (!Done(search, running))
                 await Awaitable.NextFrameAsync();
             if (search)
@@ -773,8 +773,9 @@ namespace CardboardXR.Hands
                 free.Region = region;
                 free.Acquiring = true;
             }
-            var interval = RegionCount == 0 ? m_SearchInterval : m_SecondHandInterval;
-            m_NextSearch = now + (now < m_FastSearchUntil ? 0f : interval);
+            var interval = RegionCount == 0 ? Mathf.Max(m_SearchInterval, PowerBudget.SearchInterval) :
+                Mathf.Max(m_SecondHandInterval, PowerBudget.SearchInterval * 2);
+            m_NextSearch = now + (now < m_FastSearchUntil ? PowerBudget.HandInterval : interval);
         }
 
         // Whether a region found by the detector is a hand already followed: its centre inside that

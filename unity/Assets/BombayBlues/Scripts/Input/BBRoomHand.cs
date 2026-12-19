@@ -41,6 +41,7 @@ namespace BombayBlues.Input
                 return null;
             }
             var root = new GameObject("Room hand foreground");
+            DontDestroyOnLoad(root);
             var hand = root.AddComponent<BBRoomHand>();
             hand.mesh = new Mesh { name = "Room hand mask" };
             hand.mesh.MarkDynamic();

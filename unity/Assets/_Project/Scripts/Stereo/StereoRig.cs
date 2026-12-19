@@ -99,7 +99,9 @@ namespace CardboardXR.Stereo
             // On the G57 a 120 Hz Home heats up and falls below 45 fps. Match the camera budget.
             int budget = Application.platform == RuntimePlatform.Android ? Mathf.Min(60, m_TargetFrameRate) : m_TargetFrameRate;
             var frameRate = LaunchOptions.GetInt("fps", budget);
+            baseFps = frameRate;
             Application.targetFrameRate = frameRate;
+            if (Application.isMobilePlatform) power.Open();
             // Both cost fill rate and bandwidth, which is heat: they're launch options so a run can be
             // compared against another without a rebuild, while the phone is unplugged.
             var renderScale = LaunchOptions.GetInt("renderScale", 0);
@@ -108,6 +110,8 @@ namespace CardboardXR.Stereo
             var samples = LaunchOptions.GetInt("msaa", m_Msaa);
             // A render texture takes 1, 2, 4 or 8 samples and throws on anything else.
             m_Msaa = samples >= 8 ? 8 : samples >= 4 ? 4 : samples >= 2 ? 2 : 1;
+            baseScale = m_RenderScale;
+            baseSamples = m_Msaa;
             m_Mono = LaunchOptions.GetInt("mono", m_Mono ? 1 : 0) != 0;
             m_PostFx = LaunchOptions.GetInt("post", m_PostFx ? 1 : 0) != 0;
             // The frame-rate target doesn't switch the panel's refresh rate by itself.
@@ -131,7 +135,55 @@ namespace CardboardXR.Stereo
             Rebuild();
         }
 
-        void OnDisable() => Teardown();
+        readonly PowerBudget power = new();
+        int baseFps;
+        float baseScale;
+        int baseSamples;
+
+        void Update()
+        {
+            if (!Application.isMobilePlatform || !power.Poll()) return;
+            int level = PowerBudget.Current;
+            Application.targetFrameRate = PowerBudget.Fps(baseFps, level);
+            m_RenderScale = baseScale * PowerBudget.Scale(level);
+            m_Msaa = level >= 1 ? 1 : baseSamples;
+            Debug.Log($"[Thermal] Applied fps={Application.targetFrameRate} scale={m_RenderScale:F2} samples={m_Msaa}");
+            // Keep cameras, projection, lens warp, IPD and active scene intact. Reuse
+            // the texture objects so materials and camera consumers keep their links.
+            for (int i = 0; i < 2; i++)
+            {
+                var rt = m_EyeTextures[i];
+                if (!rt || !m_EyeCameras[i]) continue;
+                int width = Mathf.Max(16, Mathf.RoundToInt(Screen.width * .5f * m_RenderScale));
+                int height = Mathf.Max(16, Mathf.RoundToInt(Screen.height * m_RenderScale));
+                if (rt.width == width && rt.height == height && rt.antiAliasing == m_Msaa) continue;
+                var old = rt.descriptor;
+                m_EyeCameras[i].targetTexture = null;
+                rt.Release();
+                rt.width = width;
+                rt.height = height;
+                rt.antiAliasing = m_Msaa;
+                if (!rt.Create())
+                {
+                    rt.descriptor = old;
+                    rt.Create();
+                    Debug.LogError("[Thermal] Eye texture resize failed");
+                }
+                m_EyeCameras[i].targetTexture = rt;
+            }
+        }
+
+        void OnDisable()
+        {
+            if (Application.isMobilePlatform)
+            {
+                power.Close();
+                m_RenderScale = baseScale;
+                m_Msaa = baseSamples;
+                Application.targetFrameRate = baseFps;
+            }
+            Teardown();
+        }
 
         // Switches between the two eyes through the viewer's lenses and one view on the whole screen.
         public void ToggleMono() => SetMono(!m_Mono);

@@ -188,11 +188,15 @@ namespace CardboardXR.Interaction
             float delay = DwellSeconds;
             if (target.name is "Remove" or "App" or "Allow" or "Share" or "Delete" or "Action" or "Record")
                 delay = Mathf.Max(delay, 3f);
+            if (target.name == "Home" || target.name.EndsWith(" Home", System.StringComparison.Ordinal) ||
+                target.name is "Exit" or "Leave" or "Return home")
+                delay = Mathf.Max(delay, 3f);
             float progress = Mathf.Clamp01((Time.unscaledTime - started) / delay);
             if (m_Reticle) m_Reticle.DwellProgress = progress;
             if (progress >= 1f)
             {
                 RequireNewAim();
+                Debug.Log("[Gaze] Dwell selection");
                 TryControllerClick();
             }
         }

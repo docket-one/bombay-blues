@@ -71,8 +71,16 @@ namespace BombayBlues.Shell
             if (snap.PanelOpen) snap.Close();
             m_Quick.Open();
         }
+        int shownBudget;
         void Update()
         {
+            int budget = CardboardXR.Stereo.PowerBudget.Current;
+            if (budget != shownBudget && m_State is State.Home or State.Experience)
+            {
+                if (budget >= 2 && budget > shownBudget)
+                    BBToasts.Show("apps", budget >= 3 ? "Phone very hot. Take a cooling break" : "Reducing load to protect your phone");
+                shownBudget = budget;
+            }
             if (m_State != State.Home && m_State != State.Experience)
                 return;
             if (m_Viewer && m_Viewer.Scanning) { m_LastArTime = Time.unscaledTime; return; }
@@ -226,13 +234,21 @@ namespace BombayBlues.Shell
             BuildCountdown();
 
             m_Core.Demos.Loaded += OnLoaded;
+            m_Core.Demos.LoadFailed += ReportLoadFailure;
             m_Core.Demos.Leaving += () => { m_Quick.Close(); desk.Leave(); };
             if (m_Cursor != null)
                 m_Cursor.ActiveChanged += OnHandChanged;
         }
 
+        void ReportLoadFailure(string reason) => BBToasts.Show("apps", reason);
+
         void OnDestroy()
         {
+            if (m_Core && m_Core.Demos)
+            {
+                m_Core.Demos.Loaded -= OnLoaded;
+                m_Core.Demos.LoadFailed -= ReportLoadFailure;
+            }
             if (GazePointer.SystemPanel == ActivePanel)
             {
                 if (m_Core) m_Core.ControllerActive = false;
