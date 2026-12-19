@@ -150,3 +150,14 @@ Use a fresh directory per run. `python -B unity/Tools/check_platform.py ../qa-30
 Remaining tests include stop early, low storage, interruption, thermal throttling, participant privacy, sensor loss, sharing, persistence after removal and native iPhone trials. Android can recover finalized partial MP4s on cold start. Unfinalized files, live audio validation, preview thumbnails, filtering and multiple selection remain open. iOS video remains silent. Device playback and capture tests must be repeated with the headset mounted.
 
 The 30-second run had 96% battery throughout while USB powered. Sampled skin temperature was 43.91–44.85 °C, battery temperature 35–36 °C, and process PSS 490,626–549,881 KB across the run including Home and the Mirror menu. During the clip, memory was around 524,000 KB PSS. There is no controlled unplugged battery measurement or incremental encoder memory isolation. These measurements do not describe live projection or prove sustained headset performance.
+
+### Repeatable Cinema controller check
+
+Use the development QA package with Cinema already installed and no physical gamepad connected. Start on an unlocked idle phone with no ongoing recording or projection. From the repo root run the following commands.
+
+```sh
+adb shell am start -W -S -n com.bombayblues.vr.qa/com.unity3d.player.UnityPlayerGameActivity --ei dof 3 --ei qaPad 1
+python -B unity/Tools/check_pad.py
+```
+
+The virtual Unity controller enters Cinema, holds Select, dismisses Quick settings with B, then holds the left stick before pressing the right shoulder. ScreenSnap should open without starting a movie or a recording. B should return to Cinema. Tapping Select should return Home. The test removes the controller. The verifier checks the process log in memory and requires a populated library. On a real controller also check that a normal left stick click opens the selected film on release, that Bluetooth reconnects, and that hand input returns after disconnect.
