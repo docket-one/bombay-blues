@@ -61,4 +61,10 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - f007d73 passed 285 EditMode tests. The previous phone test saw no hands. The founder reported no hand overlay and no selection. Mixed reality interaction remains unaccepted.
 - 1c8c98a adjusts camera pose matching while tracking. 5f44b19 adds the live foreground mask, index push relative to the initial reach, button priority over palm pinches and a longer hands-on QA check. Pending Android build, EditMode and phone verification. No co-founder requests.
 
+## 2026-12-19 | lane/qa-device | 0003088
+
+- Thermal and abrupt exits now first, especially ScreenSnap with Cinema. On the G57, the last two sessions recorded 32/55 and 31/110 performance windows at status 3. The newest showed 44.7 fps targeting 60. All 16 retained Android exit reasons were package updates or requested stops. No OS crash attribution established.
+- Added thermal, battery and low-memory handling, staged resolution and sample reduction, 30 fps under severe pressure, throttled hand conversion and slow quality recovery. Failed scene loads and entry exceptions return to Home with a message. Extended Home dwell to reduce accidental exits. Charge deltas require unplugged foreground evidence.
+- Three telemetry tests passed. Hand-only build succeeded and was superseded before install. Combined build, EditMode and synthetic cross-scene QA pending. No co-founder requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
