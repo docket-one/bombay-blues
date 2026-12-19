@@ -56,4 +56,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Added a room toolbar, translucent launcher, movable page group, full scan with hands enabled, session anchor binding for the launcher and a clock that can be placed on a detected horizontal surface. Uses existing passthrough lighting. No new catalogue entries.
 - Build checkpoint. Pending EditMode, phone launch and physical tests of tracking, placement and gesture alignment. Co-founder has no queued requests.
 
+## 2026-12-19 | lane/qa-device | 5f44b19
+
+- f007d73 passed 285 EditMode tests. The previous phone test saw no hands. The founder reported no hand overlay and no selection. Mixed reality interaction remains unaccepted.
+- 1c8c98a adjusts camera pose matching while tracking. 5f44b19 adds the live foreground mask, index push relative to the initial reach, button priority over palm pinches and a longer hands-on QA check. Pending Android build, EditMode and phone verification. No co-founder requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
