@@ -100,6 +100,17 @@ namespace CardboardXR.Demos
                 yield break;
             }
             var index = LaunchOptions.GetInt("demo", -1);
+#if DEVELOPMENT_BUILD && UNITY_ANDROID && !UNITY_EDITOR
+            if (index == 0 && Application.identifier == "com.bombayblues.vr.qa")
+            {
+                int seconds = LaunchOptions.GetInt("qaMovieSeconds", 0);
+                if (seconds != 0 && !LaunchOptions.ArmMovieTrial(seconds, LaunchOptions.GetInt("qaMovieRun", 0)))
+                {
+                    Debug.LogWarning("[MovieQA] Ignoring invalid or repeated trial");
+                    index = -1;
+                }
+            }
+#endif
             if (m_Catalog.TryGet(index, out var entry) && StoreFiles.Ready(entry.Id))
             {
                 Debug.Log($"[Demos] Starting in demo {index} ({entry.Id}), from the launch option");

@@ -166,10 +166,11 @@ namespace BombayBlues.Experiences
             ApplyBrightness();
             OpenLibrary();
 #if DEVELOPMENT_BUILD && UNITY_ANDROID && !UNITY_EDITOR
-            int movieSeconds = LaunchOptions.GetInt("qaMovieSeconds", 0);
+            int movieSeconds = LaunchOptions.TakeMovieTrial();
             if (!Personal && Application.identifier == "com.bombayblues.vr.qa" && movieSeconds is 360 or 1800 or 10800)
             {
                 movieTrial = true;
+                m_Core.Gaze.BlockTrialInput(true);
                 StartCoroutine(MovieTrial(movieSeconds));
             }
             else if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaCurve", 0) == 1)
@@ -313,6 +314,7 @@ namespace BombayBlues.Experiences
         {
             if (!movieTrial) return;
             movieTrial = movieClock = false;
+            if (m_Core && m_Core.Gaze) m_Core.Gaze.BlockTrialInput(false);
             Debug.Log("[MovieQA] end=" + reason);
             Application.Quit();
         }
@@ -398,6 +400,8 @@ namespace BombayBlues.Experiences
                     }
                     else if (start >= 0 && plugged != 0) stop = "reconnected";
                     else if (clockEnded && (seconds != 10800 || now - start < seconds - 1)) stop = "early_end";
+                    else if (movieClock && start >= 0 && !clockEnded &&
+                             System.Math.Abs(previous / 24d - (now - start)) > 2) stop = "clock_drift";
                     else if (movieClock && now - start > seconds + 5) stop = "timeout";
                     if (start >= 0 && plugged == 0 && (now >= next || now-start >= seconds || stop != null))
                     {
@@ -752,7 +756,14 @@ namespace BombayBlues.Experiences
         {
             if (!m_Active)
                 return;
-            ReadController();
+#if DEVELOPMENT_BUILD && UNITY_ANDROID && !UNITY_EDITOR
+            if (movieTrial && UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+            {
+                FinishTrial("cancelled");
+                return;
+            }
+#endif
+            if (!movieTrial) ReadController();
             if (!m_Active)
                 return;
             try { PollVisual(); }
@@ -855,7 +866,7 @@ namespace BombayBlues.Experiences
             m_Time.text = "--:-- / --:--";
             m_Seek.Value = 0f;
             m_Play.Interactable = false;
-            BBFade.Show(m_Controls.gameObject);
+            if (!movieTrial) BBFade.Show(m_Controls.gameObject);
             (m_Shape, m_Format) = GuessFormat(video);
             m_Player = gameObject.AddComponent<VideoPlayer>();
             m_Player.playOnAwake = false;
@@ -1057,7 +1068,7 @@ namespace BombayBlues.Experiences
 
         void ShowControls()
         {
-            if (!Viewing) return;
+            if (movieTrial || !Viewing) return;
             m_ControlsUntil = Time.unscaledTime + k_ControlsSeconds;
             if (!BBFade.IsShown(m_Controls.gameObject))
                 BBFade.Show(m_Controls.gameObject);
@@ -1095,6 +1106,7 @@ namespace BombayBlues.Experiences
 
         void TogglePlay()
         {
+            if (movieTrial) return;
             if (mirror?.Status == "Following") return;
             if (m_Player == null || !m_Player.isPrepared)
                 return;
@@ -1114,6 +1126,7 @@ namespace BombayBlues.Experiences
 
         void Seek(double time)
         {
+            if (movieTrial) return;
             if (mirror?.Status == "Following") return;
             if (m_Player == null || !m_Player.isPrepared || !m_Player.canSetTime
                 || double.IsNaN(time) || double.IsInfinity(time) || !(m_Player.length > 0.0)

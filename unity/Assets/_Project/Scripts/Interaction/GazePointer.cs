@@ -58,6 +58,16 @@ namespace CardboardXR.Interaction
 
         public static bool AllowedByPanel(GameObject target, Transform panel) =>
             !panel || (target && target.transform.IsChildOf(panel));
+        public bool TrialInputBlocked { get; private set; }
+
+        public void BlockTrialInput(bool blocked)
+        {
+            TrialInputBlocked = blocked;
+            if (!blocked) return;
+            CancelPress();
+            SetTarget(null, default);
+        }
+
         public GameObject Target => AllowedByPanel(m_Target,SystemPanel?.Invoke()) ? m_Target : null;
 
         // The distance to the target along the ray, or the maximum distance when there's none.
@@ -114,7 +124,7 @@ namespace CardboardXR.Interaction
         // Presses the target, as the viewer's button touching the screen does.
         public void TriggerDown()
         {
-            if (m_Held || !AllowedByPanel(m_Target,SystemPanel?.Invoke()))
+            if (TrialInputBlocked || m_Held || !AllowedByPanel(m_Target,SystemPanel?.Invoke()))
                 return;
 
             m_Held = true;
@@ -267,6 +277,7 @@ namespace CardboardXR.Interaction
         bool Raycast(Ray ray, out RaycastResult result)
         {
             result = default;
+            if (TrialInputBlocked) return false;
             // How far away a graphic can be and still be hit.
             var canvasReach = m_MaxDistance;
             var panel = SystemPanel?.Invoke();

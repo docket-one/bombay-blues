@@ -68,6 +68,7 @@ namespace BombayBlues.Shell
 
         void OpenQuick()
         {
+            if (m_Core.Gaze.TrialInputBlocked) return;
             if (snap.PanelOpen) snap.Close();
             m_Quick.Open();
         }
@@ -83,6 +84,7 @@ namespace BombayBlues.Shell
             }
             if (m_State != State.Home && m_State != State.Experience)
                 return;
+            if (m_Core.Gaze.TrialInputBlocked) return;
             if (m_Viewer && m_Viewer.Scanning) { m_LastArTime = Time.unscaledTime; return; }
             var pad = UnityEngine.InputSystem.Gamepad.current;
             if (m_PadConnected != (pad != null))

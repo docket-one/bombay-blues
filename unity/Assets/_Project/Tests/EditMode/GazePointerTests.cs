@@ -6,6 +6,35 @@ using UnityEngine.UI;
 
 namespace CardboardXR.Stereo.Tests
 {
+    public class TrialLaunchTests
+    {
+        [Test]
+        public void MovieTrialCanOnlyStartOncePerRun()
+        {
+            const string key = "QA.LastMovieRun";
+            int old = PlayerPrefs.GetInt(key, 0);
+            try
+            {
+                PlayerPrefs.DeleteKey(key);
+                Assert.IsFalse(LaunchOptions.ArmMovieTrial(1800, 0));
+                Assert.IsFalse(LaunchOptions.ArmMovieTrial(5, 1));
+                Assert.IsTrue(LaunchOptions.ArmMovieTrial(1800, 1));
+                Assert.AreEqual(1800, LaunchOptions.TakeMovieTrial());
+                Assert.AreEqual(0, LaunchOptions.TakeMovieTrial());
+                Assert.IsFalse(LaunchOptions.ArmMovieTrial(1800, 1));
+                Assert.IsTrue(LaunchOptions.ArmMovieTrial(360, 2));
+                Assert.AreEqual(360, LaunchOptions.TakeMovieTrial());
+            }
+            finally
+            {
+                LaunchOptions.TakeMovieTrial();
+                if (old == 0) PlayerPrefs.DeleteKey(key);
+                else PlayerPrefs.SetInt(key, old);
+                PlayerPrefs.Save();
+            }
+        }
+    }
+
     // The pointer sits at the origin looking down +z.
     public class GazePointerTests
     {
@@ -20,6 +49,28 @@ namespace CardboardXR.Stereo.Tests
                     Object.DestroyImmediate(created);
             }
             m_Created.Clear();
+        }
+
+        [Test]
+        public void TrialBlocksPressAndPeekUntilReleased()
+        {
+            var pointer = CreatePointer();
+            var cube = CreateCube(new Vector3(0f, 0f, 2f));
+            var recorder = cube.AddComponent<PointerEventRecorder>();
+            pointer.UpdateGaze();
+            pointer.TriggerDown();
+            pointer.BlockTrialInput(true);
+            pointer.UpdateGaze();
+            Assert.IsNull(pointer.Target);
+            Assert.IsFalse(pointer.Peek(new Ray(Vector3.zero, Vector3.forward), out _, out _));
+            pointer.TriggerDown();
+            pointer.TriggerUp();
+            Assert.AreEqual("enter down up exit", recorder.ToString());
+            pointer.BlockTrialInput(false);
+            pointer.UpdateGaze();
+            pointer.TriggerDown();
+            pointer.TriggerUp();
+            Assert.AreEqual("enter down up exit enter down up click", recorder.ToString());
         }
 
         [Test]
