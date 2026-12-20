@@ -214,4 +214,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 
 - 330/330 EditMode passed at 2261d70. Added EnvironmentShots.Launcher. Center and offset desktop views under Builds/Spatial. First render exposed rain over the panel. Fixed render order, preview camera sky and dock initialization. Second center view verified. Test install state simulates Cinema available. ARM64 QA rebuild next, no installation. No co-founder requests.
 
+## 2026-12-20 | lane/qa-device | e2990ee
+
+- Replaced the featured item with twelve equal Home icons. Added soundtrack play and pause below Friends and [phone access](headset-apps.md) with user-picked file/folder access, launchable apps, Browser and YouTube links, Mirror and Cinema routes. Android handles external viewers and approvals. No embedded browser.
+- EditMode 330/330 including all 16 Home targets. BBAccess compiled with Android SDK. Browser check verified grid and 96 s player placement. The build already underway at steering time was the earlier layout. Updated Unity render and new APK pending. Device untouched, no co-founder queue.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
