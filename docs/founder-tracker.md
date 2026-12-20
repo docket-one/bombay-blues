@@ -112,4 +112,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - At about 120 s the 0.88 forecast triggered scale 0.76 at the 60 fps target while Android was still light. Peak Android status 1 versus 2 previously. First to last skin samples 37.11 to 42.30 C versus 38.23 to 43.82 C. Battery 32 to 33 C versus 33 to 35 C. Unequal starting temperatures and USB power preclude attribution or drain conclusions. Ended the QA process after completion.
 - Pending headset text clarity and hand reacquisition at reduced scale, matched longer unplugged testing and Your Room hand acceptance. Recording remains off. No co-founder requests.
 
+## 2026-12-20 | lane/qa-device | 0b8639f
+
+- Three-hour Cinema endurance is the target. Added QA-only continuous looping of the bundled film for 6, 30 or 180 minutes, charge and memory counters logged on the phone, abort on severe heat, low battery or interrupted playback. Added error handling for rejected ScreenSnap GPU submissions with an offline test.
+- Building now. User agreed to six minutes on battery after a signal. No recording authorized. Three-hour and real feature-film tests remain pending. No co-founder queue.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
