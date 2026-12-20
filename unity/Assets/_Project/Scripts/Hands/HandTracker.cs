@@ -754,8 +754,11 @@ namespace CardboardXR.Hands
             return true;
         }
 
-        // Starts following palms the detector found that aren't a hand already followed. Their
-        // landmarks come from the next image, through the region the palm gives.
+        // Give plane detection more time while a first hand already controls the UI.
+        // Lost hand reacquisition uses the independent fast-search path below.
+        public static float SecondSearchDelay(float configured, float powerDelay, bool mapping) =>
+            Mathf.Max(mapping ? Mathf.Max(.55f, configured) : configured, powerDelay * 2);
+
         void TakeNewHands(Letterbox letterbox, float now)
         {
             m_DetectorRunner.ReadOutput(m_ScoresIndex, m_Scores);
@@ -774,7 +777,8 @@ namespace CardboardXR.Hands
                 free.Acquiring = true;
             }
             var interval = RegionCount == 0 ? Mathf.Max(m_SearchInterval, PowerBudget.SearchInterval) :
-                Mathf.Max(m_SecondHandInterval, PowerBudget.SearchInterval * 2);
+                SecondSearchDelay(m_SecondHandInterval,PowerBudget.SearchInterval,
+                    m_Room && m_Room.FullScan && m_Room.TrackingRoom);
             m_NextSearch = now + (now < m_FastSearchUntil ? PowerBudget.HandInterval : interval);
             if (m_Camera == m_PhoneCamera && now >= m_FastSearchUntil)
                 m_PhoneCamera.DeferIdleConversion(m_NextSearch - Time.unscaledTime, AnyRegion);

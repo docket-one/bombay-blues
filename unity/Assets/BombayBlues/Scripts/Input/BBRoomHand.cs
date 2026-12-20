@@ -19,6 +19,9 @@ namespace BombayBlues.Input
         MeshRenderer surface;
         Material material;
         int lastFrame = -1;
+        Matrix4x4 eyeToWorld;
+        bool buildIndices;
+        int previousLayout = -1;
         public static int RenderFrames { get; private set; }
 
         static Vector2[] Circle()
@@ -71,34 +74,59 @@ namespace BombayBlues.Input
 
         public void Draw(HandTracker tracker, Transform eyes, int active, float strength)
         {
-            vertices.Clear();
-            colors.Clear();
-            indices.Clear();
-            for (int pass = 0; pass < 2; pass++)
+            // Validate both hands before picking a topology. A partially clipped hand
+            // must disappear from the index buffer as well as from the vertex buffer.
+            var worldToEye = eyes.worldToLocalMatrix;
+            eyeToWorld = eyes.localToWorldMatrix;
+            int visible = 0;
             for (int i = 0; i < tracker.Hands.Length; i++)
             {
                 var hand = tracker.Hands[i];
-                if (hand.IsTracking)
-                    AddHand(hand.Joints, eyes, pass == 0, active == i ? strength : 0f);
+                if (hand.IsTracking && CanDraw(hand.Joints, worldToEye)) visible |= 1 << i;
             }
-            mesh.Clear();
-            surface.enabled = vertices.Count > 0;
+            surface.enabled = visible != 0;
             if (!surface.enabled) return;
+            int layout = Layout(visible, active, strength);
+            buildIndices = previousLayout != layout;
+            vertices.Clear();
+            colors.Clear();
+            if (buildIndices) indices.Clear();
+            for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < tracker.Hands.Length; i++)
+                if ((visible & (1 << i)) != 0)
+                    AddHand(tracker.Hands[i].Joints, worldToEye, pass == 0, active == i ? strength : 0f);
+            if (buildIndices) mesh.Clear();
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
-            mesh.SetTriangles(indices, 0);
+            if (buildIndices)
+            {
+                mesh.SetTriangles(indices, 0);
+                previousLayout = layout;
+            }
+            else mesh.RecalculateBounds();
         }
 
-        void AddHand(Vector3[] source, Transform eyes, bool border, float strength)
+        // The indicator disc follows its owner's fill. Changing sides changes
+        // the index offsets even when the total vertex count stays the same.
+        public static int Layout(int visible, int active, float strength) =>
+            visible | (strength > 0 && active >= 0 ? (visible & (1 << active)) << 8 : 0);
+
+        public static bool CanDraw(Vector3[] source, Matrix4x4 worldToEye)
+        {
+            if (worldToEye.MultiplyPoint3x4(source[8]).z < .08f) return false;
+            for (int i = 0; i < 21; i++)
+                if (worldToEye.MultiplyPoint3x4(source[i]).z < .04f) return false;
+            return true;
+        }
+
+        void AddHand(Vector3[] source, Matrix4x4 worldToEye, bool border, float strength)
         {
             // Flatten along optical rays so overlapping joints have identical image UVs.
-            float depth = eyes.InverseTransformPoint(source[8]).z;
-            if (depth < .08f) return;
+            float depth = worldToEye.MultiplyPoint3x4(source[8]).z;
             float width = Mathf.Clamp(Vector3.Distance(source[5], source[17]), .05f, .095f);
             for (int i = 0; i < 21; i++)
             {
-                var local = eyes.InverseTransformPoint(source[i]);
-                if (local.z < .04f) return;
+                var local = worldToEye.MultiplyPoint3x4(source[i]);
                 float ratio = depth / local.z;
                 joints[i] = local * ratio;
                 float radius = i == 0 ? .38f : i == 1 ? .25f : i <= 4 ? .16f :
@@ -107,43 +135,44 @@ namespace BombayBlues.Input
             }
             Color32 ink = border ? new Color32(255, 0, 0, 255) : new Color32(0, 0, 0, 255);
             int start = vertices.Count;
-            foreach (int index in palm) Add(eyes, joints[index], ink);
+            foreach (int index in palm) Add(joints[index], ink);
             for (int i = 2; i < palm.Length; i++) Triangle(start, start+i-1, start+i);
             for (int i = 0; i < 21; i++)
             {
                 start = vertices.Count;
-                Add(eyes, joints[i], ink);
-                foreach (var v in circle) Add(eyes, joints[i] + (Vector3)v * sizes[i], ink);
+                Add(joints[i], ink);
+                foreach (var v in circle) Add(joints[i] + (Vector3)v * sizes[i], ink);
                 for (int j = 0; j < circle.Length; j++)
                     Triangle(start, start+1+j, start+1+(j+1)%circle.Length);
                 if (i == 0) continue;
                 int prev = i % 4 == 1 ? 0 : i-1;
                 var normal = Vector3.Cross(Vector3.forward, joints[i] - joints[prev]).normalized;
                 start = vertices.Count;
-                Add(eyes, joints[i] + normal * sizes[i], ink);
-                Add(eyes, joints[i] - normal * sizes[i], ink);
-                Add(eyes, joints[prev] + normal * sizes[prev], ink);
-                Add(eyes, joints[prev] - normal * sizes[prev], ink);
+                Add(joints[i] + normal * sizes[i], ink);
+                Add(joints[i] - normal * sizes[i], ink);
+                Add(joints[prev] + normal * sizes[prev], ink);
+                Add(joints[prev] - normal * sizes[prev], ink);
                 Triangle(start, start+1, start+2);
                 Triangle(start+2, start+1, start+3);
             }
             if (border || strength <= 0) return;
             start = vertices.Count;
             ink = new Color32(0, (byte)(strength * 255), 0, 255);
-            Add(eyes, joints[8], ink);
-            foreach (var v in circle) Add(eyes, joints[8] + (Vector3)v * depth * .007f, ink);
+            Add(joints[8], ink);
+            foreach (var v in circle) Add(joints[8] + (Vector3)v * depth * .007f, ink);
             for (int j = 0; j < circle.Length; j++)
                 Triangle(start, start+1+j, start+1+(j+1)%circle.Length);
         }
 
-        void Add(Transform eyes, Vector3 position, Color32 color)
+        void Add(Vector3 position, Color32 color)
         {
-            vertices.Add(eyes.TransformPoint(position));
+            vertices.Add(eyeToWorld.MultiplyPoint3x4(position));
             colors.Add(color);
         }
 
         void Triangle(int a, int b, int c)
         {
+            if (!buildIndices) return;
             indices.Add(a);
             indices.Add(b);
             indices.Add(c);

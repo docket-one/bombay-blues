@@ -165,7 +165,7 @@ namespace BombayBlues.Shell
         {
             if (placing) { CancelPlacement(); return; }
             if (prop || addingClock) { RemoveClock(); return; }
-            if (!room.TrackingRoom || room.SurfaceCount == 0)
+            if (!room.TrackingRoom || room.UpwardSurfaces == 0)
             {
                 room.ScanRoom();
                 BBToasts.Show("room","Scan a table, then choose Clock");
@@ -277,8 +277,16 @@ namespace BombayBlues.Shell
         {
             if (!locating) return scanning ? "Scanning   ·   Slowly look around a well-lit room" : "Move your head slowly to start room tracking";
             if (placing) return "Point at a scanned table and pinch to place the clock";
+            if (!scanning && surfaces == 0) return "No surfaces found   ·   Select Scan to try again";
             return (scanning ? "Scanning" : "6DoF active") + "   ·   " + surfaces +
                 (surfaces == 1 ? " surface" : " surfaces") + (scanning ? "   ·   Select Stop to finish" : "");
+        }
+
+        public static string ScanHint(bool detecting, float travel)
+        {
+            if (!detecting) return "Starting surface detection…";
+            return travel < .18f ? "Move sideways slowly while looking at a table" :
+                "Keep the tabletop visible   ·   Include edges and texture";
         }
 
         void Refresh()
@@ -291,6 +299,8 @@ namespace BombayBlues.Shell
             clock.Selected = placing || prop || addingClock;
             clock.Label.text = placing || addingClock ? "Cancel" : prop ? "Remove" : "Clock";
             status.text = core.Fusion.NeedsLight ? "More light needed   ·   Face a brighter surface" :
+                room.TrackingRoom && room.FullScan && !placing && room.UpwardSurfaces == 0 ?
+                    ScanHint(room.HorizontalDetection, room.ScanTravel) :
                 Message(room.TrackingRoom,room.FullScan,placing,room.SurfaceCount);
             refresh = Time.unscaledTime + .3f;
         }

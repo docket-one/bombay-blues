@@ -92,6 +92,28 @@ namespace CardboardXR.Stereo
         float m_ScanTime;
         float m_TimeSinceGrowth;
 
+        // Translation in session space. Rotation, recentering and vertical bobbing
+        // alone must not advance the sideways-motion hint.
+        public sealed class ScanMotion
+        {
+            Vector2? origin;
+            public float Metres { get; private set; }
+            public void Reset() { origin = null; Metres = 0; }
+            public void Sample(bool tracking, Vector3 position)
+            {
+                if (!tracking) { Reset(); return; }
+                var ground = new Vector2(position.x,position.z);
+                origin ??= ground;
+                Metres = Mathf.Max(Metres,Vector2.Distance(origin.Value,ground));
+            }
+        }
+        readonly ScanMotion motion = new();
+        public float ScanTravel => motion.Metres;
+        public int UpwardSurfaces { get; private set; }
+        public bool HorizontalDetection => m_Planes && m_Planes.enabled &&
+            m_Planes.subsystem != null && m_Planes.subsystem.running &&
+            (m_Planes.currentDetectionMode & PlaneDetectionMode.Horizontal) != 0;
+
         float m_NextFloorCheck;
         float m_LoggedFloor = float.NaN;
         // The floor's height in session space, once found.
@@ -209,7 +231,13 @@ namespace CardboardXR.Stereo
                 foreach (var plane in m_Planes.trackables)
                     plane.gameObject.SetActive(sixDof);
                 if (!sixDof)
+                {
                     HasScannedRoom = false;
+                    UpwardSurfaces = m_TrackedSurfaces = 0;
+                    m_SurfaceArea = 0;
+                    m_Floor = null;
+                    motion.Reset();
+                }
                 // The floor scan, unless a room scan was asked for as 6DoF started.
                 if (sixDof && !(m_Scanning && !m_StopWhenFloorFound))
                     StartScan(true);
@@ -262,12 +290,7 @@ namespace CardboardXR.Stereo
         {
             if (m_Scanning && !m_StopWhenFloorFound)
                 return;
-            if (m_Scanning)
-            {
-                m_StopWhenFloorFound = false;
-                Debug.Log("[Room] Scanning the whole room, not just for the floor");
-                return;
-            }
+            // A promoted floor search gets a fresh full-scan time allowance.
             StartScan(false);
         }
 
@@ -290,6 +313,8 @@ namespace CardboardXR.Stereo
         void StartScan(bool stopWhenFloorFound)
         {
             m_Scanning = true;
+            motion.Reset();
+            m_NextFloorCheck = 0;
             m_StopWhenFloorFound = stopWhenFloorFound;
             m_WaveOrigin = m_Fusion.transform.position;
             m_ScanStart = Time.unscaledTime;
@@ -303,13 +328,16 @@ namespace CardboardXR.Stereo
         void StopScan(string how)
         {
             m_Scanning = false;
-            // Ended early still counts once the floor's in: that's the lobby's Done.
-            if (!m_StopWhenFloorFound && (how != "ended early" || m_Floor.HasValue))
-                HasScannedRoom = true;
+            if (!m_StopWhenFloorFound)
+                HasScannedRoom = ScanSucceeded(m_Fusion.IsArTracking, UpwardSurfaces,
+                    how == "ended early", m_Floor.HasValue);
             Debug.Log($"[Room] Scan {how} after {m_ScanTime:F0} s of tracking ({Time.unscaledTime - m_ScanStart:F0} s in all): " +
                       $"{m_TrackedSurfaces} surfaces tracked " +
                       $"({m_Planes.trackables.count} planes in all), {m_SurfaceArea:F1} m2, " + (m_Floor.HasValue ? "floor found" : "no floor"));
         }
+
+        public static bool ScanSucceeded(bool tracking, int upward, bool manual, bool floor) =>
+            tracking && upward > 0 && (!manual || floor);
 
         void UpdateScan(bool sixDof)
         {
@@ -323,6 +351,7 @@ namespace CardboardXR.Stereo
                     m_Planes.enabled = false;
                     return;
                 }
+                motion.Sample(m_Fusion.IsArTracking, m_Fusion.EyesInSession);
                 if (m_Fusion.IsArTracking)
                 {
                     m_ScanTime += Time.unscaledDeltaTime;
@@ -349,6 +378,7 @@ namespace CardboardXR.Stereo
         {
             s_Planes.Clear();
             var vertical = 0;
+            UpwardSurfaces = 0;
             var head = m_Fusion.transform.position;
             foreach (var plane in m_Planes.trackables)
             {
@@ -356,6 +386,8 @@ namespace CardboardXR.Stereo
                     continue;
                 if (plane.alignment == PlaneAlignment.Vertical)
                     vertical++;
+                if (plane.alignment == PlaneAlignment.HorizontalUp && plane.boundary.Length >= 3)
+                    UpwardSurfaces++;
                 // The planes sit under the origin's trackables parent, which has no offset, so their
                 // local position is in session space.
                 var height = plane.transform.localPosition.y;

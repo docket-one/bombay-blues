@@ -341,6 +341,7 @@ namespace BombayBlues.Shell
             }
             if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaRoom", 0) == 1)
             {
+                SessionLog.KeepTag("[RoomQA]");
                 m_Core.Gaze.RequireNewAim();
                 ToggleYourRoom();
                 yield return new WaitForSecondsRealtime(2f);
@@ -348,11 +349,16 @@ namespace BombayBlues.Shell
                 Debug.Log($"[RoomQA] toolbar={desk.Active} scan={m_Core.Boundary.FullScan} handsPaused={m_Core.Boundary.PausesHands}");
                 float end = Time.unscaledTime + 16f;
                 int beforeDraw = BBRoomHand.RenderFrames, beforeHover = BBHandCursor.RoomHoverFrames;
-                int peakHands = 0;
+                int peakHands = 0, peakUpward = 0;
+                float travel = 0;
+                bool horizontal = false;
                 bool triedPin = false, located = false;
                 while (Time.unscaledTime < end)
                 {
                     peakHands = Mathf.Max(peakHands, m_Core.HandTracker.TrackedCount);
+                    peakUpward = Mathf.Max(peakUpward,m_Core.Boundary.UpwardSurfaces);
+                    travel = Mathf.Max(travel,m_Core.Boundary.ScanTravel);
+                    horizontal |= m_Core.Boundary.HorizontalDetection;
                     if (!triedPin && m_Core.Boundary.TrackingRoom && desk.Active)
                     {
                         triedPin = true;
@@ -361,6 +367,7 @@ namespace BombayBlues.Shell
                     located |= desk.WindowLocated;
                     yield return null;
                 }
+                Debug.Log($"[RoomQA] horizontal={horizontal} travelCm={Mathf.RoundToInt(travel*100)} peakUpward={peakUpward}");
                 Debug.Log($"[RoomQA] foregroundFrames={BBRoomHand.RenderFrames-beforeDraw} hoverFrames={BBHandCursor.RoomHoverFrames-beforeHover}");
                 Debug.Log($"[RoomQA] attemptedPin={triedPin} located={located} needsLight={m_Core.Fusion.NeedsLight}");
                 Debug.Log($"[RoomQA] detectorImages={m_Core.HandTracker.ArImageCount} cameraRelative={m_Core.HandTracker.CameraRelativeImages} peakHands={peakHands}");

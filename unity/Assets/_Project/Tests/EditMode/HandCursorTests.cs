@@ -62,6 +62,28 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
+        public void ForegroundIndicesFollowHandOwnershipAndVisibility()
+        {
+            Assert.AreEqual(BBRoomHand.Layout(3,0,.25f),BBRoomHand.Layout(3,0,1));
+            Assert.AreNotEqual(BBRoomHand.Layout(3,0,1),BBRoomHand.Layout(3,1,1));
+            Assert.AreNotEqual(BBRoomHand.Layout(1,0,1),BBRoomHand.Layout(1,0,0));
+            Assert.AreEqual(BBRoomHand.Layout(1,-1,0),BBRoomHand.Layout(1,1,1));
+            var joints = new Vector3[21];
+            for (int i=0;i<21;i++) joints[i] = Vector3.forward*.4f;
+            Assert.IsTrue(BBRoomHand.CanDraw(joints,Matrix4x4.identity));
+            joints[4] = new Vector3(.2f,.1f,.01f);
+            Assert.IsFalse(BBRoomHand.CanDraw(joints,Matrix4x4.identity));
+        }
+
+        [Test]
+        public void SecondPalmSearchSharesTimeWithMappingAndHonoursPowerLimit()
+        {
+            Assert.AreEqual(.3f,CardboardXR.Hands.HandTracker.SecondSearchDelay(.3f,0,false));
+            Assert.AreEqual(.55f,CardboardXR.Hands.HandTracker.SecondSearchDelay(.3f,0,true));
+            Assert.AreEqual(.66f,CardboardXR.Hands.HandTracker.SecondSearchDelay(.3f,.33f,true),.001f);
+        }
+
+        [Test]
         public void RoomAimPassesThroughFingerWithoutPalmLift()
         {
             var eyes = new Vector3(1.5f, 1.7f, -.3f);
