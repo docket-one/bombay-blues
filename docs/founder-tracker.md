@@ -106,4 +106,10 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Local build only. Versioned APK unity/Builds/BombayBlues-QA-ec1f61c.apk is 242577089 bytes, SHA256 4af812b1fd3dfa01a031dc8ea40f20a87d8a5a180bc3bcd1a4b429b470eae782. Android v2 signature, package CRC, QA activity, forecast metadata, two base scenes and catalogue verification passed. Above 200 MB target.
 - Unity EditMode 315/315 and eight offline Cinema and telemetry checks passed. No deployment or phone testing of this build. Forecast threshold and readability at 76% remain provisional. After permission, compare four repeat Cinema visits against the prior G57 run, including temperature, frame rate and hand response. No co-founder work queued.
 
+## 2026-12-20 | lane/qa-device | ec1f61c player and 5b50dc5 telemetry on G57
+
+- Phone available again. Installed and verified QA SHA256 4af812b1fd3dfa01a031dc8ea40f20a87d8a5a180bc3bcd1a4b429b470eae782. Android 17, 173.6 seconds of sustained Cinema QA. No recording, personal media or simulated pressure. Four 1080p visits in one process, all 20 progress checks passed. Median Unity FPS per visit 59.6, 59.8, 59.7, 59.8. Exit to Home 367.4, 368.7, 366.1, 375.7 ms. Peak sampled PSS 611298 KiB and final 534177 KiB.
+- At about 120 s the 0.88 forecast triggered scale 0.76 at the 60 fps target while Android was still light. Peak Android status 1 versus 2 previously. First to last skin samples 37.11 to 42.30 C versus 38.23 to 43.82 C. Battery 32 to 33 C versus 33 to 35 C. Unequal starting temperatures and USB power preclude attribution or drain conclusions. Ended the QA process after completion.
+- Pending headset text clarity and hand reacquisition at reduced scale, matched longer unplugged testing and Your Room hand acceptance. Recording remains off. No co-founder requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
