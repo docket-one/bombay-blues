@@ -181,4 +181,8 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Continuous 30-minute retest invalid. Play before unplug and a large seek by 56 s. Quick Settings then Gestures, end=left at about 357 s. No evidence of a crash. Another ready event appeared after reconnect. Stopped that instance.
 - 70 samples, mean 50.53 render FPS with adaptive pacing, peak thermal status 1, battery 97 to 95%, 31 to 33 C. No endurance or drain conclusion. Isolate trial controls before repeating. Room build passed locally and awaits hardware checks.
 
+## 2026-12-20 | lane/qa-device | 8b51367
+
+- Isolated Cinema trial inputs, added single-use launch IDs and drift cutoff. Unity EditMode passed 327/327. Android QA build next. User requests build only. No installation or further phone tests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
