@@ -29,12 +29,22 @@ nav img{width:1.5em;height:1.5em}#note{margin-top:.8em;text-align:center;color:#
 #dot{position:fixed;pointer-events:none;width:15px;height:15px;border:2px solid white;border-radius:50%;box-shadow:0 0 5px #071124;background:#9fe9ff66;transform:translate(-50%,-50%);display:none}
 @media(max-width:740px){aside,footer{font-size:11px;gap:5px}aside button{padding:6px}footer{text-align:center}main{font-size:2.15vw}main.wide{font-size:2.42vw}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#side{position:absolute;top:0;width:15.6em;padding:1em;background:linear-gradient(135deg,#222e42fa,#0d1625fa);border:1px solid #c8d6ea40;border-radius:1.3em;box-shadow:0 1em 3em #02071970}
+#side.right{left:calc(100% + .8em)}#side.left{right:calc(100% + .8em)}
+#side h2{margin:.1em 0 .85em;font-size:1.13em}#side button{width:100%;background:#ffffff0b;margin:.5em 0;justify-content:flex-start}
+#side button:hover{background:#304e68}#side #dismiss{position:absolute;top:0;right:.65em;width:auto;padding:.5em .8em}
+#side audio{width:100%;height:36px;margin:.8em 0}#side p{font-size:.86em;line-height:1.4}
+#side textarea{width:100%;background:#101b2c;color:white;font:inherit;font-size:.88em;border:1px solid #657891;border-radius:.6em;padding:.55em;resize:none}
+#side strong{display:grid;place-items:center;background:#476078;border-radius:50%;height:2.2em;width:2.2em;color:#fff}
+#side button:nth-of-type(3) strong{background:#665590}#side button:nth-of-type(4) strong{background:#28675f}
+#side audio[hidden],#side[hidden]{display:none}
+@media(max-width:960px){#side.right{left:auto;right:0}#side.left{right:auto;left:0}}
 </style>
 <div id="room"></div>
 <aside>Bombay Blues · Desktop study <button id="scale">Compare larger panel</button><button id="reset">Recenter</button></aside>
 <main><section><header><b>Bombay Blues</b><small>Monsoon Penthouse</small></header>
 <article><div id="rail"></div><div id="stage"><div id="feature"><small id="kicker"></small><h1></h1><button id="action"></button></div><div id="shelf"></div></div></article>
-<div id="note" role="status">Select a card to preview it</div></section><nav></nav></main>
+<div id="note" role="status">Select a card to preview it</div></section><nav></nav><div id="side" hidden><button id="dismiss" aria-label="Close side panel">×</button><div id="body"></div><audio hidden controls loop preload="none" src="../unity/Assets/_Project/Audio/Resources/BBSounds/marine-drive.ogg"></audio></div></main>
 <footer>Drag the top bar to move · Select a card or dock control · Esc returns Home · Simulated content</footer><div id="dot"></div>
 <script>
 const $=q=>document.querySelector(q), panel=$('main'), note=t=>$('#note').textContent=t
@@ -78,6 +88,34 @@ onpointermove=e=>{
  if(drag){const bound=(v,w,l)=>Math.max(w/2,Math.min(l-w/2,v));panel.style.left=bound(e.clientX-drag[0],panel.offsetWidth,innerWidth)+'px';panel.style.top=bound(e.clientY-drag[1],panel.offsetHeight,innerHeight)+'px'}
 }
 onpointerup=onpointercancel=()=>drag=null
-onkeydown=e=>{if(e.key==='Escape')show('Home')}
+const side=$('#side'),body=$('#body'),song=$('audio')
+song.volume=.33
+function closeSide(){side.hidden=true}
+$('#dismiss').onclick=closeSide
+function openSide(right){
+ reset();panel.classList.remove('wide');$('#scale').textContent='Compare larger panel'
+ side.hidden=false;side.className=right?'right':'left';song.hidden=right
+}
+function music(){
+ openSide(false)
+ body.innerHTML='<h2>Music</h2><small>BOMBAY BLUES</small><p><b>Marine Drive</b><br>Original theme · 1:36</p><small>On Android, Phone mode controls the active player, including compatible Spotify and YouTube Music sessions.</small>'
+}
+function friends(){
+ openSide(true)
+ body.innerHTML='<h2>Friends</h2><small>Sample contacts</small>'
+ for(const name of ['Aarav','Mira','Kabir','Zoya']){
+   const b=control('#body',name,null,()=>{
+     body.innerHTML='<h2>'+name+'</h2><small>Draft preview</small><p><textarea rows="4" placeholder="Your transcript"></textarea></p>'
+     control('#body','Sample dictation','mic',()=>$('#body textarea').value='Movie night at eight?')
+     control('#body','Back to friends','back',friends)
+     body.insertAdjacentHTML('beforeend','<small>Desktop simulation. No mic or messages.</small>')
+   })
+   const avatar=document.createElement('strong');avatar.textContent=name[0];b.prepend(avatar)
+ }
+ body.insertAdjacentHTML('beforeend','<small>Choose a friend to try a message draft.</small>')
+}
+control('nav','Music','volume',music)
+control('nav','Friends','profile',friends)
+onkeydown=e=>{if(e.key==='Escape'){if(!side.hidden)closeSide();else show('Home')}}
 show('Home')
 </script></html>

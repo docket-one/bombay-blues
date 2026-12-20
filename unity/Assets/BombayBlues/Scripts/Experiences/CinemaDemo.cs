@@ -210,6 +210,7 @@ namespace BombayBlues.Experiences
             m_External = true;
             m_LeftMaterial.mainTexture = m_RightMaterial.mainTexture = m_GlowMaterial.mainTexture = m_Texture;
             m_GlowMaterial.SetFloat("_GlowMip",6);
+            BBSound.MediaMenu = false;
             BBFade.Hide(m_Library.gameObject);
             m_BrightnessTarget = 1;
             SetShape((int)Shape.Curve);
@@ -261,6 +262,7 @@ namespace BombayBlues.Experiences
 #endif
             StopAllCoroutines();
             PowerBudget.ReportQuietFilm(false);
+            BBSound.MediaMenu = false;
             m_Active = false;
             BBCanvas.InHall = false;
             StopPlayer();
@@ -539,6 +541,7 @@ namespace BombayBlues.Experiences
             m_GlowMaterial.SetFloat("_GlowMip",Mathf.Max(3f,Mathf.Log(Mathf.Max(m_Texture.width,m_Texture.height),2f)-4));
             m_NowPlaying.text = m_Live ? "My Phone" : "Photo";
             m_Time.text = m_Live ? "Live" : "";
+            BBSound.MediaMenu = false;
             BBFade.Hide(m_Library.gameObject);
             SetTransport(false);
             m_State.text = "";
@@ -676,6 +679,7 @@ namespace BombayBlues.Experiences
             m_LibraryNote.text = note ?? "";
             m_Allow.gameObject.SetActive(showPermission);
             Place(m_Library, m_Yaw, 19f, k_LibraryDistance);
+            BBSound.MediaMenu = !movieTrial && RoomTransport.Room == null;
             BBFade.Show(m_Library.gameObject);
             FillPage();
         }
@@ -856,6 +860,7 @@ namespace BombayBlues.Experiences
             if (m_Picking) return;
             SetTransport(true);
             Debug.Log("[Cinema] Preparing video");
+            BBSound.MediaMenu = false;
             BBFade.Hide(m_Library.gameObject);
             movieTitle = video.Title;
             m_NowPlaying.text = movieTitle;

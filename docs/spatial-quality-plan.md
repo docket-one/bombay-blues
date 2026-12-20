@@ -2,6 +2,8 @@
 
 [Try the desktop study](spatial-preview.html). Drag the header, compare widths, switch tabs, select a card and recenter. This uses existing art and simulated content. The wider mode compares proportions. Neither mode simulates lenses or tracking. The background uses the local Penthouse render when available and a panorama otherwise.
 
+[Content catalogue, release order and soundtrack](content-plan.md) · [Listen to Marine Drive](../unity/Assets/_Project/Audio/Resources/BBSounds/marine-drive.ogg)
+
 ## First milestone
 
 Build one complete path through Home → Library → Cinema → Home → Your Room. Use the same interaction model throughout. In Your Room a user should be able to touch a control, drag, resize and pin a window, adjust passthrough brightness and return Home. Extend the design to other screens once this path passes desktop checks.

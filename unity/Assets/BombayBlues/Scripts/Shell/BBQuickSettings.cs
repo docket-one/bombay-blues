@@ -14,7 +14,8 @@ namespace BombayBlues.Shell
     {
         const float k_Distance = BBTheme.k_OverlayDistance;
         const float k_Pitch = -8f;
-        static readonly Vector2 k_Size = new(360f, 480f);
+        static readonly Vector2 k_Size = new(360f, 544f);
+        public System.Action<bool> OpenSide;
         const float k_Padding = 16f;
 
         Transform m_Head;
@@ -70,6 +71,10 @@ namespace BombayBlues.Shell
             }, null, 320f);
             BB.Button("ScreenSnap", m_Canvas, "ScreenSnap", BBButton.Variant.Filled, new Vector2(0,y-128f),
                 () => { Close(); capture(); }, width: 320f);
+            BB.Button("Music", m_Canvas, "Music", BBButton.Variant.Tonal, new Vector2(-84,y-192),
+                () => { Close(); OpenSide?.Invoke(false); }, width:156f);
+            BB.Button("Friends", m_Canvas, "Friends", BBButton.Variant.Tonal, new Vector2(84,y-192),
+                () => { Close(); OpenSide?.Invoke(true); }, width:156f);
             m_Status = BB.Text("Status", m_Canvas, "", BBTheme.Type.Caption, new Vector2(0f, -k_Size.y / 2f + 28f),
                 new Vector2(k_Size.x - 2f * k_Padding, 22f), BBTheme.OnSurfaceVariant);
             m_Canvas.gameObject.SetActive(false);

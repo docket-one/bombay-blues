@@ -62,13 +62,15 @@ namespace BombayBlues.Shell
 
         float menuStart = -1;
         ScreenSnap snap;
+        BBCompanion companion;
         readonly BBPadFocus padFocus = new();
         Transform ActivePanel() => snap && snap.PanelOpen ? snap.PanelRoot :
-            m_Quick && m_Quick.IsOpen ? m_Quick.PanelRoot : null;
+            m_Quick && m_Quick.IsOpen ? m_Quick.PanelRoot : companion && companion.Open ? companion.Root : null;
 
         void OpenQuick()
         {
             if (m_Core.Gaze.TrialInputBlocked) return;
+            companion.Close();
             if (snap.PanelOpen) snap.Close();
             m_Quick.Open();
         }
@@ -148,6 +150,7 @@ namespace BombayBlues.Shell
                         padFocus.Clear(m_Core.Gaze);
                         if (snap.PanelOpen) snap.Close();
                         else if (m_Quick.IsOpen) m_Quick.Close();
+                        else if (companion.Open) companion.Close();
                         else if (!m_Launcher.TryBack()) GoHome();
                         return;
                     }
@@ -206,7 +209,14 @@ namespace BombayBlues.Shell
             snap = gameObject.AddComponent<ScreenSnap>();
             m_Core.CaptureBusy = () => !snap || snap.Busy;
             snap.Initialize(m_Core);
+            companion = gameObject.AddComponent<BBCompanion>();
+            companion.Initialize();
             m_Quick = gameObject.AddComponent<BBQuickSettings>();
+            m_Quick.OpenSide = people => {
+                float yaw = BBFollow.HeadingOf(Head,m_ZeroYaw);
+                companion.Show(people,Head,yaw + (people ? 1 : -1) *
+                    (m_State == State.Home && m_Launcher.IsOpen ? 49f : 19f));
+            };
             m_Quick.Initialize(head, GoHome, () => Recenter(), ToggleYourRoom, () => m_YourRoom, ToggleHands, () => m_HandsOn, OpenLessons, snap.Open);
             GazePointer.SystemPanel = ActivePanel;
             PinchRouter.OverlayOpen = () => ActivePanel() != null;
@@ -263,6 +273,7 @@ namespace BombayBlues.Shell
 
         void OnLoaded(DemoCatalog.Entry entry)
         {
+            if (companion) companion.Close();
             padFocus.Clear(m_Core.Gaze);
             if (m_State == State.Waiting)
             {
@@ -402,6 +413,7 @@ namespace BombayBlues.Shell
         // "Look straight ahead", counting down from seconds; at Go, recenters and builds Home in front.
         IEnumerator Countdown(int seconds)
         {
+            companion.Close();
             m_State = State.Countdown;
             m_Recentering = true;
             m_Quick.Close();
@@ -478,6 +490,7 @@ namespace BombayBlues.Shell
 
         void GoHome()
         {
+            companion.Close();
             padFocus.Clear(m_Core.Gaze);
             snap.Close();
             m_Quick.Close();
@@ -826,6 +839,14 @@ namespace BombayBlues.Shell
 
         void LateUpdate()
         {
+            if (companion && m_Core && m_Core.Demos)
+            {
+                var id = m_Core.Demos.Current?.Id;
+                bool home = m_State is State.Intro or State.Home or State.Countdown && id == null;
+                bool menu = home || id == "hand-lessons" || BBSound.MediaMenu;
+                companion.Mix(menu, m_YourRoom || m_Quick.IsOpen || !home || snap.PanelOpen,
+                    m_Core.Gaze.TrialInputBlocked || snap.Busy || (!menu && id != null));
+            }
             if (m_Core && m_Core.Gaze)
                 m_Core.Gaze.Dwell((m_State == State.Home || m_State == State.Experience) &&
                     Application.isFocused && !m_PadConnected && (!m_Cursor || !m_Cursor.IsActive));
