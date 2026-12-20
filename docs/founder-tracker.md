@@ -79,4 +79,10 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - The previous 785 ms gap coincided with a 733 ms scene replacement. ScreenSnap suppressed all submissions and thermal tier 2 forced Home to reload. Keep encoding the black fade during replacement, reuse static Home when RAM allows, release on low memory, log transition duration.
 - Added scheduler tests and qaCinemaReturn for repeated bundled decoder and Home checks. No recording authorized for this run. Android build and testing pending. Co-founder queue empty.
 
+## 2026-12-20 | lane/qa-device | bd934d4 Android player, f1ee76e harness
+
+- Verified installed Moto G57 Power APK 711b16562242599039d174c9e6a537b00fcf565da03bdb0eb1739e2fb0b03693, single QA launcher, two base scenes. APK 242577749 bytes. Compared with prior install, compressed entries increased only 4482 bytes across the same 822 names. Address APK overhead before release.
+- No recording or screenshots. Two 1080p bundled film runs with qaCinemaReturn and simulated power reductions. Decoder advanced twice, ScreenSnap idle twice, same process. Home resumed in 394.8 and 395.3 ms including fade. Covered intervals 76.1 and 81.6 ms. Previous 733 ms was under recording with a chart so the two tests are not equivalent. No saved-video improvement claimed.
+- Android status 0 to 1, skin 38.18 to 40.203 C, battery 33 C, peak sampled PSS 589540 KiB. USB powered. 303/303 Unity and 9/9 Python tests passed. Pending unplugged sustained testing, physical Your Room acceptance and encoded pacing only if recording is later requested. No co-founder Android requests. Keep on QA.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
