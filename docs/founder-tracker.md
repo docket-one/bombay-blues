@@ -67,4 +67,11 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Added thermal, battery and low-memory handling, staged resolution and sample reduction, 30 fps under severe pressure, throttled hand conversion and slow quality recovery. Failed scene loads and entry exceptions return to Home with a message. Extended Home dwell to reduce accidental exits. Charge deltas require unplugged foreground evidence.
 - Three telemetry tests passed. Hand-only build succeeded and was superseded before install. Combined build, EditMode and synthetic cross-scene QA pending. No co-founder requests.
 
+## 2026-12-20 | lane/qa-device | 0003088 on Moto G57 Power, Android 17
+
+- Installed and verified SHA256 05b94e1433a9dabf252c2e9ef8493c5dad56745905683baa1915a83c0f78dc62. 299/299 EditMode and 3/3 Python monitor tests passed. This build also contains the pending room mask. The hands-on room check was deferred to prioritize stability.
+- ScreenSnap QA used synthetic sound with no mic. Notification shade initially held focus so the first monitor window was idle. Fresh foreground monitor covered 40.1 s. Simulated pressure lowered stereo to 75% at 30 fps and recovered to 88% at 60 fps. Actual thermal status 0, skin 34.45 to 36.34 C, battery 28 C, peak PSS 627568 KiB. Camera conversion around 15/s while searching. USB power excludes battery drain conclusions.
+- One recording through Beach, Home, Cinema grid and Home, same process, no encoder drops. Photo and clip saved to public phone storage. Movies/Bombay Blues/20261220-033647-100_escape-beach.mp4 is H264 1280x720 with AAC, both 30.000 s. 705 frames, 23.5 fps, p95 68.69 ms, four gaps over 100 ms. Longest 785 ms around Cinema unload. No continuous smoothness claim.
+- Separate direct Cinema run decoded bundled 1920x1080 film, confirmed playing at the first reduction. App remained alive at the second, rendered 29.9 fps. No crash reproduced. Ended QA process to clear launch options. No real heat soak or live audio test. Remain on QA pending physical checks. Next profile the Cinema unload gap, test actual video plus recording together and obtain matched unplugged drain samples. Co-founder queue empty.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
