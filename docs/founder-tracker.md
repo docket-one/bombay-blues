@@ -137,4 +137,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Verified previous installed hash before updating. Unplugged 1080p trailer loop finished 360.855 s, 72 samples, six wraps. Whole phone 51.053 mAh, 100 to 99%, battery 31 to 35 C. Unity render 59.46 average and 59.48 median fps. Peak PSS 594692 KiB, final 566064 KiB. Budget increased to 2 at 137.558 s and Android status reached 2 at 259.862 s. Short baseline only.
 - Installed and verified single QA launcher and APK 740383b85589aecdb37d800bb962d48cb365f7d2de0783bb1012f58efd1ef224. Staged continuous clock on phone and verified SHA256 match. User approved 30 min, ScreenSnap off. Waiting for unplug. No co-founder queue.
 
+## 2026-12-20 | lane/qa-device | 58ccb5e
+
+- The first 30-minute launch timed out on USB. A second launch reached ready at 18:41:51 local and USB disconnected near the 90 s deadline. Awaiting playback confirmation and counters. No recording.
+- Offline report now distinguishes pre-start timeout and compares approximately five-minute intervals with first rise times for thermal status and rendering budget. Seven Python tests passed. No co-founder requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
