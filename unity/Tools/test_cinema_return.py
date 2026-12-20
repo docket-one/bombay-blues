@@ -1,5 +1,5 @@
 import unittest
-from check_cinema_return import analyze, update_events, playback_stats
+from check_cinema_return import analyze, update_events, playback_stats, thermal_steps
 
 
 def cycle(index):
@@ -39,6 +39,16 @@ class CinemaReturnTests(unittest.TestCase):
             "\n[Hands] 5.0 images/s from the phone camera (7.4 frames/s), placed 0 (0 hands)"
             "\n[Hands] 22.0 images/s from the phone camera (30.0 frames/s), placed 80 (1 hand)")
         self.assertEqual(stats,dict(median_fps=58,idle_camera_hz=7.4))
+
+    def test_thermal_changes_separate_forecast_and_real_pressure(self):
+        data = """[Thermal] status=1 saver=False battery=80% Discharging budget=2 forecast=0.90 allocatedMB=90
+[Thermal] Applied fps=60 scale=0.76 samples=1
+[Thermal] status=2 saver=False battery=80% Discharging budget=2 forecast=0.94 allocatedMB=91
+[Thermal] status=3 saver=False battery=80% Discharging budget=3 forecast=NaN allocatedMB=92
+[Thermal] Applied fps=30 scale=0.69 samples=1"""
+        self.assertEqual(thermal_steps(data),[
+            dict(status=1,budget=2,forecast=.9,target_fps=60,scale=.76,samples=1),
+            dict(status=3,budget=3,forecast=None,target_fps=30,scale=.69,samples=1)])
 
     def test_reject_capture_errors_and_missing_reduction(self):
         for text in ("[Snap] Rendered 12","FATAL EXCEPTION","NullReferenceException:"):

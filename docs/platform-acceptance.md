@@ -196,3 +196,17 @@ The covered interval runs from the end of the fade to the new scene being ready.
 Use `python -B unity/Tools/check_cinema_return.py --sustained` to check four separate launches of the bundled 1080p film in the same process. This does not start ScreenSnap. Five advancing decoder samples per visit, four successful returns with the recorder idle, and no detected crash or severe thermal pressure are required. Report actual thermal state and memory through the run. Median FPS comes from five-second Unity intervals after decoder startup. The idle camera rate measures CPU conversions only in intervals with zero hand placements, not sensor FPS or battery consumption.
 
 Compare repeated runs under matched power and starting temperature conditions. Avoid interpreting this short QA check as evidence of long-term stability or battery life. A thermal interruption is an incomplete run. Do not override thermal status to keep the measurement going.
+
+### Thermal forecast checks
+
+Run the Unity EditMode PowerBudgetTests and `python -B unity/Tools/test_cinema_return.py` for local checks. The Android policy reads the 10-second forecast no more often than every 10 seconds. The trigger of 0.88 is a provisional tuning choice from one Moto G57 trace. Other phones may report different values or no forecast at all.
+
+| Trigger | Eye resolution per axis | Frame rate ceiling |
+| --- | --- | --- |
+| Normal | Configured | Configured |
+| Light pressure or battery saver | 88% | 60 fps |
+| Android moderate, or light with forecast at least 0.88 | 76% | 60 fps |
+| Severe, very low discharging battery or low memory | 69% | 30 fps |
+| Critical heat or worse | 60% | 30 fps |
+
+Existing lower frame targets take precedence. Recovery requires 30 seconds below the current tier for each step. For a later authorized hardware run, compare the individual thermal changes with actual Android status, rendered FPS, small text legibility, and hand reacquisition. The budget can increase before the reported status changes. A forecast alone does not establish that a device overheated.

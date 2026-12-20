@@ -9,6 +9,23 @@ from monitor_android import PACKAGE, adb, sample
 from verify_qa import verify
 
 
+def thermal_steps(log):
+    """Report applied settings separately from actual Android heat observations."""
+    steps = []
+    sample = None
+    for line in log.splitlines():
+        reading = re.search(r"\[Thermal\] status=(\d+) .*?budget=(\d+) forecast=([\d.]+|NaN)",line)
+        if reading:
+            sample = {"status":int(reading[1]), "budget":int(reading[2]),
+                      "forecast":None if reading[3]=="NaN" else float(reading[3])}
+        applied = re.search(r"\[Thermal\] Applied fps=(\d+) scale=([\d.]+) samples=(\d+)",line)
+        if applied and sample is not None:
+            steps.append(dict(sample, target_fps=int(applied[1]), scale=float(applied[2]),
+                              samples=int(applied[3])))
+            sample = None
+    return steps
+
+
 def playback_stats(playing):
     # Exclude the initial scene load. Only inspect numeric telemetry during playback.
     section = playing.partition("[Cinema] Decoder ")[2]
@@ -94,6 +111,8 @@ def run(power, sustained=False):
                 print("Completed returns", count, "decoder checks", combined.count("[ReturnQA] advancing=True"), flush=True)
             result = analyze(combined, power, sustained)
             if result:
+                for step in thermal_steps(combined):
+                    print("Thermal change", step)
                 for metrics in result:
                     print(metrics)
                 return
