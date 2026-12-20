@@ -190,3 +190,9 @@ On an unlocked QA phone, launch with the Android integer extra `qaRoom=1` to exe
 On the connected QA phone with Cinema already installed, run `python -B unity/Tools/check_cinema_return.py --power`. The QA launch plays the bundled film twice, without enabling ScreenSnap, opening the photo picker or sharing the screen. The runner prints numeric Android samples and checks both decode progress and Home returns. Remove `--power` for normal power management. Both modes retain Android's real thermal limits.
 
 The covered interval runs from the end of the fade to the new scene being ready. Total exit time also includes the outward fade. Compare the covered interval with the prior 733 ms on the same G57. Check the Home resume flag on memory-rich devices. Low memory must release the parked scene. Keep a separate result for actual recording cadence. A successful playback transition cannot establish encoded video timestamps, battery drain or long-session stability.
+
+### Repeated Cinema playback
+
+Use `python -B unity/Tools/check_cinema_return.py --sustained` to check four separate launches of the bundled 1080p film in the same process. This does not start ScreenSnap. Five advancing decoder samples per visit, four successful returns with the recorder idle, and no detected crash or severe thermal pressure are required. Report actual thermal state and memory through the run. Median FPS comes from five-second Unity intervals after decoder startup. The idle camera rate measures CPU conversions only in intervals with zero hand placements, not sensor FPS or battery consumption.
+
+Compare repeated runs under matched power and starting temperature conditions. Avoid interpreting this short QA check as evidence of long-term stability or battery life. A thermal interruption is an incomplete run. Do not override thermal status to keep the measurement going.
