@@ -205,4 +205,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - ARM64 QA APK succeeded with zero errors, 199229433 bytes, SHA256 C3E6E3BC324B937999BC799BD46DA5721E0EB06BB130BE26B7F5B1BB2540C159. Unity included the music. Manifest confirms BBCompanion, no READ_CONTACTS, WRITE_CONTACTS or SEND_SMS. No phone install, messages or recordings.
 - Desktop side panel navigation and simulated draft flow passed in Chrome. Standalone viewer loaded all 11 icons and 96 s audio. Local MP3 and standalone HTML in unity/Builds. Next check physical panel placement, real music focus, picker, offline dictation and draft cancellation when authorized. Existing hand alignment, room and Cinema endurance checks still pending. No co-founder queue.
 
+## 2026-12-20 | lane/qa-device | 2261d70
+
+- Added content and catalogue at priority 6 in [the roadmap](spatial-quality-plan.md). Implemented a 50 degree Home surface at 2 m with an installed-first catalogue and session recent item. Music and Friends access from the dock. Reproject hand pixels onto the live image plane, place the contact marker on the actual control ray and cancel a press on lost tracking.
+- In progress. EditMode checks running. Need local rendering, APK verification and eventual headset alignment tests. No device access or co-founder requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
