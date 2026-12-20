@@ -101,4 +101,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Added a moderate thermal tier at 76% linear eye resolution with the existing 60 fps ceiling. On Android a 10-second forecast of at least 0.88 while already warm can trigger it early. Share the forecast with telemetry. Trim hidden Cinema control updates, seek UI updates and ambient readback frequency.
 - Local build and tests pending. Founder is using the phone. Do not install or run phone tests until invited. No co-founder requests.
 
+## 2026-12-20 | lane/qa-device | ec1f61c player and 5b50dc5 telemetry
+
+- Local build only. Versioned APK unity/Builds/BombayBlues-QA-ec1f61c.apk is 242577089 bytes, SHA256 4af812b1fd3dfa01a031dc8ea40f20a87d8a5a180bc3bcd1a4b429b470eae782. Android v2 signature, package CRC, QA activity, forecast metadata, two base scenes and catalogue verification passed. Above 200 MB target.
+- Unity EditMode 315/315 and eight offline Cinema and telemetry checks passed. No deployment or phone testing of this build. Forecast threshold and readability at 76% remain provisional. After permission, compare four repeat Cinema visits against the prior G57 run, including temperature, frame rate and hand response. No co-founder work queued.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
