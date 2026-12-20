@@ -200,4 +200,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - [Catalogue and audio plan](content-plan.md), original Marine Drive loop, Home and menu music, companion panels in Quick Settings, and desktop study. Active Android media keys only. Local contact favorites, on-device speech and SMS draft handoff. No direct account integration, live social messaging or automated sends.
 - 328/328 EditMode passed. Android Java bridge compiled locally. Theme measured 96 s stereo, 1.34 MB. Unity metadata includes blank fields with trailing spaces. QA build and desktop interactions next. No device testing requested.
 
+## 2026-12-20 | lane/qa-device | f41ca8b local QA result
+
+- ARM64 QA APK succeeded with zero errors, 199229433 bytes, SHA256 C3E6E3BC324B937999BC799BD46DA5721E0EB06BB130BE26B7F5B1BB2540C159. Unity included the music. Manifest confirms BBCompanion, no READ_CONTACTS, WRITE_CONTACTS or SEND_SMS. No phone install, messages or recordings.
+- Desktop side panel navigation and simulated draft flow passed in Chrome. Standalone viewer loaded all 11 icons and 96 s audio. Local MP3 and standalone HTML in unity/Builds. Next check physical panel placement, real music focus, picker, offline dictation and draft cancellation when authorized. Existing hand alignment, room and Cinema endurance checks still pending. No co-founder queue.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
