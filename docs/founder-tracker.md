@@ -142,4 +142,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - The first 30-minute launch timed out on USB. A second launch reached ready at 18:41:51 local and USB disconnected near the 90 s deadline. Awaiting playback confirmation and counters. No recording.
 - Offline report now distinguishes pre-start timeout and compares approximately five-minute intervals with first rise times for thermal status and rendering budget. Seven Python tests passed. No co-founder requests.
 
+## 2026-12-20 | lane/qa-device | 5b7d9b6 player and 58ccb5e report
+
+- User confirmed continuous clock moving after USB disconnect. The 30-minute window elapsed with no USB connection. Awaiting reconnection to inspect the MovieQA session. Read before launching again. Neither completion nor drain established. ScreenSnap stayed off. Remove only the staged diagnostic after device checks when no further clock trials are planned.
+- Reviewed Android Vision 3fb90ecc as a reference only. Its 70 degree demo, stabilized recording pose and direct encoder surface at 1080p30 / 24 Mbps explain part of the visual difference. Keep ScreenSnap's requested 110 degree framing. Compare a direct GPU encoder path against current 720p / 6 Mbps readback before raising resolution under thermal load. No external code imported. Seven offline tests pass. Co-founder has no pending checks.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
