@@ -74,4 +74,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - One recording through Beach, Home, Cinema grid and Home, same process, no encoder drops. Photo and clip saved to public phone storage. Movies/Bombay Blues/20261220-033647-100_escape-beach.mp4 is H264 1280x720 with AAC, both 30.000 s. 705 frames, 23.5 fps, p95 68.69 ms, four gaps over 100 ms. Longest 785 ms around Cinema unload. No continuous smoothness claim.
 - Separate direct Cinema run decoded bundled 1920x1080 film, confirmed playing at the first reduction. App remained alive at the second, rendered 29.9 fps. No crash reproduced. Ended QA process to clear launch options. No real heat soak or live audio test. Remain on QA pending physical checks. Next profile the Cinema unload gap, test actual video plus recording together and obtain matched unplugged drain samples. Co-founder queue empty.
 
+## 2026-12-20 | lane/qa-device | bd934d4
+
+- The previous 785 ms gap coincided with a 733 ms scene replacement. ScreenSnap suppressed all submissions and thermal tier 2 forced Home to reload. Keep encoding the black fade during replacement, reuse static Home when RAM allows, release on low memory, log transition duration.
+- Added scheduler tests and qaCinemaReturn for repeated bundled decoder and Home checks. No recording authorized for this run. Android build and testing pending. Co-founder queue empty.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
