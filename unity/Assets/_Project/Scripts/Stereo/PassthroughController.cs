@@ -63,6 +63,7 @@ namespace CardboardXR.Stereo
         public bool IsOn => m_On;
         public const float RoomBaseline = .35f;
         static readonly int RoomImage = Shader.PropertyToID("_BBRoomImage");
+        static readonly int RoomPlane = Shader.PropertyToID("_BBRoomPlane");
         static readonly int RoomCamera = Shader.PropertyToID("_BBRoomCamera");
         static readonly int RoomFrustum = Shader.PropertyToID("_BBRoomFrustum");
         static readonly int RoomVisible = Shader.PropertyToID("_BBRoomVisible");
@@ -386,6 +387,8 @@ namespace CardboardXR.Stereo
             var d = m_ShownDistance;
             // Project the live texture back onto only the tracked hand silhouette.
             // This uses the exact off-centre frustum of the widened camera quad.
+            var origin = m_ArCamera.transform.position;
+            Shader.SetGlobalVector(RoomPlane, new Vector4(origin.x, origin.y, origin.z, d));
             Shader.SetGlobalMatrix(RoomCamera, m_ArCamera.transform.worldToLocalMatrix);
             Shader.SetGlobalVector(RoomFrustum, new Vector4(m_FrustumCenter.x, m_FrustumCenter.y, m_FrustumSize.x, m_FrustumSize.y));
             Shader.SetGlobalTexture(RoomImage, m_Texture);

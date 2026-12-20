@@ -215,7 +215,7 @@ namespace BombayBlues.Shell
             m_Quick.OpenSide = people => {
                 float yaw = BBFollow.HeadingOf(Head,m_ZeroYaw);
                 companion.Show(people,Head,yaw + (people ? 1 : -1) *
-                    (m_State == State.Home && m_Launcher.IsOpen ? 49f : 19f));
+                    (m_State == State.Home && m_Launcher.IsOpen ? 43f : 19f));
             };
             m_Quick.Initialize(head, GoHome, () => Recenter(), ToggleYourRoom, () => m_YourRoom, ToggleHands, () => m_HandsOn, OpenLessons, snap.Open);
             GazePointer.SystemPanel = ActivePanel;
@@ -227,7 +227,9 @@ namespace BombayBlues.Shell
                 ("home", GoHome),
                 ("apps", ToggleLauncher),
                 ("recenter", () => Recenter()),
-                ("brightness", () => m_Quick.Open()),
+                ("brightness", OpenQuick),
+                ("volume", () => m_Quick.OpenSide(false)),
+                ("profile", () => m_Quick.OpenSide(true)),
             });
 
             desk = gameObject.AddComponent<BBRoomDesk>();
@@ -291,6 +293,7 @@ namespace BombayBlues.Shell
             if (entry != null)
             {
                 m_State = State.Experience;
+                m_Launcher.Recent = entry.Id;
                 desk.Leave();
                 m_YourRoom = false;
                 m_Launcher.Close();
@@ -517,40 +520,13 @@ namespace BombayBlues.Shell
                 m_Launcher.Open(Head.position, BBFollow.HeadingOf(Head, m_ZeroYaw));
         }
 
-        // The launcher's top level (design.md 3.3). Categories with nothing in them stay hidden, and so
-        // do Phone apps, Memories and Record until they're built (design.md 1.1: no fake features).
-        BBLauncher.Tile[] TopLevelTiles()
+        BBLauncher.Tile[] TopLevelTiles() => new BBLauncher.Tile[]
         {
-            var tiles = new System.Collections.Generic.List<BBLauncher.Tile>();
-            var launcher = m_Launcher;
-            void Category(string category, string title, string line, string art, bool page)
-            {
-                if (!launcher.HasCategory(category))
-                    return;
-                tiles.Add(new BBLauncher.Tile
-                {
-                    Title = title, Line = line, Art = BBArt.Tile(art),
-                    Open = page ? () => launcher.OpenCategory(category, title) : () => m_Core.Demos.Enter(launcher.First(category)),
-                });
-            }
-            #if UNITY_ANDROID && !UNITY_EDITOR
-            tiles.Add(new BBLauncher.Tile { Title = "Store", Line = "Browse and install", Art = BBArt.Tile("cinema"), Open = () => launcher.OpenCategory("*", "Store") });
-            tiles.Add(new BBLauncher.Tile { Title = "Library", Line = "Installed on this phone", Art = BBArt.Tile("escape"), Open = () => launcher.OpenCategory("+", "Library") });
-#else
-            Category("cinema", "Cinema", "Your private theatre", "cinema", false);
-            Category("escape", "Escapes", "Scenery and guided breathing", "escape", true);
-            Category("memories", "Memories", "Your photos, life-size", "memories", false);
-#endif
-            tiles.Add(new BBLauncher.Tile
-            {
-                Title = "Your room", Line = "See around you", Art = BBArt.Tile("your-room"), Open = ToggleYourRoom,
-            });
-            tiles.Add(new BBLauncher.Tile
-            {
-                Title = "Settings", Line = "Comfort and controls", Art = BBArt.Tile("settings"), Open = launcher.OpenSettings,
-            });
-            return tiles.ToArray();
-        }
+            new() { Title = "Library", Open = () => m_Launcher.OpenCategory("+", "Library") },
+            new() { Title = "Store", Open = () => m_Launcher.OpenCategory("*", "Store") },
+            new() { Title = "Your room", Open = ToggleYourRoom },
+            new() { Title = "Settings", Open = m_Launcher.OpenSettings }
+        };
 
         // Your room: Home in passthrough, the penthouse giving way to the camera's view, which needs
         // ARCore's 6DoF; off again puts the penthouse back in 3DoF.

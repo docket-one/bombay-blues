@@ -10,30 +10,20 @@ using UnityEngine.UI;
 
 namespace BombayBlues.Shell
 {
-    // The launcher (Bible V3 BB-02, docs/design.md 3.3): a band of wide artwork tiles on smoked glass, 64
-    // degrees wide at 2 m and 6 degrees below eye level, four across and two down, opened where you're
-    // looking and world-locked there. The sizes match the old probe's on the phone's screen (founder,
-    // 11 Dec). Each tile is its own small canvas on the arc, facing you, so the band curves round you like
-    // a wall of posters; one flat glass panel sits just behind them. Over it, a greeting in the display
-    // face. While it's open the penthouse dims 50%.
-    //   Top level: Cinema, Escapes, Memories, Your room, Settings (and Phone apps and Record once
-    //   they're built: design.md 1.1, no "coming soon" tiles). A category with nothing in it is hidden.
-    //   Escapes opens a page of its experiences, with a back button.
-    //   Settings opens a glass panel in the band's place.
-    // Logs [Launcher].
+    // Home uses one compact panel. Library and Store pages wrap around the viewer.
     public class BBLauncher : MonoBehaviour
     {
         public const float k_Distance = 2.0f;
         const float k_Pitch = -6f;
-        const float k_WidthDegrees = 64f;
-        const int k_Columns = 4;
+        const float k_WidthDegrees = 50f;
+        const int k_Columns = 3;
         const float k_GapDegrees = 1.6f;
         const float k_TileAspect = 9f / 16f;
         const float k_Stagger = 0.04f;
         // Type sizes in dp (tokens space3d.launcher).
-        const float k_TileTitleDp = 28f;
-        const float k_TileLineDp = 20f;
-        const float k_GreetingDp = 44f;
+        const float k_TileTitleDp = 22f;
+        const float k_TileLineDp = 17f;
+        const float k_GreetingDp = 32f;
         const float k_SubtitleDp = 22f;
         const float k_HeaderDp = 100f;
         // The glass sits a little behind the tiles and reaches past them by this much on every side.
@@ -106,6 +96,7 @@ namespace BombayBlues.Shell
         string m_Page = "";
 
         public bool IsOpen => m_Open;
+        public string Recent { get; set; }
 
         // Settings page actions, set by the shell.
         public System.Action Recenter;
@@ -305,16 +296,27 @@ namespace BombayBlues.Shell
             m_Page = page;
             if (detail) Destroy(detail.gameObject);
             BBFade.Hide(m_Settings.gameObject);
-            if (m_Open)
+            if (m_Open && page != "")
                 ShowGlass(tiles.Length);
             foreach (var tile in m_Tiles)
                 Destroy(tile.gameObject);
             m_Tiles.Clear();
-            if (title == null)
-                SetHeader(Room ? "Your Room" : Greeting(System.DateTime.Now.Hour),
-                    Room ? "Pinch and drag this bar to move" : "Bombay Blues", back: false);
-            else
-                SetHeader(title, subtitle ?? (tiles.Length == 1 ? "1 to choose from" : $"{tiles.Length} to choose from"), back: true);
+            if (page == "")
+            {
+                BBFade.Hide(m_Header.gameObject);
+                BBFade.Hide(m_Glass.gameObject);
+                var home = BBHomePanel.Build(m_Root, Room, tiles, m_Demos.Catalog.Demos,
+                    StoreFiles.Ready, Recent, entry =>
+                    {
+                        if (StoreFiles.Ready(entry.Id)) m_Demos.Enter(entry);
+                        else Details(entry);
+                    });
+                Layout(home, m_Center, m_Yaw, k_Pitch, k_Distance);
+                m_Tiles.Add(home);
+                BBFade.Show(home.gameObject);
+                return;
+            }
+            SetHeader(title, subtitle ?? (tiles.Length == 1 ? "1 to choose from" : $"{tiles.Length} to choose from"), back: true);
             StartCoroutine(Build(tiles));
         }
 
@@ -344,8 +346,6 @@ namespace BombayBlues.Shell
             }
         }
 
-        static string Greeting(int hour) => hour < 5 ? "Good night" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-
         void SetHeader(string title, string subtitle, bool back)
         {
             m_PrevPage.gameObject.SetActive(false);
@@ -369,12 +369,13 @@ namespace BombayBlues.Shell
                 new Vector2(width / 2f - 88f, 0f), () => SetCategoryPage(m_Page, m_CategoryIndex - 1));
             m_NextPage = BB.IconButton("Next page", m_Header, "chevron-right", BBButton.Variant.Tonal,
                 new Vector2(width / 2f - 28f, 0f), () => SetCategoryPage(m_Page, m_CategoryIndex + 1));
-            m_Greeting = BB.Text("Greeting", m_Header, "", BBTheme.Type.Title1, new Vector2(72f / 2f, 16f), new Vector2(width - 72f, 56f),
+            m_Greeting = BB.Text("Greeting", m_Header, "", BBTheme.Type.Title1, new Vector2(-28f, 16f), new Vector2(width - 200f, 50f),
                 alignment: TextAlignmentOptions.Left);
             m_Greeting.fontSize = k_GreetingDp;
-            m_Subtitle = BB.Text("Subtitle", m_Header, "", BBTheme.Type.Callout, new Vector2(72f / 2f, -30f), new Vector2(width - 72f, 30f),
+            m_Subtitle = BB.Text("Subtitle", m_Header, "", BBTheme.Type.Callout, new Vector2(-28f, -24f), new Vector2(width - 200f, 30f),
                 BBTheme.OnSurfaceVariant, TextAlignmentOptions.Left);
             m_Subtitle.fontSize = k_SubtitleDp;
+            m_Greeting.textWrappingMode = m_Subtitle.textWrappingMode = TextWrappingModes.NoWrap;
             m_Header.gameObject.SetActive(false);
         }
 
@@ -433,19 +434,6 @@ namespace BombayBlues.Shell
                 open?.Invoke();
             });
             var rect = (RectTransform)button.transform;
-            if (Room && m_Page == "" && title is "Store" or "Library" or "Settings" or "Your room")
-            {
-                var icon = title switch { "Store" => "apps", "Library" => "cinema", "Settings" => "settings", _ => "home" };
-                var tint = title switch {
-                    "Store" => new Color(.18f,.32f,.72f), "Library" => new Color(.44f,.25f,.68f),
-                    "Settings" => new Color(.23f,.31f,.42f), _ => new Color(.03f,.43f,.41f) };
-                BB.Surface("Badge", rect, new Vector2(0,16), new Vector2(61,61), tint, 18f);
-                BB.Icon("Symbol", rect, icon, 32f, new Vector2(0,16), Color.white);
-                BB.Text("Title",rect,title == "Your room" ? "Penthouse" : title, BBTheme.Type.Callout,
-                    new Vector2(0,-31),new Vector2(width-8,28),Color.white);
-                canvas.gameObject.SetActive(false);
-                return canvas;
-            }
             // Under the state layer: the art, masked to the card's corners. It covers the tile at its own
             // shape, cropped top and bottom (or at the sides), never stretched.
             var mask = BB.Surface("Art Mask", rect, Vector2.zero, size, Color.white, BBTheme.k_ShapeCard);

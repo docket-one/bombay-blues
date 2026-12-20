@@ -4,6 +4,28 @@
 
 [Content catalogue, release order and soundtrack](content-plan.md) · [Listen to Marine Drive](../unity/Assets/_Project/Audio/Resources/BBSounds/marine-drive.ogg)
 
+## Delivery priorities
+
+| Priority | Workstream | Deliverable |
+| --- | --- | --- |
+| 1 | Hand accuracy | Finger overlap, outlined hands, direct touch, reliable pinch and drag |
+| 2 | XR rendering | Clear passthrough, correct per-eye occlusion, spatial alignment and anchored windows |
+| 3 | UI redesign | Compact panels, smaller icons, detached dock, gentle curvature and shared navigation |
+| 4 | Spatial interactions | Move, resize, pin, minimize and restore windows with gestures |
+| 5 | Penthouse overhaul | Better geometry, materials, skyline, lighting and contact shadows |
+| 6 | [Content and catalogue](content-plan.md) | Five flagships, all ten games, experiences, shared Immersive 3D, soundtracks, Music, Friends and shared viewing. Deliver optional titles as independent downloads. |
+| 7 | ScreenSnap | Direct GPU encoding, smooth wide-angle recording and public file output |
+| 8 | Endurance validation | Measure heat and battery throughout development, then verify three-hour Cinema playback |
+
+### Content delivery within priority 6
+
+Use real content during earlier UI and XR work. These are release groups, not a requirement for either owner to wait.
+
+- **Five flagships** — Home and Cinema plus Blackout, Night Circuit and Dead Frequency. Test a complete mission, circuit and chapter respectively.
+- **Experiences and services** — Escapes with four distinct environments, Memories, Mirror, Immersive 3D, Music, Friends, voice-to-text and private viewing rooms. Develop sound and accessibility alongside each screen.
+- **Remaining games** — Drone Racer, Abyss, Orbital, The Ruins, Dead Signal, Clubhouse and Wildwater. Each needs an independent install, save and update path, actual gameplay footage, comfort settings and a verified return Home.
+- **Release gate** — Use the [content plan](content-plan.md) for ownership, individual scope, audio treatment and publishing checks. Only expose an Open action for installed content.
+
 ## First milestone
 
 Build one complete path through Home → Library → Cinema → Home → Your Room. Use the same interaction model throughout. In Your Room a user should be able to touch a control, drag, resize and pin a window, adjust passthrough brightness and return Home. Extend the design to other screens once this path passes desktop checks.

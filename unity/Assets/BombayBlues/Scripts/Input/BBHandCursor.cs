@@ -165,6 +165,9 @@ namespace BombayBlues.Input
         readonly RoomPress roomPress = new();
         static readonly int RoomTip = Shader.PropertyToID("_BBRoomTip");
 
+        public static Vector3 ContactPoint(Ray shown, float distance, Vector3 fingertip, bool onControl) =>
+            shown.GetPoint(onControl && distance > 0 ? distance : Vector3.Distance(shown.origin, fingertip));
+
         public static Vector3 RoomDirection(Vector3 eye, Vector3 tip) => (tip - eye).normalized;
         GameObject m_VisibleControl;
         Ray m_VisibleRay;
@@ -303,6 +306,11 @@ namespace BombayBlues.Input
             for (var i = 0; i < m_Aims.Length; i++)
                 UpdateAim(i, tracking, eyes, now);
 
+            if (room && m_Active && m_Hand >= 0 && !m_Aims[m_Hand].Has)
+            {
+                m_Gaze.CancelPress();
+                SetActive(false);
+            }
             if (tracking)
                 TakeCursorOnPinch(now);
             var primary = tracking ? m_Tracker.Primary.Index : -1;
@@ -499,18 +507,21 @@ namespace BombayBlues.Input
                 m_VisibleAt = Time.unscaledTime;
             }
             Vector4 contact = Vector4.zero;
+            Vector3 indicator = default;
             if (room && shown && m_Hand >= 0 && m_Aims[m_Hand].Has)
             {
                 var tip = m_Tracker.Hands[m_Hand].Joints[8];
                 float power = m_Pinched || Time.unscaledTime < m_FlashUntil ? 1f :
                     GazePointer.IsInteractive(m_Gaze.Target) ? .8f : .25f;
+                indicator = ContactPoint(m_Gaze.RayOverride.Value, m_Gaze.TargetDistance, tip,
+                    GazePointer.IsInteractive(m_Gaze.Target));
                 contact = new Vector4(tip.x, tip.y, tip.z, power);
             }
             Shader.SetGlobalVector(RoomTip, contact);
             if (room && foreground && m_Tracker && m_Tracker.isActiveAndEnabled && m_Tracker.TrackedCount > 0)
             {
                 foreground.gameObject.SetActive(true);
-                foreground.Draw(m_Tracker, m_Gaze.transform, m_Hand, contact.w);
+                foreground.Draw(m_Tracker, m_Gaze.transform, m_Hand, contact.w, indicator);
                 DrawingRoomHand = true;
                 if (shown && GazePointer.IsInteractive(m_Gaze.Target)) RoomHoverFrames++;
             }

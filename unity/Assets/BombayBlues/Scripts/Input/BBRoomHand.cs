@@ -72,7 +72,7 @@ namespace BombayBlues.Input
             if (material) Destroy(material);
         }
 
-        public void Draw(HandTracker tracker, Transform eyes, int active, float strength)
+        public void Draw(HandTracker tracker, Transform eyes, int active, float strength, Vector3 contact)
         {
             // Validate both hands before picking a topology. A partially clipped hand
             // must disappear from the index buffer as well as from the vertex buffer.
@@ -94,7 +94,9 @@ namespace BombayBlues.Input
             for (int pass = 0; pass < 2; pass++)
             for (int i = 0; i < tracker.Hands.Length; i++)
                 if ((visible & (1 << i)) != 0)
-                    AddHand(tracker.Hands[i].Joints, worldToEye, pass == 0, active == i ? strength : 0f);
+                    AddHand(tracker.Hands[i].Joints, worldToEye, pass == 0);
+            if (active >= 0 && strength > 0 && (visible & (1 << active)) != 0)
+                AddContact(worldToEye.MultiplyPoint3x4(contact), strength);
             if (buildIndices) mesh.Clear();
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
@@ -106,8 +108,7 @@ namespace BombayBlues.Input
             else mesh.RecalculateBounds();
         }
 
-        // The indicator disc follows its owner's fill. Changing sides changes
-        // the index offsets even when the total vertex count stays the same.
+        // Cache by visible hands and indicator owner.
         public static int Layout(int visible, int active, float strength) =>
             visible | (strength > 0 && active >= 0 ? (visible & (1 << active)) << 8 : 0);
 
@@ -119,7 +120,7 @@ namespace BombayBlues.Input
             return true;
         }
 
-        void AddHand(Vector3[] source, Matrix4x4 worldToEye, bool border, float strength)
+        void AddHand(Vector3[] source, Matrix4x4 worldToEye, bool border)
         {
             // Flatten along optical rays so overlapping joints have identical image UVs.
             float depth = worldToEye.MultiplyPoint3x4(source[8]).z;
@@ -155,11 +156,15 @@ namespace BombayBlues.Input
                 Triangle(start, start+1, start+2);
                 Triangle(start+2, start+1, start+3);
             }
-            if (border || strength <= 0) return;
-            start = vertices.Count;
-            ink = new Color32(0, (byte)(strength * 255), 0, 255);
-            Add(joints[8], ink);
-            foreach (var v in circle) Add(joints[8] + (Vector3)v * depth * .007f, ink);
+        }
+
+        // Draw last so a crossing second hand cannot hide the active selection.
+        void AddContact(Vector3 contact, float strength)
+        {
+            int start = vertices.Count;
+            var ink = new Color32(0, (byte)(strength * 255), 0, 255);
+            Add(contact, ink);
+            foreach (var v in circle) Add(contact + (Vector3)v * contact.z * .006f, ink);
             for (int j = 0; j < circle.Length; j++)
                 Triangle(start, start+1+j, start+1+(j+1)%circle.Length);
         }
