@@ -90,4 +90,10 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Android Camera2 defers redundant YUV conversion between idle palm searches. Leave 52 ms for fresh frames, bypass suppression while following hands. Suppress false hitch reports at reduced thermal frame rates. New QA-only sustained playback mode checks four 1080p Cinema runs.
 - Pending build and tests. No recording. USB power prevents drain estimates. Co-founder queue empty.
 
+## 2026-12-20 | lane/qa-device | 037360c player, 6cc4344 harness
+
+- Installed and reverified QA APK 29fa363515facd428d0e02be5447a2c2b0c6728f04c55cb3863ab6ff6dd67900 on Moto G57 Power Android 17. 307/307 Unity and 11/11 Python tests passed. No recording, personal playback or simulated pressure. Co-founder queue empty.
+- Four 1080p Cinema visits over 174.8 s, same process, 20/20 decoder progress checks. Per-visit median Unity FPS 59.8, 59.8, 59.6, 59.6. Exit ms 375.7, 379.9, 378.5, 367.9. Median idle image conversions/s 6.9, 6.8, 6.1, 6.4 versus roughly 15 in earlier idle samples. This is CPU work, not battery consumption or sensor FPS. Peak sampled PSS 602489 KiB, final 520335 KiB.
+- Thermal pressure rose from normal before launch to light and then moderate at ~137 s. Skin 38.23 to 43.82 C and battery 33 to 35 C, USB powered. Back to light after stopping. No evidence for long-session cooling or drain yet. Next compare an earlier moderate-heat reduction under matched conditions and check physical hand reacquisition. ScreenSnap pacing and Your Room physical checks remain pending. Keep on QA.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
