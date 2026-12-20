@@ -185,4 +185,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 
 - Isolated Cinema trial inputs, added single-use launch IDs and drift cutoff. Unity EditMode passed 327/327. Android QA build next. User requests build only. No installation or further phone tests.
 
+## 2026-12-20 | lane/qa-device | 8b51367 local build result
+
+- ARM64 com.bombayblues.vr.qa APK 216266258 bytes, SHA256 56FBF510FA3D10B058206E9BE087EB53B18FADA42905552BAB9B959553345413. Build succeeded with zero errors, aapt checked. No install or device run per user.
+- CardboardXR base imported in 09340d6. Android Vision reviewed as reference only. Its renderer and recording pipeline are absent. Penthouse bay A/B shows lighting changes but blurred skyline and visually unsupported planters. Prioritize visible scene and passthrough comparisons before requesting more device time. Hand tuning deferred. Endurance remains unverified.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
