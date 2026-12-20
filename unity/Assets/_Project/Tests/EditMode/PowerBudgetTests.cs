@@ -20,6 +20,24 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
+        public void IdleConversionLeavesTimeForFreshImageAndExcludesActiveHands()
+        {
+            Assert.AreEqual(148, CardboardXR.Hands.PhoneHandCamera.IdleDelay(.2f, false));
+            Assert.AreEqual(0, CardboardXR.Hands.PhoneHandCamera.IdleDelay(.2f, true));
+            Assert.AreEqual(0, CardboardXR.Hands.PhoneHandCamera.IdleDelay(.05f, false));
+            Assert.AreEqual(0, CardboardXR.Hands.PhoneHandCamera.IdleDelay(-1f, false));
+            Assert.AreEqual(280, CardboardXR.Hands.PhoneHandCamera.IdleDelay(2f, false));
+        }
+
+        [TestCase(30,50f)]
+        [TestCase(60,30f)]
+        [TestCase(-1,30f)]
+        public void NormalThermalFrameIsNotAHitch(int fps, float threshold)
+        {
+            Assert.AreEqual(threshold, FrameTimingLog.HitchThreshold(30f,fps));
+        }
+
+        [Test]
         public void HeatIsImmediateAndRecoveryRequiresContinuousCooling()
         {
             var budget = new PowerBudget();

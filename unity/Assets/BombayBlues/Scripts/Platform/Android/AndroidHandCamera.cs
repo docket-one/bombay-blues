@@ -11,7 +11,7 @@ namespace BombayBlues.Platform.Android
     // often the hand updated. Frames arrive converted to RGBA in three direct buffers that Java fills in
     // turn; this copies the newest one out by its address. It asks for the camera permission before
     // opening anything (CAMERA, declared in the androidlib's manifest).
-    sealed class AndroidHandCamera : IHandCameraDevice
+    sealed class AndroidHandCamera : IHandCameraDevice, IIdleHandCamera
     {
         const string k_Class = "com.bombayblues.bridge.BBCamera";
         // The camera permission is asked for once, the way AndroidMediaLibrary asks for the videos.
@@ -55,6 +55,8 @@ namespace BombayBlues.Platform.Android
         public string Description { get; } = "Camera2";
         public string Error { get; private set; }
         public int FrameCount => m_Camera != null ? m_Camera.Call<int>("frameCount") : 0;
+
+        public void DeferConversion(int milliseconds) => m_Camera.Call("deferConversion", milliseconds);
 
         public void Tick()
         {

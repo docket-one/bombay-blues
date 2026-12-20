@@ -224,9 +224,16 @@ namespace BombayBlues.Experiences
                 if (m_Active && m_Player != null && m_Player.isPlaying) Debug.Log("[Tour] View cinema-film");
                 if (LaunchOptions.GetInt("qaCinemaReturn", 0) == 1 && m_Player != null)
                 {
+                    bool sustained = LaunchOptions.GetInt("qaSustained", 0) == 1;
                     long frame = m_Player.frame;
-                    yield return new WaitForSecondsRealtime(2);
-                    Debug.Log($"[ReturnQA] advancing={m_Player != null && m_Player.isPlaying && m_Player.frame > frame}");
+                    for (int i = 0; i < (sustained ? 5 : 1); i++)
+                    {
+                        yield return new WaitForSecondsRealtime(sustained ? 5 : 2);
+                        bool moved = m_Player != null && m_Player.isPlaying && m_Player.frame > frame;
+                        Debug.Log($"[ReturnQA] advancing={moved}");
+                        if (!moved) yield break;
+                        frame = m_Player.frame;
+                    }
                 }
             }
         }

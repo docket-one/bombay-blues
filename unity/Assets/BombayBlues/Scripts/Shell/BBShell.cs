@@ -316,11 +316,12 @@ namespace BombayBlues.Shell
                     Debug.LogError("[ReturnQA] Cinema unavailable");
                     yield break;
                 }
-                for (int run = 1; run <= 2; run++)
+                bool sustained = LaunchOptions.GetInt("qaSustained", 0) == 1;
+                for (int run = 1; run <= (sustained ? 4 : 2); run++)
                 {
                     m_Core.Gaze.RequireNewAim();
                     demos.Enter(demos.Catalog.IndexOf("cinema"));
-                    yield return new WaitForSecondsRealtime(14);
+                    yield return new WaitForSecondsRealtime(sustained ? 38 : 14);
                     if (demos.Current?.Id != "cinema" || snap.Busy)
                     {
                         Debug.LogError("[ReturnQA] Unexpected state");

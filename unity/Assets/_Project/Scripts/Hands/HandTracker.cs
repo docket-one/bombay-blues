@@ -776,6 +776,8 @@ namespace CardboardXR.Hands
             var interval = RegionCount == 0 ? Mathf.Max(m_SearchInterval, PowerBudget.SearchInterval) :
                 Mathf.Max(m_SecondHandInterval, PowerBudget.SearchInterval * 2);
             m_NextSearch = now + (now < m_FastSearchUntil ? PowerBudget.HandInterval : interval);
+            if (m_Camera == m_PhoneCamera && now >= m_FastSearchUntil)
+                m_PhoneCamera.DeferIdleConversion(m_NextSearch - Time.unscaledTime, AnyRegion);
         }
 
         // Whether a region found by the detector is a hand already followed: its centre inside that

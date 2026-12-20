@@ -58,6 +58,12 @@ namespace CardboardXR.Hands
             out Vector4 intrinsics, out int rotation);
     }
 
+    // Optional for a push-based camera that can skip unused conversions.
+    public interface IIdleHandCamera
+    {
+        void DeferConversion(int milliseconds);
+    }
+
     public static class HandCameraDevices
     {
         // Set by a platform adapter before the hands start: the size and frame rate wanted.
@@ -301,6 +307,17 @@ namespace CardboardXR.Hands
         public string Description => m_Device?.Description ?? "phone camera (not open)";
         public string Error => m_Device?.Error ?? m_LastError;
         public int FrameCount => m_Device?.FrameCount ?? 0;
+
+        // Leave enough time for a fresh Camera2 image plus the conversion before
+        // the next detector deadline. Never postpone active landmark updates.
+        public static int IdleDelay(float remainingSeconds, bool tracking) =>
+            tracking ? 0 : Mathf.Clamp(Mathf.FloorToInt(remainingSeconds * 1000f) - 52, 0, 280);
+
+        public void DeferIdleConversion(float remainingSeconds, bool tracking)
+        {
+            int delay = IdleDelay(remainingSeconds, tracking);
+            if (delay > 0 && m_Device is IIdleHandCamera camera) camera.DeferConversion(delay);
+        }
 
         public void Tick()
         {
