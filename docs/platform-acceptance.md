@@ -184,3 +184,9 @@ On an unlocked QA phone, launch with the Android integer extra `qaRoom=1` to exe
 2. Aim the index fingertip at Controls. The white dot should turn mint. Push forward about 4 cm without leaving the control. Confirm one settings panel opens and holding still does not select again. Repeat by closing and releasing a pinch. Check that holding the palm toward you does not steal the button pinch.
 3. Check dragging on the window header, slider adjustment and recovery from a lost hand. Check the normal Home hand after exit.
 4. The RoomQA foreground counter counts frames for which the renderer was submitted, not verified pixels. Hover counts require a tracked hand and an interactive target. Compare these with click counts and the wearer's report. Zero hands, missing highlight or a failed activation leaves acceptance open.
+
+### Cinema return without capture
+
+On the connected QA phone with Cinema already installed, run `python -B unity/Tools/check_cinema_return.py --power`. The QA launch plays the bundled film twice, without enabling ScreenSnap, opening the photo picker or sharing the screen. The runner prints numeric Android samples and checks both decode progress and Home returns. Remove `--power` for normal power management. Both modes retain Android's real thermal limits.
+
+The covered interval runs from the end of the fade to the new scene being ready. Total exit time also includes the outward fade. Compare the covered interval with the prior 733 ms on the same G57. Check the Home resume flag on memory-rich devices. Low memory must release the parked scene. Keep a separate result for actual recording cadence. A successful playback transition cannot establish encoded video timestamps, battery drain or long-session stability.
