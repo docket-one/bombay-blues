@@ -220,8 +220,10 @@ namespace ProjectBootstrap
             var art = root.Find("hanging_picture_frame_01");
             if (art)
             {
-                art.localRotation = Quaternion.identity;
-                art.localPosition = new Vector3(0, .08f, -3.22f);
+                art.localRotation = Quaternion.Euler(0,0,-90);
+                var picture = art.GetComponentInChildren<MeshRenderer>();
+                if (picture)
+                    art.localPosition += new Vector3(0,.48f,-3.22f) - root.InverseTransformPoint(picture.bounds.center);
             }
             // Support every row even where the imported shelf has open bays.
             var boards = new List<(Vector3, Vector3, float)>();
