@@ -322,7 +322,7 @@ namespace BombayBlues.Shell
                 requestedSeconds=seconds;
                 start = next = Time.unscaledTime;
                 until=start+seconds;
-                frames=0;
+                frames=failedFrames=0;
                 stopReason=null;
                 fps=30;
                 recoveryChecks=submittedFrames=encoderDrops=queueMisses=0;
@@ -451,7 +451,43 @@ namespace BombayBlues.Shell
 
         void Read(bool video, FrameSource source = FrameSource.Scene)
         {
-            var token=generation;
+            var token = generation;
+            try
+            {
+                RenderFrame(source);
+                SubmitFrame(ref queued, () => AsyncGPUReadback.Request(target, 0, TextureFormat.RGBA32,
+                    request => OnFrame(request, video, token)));
+            }
+            catch (Exception ex)
+            {
+                FrameFailed(video, ex.GetType().Name);
+                if (!recording) ReleaseTarget();
+            }
+        }
+
+        // A rejected submission has no completion callback to return its slot.
+        public static void SubmitFrame(ref int outstanding, Action submit)
+        {
+            outstanding++;
+            try { submit(); }
+            catch
+            {
+                outstanding--;
+                throw;
+            }
+        }
+
+        int failedFrames;
+
+        void FrameFailed(bool video, string reason)
+        {
+            if (failedFrames++ == 0)
+                Debug.LogWarning("[Snap] Frame unavailable " + reason);
+            if (!video) BBToasts.Show("apps","Snapshot unavailable. Try again");
+        }
+
+        void RenderFrame(FrameSource source)
+        {
             // The reticle belongs to the headset. Exclude it only during the
             // centre-camera pass, even if rendering throws or the readback fails.
             var dot = core.Gaze != null ? core.Gaze.Reticle : null;
@@ -477,34 +513,40 @@ namespace BombayBlues.Shell
                 }
                 finally { if (dot != null) dot.gameObject.layer = layer; }
             }
-            queued++;
-            AsyncGPUReadback.Request(target,0,TextureFormat.RGBA32,request=>{
-                queued--;
-                try
+        }
+
+        void OnFrame(AsyncGPUReadbackRequest request, bool video, int token)
+        {
+            queued--;
+            try
+            {
+                if (!this || token!=generation || !Eligible(video) || (video && !recording))return;
+                if (request.hasError) { FrameFailed(video,"readback"); return; }
+                var data=request.GetData<byte>();
+                if(video)
                 {
-                    if (!this || request.hasError || token!=generation || !Eligible(video) || (video && !recording))return;
-                    var data=request.GetData<byte>();
-                    if(video)
+                    if(!SnapNative.Frame(data)){encoderDrops++;return;}
+                    if(++frames==1)
                     {
-                        if(!SnapNative.Frame(data)){encoderDrops++;return;}
-                        if(++frames==1)
-                        {
-                            // The encoder session begins with its first image, after warm-up.
-                            start=Time.unscaledTime;
-                            until=start+requestedSeconds;
-                            next=Mathf.Max(next,start);
-                        }
-                    }
-                    else
-                    {
-                        using var jpeg=ImageConversion.EncodeNativeArrayToJPG(data, UnityEngine.Experimental.Rendering.GraphicsFormat.R8G8B8A8_UNorm,W,H,0,92);
-                        File.WriteAllBytes(output+".partial",jpeg.ToArray());
-                        Save();
+                        // The encoder session begins with its first image, after warm-up.
+                        start=Time.unscaledTime;
+                        until=start+requestedSeconds;
+                        next=Mathf.Max(next,start);
                     }
                 }
-                catch(Exception ex){Debug.LogWarning("[Snap] "+ex.Message);Stop();}
-                finally { if(!recording)ReleaseTarget(); }
-            });
+                else
+                {
+                    using var jpeg=ImageConversion.EncodeNativeArrayToJPG(data, UnityEngine.Experimental.Rendering.GraphicsFormat.R8G8B8A8_UNorm,W,H,0,92);
+                    File.WriteAllBytes(output+".partial",jpeg.ToArray());
+                    Save();
+                }
+            }
+            catch(Exception ex)
+            {
+                FrameFailed(video,ex.GetType().Name);
+                if (video) { stopReason="Video encoder unavailable"; Stop(); }
+            }
+            finally { if(!recording)ReleaseTarget(); }
         }
 
         void Stop()
@@ -514,7 +556,7 @@ namespace BombayBlues.Shell
             if(badge)badge.transform.parent.gameObject.SetActive(false);
             generation++;
             microphone=false;
-            Debug.Log($"[Snap] Rendered {submittedFrames}, accepted {frames}, encoder drops {encoderDrops}, full queue ticks {queueMisses}");
+            Debug.Log($"[Snap] Rendered {submittedFrames}, accepted {frames}, encoder drops {encoderDrops}, full queue ticks {queueMisses}, frame errors {failedFrames}");
             SnapNative.Stop(Time.unscaledTime>=until && frames>0 ? requestedSeconds : 0);
             finalizing=true;
             ReleaseTarget();

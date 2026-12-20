@@ -112,6 +112,17 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
+        public void RejectedReadbackReturnsOnlyItsOwnSlot()
+        {
+            int outstanding = 1;
+            Assert.Throws<System.InvalidOperationException>(() =>
+                Snap.SubmitFrame(ref outstanding, () => throw new System.InvalidOperationException()));
+            Assert.AreEqual(1,outstanding);
+            Snap.SubmitFrame(ref outstanding, () => {});
+            Assert.AreEqual(2,outstanding);
+        }
+
+        [Test]
         public void LowMemoryAlwaysReleasesHome()
         {
             Assert.IsFalse(CardboardXR.Demos.DemoManager.CanKeepHome(true,12000));
