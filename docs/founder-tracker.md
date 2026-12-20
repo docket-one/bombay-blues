@@ -85,4 +85,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - No recording or screenshots. Two 1080p bundled film runs with qaCinemaReturn and simulated power reductions. Decoder advanced twice, ScreenSnap idle twice, same process. Home resumed in 394.8 and 395.3 ms including fade. Covered intervals 76.1 and 81.6 ms. Previous 733 ms was under recording with a chart so the two tests are not equivalent. No saved-video improvement claimed.
 - Android status 0 to 1, skin 38.18 to 40.203 C, battery 33 C, peak sampled PSS 589540 KiB. USB powered. 303/303 Unity and 9/9 Python tests passed. Pending unplugged sustained testing, physical Your Room acceptance and encoded pacing only if recording is later requested. No co-founder Android requests. Keep on QA.
 
+## 2026-12-20 | lane/qa-device | 037360c
+
+- Android Camera2 defers redundant YUV conversion between idle palm searches. Leave 52 ms for fresh frames, bypass suppression while following hands. Suppress false hitch reports at reduced thermal frame rates. New QA-only sustained playback mode checks four 1080p Cinema runs.
+- Pending build and tests. No recording. USB power prevents drain estimates. Co-founder queue empty.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
