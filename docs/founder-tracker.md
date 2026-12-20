@@ -219,4 +219,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Replaced the featured item with twelve equal Home icons. Added soundtrack play and pause below Friends and [phone access](headset-apps.md) with user-picked file/folder access, launchable apps, Browser and YouTube links, Mirror and Cinema routes. Android handles external viewers and approvals. No embedded browser.
 - EditMode 330/330 including all 16 Home targets. BBAccess compiled with Android SDK. Browser check verified grid and 96 s player placement. The build already underway at steering time was the earlier layout. Updated Unity render and new APK pending. Device untouched, no co-founder queue.
 
+## 2026-12-20 | lane/qa-device | e2990ee grid build verification
+
+- New grid APK built with zero errors. ARM64 com.bombayblues.vr.qa, 199242209 bytes, SHA256 5396CE4E952E750C87E2B90B10B1E4F2C7204B4B4FD68AD6434427810E8F0C43. DEX and manifest include BBAccess and BBCompanion. No MANAGE_EXTERNAL_STORAGE, QUERY_ALL_PACKAGES, READ_CONTACTS or SEND_SMS.
+- Verified center view and measured all twelve icon positions across desktop offset renders. Vertical mismatch about 0.1 pixel maximum in this setup. Updated local standalone viewer with soundtrack below Friends. No phone installation. Pending physical file selection, navigation, Mirror consent, playback, speech, hand overlap and sustained Cinema checks. No co-founder queue.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
