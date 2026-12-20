@@ -77,6 +77,14 @@ namespace BombayBlues.Shell
         public static float CaptureClock(float now,float displaySeconds) =>
             now + Mathf.Min(.008f, .45f * displaySeconds);
 
+        public enum FrameSource { Wait, Scene, Fade }
+        public static FrameSource SelectFrame(bool switching, float clock, float deadline,
+            float sinceLast, int rate)
+        {
+            if (clock < deadline || sinceLast < .5f/rate) return FrameSource.Wait;
+            return switching ? FrameSource.Fade : FrameSource.Scene;
+        }
+
         int recoveryChecks, submittedFrames, encoderDrops, queueMisses;
         float lastCapture;
 
@@ -432,27 +440,43 @@ namespace BombayBlues.Shell
             // transfers and skip deadlines instead of blocking head tracking.
             float now=Time.unscaledTime;
             float clock=CaptureClock(now,averageMs*.001f);
-            if(changing || clock<next || now-lastCapture<.5f/fps)return;
+            var source = SelectFrame(changing, clock, next, now-lastCapture, fps);
+            if(source == FrameSource.Wait)return;
             if(queued>=3){queueMisses++;return;}
             lastCapture=now;
             next=NextFrame(next,clock,fps);
             submittedFrames++;
-            Read(true);
+            Read(true, source);
         }
 
-        void Read(bool video)
+        void Read(bool video, FrameSource source = FrameSource.Scene)
         {
             var token=generation;
             // The reticle belongs to the headset. Exclude it only during the
             // centre-camera pass, even if rendering throws or the readback fails.
             var dot = core.Gaze != null ? core.Gaze.Reticle : null;
             int layer = dot != null ? dot.gameObject.layer : 0;
-            try
+            // DemoManager raises Leaving after its fade reaches black. Keep the
+            // encoder clock running without rendering a partially unloaded scene.
+            if (source == FrameSource.Fade)
             {
-                if (dot != null) dot.gameObject.layer = 5;
-                spectator.Render();
+                var previous = RenderTexture.active;
+                try
+                {
+                    RenderTexture.active = target;
+                    GL.Clear(false, true, Color.black);
+                }
+                finally { RenderTexture.active = previous; }
             }
-            finally { if (dot != null) dot.gameObject.layer = layer; }
+            else
+            {
+                try
+                {
+                    if (dot != null) dot.gameObject.layer = 5;
+                    spectator.Render();
+                }
+                finally { if (dot != null) dot.gameObject.layer = layer; }
+            }
             queued++;
             AsyncGPUReadback.Request(target,0,TextureFormat.RGBA32,request=>{
                 queued--;

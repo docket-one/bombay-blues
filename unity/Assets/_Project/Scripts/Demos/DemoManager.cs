@@ -45,10 +45,14 @@ namespace CardboardXR.Demos
             Debug.Log("[Demos] Released inactive Home on low memory");
         }
 
+        // Thermal throttling alone does not mean RAM is scarce. Rebuilding Home on a
+        // throttled CPU costs more than resuming its suspended, static environment.
+        public static bool CanKeepHome(bool lowMemory, int ramMB) => !lowMemory && ramMB >= 5500;
+
         bool ParkHome(Scene scene)
         {
             // Only the static single-environment Home is eligible. Never retain an app.
-            if (memoryPressure || PowerBudget.Current >= 2 || SystemInfo.systemMemorySize < 5500 || scene.rootCount != 1 ||
+            if (!CanKeepHome(memoryPressure, SystemInfo.systemMemorySize) || scene.rootCount != 1 ||
                 scene.path != m_Catalog.LobbyScenePath) return false;
             var root = scene.GetRootGameObjects()[0];
             if (!root.TryGetComponent<VirtualEnvironment>(out var environment) ||
@@ -166,6 +170,7 @@ namespace CardboardXR.Demos
                     yield return m_Fade.FadeTo(1f, k_FadeOutSeconds);
             }
             string failure = null;
+            var blackStart = Time.realtimeSinceStartupAsDouble;
             var fromDemo = m_Current != null;
             yield return Unload(restore: next == null);
 
@@ -249,6 +254,7 @@ namespace CardboardXR.Demos
                 yield break;
             }
             Debug.Log($"[Demos] {(next != null ? next.Title : "Lobby")} loaded in {Time.realtimeSinceStartup - started:F1} s");
+            Debug.Log($"[Demos] Transition coveredMs={(Time.realtimeSinceStartupAsDouble-blackStart)*1000:F1} budget={PowerBudget.Current}");
             m_Busy = false;
             Loaded?.Invoke(next);
             if (failure != null) LoadFailed?.Invoke(failure);

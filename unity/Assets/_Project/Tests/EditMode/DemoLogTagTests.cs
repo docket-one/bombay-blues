@@ -1,5 +1,6 @@
 using CardboardXR.Demos;
 using NUnit.Framework;
+using Snap = BombayBlues.Shell.ScreenSnap;
 
 namespace CardboardXR.Stereo.Tests
 {
@@ -83,6 +84,39 @@ namespace CardboardXR.Stereo.Tests
         public void RecordingAdaptsToLoad(int thermal,float ms,int rate)
         {
             Assert.AreEqual(rate,BombayBlues.Shell.ScreenSnap.CaptureRate(thermal,ms));
+        }
+
+        [TestCase(30, 24)]
+        [TestCase(60, 30)]
+        [TestCase(30, 10)]
+        public void SceneReplacementKeepsEncoderClockWithoutRenderingUnloadedObjects(int display, int fps)
+        {
+            float next=0, last=-1;
+            int covered=0, count=0;
+            for(int i=0;i<display*3;i++)
+            {
+                float now=i/(float)display;
+                bool switching=i>=display && i<display*2;
+                float clock=Snap.CaptureClock(now,1f/display);
+                var source=Snap.SelectFrame(switching,clock,next,now-last,fps);
+                if(source==Snap.FrameSource.Wait)continue;
+                Assert.AreEqual(switching ? Snap.FrameSource.Fade : Snap.FrameSource.Scene,source);
+                if(switching)covered++;
+                if(last>=0)Assert.LessOrEqual(now-last,1f/fps+1f/display+.0001f);
+                count++;
+                last=now;
+                next=Snap.NextFrame(next,clock,fps);
+            }
+            Assert.AreEqual(fps,covered);
+            Assert.AreEqual(fps*3,count);
+        }
+
+        [Test]
+        public void LowMemoryAlwaysReleasesHome()
+        {
+            Assert.IsFalse(CardboardXR.Demos.DemoManager.CanKeepHome(true,12000));
+            Assert.IsFalse(CardboardXR.Demos.DemoManager.CanKeepHome(false,4096));
+            Assert.IsTrue(CardboardXR.Demos.DemoManager.CanKeepHome(false,6144));
         }
 
         [Test]

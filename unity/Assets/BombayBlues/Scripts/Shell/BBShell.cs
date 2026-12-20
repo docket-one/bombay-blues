@@ -308,6 +308,34 @@ namespace BombayBlues.Shell
             yield return Countdown(3);
             m_State = State.Home;
 #if DEVELOPMENT_BUILD
+            if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaCinemaReturn", 0) == 1)
+            {
+                var demos = m_Core.Demos;
+                if (!StoreFiles.Ready("cinema"))
+                {
+                    Debug.LogError("[ReturnQA] Cinema unavailable");
+                    yield break;
+                }
+                for (int run = 1; run <= 2; run++)
+                {
+                    m_Core.Gaze.RequireNewAim();
+                    demos.Enter(demos.Catalog.IndexOf("cinema"));
+                    yield return new WaitForSecondsRealtime(14);
+                    if (demos.Current?.Id != "cinema" || snap.Busy)
+                    {
+                        Debug.LogError("[ReturnQA] Unexpected state");
+                        yield break;
+                    }
+                    double exit = Time.realtimeSinceStartupAsDouble;
+                    demos.ExitToLobby();
+                    while (m_State != State.Home && Time.realtimeSinceStartupAsDouble-exit < 10) yield return null;
+                    Debug.Log($"[ReturnQA] run={run} home={m_State == State.Home} exitMs={(Time.realtimeSinceStartupAsDouble-exit)*1000:F1} snapBusy={snap.Busy}");
+                    if (m_State != State.Home) yield break;
+                    yield return new WaitForSecondsRealtime(2);
+                }
+                Debug.Log("[ReturnQA] Complete");
+                yield break;
+            }
             if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaRoom", 0) == 1)
             {
                 m_Core.Gaze.RequireNewAim();

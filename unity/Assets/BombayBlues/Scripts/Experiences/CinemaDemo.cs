@@ -167,7 +167,7 @@ namespace BombayBlues.Experiences
 #if DEVELOPMENT_BUILD && UNITY_ANDROID && !UNITY_EDITOR
             if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaCurve", 0) == 1)
                 StartCoroutine(ReviewCurve());
-            else if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaTour", 0) == 1)
+            else if (Application.identifier == "com.bombayblues.vr.qa" && (LaunchOptions.GetInt("qaTour", 0) == 1 || LaunchOptions.GetInt("qaCinemaReturn", 0) == 1))
                 StartCoroutine(ReviewBundledPlayback());
 #endif
         }
@@ -222,6 +222,12 @@ namespace BombayBlues.Experiences
                 Debug.Log($"[Cinema] Decoder {m_Player.width}x{m_Player.height} frame={m_Player.frame}");
                 yield return new WaitForSecondsRealtime(4);
                 if (m_Active && m_Player != null && m_Player.isPlaying) Debug.Log("[Tour] View cinema-film");
+                if (LaunchOptions.GetInt("qaCinemaReturn", 0) == 1 && m_Player != null)
+                {
+                    long frame = m_Player.frame;
+                    yield return new WaitForSecondsRealtime(2);
+                    Debug.Log($"[ReturnQA] advancing={m_Player != null && m_Player.isPlaying && m_Player.frame > frame}");
+                }
             }
         }
 #endif
@@ -487,7 +493,7 @@ namespace BombayBlues.Experiences
             }
             var library = MediaLibrary.Instance;
 #if DEVELOPMENT_BUILD && UNITY_ANDROID && !UNITY_EDITOR
-            if(Application.identifier=="com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaCross",0)==1) return;
+            if(Application.identifier=="com.bombayblues.vr.qa" && (LaunchOptions.GetInt("qaCross",0)==1 || LaunchOptions.GetInt("qaCinemaReturn",0)==1)) return;
 #endif
             if (library.Access == MediaAccess.Granted)
             {
