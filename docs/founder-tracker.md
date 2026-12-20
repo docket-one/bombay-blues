@@ -117,4 +117,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Three-hour Cinema endurance is the target. Added QA-only continuous looping of the bundled film for 6, 30 or 180 minutes, charge and memory counters logged on the phone, abort on severe heat, low battery or interrupted playback. Added error handling for rejected ScreenSnap GPU submissions with an offline test.
 - Building now. User agreed to six minutes on battery after a signal. No recording authorized. Three-hour and real feature-film tests remain pending. No co-founder queue.
 
+## 2026-12-20 | lane/qa-device | 1ea27ca, 822d322, 58f0ecd
+
+- Fixed the Cinema to shell dependency via CoreServices. Unity EditMode 316/316 and three offline report tests passed. Installed verified QA APK d5135ce635b8b21cedf8b420fbdfe03dabd6a9878aa78e8461b165cfe6ebab62. Six-minute unplugged 1080p loop reached ready, USB disconnected, awaiting reconnection before collecting results. No recording.
+- The supplied clip lasts 52.208 s. A separate synthetic movie generator passed short checks. Full 10800 s encode in progress locally, excluded from distribution and Git. Next add single-file playback checks. Longer device tests require a separate window. No co-founder queue.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
