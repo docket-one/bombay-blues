@@ -166,4 +166,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Final APK 071d18f74dec3fcbe2d2e6beb31ed915d03484cfa1685b858244dc39fa7815d5 built with zero errors. Installed and verified one matching launcher. Approved Your Room short live check with no media captured. Initial 1920x1080 image, 504 camera frames and 108 camera-relative detector images, toolbar and scan active, hands unpaused. NeedsLight true, no hands, hover, surface or anchor. Passthrough stopped and stereo baseline restored to 1. Home rendered 59.9 fps in three subsequent 5 s samples. Closed test process. No endurance evidence from this check.
 - Pending well-lit hand and room test and 30-minute unplugged Cinema repeat. Before/after desktop renders and viewer under unity/Builds/Penthouse, excluded from Git. No co-founder requests.
 
+## 2026-12-20 | lane/qa-device | 94a85f0 well-lit repeat
+
+- Authorized 18 s Your Room repeat, same verified APK. Initial camera texture 1920x1080, 460 camera frames, 350 detector images, peak one hand. Foreground drawn 883 frames, hovered on 839. Window pinch selected once. Automated pin reported located, tracking true, needsLight false, surfaces 0 at scan end. No proof of tabletop persistence or natural fingertip alignment. Stereo baseline restored to 1. Camera off and process closed. ScreenSnap off.
+- In-room five-second rendering windows 50.9, 57.3, 54.5 fps with some late frames. Back on Home 59.7 fps. Thermal status 1 after returning. Next investigate main-thread costs during hand tracking, confirm real plane detection and run an authorized unplugged Cinema retest. Seven Python report tests pass. No co-founder queue.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
