@@ -160,6 +160,15 @@ namespace CardboardXR.Stereo
             Debug.Log(on ? "[Passthrough] On" : "[Passthrough] Off");
         }
 
+        // Preserve the full camera field, without upscaling smaller provider images.
+        public static int RoomHeight(int standard, int source, int level)
+        {
+            int baseline = Mathf.Max(16, standard);
+            int desired = level >= PowerBudget.Moderate ? baseline :
+                Mathf.Max(baseline, level == 0 ? 1080 : 900);
+            return source < 16 ? baseline : Mathf.Min(source, desired);
+        }
+
         void OnCameraFrame(ARCameraFrameEventArgs args)
         {
             var source = m_CameraManager.cameraMaterial;
@@ -172,6 +181,8 @@ namespace CardboardXR.Stereo
             if (!TryWidenDisplayTransform(args.displayMatrix.Value, out var widened, out var min, out var max))
                 return;
 
+            // AR providers can publish the same frame more than once per display refresh.
+            if (m_HasImage && args.timestampNs > 0 && args.timestampNs == m_LastStamp) return;
             if (m_CameraMaterial == null)
             {
                 m_CameraMaterial = new Material(source) { name = "Passthrough Camera" };
@@ -182,7 +193,10 @@ namespace CardboardXR.Stereo
             m_CameraMaterial.SetMatrix(k_DisplayTransformId, widened);
 
             var size = max - min;
-            EnsureTexture(Screen.width * size.x / (Screen.height * size.y));
+            var image = args.textures[0];
+            int shortEdge = image ? Mathf.Min(image.width, image.height) : 0;
+            EnsureTexture(Screen.width * size.x / (Screen.height * size.y),
+                RoomHeight(m_TextureHeight, shortEdge, PowerBudget.Current));
             DrawCameraImage();
             if (!args.timestampNs.HasValue || args.timestampNs != m_LastStamp)
             {
@@ -247,9 +261,8 @@ namespace CardboardXR.Stereo
             return true;
         }
 
-        void EnsureTexture(float aspect)
+        void EnsureTexture(float aspect, int height)
         {
-            var height = Mathf.Max(16, m_TextureHeight);
             var width = Mathf.Max(16, Mathf.RoundToInt(height * aspect));
             if (m_Texture != null && m_Texture.width == width && m_Texture.height == height)
                 return;

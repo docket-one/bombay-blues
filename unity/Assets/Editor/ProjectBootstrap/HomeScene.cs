@@ -200,10 +200,161 @@ namespace ProjectBootstrap
             foreach (var control in lampControls) control.Lamps = lights;
             WorldBuilder.Ambience(root, 0.75f, 0.55f);
 
+            FinishInterior(root, folder);
             var triangles = WorldBuilder.PropTriangles;
             Debug.Log($"[World] Home: props {triangles:N0} triangles (budget {k_TriangleBudget:N0} for the whole room)");
             if (triangles > k_TriangleBudget)
                 Debug.LogWarning($"[World] Home is over design.md 3.2a's triangle budget: {triangles:N0}");
+        }
+
+        // Bake soft contact shadows and recessed ceiling light into separate channels.
+        // A single shared lookup per receiver avoids extra lights or per-eye shadow passes.
+        internal static void FinishInterior(Transform root, string folder)
+        {
+            var sofa = root.Find("sofa_02");
+            if (sofa)
+            {
+                sofa.localPosition = WorldBuilder.At(-89f, 2.23f, -WorldBuilder.EyeHeight);
+                sofa.localRotation = Quaternion.Euler(0, Toward(-89f), 0);
+            }
+            var art = root.Find("hanging_picture_frame_01");
+            if (art)
+            {
+                art.localRotation = Quaternion.identity;
+                art.localPosition = new Vector3(0, .08f, -3.22f);
+            }
+            // Support every row even where the imported shelf has open bays.
+            var boards = new List<(Vector3, Vector3, float)>();
+            foreach (string name in new[] { "Books 137", "Books 223" })
+            {
+                var row = root.Find(name);
+                if (!row) continue;
+                var books = row.GetComponent<MeshFilter>().sharedMesh;
+                var bounds = books.bounds;
+                var levels = new List<float>();
+                foreach (var vertex in books.vertices)
+                    if (!levels.Exists(y => Mathf.Abs(y - vertex.y) < .01f)) levels.Add(vertex.y);
+                levels.Sort();
+                float last = -10;
+                foreach (float y in levels)
+                {
+                    if (y < last + .29f) continue;
+                    last = y;
+                    var c = bounds.center;
+                    c.y = y - .014f;
+                    boards.Add((row.localPosition + row.localRotation*c,
+                        new Vector3(bounds.size.x+.055f,.028f,bounds.size.z+.075f), row.localEulerAngles.y));
+                }
+            }
+            if (boards.Count > 0 && !root.Find("Library boards"))
+                WorldBuilder.Shape("Library boards",root,WorldBuilder.Boxes(boards),
+                    AssetDatabase.LoadAssetAtPath<Material>(folder+"/Oiled Teak.mat"),folder);
+            const int size = 512;
+            const float span = 8.6f;
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = ((x + .5f) / size - .5f) * span;
+                float v = ((y + .5f) / size - .5f) * span;
+                float radius = Mathf.Sqrt(u*u + v*v);
+                float angle = Mathf.Atan2(u,v) * Mathf.Rad2Deg;
+                float arc = Mathf.DeltaAngle(0, Mathf.Repeat(angle,30) - 15) * Mathf.Deg2Rad * radius;
+                float ring = Mathf.Min(Mathf.Abs(radius-1.7f), Mathf.Abs(radius-2.85f));
+                float d2 = ring*ring + arc*arc;
+                float halo = .48f * Mathf.Exp(-d2*24) + .4f * Mathf.Exp(-d2*135);
+                halo += .64f * Mathf.Exp(-Mathf.Abs(radius-3.15f)*5) * Mathf.Clamp01((116-Mathf.Abs(angle))*.25f);
+                float wall = Mathf.Min(Mathf.Abs(Mathf.Abs(angle)-128),Mathf.Abs(Mathf.Abs(angle)-150));
+                float sconce = .80f*Mathf.Exp(-wall*wall*.027f);
+                float edge = Mathf.Exp(-Mathf.Abs(radius-k_GlassRadius)*7);
+                pixels[y*size+x] = new Color(1-.55f*edge, Mathf.Clamp01(halo), sconce, 1);
+            }
+            foreach (Transform item in root)
+            {
+                // Ground the furnishings in the scene's own coordinates. Ignore architecture
+                // and tabletop pieces. The two lamp feet have separate, narrow footprints.
+                bool lamp = item.name == "Lamp Left" || item.name == "Lamp Right";
+                if (!lamp && (!item.name.Contains("_") || item.localPosition.y > -WorldBuilder.EyeHeight+.05f)) continue;
+                Bounds bounds = new Bounds(item.localPosition, Vector3.zero);
+                bool found = false;
+                foreach (var mesh in item.GetComponentsInChildren<MeshFilter>())
+                {
+                    if (!mesh.sharedMesh || (lamp && !mesh.name.EndsWith("Foot"))) continue;
+                    var box = mesh.sharedMesh.bounds;
+                    for (int j = 0; j < 8; j++)
+                    {
+                        Vector3 point = box.center + Vector3.Scale(box.extents,
+                            new Vector3((j&1)==0?-1:1, (j&2)==0?-1:1, (j&4)==0?-1:1));
+                        point = item.InverseTransformPoint(mesh.transform.TransformPoint(point));
+                        if (!found) bounds = new Bounds(point, Vector3.zero);
+                        else bounds.Encapsulate(point);
+                        found = true;
+                    }
+                }
+                if (!found) continue;
+                var center = root.InverseTransformPoint(item.TransformPoint(bounds.center));
+                var ext = Vector3.Scale(bounds.extents, item.localScale);
+                float reach = ext.magnitude + .45f;
+                int X(float value) => Mathf.Clamp(Mathf.RoundToInt((value/span+.5f)*size),0,size);
+                var inverse = Quaternion.Inverse(item.localRotation);
+                for (int y = X(center.z-reach); y < X(center.z+reach); y++)
+                for (int x = X(center.x-reach); x < X(center.x+reach); x++)
+                {
+                    var local = inverse * new Vector3(((x+.5f)/size-.5f)*span-center.x,0,((y+.5f)/size-.5f)*span-center.z);
+                    float dx = Mathf.Max(0,Mathf.Abs(local.x)-ext.x*.58f);
+                    float dz = Mathf.Max(0,Mathf.Abs(local.z)-ext.z*.58f);
+                    float blur = .065f + .48f * Mathf.Min(ext.x,ext.z);
+                    float shade = .74f * Mathf.Exp(-(dx*dx+dz*dz)/(blur*blur));
+                    int i = y*size+x;
+                    pixels[i].r = (byte)(pixels[i].r * (1-shade));
+                }
+            }
+            string path = folder + "/Interior Light.png";
+            var bake = new Texture2D(size,size,TextureFormat.RGBA32,false,true);
+            bake.SetPixels32(pixels);
+            bake.Apply();
+            File.WriteAllBytes(path,bake.EncodeToPNG());
+            Object.DestroyImmediate(bake);
+            AssetDatabase.ImportAsset(path);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.sRGBTexture = false;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.mipmapEnabled = true;
+            importer.SaveAndReimport();
+            var light = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>())
+            foreach (var material in renderer.sharedMaterials)
+            {
+                if (!material || material.shader.name != "BombayBlues/Warm") continue;
+                int kind = material.name switch {
+                    "Oiled Teak" or "Stone Floor" or "Rug" => 1,
+                    "Timber" or "Ceiling Beams" => 2,
+                    "Fluted Silk" => 3,
+                    "Woven Linen" => 4,
+                    "Wall Panels" or "Plaster" => 5,
+                    "sofa_02 sofa_02" => 6,
+                    _ => 0
+                };
+                if (material.name.StartsWith("hanging_picture_frame_01 "))
+                {
+                    // The imported frame and pane share a renderer. Put the print on the
+                    // visible pane as well, so opaque glass cannot conceal the artwork.
+                    if (material.name.EndsWith("_glass") || material.name.EndsWith("_artwork"))
+                    {
+                        var print = WorldBuilder.Tile("escape-monsoon");
+                        if (print) material.SetTexture("_MainTex",print.texture);
+                        material.SetColor("_Ambient",new Color(.74f,.74f,.75f));
+                        EditorUtility.SetDirty(material);
+                    }
+                }
+                if (kind == 0) continue;
+                material.EnableKeyword("BB_INTERIOR");
+                material.SetTexture("_InteriorLight", light);
+                material.SetFloat("_InteriorKind",kind);
+                EditorUtility.SetDirty(material);
+            }
+            AssetDatabase.SaveAssets();
         }
 
         static PenthouseSwitch Furnish(Transform root, string folder, float floorY, Material books)
@@ -242,8 +393,8 @@ namespace ProjectBootstrap
             }
 
             // Left: the Chesterfield, a side table with a plant, a big plant at the glass.
-            // sofa_02 is modelled facing -Z, the other way from the rest.
-            WorldBuilder.Prop("sofa_02", root, folder, WorldBuilder.At(-80f, 2.1f, floorY), -80f, 1f, leather);
+            // Face the seat cushions towards the centre.
+            WorldBuilder.Prop("sofa_02", root, folder, WorldBuilder.At(-80f, 2.1f, floorY), Toward(-80f), 1f, leather);
             WorldBuilder.Prop("coffee_table_round_01", root, folder, WorldBuilder.At(-57f, 2.05f, floorY), 0f, out var side, 0.7f);
             WorldBuilder.Prop("potted_plant_04", root, folder, WorldBuilder.At(-57f, 2.05f, floorY + side.max.y), 20f, 1f, maxTriangles: 3000);
             WorldBuilder.Prop("potted_plant_02", root, folder, WorldBuilder.At(-101f, 2.95f, floorY), 40f, 1.3f, leaves, 5000);
@@ -270,7 +421,7 @@ namespace ProjectBootstrap
             WorldBuilder.Prop("brass_vase_01", root, folder, WorldBuilder.At(163f, 3.08f, shelfTop), 0f, 0.9f, brass, 3000);
             WorldBuilder.Prop("ceramic_vase_03", root, folder, WorldBuilder.At(197f, 3.08f, shelfTop), 0f, 0.7f, maxTriangles: 3000);
             var art = WorldBuilder.Tile("escape-monsoon");
-            // Its picture faces -Z.
+            // FinishInterior aligns the printed face above the dining suite.
             WorldBuilder.Prop("hanging_picture_frame_01", root, folder, WorldBuilder.At(180f, k_GlassRadius - 0.07f, shelfTop + 0.35f), 180f, 1.4f,
                 new WorldBuilder.Finish { Roughness = 6f, Tint = Color.white, Hide = new[] { "glass" },
                     Replace = ("artwork", art != null ? art.texture : null) });

@@ -140,11 +140,21 @@ namespace CardboardXR.Stereo
         float baseScale;
         int baseSamples;
 
+        readonly PowerBudget.FilmPacing pacing = new();
         void Update()
         {
-            if (!Application.isMobilePlatform || !power.Poll()) return;
+            if (!Application.isMobilePlatform) return;
+            bool changed = power.Poll();
             int level = PowerBudget.Current;
-            Application.targetFrameRate = PowerBudget.Fps(baseFps, level);
+            bool still = pacing.Step(PowerBudget.QuietFilm && level >= PowerBudget.Moderate,
+                                     transform.rotation, Time.unscaledTime);
+            int target = PowerBudget.PlaybackRate(baseFps, level, still);
+            if (target != Application.targetFrameRate)
+            {
+                Application.targetFrameRate = target;
+                Debug.Log($"[Thermal] Pacing fps={target} still={still} level={level}");
+            }
+            if (!changed) return;
             m_RenderScale = baseScale * PowerBudget.Scale(level);
             m_Msaa = level >= 1 ? 1 : baseSamples;
             Debug.Log($"[Thermal] Applied fps={Application.targetFrameRate} scale={m_RenderScale:F2} samples={m_Msaa}");

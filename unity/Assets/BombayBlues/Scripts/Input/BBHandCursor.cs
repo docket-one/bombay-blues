@@ -78,6 +78,8 @@ namespace BombayBlues.Input
             public Ray Ray;
             public bool Has;
             public float LastYaw;
+            public Vector3 TipLocal;
+            public float TipTime;
         }
 
         readonly HandAim[] m_Aims = { new(), new() };
@@ -110,6 +112,23 @@ namespace BombayBlues.Input
 
         // Measure the forward stroke from where this finger settled on this control.
         // A held finger must retract before it can fire again.
+        // Suppress tiny camera-space tremors. Preserve deliberate motion and reset on loss.
+        public static Vector3 SteadyTip(Vector3 previous, Vector3 current, float elapsed)
+        {
+            if (elapsed <= 0 || elapsed > .12f || previous == Vector3.zero) return current;
+            float motion = Mathf.InverseLerp(.15f, 1.1f, Vector3.Angle(previous, current));
+            float blend = Mathf.Lerp(1f - Mathf.Exp(-elapsed * 17f), 1f, motion);
+            return Vector3.Slerp(previous, current, blend).normalized;
+        }
+
+        public static bool SameButton(GameObject a, GameObject b)
+        {
+            if (!a || !b) return false;
+            if (a == b) return true;
+            var handler = ExecuteEvents.GetEventHandler<IPointerClickHandler>(a);
+            return handler && handler == ExecuteEvents.GetEventHandler<IPointerClickHandler>(b);
+        }
+
         public sealed class RoomPress
         {
             object target;
@@ -202,7 +221,7 @@ namespace BombayBlues.Input
                 (!room && Vector3.Dot(tip - hand.PalmCentre, offset.normalized) < .02f) ||
                 Vector3.Dot((tip - joints[7]).normalized, (joints[7] - joints[5]).normalized) < .65f)
                 return false;
-            var probe = new Ray(eyes.position, offset.normalized);
+            var probe = room ? ray : new Ray(eyes.position, offset.normalized);
             if (!m_Gaze.Peek(probe, out var hit, out var distance) || distance > 3f ||
                 !GazePointer.IsInteractive(hit) || hit.GetComponentInParent<GazeCanvas>() == null)
                 return false;
@@ -398,7 +417,10 @@ namespace BombayBlues.Input
             }
             if (room)
             {
-                aim.Ray = new Ray(eyes.position, RoomDirection(eyes.position, hand.Joints[8]));
+                var local = eyes.InverseTransformDirection(RoomDirection(eyes.position, hand.Joints[8]));
+                aim.TipLocal = aim.Has ? SteadyTip(aim.TipLocal, local, now - aim.TipTime) : local;
+                aim.TipTime = now;
+                aim.Ray = new Ray(eyes.position, eyes.TransformDirection(aim.TipLocal));
                 aim.History.Add(now, aim.Ray);
                 aim.Has = true;
                 return;
@@ -451,6 +473,7 @@ namespace BombayBlues.Input
         {
             m_Press.Reset();
             m_VisibleControl = null;
+            roomPress.Step(null, 0, 0);
             m_Hand = hand;
             m_SwitchedAt = Time.unscaledTime;
             m_Sticky = null;
@@ -600,7 +623,7 @@ namespace BombayBlues.Input
         void Lock()
         {
             if (m_VisibleControl && m_VisibleHand == m_Hand && Time.unscaledTime - m_VisibleAt <= (room ? .22f : .12f) &&
-                m_Gaze.Peek(m_VisibleRay, out var hit, out _) && hit == m_VisibleControl && GazePointer.IsInteractive(hit))
+                m_Gaze.Peek(m_VisibleRay, out var hit, out _) && SameButton(hit, m_VisibleControl) && GazePointer.IsInteractive(hit))
             {
                 m_LockedRay = m_VisibleRay;
                 return;

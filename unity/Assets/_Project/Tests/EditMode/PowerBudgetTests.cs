@@ -42,6 +42,24 @@ namespace CardboardXR.Stereo.Tests
             Assert.AreEqual(280, CardboardXR.Hands.PhoneHandCamera.IdleDelay(2f, false));
         }
 
+        [Test]
+        public void FilmPacingRequiresStillnessAndRestoresOnInputOrSlowTurn()
+        {
+            var pacing = new PowerBudget.FilmPacing();
+            var forward = UnityEngine.Quaternion.identity;
+            Assert.IsFalse(pacing.Step(true, forward, 0));
+            Assert.IsTrue(pacing.Step(true, forward, 2));
+            Assert.IsTrue(pacing.Step(true, UnityEngine.Quaternion.Euler(0,.2f,0), 2.1f));
+            Assert.IsFalse(pacing.Step(true, UnityEngine.Quaternion.Euler(0,.5f,0), 2.2f));
+            Assert.IsFalse(pacing.Step(false, forward, 6));
+            Assert.IsFalse(pacing.Step(true, forward, 7));
+            Assert.AreEqual(30, PowerBudget.PlaybackRate(60, 2, true));
+            Assert.AreEqual(60, PowerBudget.PlaybackRate(60, 2, false));
+            Assert.AreEqual(60, PowerBudget.PlaybackRate(60, 1, true));
+            Assert.AreEqual(30, PowerBudget.PlaybackRate(60, 3, false));
+            Assert.AreEqual(24, PowerBudget.PlaybackRate(24, 2, true));
+        }
+
         [TestCase(30,50f)]
         [TestCase(60,30f)]
         [TestCase(-1,30f)]

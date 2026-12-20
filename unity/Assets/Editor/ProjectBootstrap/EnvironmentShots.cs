@@ -18,6 +18,21 @@ namespace ProjectBootstrap
             ("4-behind", 180f, 0f), ("5-up", 0f, -75f), ("6-down", 0f, 60f),
         };
 
+        // Inspect the exact bundled lobby without regenerating scene assets.
+        public static void InstalledHome()
+        {
+            var scene = EditorSceneManager.OpenScene(DemoScenes.LobbyFolder + "/Lobby.unity");
+            if (System.Environment.GetEnvironmentVariable("BB_REFRESH_INTERIOR") == "1")
+            {
+                var root = GameObject.Find("Environment").transform;
+                HomeScene.FinishInterior(root, DemoScenes.LobbyFolder);
+                EditorSceneManager.SaveScene(scene);
+            }
+            Render(System.Environment.GetEnvironmentVariable("BB_HOME_REVIEW") ??
+                Path.Combine(Application.temporaryCachePath, "BBHome"));
+            EditorApplication.Exit(0);
+        }
+
         public static void Home()
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

@@ -180,7 +180,7 @@ namespace BombayBlues.Input
                 return;
             }
             blankWindow = null;
-            if (m_Gaze.Target == target && PinchRouter.TryTouch(m_Gaze)) Debug.Log("[Window] Pinch selected");
+            if (BBHandCursor.SameButton(m_Gaze.Target, target) && PinchRouter.TryTouch(m_Gaze)) Debug.Log("[Window] Pinch selected");
         }
 
         void Update()

@@ -23,6 +23,45 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
+        public void CameraKeepsDetailWhenCoolAndAvoidsUpscaling()
+        {
+            Assert.AreEqual(1080, PassthroughController.RoomHeight(720,1440,0));
+            Assert.AreEqual(900, PassthroughController.RoomHeight(720,1080,1));
+            Assert.AreEqual(720, PassthroughController.RoomHeight(720,1080,2));
+            Assert.AreEqual(480, PassthroughController.RoomHeight(720,480,0));
+            Assert.AreEqual(720, PassthroughController.RoomHeight(720,0,0));
+        }
+
+        [Test]
+        public void RoomTipDampsTremorButReacquiresAndMovesWithoutTrailing()
+        {
+            var still = Vector3.forward;
+            var jitter = Quaternion.Euler(0,.25f,0) * still;
+            var sweep = Quaternion.Euler(0,4,0) * still;
+            Assert.Less(BBHandCursor.SteadyTip(still,jitter,.016f).x, jitter.x*.5f);
+            Assert.Less(Vector3.Distance(sweep,BBHandCursor.SteadyTip(still,sweep,.016f)),.0001f);
+            Assert.AreEqual(jitter,BBHandCursor.SteadyTip(still,jitter,.25f));
+        }
+
+        [Test]
+        public void ChildGraphicsCanShareOneButtonButNeverBridgeAdjacentButtons()
+        {
+            var a = new GameObject("First",typeof(UnityEngine.UI.Button));
+            var b = new GameObject("Second",typeof(UnityEngine.UI.Button));
+            try
+            {
+                var icon = new GameObject("Icon");
+                var label = new GameObject("Text");
+                icon.transform.SetParent(a.transform);
+                label.transform.SetParent(a.transform);
+                Assert.IsTrue(BBHandCursor.SameButton(icon,label));
+                Assert.IsFalse(BBHandCursor.SameButton(icon,b));
+                Assert.IsFalse(BBHandCursor.SameButton(null,b));
+            }
+            finally { Object.DestroyImmediate(a); Object.DestroyImmediate(b); }
+        }
+
+        [Test]
         public void RoomAimPassesThroughFingerWithoutPalmLift()
         {
             var eyes = new Vector3(1.5f, 1.7f, -.3f);

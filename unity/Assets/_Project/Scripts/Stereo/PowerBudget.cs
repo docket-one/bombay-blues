@@ -41,6 +41,33 @@ namespace CardboardXR.Stereo
         public static float Scale(int level) => level switch { 0 => 1f, 1 => .88f, Moderate => .76f, Severe => .69f, _ => .6f };
         public static int Fps(int original, int level) => level == 0 ? original :
             Mathf.Min(original > 0 ? original : 60, level >= Severe ? 30 : 60);
+        // Scope this to a playing, low-cadence flat film with no active interaction.
+        // A missing heartbeat (scene unload, pause, exception) expires on the next frame.
+        static int lastFilmFrame = -10;
+        public static void ReportQuietFilm(bool eligible) => lastFilmFrame = eligible ? Time.frameCount : -10;
+        public static bool QuietFilm => Time.frameCount - lastFilmFrame <= 1;
+
+        public sealed class FilmPacing
+        {
+            Quaternion reference;
+            float stillSince;
+            bool watching;
+            public bool Step(bool eligible, Quaternion head, float now)
+            {
+                if (!eligible || !watching || Quaternion.Angle(reference, head) >= .4f)
+                {
+                    watching = eligible;
+                    reference = head;
+                    stillSince = now;
+                    return false;
+                }
+                return now - stillSince >= 2f;
+            }
+        }
+
+        public static int PlaybackRate(int original, int level, bool still) =>
+            still && level >= Moderate ? Mathf.Min(30, Fps(original, level)) : Fps(original, level);
+
         public static float HandInterval => Current switch { 0 => 0, 1 => 1f/24, Moderate => 1f/22, Severe => 1f/18, _ => 1f/12 };
         public static float SearchInterval => Current switch { 0 => 0, 1 => .20f, Moderate => .23f, Severe => .25f, _ => .33f };
 
@@ -55,6 +82,7 @@ namespace CardboardXR.Stereo
 #endif
         public void Open()
         {
+            ReportQuietFilm(false);
             Current = Level = 0;
             Forecast = float.NaN;
 #if UNITY_ANDROID && !UNITY_EDITOR

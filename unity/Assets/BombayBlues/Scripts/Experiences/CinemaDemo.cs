@@ -259,6 +259,7 @@ namespace BombayBlues.Experiences
             }
 #endif
             StopAllCoroutines();
+            PowerBudget.ReportQuietFilm(false);
             m_Active = false;
             BBCanvas.InHall = false;
             StopPlayer();
@@ -761,6 +762,11 @@ namespace BombayBlues.Experiences
             UpdateBrightness();
             UpdateControls();
             UpdateAmbient();
+            PowerBudget.ReportQuietFilm(!m_External && m_Player && m_Player.isPlaying &&
+                m_Player.frameRate > 0 && m_Player.frameRate <= 30.01f &&
+                (m_Shape == Shape.Screen || m_Shape == Shape.Curve) &&
+                !BBFade.IsShown(m_Controls.gameObject) && m_Core.CaptureBusy?.Invoke() == false &&
+                (!m_Core.HandTracker || m_Core.HandTracker.TrackedCount == 0));
         }
 
         void UpdateThumbnails()

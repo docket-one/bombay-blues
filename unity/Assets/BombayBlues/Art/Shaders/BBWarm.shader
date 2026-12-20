@@ -28,6 +28,8 @@ Shader "BombayBlues/Warm"
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
         [Toggle] _VertexLit ("Lamps per vertex (dense meshes)", Float) = 0
         _Emission ("Emission", Color) = (0, 0, 0, 1)
+        [HideInInspector] _InteriorKind ("Interior receiver", Float) = 0
+        [NoScaleOffset] _InteriorLight ("Baked contact and cove", 2D) = "white" {}
         _Gloss ("Reflection strength", Range(0, 1)) = 0
         _Roughness ("Reflection blur (mip)", Range(0, 10)) = 4
         [NoScaleOffset] _Reflection ("Panorama to reflect", 2D) = "black" {}
@@ -47,6 +49,7 @@ Shader "BombayBlues/Warm"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma shader_feature_local_fragment _ BB_INTERIOR
             #pragma multi_compile_instancing
             // The main light's shadow map, and its soft filter, as URP 17's Lit shader declares them. With no
             // _MAIN_LIGHT_SHADOWS variant the shadow term is the constant 1 and the sample compiles out.
@@ -58,6 +61,8 @@ Shader "BombayBlues/Warm"
 
             TEXTURE2D(_MainTex);
             SAMPLER(sampler_MainTex);
+            TEXTURE2D(_InteriorLight);
+            SAMPLER(sampler_InteriorLight);
             TEXTURE2D(_Reflection);
             SAMPLER(sampler_Reflection);
             float4 _BBLampPos[6];
@@ -72,6 +77,7 @@ Shader "BombayBlues/Warm"
                 half _Sway;
                 half _VertexLit;
                 half4 _Emission;
+                half _InteriorKind;
                 half _Gloss;
                 half _Roughness;
                 float _ReflectionYaw;
@@ -193,7 +199,48 @@ Shader "BombayBlues/Warm"
                     half fresnel = 0.25 + 0.75 * pow(1.0 - saturate(dot(-view, n)), 4.0);
                     color += Panorama(r, _Roughness) * _Gloss * fresnel;
                 }
+                #if defined(BB_INTERIOR)
+                if (_InteriorKind < 1.5)
+                {
+                    half contact = SAMPLE_TEXTURE2D(_InteriorLight, sampler_InteriorLight, p.xz / 8.6 + .5).r;
+                    color *= contact;
+                    color += half3(.008,.016,.033) * saturate(p.z*.5) * contact;
+                }
+                else if (_InteriorKind < 2.5)
+                {
+                    half wash = SAMPLE_TEXTURE2D(_InteriorLight, sampler_InteriorLight, p.xz / 8.6 + .5).g;
+                    color += half3(.52,.29,.12) * wash * saturate(.68 - .32*n.y);
+                }
+                else if (_InteriorKind < 3.5)
+                {
+                    // Fade woven shades at both rims and preserve the lamp switch.
+                    half height = saturate(1 - abs(p.y - .15) * 6.66);
+                    color = color * .38 + _Emission.rgb * (.34 + .83 * height);
+                }
+                else if (_InteriorKind < 4.5)
+                {
+                    half rim = saturate(1 - abs(dot(n, normalize(p - GetCameraPositionWS()))));
+                    color = color * half3(.42,.51,.66) + half3(.08,.115,.18)*rim*rim;
+                }
+                else if (_InteriorKind > 5.5)
+                {
+                    half edge = 1 - saturate(dot(n, normalize(GetCameraPositionWS() - p)));
+                    half top = saturate(.45 + .55*n.y);
+                    color = color * 1.75 + half3(.021,.014,.013)*top
+                        + half3(.12,.11,.10) * (edge*edge*edge) * top;
+                }
+                else
+                {
+                    half h = saturate((p.y+1.35)/3);
+                    color *= .5 + .5*h;
+                    half spill = SAMPLE_TEXTURE2D(_InteriorLight, sampler_InteriorLight, p.xz / 8.6 + .5).b;
+                    half offset = p.y - .70;
+                    color += half3(.009,.014,.026)*h + half3(.46,.20,.065)*spill/(1+5*offset*offset);
+                }
+                if (abs(_InteriorKind-3) > .1) color += _Emission.rgb;
+                #else
                 color += _Emission.rgb;
+                #endif
                 color *= 1.0 - _BBEnvDim;
                 return half4(color, 1);
             }
@@ -237,6 +284,7 @@ Shader "BombayBlues/Warm"
                 half _Sway;
                 half _VertexLit;
                 half4 _Emission;
+                half _InteriorKind;
                 half _Gloss;
                 half _Roughness;
                 float _ReflectionYaw;
