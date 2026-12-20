@@ -195,4 +195,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - [Desktop concept](spatial-preview.html) and [quality plan](spatial-quality-plan.md). Inspected Chrome render. Store, card selection, width switch and Home passed a local browser check. No Unity changes or phone use.
 - Hand alignment now a priority. Compare filtered touch ray with raw marker and per-eye camera mask depth. Next implement a single contact model and a compact launcher path. Device hand overlap, Room tracking and Cinema endurance remain open. No co-founder queue.
 
+## 2026-12-20 | lane/qa-device | f41ca8b
+
+- [Catalogue and audio plan](content-plan.md), original Marine Drive loop, Home and menu music, companion panels in Quick Settings, and desktop study. Active Android media keys only. Local contact favorites, on-device speech and SMS draft handoff. No direct account integration, live social messaging or automated sends.
+- 328/328 EditMode passed. Android Java bridge compiled locally. Theme measured 96 s stereo, 1.34 MB. Unity metadata includes blank fields with trailing spaces. QA build and desktop interactions next. No device testing requested.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
