@@ -1,7 +1,6 @@
 using System.IO;
 using BombayBlues.World;
 using BombayBlues.Shell;
-using CardboardXR.Demos;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -39,7 +38,6 @@ namespace ProjectBootstrap
         public static void Launcher()
         {
             EditorSceneManager.OpenScene(DemoScenes.LobbyFolder + "/Lobby.unity");
-            var catalog = AssetDatabase.LoadAssetAtPath<DemoCatalog>("Assets/_Project/Demos/DemoCatalog.asset");
             var rail = System.Array.ConvertAll(new[]{"Library","Store","Your room","Settings"},
                 name=>new BBLauncher.Tile {Title=name});
             var previous = ShaderUtil.allowAsyncCompilation;
@@ -62,7 +60,7 @@ namespace ProjectBootstrap
                 camera.nearClipPlane=.05f;
                 camera.farClipPlane=100;
                 camera.targetTexture=target;
-                var panel = BBHomePanel.Build(null,false,rail,catalog.Demos,id=>id=="cinema","",_=>{});
+                var panel = BBHomePanel.Build(null,false,rail,_=>{});
                 BBPlace.Around(panel,Vector3.zero,0,-6,BBLauncher.k_Distance);
                 var dock = root.AddComponent<BBDock>();
                 dock.Initialize(camera.transform,new (string,System.Action)[] {

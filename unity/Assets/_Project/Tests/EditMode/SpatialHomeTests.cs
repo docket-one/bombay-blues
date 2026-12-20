@@ -1,10 +1,8 @@
 using BombayBlues.Input;
 using BombayBlues.Shell;
 using BombayBlues.UI;
-using CardboardXR.Demos;
 using CardboardXR.Interaction;
 using NUnit.Framework;
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -33,25 +31,24 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
-        public void HomeUsesInstalledRecentAndKeepsAllActionsReachable()
+        public void HomeHasEqualAppIconsAndKeepsAllActionsReachable()
         {
             var root = new GameObject("Home test");
             try
             {
-                var catalog = AssetDatabase.LoadAssetAtPath<DemoCatalog>("Assets/_Project/Demos/DemoCatalog.asset");
                 string clicked = "";
                 var rail = System.Array.ConvertAll(new[]{"Library","Store","Your room","Settings"},
                     name=>new BBLauncher.Tile {Title=name,Open=()=>clicked=name});
-                var panel=BBHomePanel.Build(root.transform,false,rail,catalog.Demos,
-                    id=>id=="cinema" || id=="escape-beach","escape-beach",entry=>clicked=entry.Id);
+                var panel=BBHomePanel.Build(root.transform,false,rail,name=>clicked=name);
                 BBPlace.Around(panel,Vector3.zero,0,-6,BBLauncher.k_Distance);
                 Assert.AreEqual(2,panel.position.magnitude,.001f);
                 Assert.AreEqual(50,BBPlace.Degrees(panel.rect.width*panel.localScale.x,2),.2f);
-                Assert.Greater(((RectTransform)panel.Find("escape-beach")).rect.width,400);
+                Assert.AreEqual(((RectTransform)panel.Find("Browser")).rect.size,
+                    ((RectTransform)panel.Find("Cinema")).rect.size);
                 Canvas.ForceUpdateCanvases();
                 var canvas=panel.GetComponent<GazeCanvas>();
                 var buttons=panel.GetComponentsInChildren<Button>();
-                Assert.AreEqual(8,buttons.Length);
+                Assert.AreEqual(16,buttons.Length);
                 foreach (var button in buttons)
                 {
                     var rect=(RectTransform)button.transform;

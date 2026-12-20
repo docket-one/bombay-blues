@@ -45,7 +45,7 @@ namespace BombayBlues.Shell
         public void Mix(bool menu, bool quiet, bool blocked)
         {
             if (!source || !source.clip) return;
-            bool silent = blocked || paused || !Application.isFocused || Private || mode is 0 or 3;
+            bool silent = blocked || paused || !Application.isFocused || (Private && selected >= 0) || mode is 0 or 3;
             float target = Gain(mode, menu, quiet, silent);
             source.volume = silent ? 0 : Mathf.MoveTowards(source.volume, target,
                 Time.unscaledDeltaTime * (target < source.volume ? 1.8f : .52f));
@@ -128,7 +128,7 @@ namespace BombayBlues.Shell
             BBPlace.Around(panel,head.position,yaw,-5,2f);
             BB.IconButton("Close",panel,"close",BBButton.Variant.Text,new Vector2(140,218),Close);
             Label(people ? "Friends" : "Music",218,40).fontSize = 26;
-            status = Label("",-224,54);
+            status = Label("",people && slot<0 ? -258 : -224,54);
             nextPoll = 0;
             last = "";
             if (!people)
@@ -148,6 +148,8 @@ namespace BombayBlues.Shell
             }
             if (slot < 0)
             {
+                panel.sizeDelta = new Vector2(360,620);
+                status.rectTransform.anchoredPosition = new Vector2(0,-286);
                 Action("Add from phone",152,()=>Call("pick",0,true));
                 for (int i = 0; i < Slots; i++)
                 {
@@ -155,6 +157,13 @@ namespace BombayBlues.Shell
                     slots[i] = Action("Friend "+(i+1),88-i*64,()=>Show(true,head,yaw,index));
                     slots[i].gameObject.SetActive(false);
                 }
+                Label("Marine Drive", -173, 32);
+                BBButton play = null;
+                play = Action(mode is 1 or 2 ? "Pause" : "Play", -226, () => {
+                    SetMode(mode is 1 or 2 ? 0 : 2);
+                    play.Text = mode is 1 or 2 ? "Pause" : "Play";
+                }, -81,154);
+                Action("Music", -226, ()=>Show(false,head,yaw),81,154);
                 RefreshList();
                 status.text = "Saved on this phone only";
                 return;
@@ -179,7 +188,7 @@ namespace BombayBlues.Shell
             mode = value;
             PlayerPrefs.SetInt(Preference,value);
             PlayerPrefs.Save();
-            modeButton.Text = "Music · "+Modes[mode];
+            if (modeButton) modeButton.Text = "Music · "+Modes[mode];
         }
 
         void Key(int code)

@@ -96,7 +96,18 @@ namespace BombayBlues.Shell
         string m_Page = "";
 
         public bool IsOpen => m_Open;
-        public string Recent { get; set; }
+        public System.Action<string> Shortcut;
+        public void Access(string id)
+        {
+            int index = m_Demos.Catalog.IndexOf(id);
+            if (!m_Demos.Catalog.TryGet(index,out var entry))
+            {
+                BBToasts.Show("apps","Not available on this device");
+                return;
+            }
+            if (StoreFiles.Ready(id)) m_Demos.Enter(entry);
+            else Details(entry);
+        }
 
         // Settings page actions, set by the shell.
         public System.Action Recenter;
@@ -162,7 +173,7 @@ namespace BombayBlues.Shell
                 if (category == "+" ? !StoreFiles.Ready(entry.Id) : category != "*" && entry.Category != category)
                     continue;
                 var e = entry;
-                tiles.Add(new Tile { Title = e.Title, Line = e.Tagline, Art = e.Art, Open = () => { if (category == "*" || category == "+") Details(e); else m_Demos.Enter(e); } });
+                tiles.Add(new Tile { Title = e.Title, Line = e.Tagline, Art = e.Art, Open = () => { if (category == "*" || category == "+" || !StoreFiles.Ready(e.Id)) Details(e); else m_Demos.Enter(e); } });
             }
             if (tiles.Count == 0)
             {
@@ -305,12 +316,7 @@ namespace BombayBlues.Shell
             {
                 BBFade.Hide(m_Header.gameObject);
                 BBFade.Hide(m_Glass.gameObject);
-                var home = BBHomePanel.Build(m_Root, Room, tiles, m_Demos.Catalog.Demos,
-                    StoreFiles.Ready, Recent, entry =>
-                    {
-                        if (StoreFiles.Ready(entry.Id)) m_Demos.Enter(entry);
-                        else Details(entry);
-                    });
+                var home = BBHomePanel.Build(m_Root, Room, tiles, Shortcut);
                 Layout(home, m_Center, m_Yaw, k_Pitch, k_Distance);
                 m_Tiles.Add(home);
                 BBFade.Show(home.gameObject);

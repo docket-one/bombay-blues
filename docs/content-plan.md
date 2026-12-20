@@ -8,11 +8,11 @@ This is a proposed publishing sequence. The [approved inventory in Revision 6](b
 
 | Surface | First visit | Returning visit | Sound |
 | --- | --- | --- | --- |
-| Startup and Home | Monsoon Penthouse, short hands tutorial, one featured experience and three available choices | Resume the last eligible item, recent installs, unfinished activities. Use local state. Keep private titles hidden until selected. | Marine Drive introduction and full theme |
+| Startup and Home | Monsoon Penthouse, short hands tutorial, twelve equal app icons and [direct phone access](headset-apps.md) | Keep positions stable. Put recent installs and unfinished activities in Library. Keep private titles hidden until selected. | Marine Drive introduction and full theme |
 | Library and Store | Installed items, storage, curated game and experience rows. Offer Cinema as a first download when empty. | Continue, ready offline, updates, interrupted downloads and new releases | Continue without restarting. Yield to trailer audio. |
 | Your Room | Brightness, scan guidance, pinning, draggable windows and hand practice | Restore valid placements or offer rescan | Low theme while browsing. Prioritize environmental awareness. |
 | Cinema and Mirror | Local film, flat or gentle curve, My Phone or Together. Explain protected surfaces before sharing. | Resume with confirmation, seating and screen preferences | Low theme in the picker. Silence it for films, phone audio and conversation. |
-| Friends | A separate panel with explicitly selected contacts, never a simulated live roster | Dictate locally, review, open a draft in Messages and confirm there | Suppress music for speech. No automatic sending. |
+| Friends | A separate panel with explicitly selected contacts and the Marine Drive player below | Dictate locally, review, open a draft in Messages and confirm there | Suppress music for speech. No automatic sending. |
 | Music | Theme, Low, Off and Phone. Show Android player controls. | Remember the selected mode | Phone mode replaces the theme. Controls target Android's active player. |
 | ScreenSnap and settings | Device only or full system, timer, Stop, public folder and recording status | Last settings, link to phone files | Low theme in navigation. Keep the score out of recordings. |
 | Experiences and games | Only show playable titles as installed. Show an explicit download action for published titles. | Continue saved sessions and offer meaningful replay | Fade out the shell score. Give each experience its own authored ambience, music and feedback. |
@@ -49,7 +49,7 @@ The three flagship games plus seven follow-on games make ten. Experiences, tutor
 - Keep the base near the 100–200 MB target where feasible. Measure the actual install, download and unpacked sizes separately. Include one small shared music asset. Deliver optional levels, environment art, localized narration and game scores in their respective packs.
 - For each title prepare original cover art, a short pitch, three real screenshots, a 15–30 second gameplay trailer, device requirements, download size, comfort and input notes, offline support and save behavior. Label previews explicitly. Hide unavailable features from production navigation.
 - Verify install, interruption, integrity, upgrade, removal, retained saves, offline launch and return Home. Publish a versioned manifest with dependencies and rollback information. Feature a release only when the current device can use it.
-- Rotate the featured slot when a verified release arrives. Prioritize a continuing session on subsequent visits. Review stale promotions, broken media and download failures weekly. No fictitious friend activity or achievements.
+- Rotate the Store featured slot when a verified release arrives. Prioritize a continuing session on subsequent visits. Review stale promotions, broken media and download failures weekly. No fictitious friend activity or achievements.
 - Add account-based friends only with mutual invitations, block and report, opt-in presence, authenticated message delivery, deletion and privacy controls. Local phone favorites are an interim way to reach friends. Add direct Spotify account features only after provider registration and authorization. No login is required for the bundled theme.
 
 ## Music direction

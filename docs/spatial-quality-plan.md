@@ -1,6 +1,6 @@
 # Bombay Blues spatial experience plan
 
-[Try the desktop study](spatial-preview.html). Drag the header, compare widths, switch tabs, select a card and recenter. This uses existing art and simulated content. The wider mode compares proportions. Neither mode simulates lenses or tracking. The background uses the local Penthouse render when available and a panorama otherwise.
+[Try the desktop study](spatial-preview.html). Drag the header, compare widths, switch tabs, select an app and recenter. This uses existing art and simulated content. The wider mode compares proportions. Neither mode simulates lenses or tracking. The background uses the local Penthouse render when available and a panorama otherwise.
 
 [Content catalogue, release order and soundtrack](content-plan.md) · [Listen to Marine Drive](../unity/Assets/_Project/Audio/Resources/BBSounds/marine-drive.ogg)
 
@@ -41,7 +41,7 @@ Build one complete path through Home → Library → Cinema → Home → Your Ro
 ## 2. Compact spatial controls
 
 - Keep the accepted 2 m launcher distance. Compare 46°, 50° and 54° content widths against the current 64° before margins. Start at 50°. Compare a shallow horizontal arc with flat panels and match the hit surface to the visible shape. Check corners in both eyes.
-- Replace the four large Home tiles with a navigation rail, one resume or featured item and three recent or installed items. Use actual install state. Empty libraries lead to Store. Keep text legible and provide generous separate touch areas behind smaller symbols.
+- Use a navigation rail and the [twelve-icon grid](headset-apps.md). No banner or priority position for Cinema. Use actual install state. Empty libraries lead to Store. Keep text legible and provide generous separate touch areas behind smaller symbols.
 - Use a detached dock for Home, Room, Recenter, ScreenSnap and Controls. Reveal scan, pin, brightness and placement in context. Distinguish hover, press, drag, disabled and tracking loss by outline and shape. Keep windows reachable and provide a visible grip. Test gaze, touch, pinch and controller input on the same actions. Suppress dwell during dragging and duplicate tap events during a pinch.
 
 ## 3. Penthouse and ScreenSnap

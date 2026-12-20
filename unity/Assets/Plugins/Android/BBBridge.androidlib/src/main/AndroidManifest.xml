@@ -18,9 +18,15 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
     </queries>
     <application android:networkSecurityConfig="@xml/bb_network">
+        <activity android:name="com.bombayblues.bridge.BBAccess" android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
         <activity android:name="com.bombayblues.bridge.BBCompanion" android:exported="false"
             android:theme="@android:style/Theme.Material.NoActionBar" />
         <activity android:name="com.bombayblues.bridge.BBSnapConsent" android:exported="false"

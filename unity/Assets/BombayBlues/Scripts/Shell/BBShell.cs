@@ -63,13 +63,15 @@ namespace BombayBlues.Shell
         float menuStart = -1;
         ScreenSnap snap;
         BBCompanion companion;
+        BBPhonePanel phonePanel;
         readonly BBPadFocus padFocus = new();
         Transform ActivePanel() => snap && snap.PanelOpen ? snap.PanelRoot :
-            m_Quick && m_Quick.IsOpen ? m_Quick.PanelRoot : companion && companion.Open ? companion.Root : null;
+            m_Quick && m_Quick.IsOpen ? m_Quick.PanelRoot : companion && companion.Open ? companion.Root : phonePanel ? phonePanel.Root : null;
 
         void OpenQuick()
         {
             if (m_Core.Gaze.TrialInputBlocked) return;
+            phonePanel.Close();
             companion.Close();
             if (snap.PanelOpen) snap.Close();
             m_Quick.Open();
@@ -151,6 +153,7 @@ namespace BombayBlues.Shell
                         if (snap.PanelOpen) snap.Close();
                         else if (m_Quick.IsOpen) m_Quick.Close();
                         else if (companion.Open) companion.Close();
+                        else if (phonePanel.Root) phonePanel.Close();
                         else if (!m_Launcher.TryBack()) GoHome();
                         return;
                     }
@@ -211,8 +214,11 @@ namespace BombayBlues.Shell
             snap.Initialize(m_Core);
             companion = gameObject.AddComponent<BBCompanion>();
             companion.Initialize();
+            phonePanel = gameObject.AddComponent<BBPhonePanel>();
+            m_Launcher.Shortcut = OpenApp;
             m_Quick = gameObject.AddComponent<BBQuickSettings>();
             m_Quick.OpenSide = people => {
+                phonePanel.Close();
                 float yaw = BBFollow.HeadingOf(Head,m_ZeroYaw);
                 companion.Show(people,Head,yaw + (people ? 1 : -1) *
                     (m_State == State.Home && m_Launcher.IsOpen ? 43f : 19f));
@@ -276,6 +282,7 @@ namespace BombayBlues.Shell
         void OnLoaded(DemoCatalog.Entry entry)
         {
             if (companion) companion.Close();
+            if (phonePanel) phonePanel.Close();
             padFocus.Clear(m_Core.Gaze);
             if (m_State == State.Waiting)
             {
@@ -293,7 +300,6 @@ namespace BombayBlues.Shell
             if (entry != null)
             {
                 m_State = State.Experience;
-                m_Launcher.Recent = entry.Id;
                 desk.Leave();
                 m_YourRoom = false;
                 m_Launcher.Close();
@@ -417,6 +423,7 @@ namespace BombayBlues.Shell
         IEnumerator Countdown(int seconds)
         {
             companion.Close();
+            phonePanel.Close();
             m_State = State.Countdown;
             m_Recentering = true;
             m_Quick.Close();
@@ -494,6 +501,7 @@ namespace BombayBlues.Shell
         void GoHome()
         {
             companion.Close();
+            phonePanel.Close();
             padFocus.Clear(m_Core.Gaze);
             snap.Close();
             m_Quick.Close();
@@ -518,6 +526,23 @@ namespace BombayBlues.Shell
                 m_Launcher.Close();
             else
                 m_Launcher.Open(Head.position, BBFollow.HeadingOf(Head, m_ZeroYaw));
+        }
+
+        void OpenApp(string name)
+        {
+            switch (name)
+            {
+                case "Browser": case "Files": case "Phone apps": case "YouTube":
+                    phonePanel.Show(name,Head,()=>m_Launcher.Access("mirror"),()=>m_Launcher.Access("cinema"));
+                    break;
+                case "Cinema": case "Media": m_Launcher.Access("cinema"); break;
+                case "Mirror": m_Launcher.Access("mirror"); break;
+                case "Escapes": m_Launcher.OpenCategory("escape","Escapes"); break;
+                case "Gestures": m_Launcher.Access("hand-lessons"); break;
+                case "ScreenSnap": snap.Open(); break;
+                case "Music": m_Quick.OpenSide(false); break;
+                case "Friends": m_Quick.OpenSide(true); break;
+            }
         }
 
         BBLauncher.Tile[] TopLevelTiles() => new BBLauncher.Tile[]

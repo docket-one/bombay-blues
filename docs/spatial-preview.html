@@ -19,23 +19,25 @@ header b{font-size:1.04em}small{color:#c1cad9;font-size:.76em}
 article{gap:.8em;align-items:stretch}#rail{display:grid;align-content:start;gap:.38em;width:8.3em}
 button{gap:.6em;padding:.68em .77em;font-size:.86em}button[aria-pressed=true]{background:#304e68;color:#d0f6ff;border-color:#78cfea44}
 img{width:1.24em;height:1.24em;object-fit:contain;filter:brightness(0) invert(1)}
-#stage{flex:1;min-width:0}#feature{height:10.2em;border-radius:.85em;background-position:center;background-size:cover;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:1.1em;margin-bottom:.7em}
-h1{font-size:1.7em;margin:.15em 0 .38em;line-height:1.1;letter-spacing:-.03em}
-#action{background:#d4f6ff;color:#102134;font-weight:bold;padding:.58em 1.1em;border-radius:2em}
-#shelf{display:grid;grid-template-columns:repeat(3,1fr);gap:.6em}#shelf button{display:flex;flex-direction:column;gap:.45em;background:#ffffff0b;padding:.4em .4em .65em}
-#shelf span{width:100%;height:4.25em;background:center/cover;border-radius:.48em}
+#stage{flex:1;min-width:0}#shelf{display:grid;grid-template-columns:repeat(4,1fr);gap:.4em}
+#shelf button{flex-direction:column;justify-content:center;gap:.47em;font-size:.81em;height:6.25em;padding:.2em;background:#eef7ff04}
+#shelf button:hover,#shelf button:focus-visible{background:#87cbff18}
+#shelf span{display:grid;place-items:center;width:2.85em;height:2.85em;border-radius:.92em;background:linear-gradient(145deg,#ffffff42,transparent 68%),var(--tint);box-shadow:inset 0 1px #ffffff4a,0 .3em .75em #0003}
+#shelf img{width:1.53em;height:1.53em}
+#track{border-top:1px solid #ffffff24;margin-top:.8em;padding-top:.8em}
+#track b{display:block;margin:.3em 0}
 nav{margin:1em auto 0;width:fit-content;border-radius:3em;padding:.36em .68em;gap:.28em}nav button{flex-direction:column;gap:.3em;min-width:5em;font-size:.72em;padding:.65em}
 nav img{width:1.5em;height:1.5em}#note{margin-top:.8em;text-align:center;color:#d2edfa;font-size:.77em;min-height:1.25em}
 #dot{position:fixed;pointer-events:none;width:15px;height:15px;border:2px solid white;border-radius:50%;box-shadow:0 0 5px #071124;background:#9fe9ff66;transform:translate(-50%,-50%);display:none}
 @media(max-width:740px){aside,footer{font-size:11px;gap:5px}aside button{padding:6px}footer{text-align:center}main{font-size:2.15vw}main.wide{font-size:2.42vw}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-#side{position:absolute;top:0;width:15.6em;padding:1em;background:linear-gradient(135deg,#222e42fa,#0d1625fa);border:1px solid #c8d6ea40;border-radius:1.3em;box-shadow:0 1em 3em #02071970}
+#side{position:absolute;top:0;width:14.8em;padding:1em;background:linear-gradient(135deg,#222e42fa,#0d1625fa);border:1px solid #c8d6ea40;border-radius:1.3em;box-shadow:0 1em 3em #02071970}
 #side.right{left:calc(100% + .8em)}#side.left{right:calc(100% + .8em)}
 #side h2{margin:.1em 0 .85em;font-size:1.13em}#side button{width:100%;background:#ffffff0b;margin:.5em 0;justify-content:flex-start}
 #side button:hover{background:#304e68}#side #dismiss{position:absolute;top:0;right:.65em;width:auto;padding:.5em .8em}
-#side audio{width:100%;height:36px;margin:.8em 0}#side p{font-size:.86em;line-height:1.4}
+#side audio{width:100%;height:36px;margin:.5em 0 0}#side{max-height:83vh;overflow-y:auto}#side p{font-size:.86em;line-height:1.4}
 #side textarea{width:100%;background:#101b2c;color:white;font:inherit;font-size:.88em;border:1px solid #657891;border-radius:.6em;padding:.55em;resize:none}
-#side strong{display:grid;place-items:center;background:#476078;border-radius:50%;height:2.2em;width:2.2em;color:#fff}
+#side strong{display:grid;place-items:center;background:#476078;border-radius:50%;height:1.8em;width:1.8em;color:#fff}
 #side button:nth-of-type(3) strong{background:#665590}#side button:nth-of-type(4) strong{background:#28675f}
 #side audio[hidden],#side[hidden]{display:none}
 @media(max-width:960px){#side.right{left:auto;right:0}#side.left{right:auto;left:0}}
@@ -43,14 +45,28 @@ nav img{width:1.5em;height:1.5em}#note{margin-top:.8em;text-align:center;color:#
 <div id="room"></div>
 <aside>Bombay Blues · Desktop study <button id="scale">Compare larger panel</button><button id="reset">Recenter</button></aside>
 <main><section><header><b>Bombay Blues</b><small>Monsoon Penthouse</small></header>
-<article><div id="rail"></div><div id="stage"><div id="feature"><small id="kicker"></small><h1></h1><button id="action"></button></div><div id="shelf"></div></div></article>
-<div id="note" role="status">Select a card to preview it</div></section><nav></nav><div id="side" hidden><button id="dismiss" aria-label="Close side panel">×</button><div id="body"></div><audio hidden controls loop preload="none" src="../unity/Assets/_Project/Audio/Resources/BBSounds/marine-drive.ogg"></audio></div></main>
-<footer>Drag the top bar to move · Select a card or dock control · Esc returns Home · Simulated content</footer><div id="dot"></div>
+<article><div id="rail"></div><div id="stage"><div id="shelf"></div></div></article>
+<div id="note" role="status">Select an app to preview it</div></section><nav></nav><div id="side" hidden><button id="dismiss" aria-label="Close side panel">×</button><div id="body"></div><div id="track"><small>ORIGINAL SOUNDTRACK</small><b>Marine Drive</b><audio hidden controls loop preload="metadata" src="../unity/Assets/_Project/Audio/Resources/BBSounds/marine-drive.ogg"></audio></div></div></main>
+<footer>Drag the top bar to move · Select an app or dock control · Esc returns Home · Simulated content</footer><div id="dot"></div>
 <script>
 const $=q=>document.querySelector(q), panel=$('main'), note=t=>$('#note').textContent=t
 const root='../unity/Assets/BombayBlues/Art/'
-const items={'Cinema':'cinema','Monsoon':'escape-monsoon','Mirror':'phone-apps','Beach':'escape-beach','Himalaya':'escape-himalaya','Your Room':'your-room','Arcade':'arcade','Memories':'memories','Controls':'settings'}
-const pages={Home:['Cinema','Monsoon','Mirror','Your Room'],Library:['Memories','Cinema','Beach','Mirror'],Store:['Arcade','Monsoon','Himalaya','Beach'],Settings:['Controls','Your Room','Mirror','Cinema']}
+const items={
+ Browser:['search','#3264d8','Open the phone browser or view a browser tab with Mirror.'],
+ Files:['memories','#b17423','Pick a file or choose a folder and browse it inside VR.'],
+ Media:['photo','#bb4386','Choose a personal film or photo in Cinema.'],
+ YouTube:['play','#ce3642','Open YouTube on phone or share it to Live Cinema.'],
+ 'Phone apps':['phone','#1a947c','Browse launchable phone apps or view an app with Mirror.'],
+ Cinema:['cinema','#7850be','Watch a film on a flat or gently curved screen.'],
+ Mirror:['screen-size','#2569a2','Share one compatible app with Live Cinema.'],
+ Escapes:['escape','#147e8a','Monsoon Ghats, Starlit Beach, Himalaya Sunrise and Calm Garden.'],
+ Gestures:['hand','#6654b6','Practice touch, pinch, drag and release.'],
+ ScreenSnap:['record','#d45838','Choose device audio or device plus microphone.'],
+ Music:['volume','#296cc1','Play the soundtrack below Friends.'],
+ Friends:['profile','#9d5497','Choose a friend to preview a message draft.'],
+ 'Your Room':['room','#21856e','Scan, pin a window or adjust the camera view.'],
+ Settings:['settings','#476078','Comfort, hands, sound and headset settings.']}
+const pages={Home:Object.keys(items).slice(0,12),Library:['Cinema','Mirror','Escapes','Gestures'],Store:['Cinema','Mirror','Escapes','Gestures'],Settings:['Settings','Your Room','Music','Friends']}
 let page='Home', selected, drag
 function control(parent,title,icon,fn){
  const b=document.createElement('button')
@@ -59,28 +75,25 @@ function control(parent,title,icon,fn){
 }
 function select(name){
  selected=name
- $('#feature').style.backgroundImage='linear-gradient(90deg,#060d1bef,transparent 95%),url('+root+'Tiles/'+items[name]+'.jpg)'
- $('h1').textContent=name
- $('#kicker').textContent=page==='Store'?'Discover':page==='Home'?'Featured in Home':page
- $('#action').textContent=page==='Store'?'View details':'Preview'
  for(const b of $('#shelf').children)b.setAttribute('aria-pressed',b.textContent===name)
- note('Select a card to preview it')
+ note(items[name][2])
+ if(name==='Music')music()
+ if(name==='Friends')friends()
 }
 function show(key){
  page=key
  for(const b of $('#rail').children)b.setAttribute('aria-pressed',b.textContent===key)
  $('#shelf').replaceChildren()
- for(const item of pages[key].slice(1)){
-  const b=control('#shelf',item,null,()=>select(item)),s=document.createElement('span')
-  s.style.backgroundImage='url('+root+'Tiles/'+items[item]+'.jpg)';b.prepend(s)
+ for(const item of pages[key]){
+  const [icon,tint]=items[item],b=control('#shelf',item,icon,()=>select(item)),s=document.createElement('span')
+  s.style.setProperty('--tint',tint);s.append(b.firstChild);b.prepend(s)
  }
- select(pages[key][0])
+ note('Select an app to explore its headset controls')
 }
 Object.keys(pages).forEach((k,i)=>control('#rail',k,['home','apps','plus','settings'][i],()=>show(k)))
 function reset(){panel.style.left=panel.style.top='50%'}
 $('#reset').onclick=reset
-$('#scale').onclick=e=>e.target.textContent=panel.classList.toggle('wide')?'Show compact panel':'Compare larger panel'
-$('#action').onclick=()=>note({'Your Room':'Scan room   ·   Pin window   ·   Adjust passthrough',Controls:'Hand tracking   ·   Gaze   ·   Controller',Mirror:'My Phone   ·   Mirror Together',Cinema:'Choose a film   ·   Flat or curved screen'}[selected]||selected+'   ·   '+(page==='Store'?'Check compatibility and download size':'Available in this concept'))
+$('#scale').onclick=e=>e.target.textContent=(closeSide(),panel.classList.toggle('wide'))?'Show compact panel':'Compare larger panel'
 for(const [t,i,fn] of [['Home','home',()=>show('Home')],['Room','room',()=>select('Your Room')],['Recenter','recenter',reset],['ScreenSnap','record',()=>note('ScreenSnap preview   ·   Device only or full system   ·   Recording off')],['Controls','settings',()=>show('Settings')]]) control('nav',t,i,fn)
 $('header').onpointerdown=e=>{drag=[e.clientX-panel.offsetLeft,e.clientY-panel.offsetTop];e.target.setPointerCapture(e.pointerId)}
 onpointermove=e=>{
@@ -94,11 +107,10 @@ function closeSide(){side.hidden=true}
 $('#dismiss').onclick=closeSide
 function openSide(right){
  reset();panel.classList.remove('wide');$('#scale').textContent='Compare larger panel'
- side.hidden=false;side.className=right?'right':'left';song.hidden=right
+ side.hidden=false;side.className='right';song.hidden=false
 }
 function music(){
- openSide(false)
- body.innerHTML='<h2>Music</h2><small>BOMBAY BLUES</small><p><b>Marine Drive</b><br>Original theme · 1:36</p><small>On Android, Phone mode controls the active player, including compatible Spotify and YouTube Music sessions.</small>'
+ friends();song.focus();song.scrollIntoView({block:'nearest'})
 }
 function friends(){
  openSide(true)
@@ -117,5 +129,5 @@ function friends(){
 control('nav','Music','volume',music)
 control('nav','Friends','profile',friends)
 onkeydown=e=>{if(e.key==='Escape'){if(!side.hidden)closeSide();else show('Home')}}
-show('Home')
+show('Home');friends()
 </script></html>
