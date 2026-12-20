@@ -122,4 +122,8 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Fixed the Cinema to shell dependency via CoreServices. Unity EditMode 316/316 and three offline report tests passed. Installed verified QA APK d5135ce635b8b21cedf8b420fbdfe03dabd6a9878aa78e8461b165cfe6ebab62. Six-minute unplugged 1080p loop reached ready, USB disconnected, awaiting reconnection before collecting results. No recording.
 - The supplied clip lasts 52.208 s. A separate synthetic movie generator passed short checks. Full 10800 s encode in progress locally, excluded from distribution and Git. Next add single-file playback checks. Longer device tests require a separate window. No co-founder queue.
 
+## 2026-12-20 | lane/qa-device | 5b7d9b6
+
+- Optional qaMovieClock=1 waits for unplug, plays one fixed synthetic file without looping and requires the end event for three hours. Five Python tests passed, including corrupted clock traces. Android build and hardware verification pending. USB still disconnected. No co-founder requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
