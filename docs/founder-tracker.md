@@ -152,4 +152,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Verified installed APK 740383b85589aecdb37d800bb962d48cb365f7d2de0783bb1012f58efd1ef224. Recovered the continuous 1080p clock trial from session-previous.log after a later QA launch. Failed 30-minute endurance at 578.107 s with explicit end=thermal, Android status 3. No recording. 115 samples, max gap 5146 ms, zero movie reversals, largest sampled elapsed-time discrepancy 35 ms. Unity averaged 59.45 fps (59.43 then 59.47). PSS 520523 / 577617 / 566289 KiB. Battery 98 to 95%, 31 to 36 C. Incomplete trial, no drain projection.
 - Android status reached 2 at 270.191 s. Scale 0.76 at 60 fps persisted from about 117 s until status 3. Reduction to 30 fps coincided with the QA abort. Next compare earlier sustained-load reduction in Cinema, preserve the stop and measure headset clarity and tracking separately. Investigate repeat QA launch. No co-founder requests.
 
+## 2026-12-20 | lane/qa-device | 2282cbc
+
+- Independent implementation inspired by Android Vision. Under moderate load target 30 fps after 2 s stillness for ordinary films up to 30 fps. Exclude active hands, controls and capture. Keep severe protection. Your Room maintains full framing and scales the camera texture up to 1080 with available source detail, avoids duplicate draws, damps fingertip tremors and matches child graphics to the same button.
+- Penthouse baked floor contact and light falloff, adjusted upholstery, window treatments, lighting, art, shelves and sofa. Rendered six directions in Editor. EditMode 320/320 passed before final decorative changes. Unity generated metadata contains blank field spaces. Build and approved short Your Room test next, no recording. Longer unplugged thermal trial still pending. No co-founder queue.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
