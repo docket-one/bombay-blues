@@ -126,4 +126,10 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 
 - Optional qaMovieClock=1 waits for unplug, plays one fixed synthetic file without looping and requires the end event for three hours. Five Python tests passed, including corrupted clock traces. Android build and hardware verification pending. USB still disconnected. No co-founder requests.
 
+## 2026-12-20 | lane/qa-device | runtime 5b7d9b6, tools 89c23b3
+
+- First Unity launch failed initializing UDS. Headless retry with three workers built Android QA with zero errors. Verified launcher and v2 signature, SHA256 740383b85589aecdb37d800bb962d48cb365f7d2de0783bb1012f58efd1ef224. Five Python tests passed. This APK is local only.
+- Generated local 1723063442 byte H.264/AAC diagnostic, 259200 frames, 10800 s both streams. Decoded flash and stereo audio passed at seconds 0, 5400 and 10799. Verified final seek at 02:59:59.500. This low-motion source tests timing. Representative feature playback and heat remain open.
+- Phone still disconnected. Read MovieQA via movie_endurance.py before any launch or install. No six-minute result yet. Arrange separate windows for clock trials and full-length film, ScreenSnap stays off. No co-founder requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
