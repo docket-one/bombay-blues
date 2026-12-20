@@ -1,9 +1,26 @@
 """Local Cinema endurance fixture. One continuous timeline with visible frame numbers and sync pulses."""
 import argparse
+from array import array
 import json
 import shutil
 import subprocess
 from pathlib import Path
+
+
+def check_cues(output, seconds):
+    """Decode a flash and a pulse near the beginning, midpoint and end."""
+    for t in sorted({0, seconds//2, seconds-1}):
+        command = ["ffmpeg","-nostdin","-v","error","-ss",str(t),"-i",str(output)]
+        # Horizontal stripe is bright for one frame, then dark for 23.
+        stripe = subprocess.check_output(command + ["-an","-frames:v","2","-vf",
+            "crop=64:4:960:720,format=gray","-f","rawvideo","-"])
+        sound = array("h",subprocess.check_output(command + ["-vn","-af","atrim=end_sample=4096",
+            "-ar","48000","-ac","2","-f","s16le","-"]))
+        if (len(stripe)!=512 or sum(stripe[:256])-sum(stripe[256:])<256*60
+                or len(sound)!=8192 or any(max(map(abs,sound[c:3200:2]))<500
+                or max(map(abs,sound[4800+c::2]))>150 for c in (0,1))):
+            raise RuntimeError(f"Missing or misaligned cue near second {t}")
+        print(f"Verified flash and stereo pulse at {t}s")
 
 
 def make(output, seconds, font):
@@ -45,6 +62,7 @@ def make(output, seconds, font):
             or any(abs(float(s["duration"])-seconds)>.03 for s in streams)):
         raise RuntimeError(streams)
     print(streams)
+    check_cues(output, seconds)
 
 
 if __name__=="__main__":
