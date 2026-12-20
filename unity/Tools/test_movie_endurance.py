@@ -2,11 +2,13 @@ import unittest
 from movie_endurance import report
 
 
-def trace(seconds=360):
+def trace(seconds=360, clock=False):
     lines=[f"[MovieQA] ready={seconds} size=1920x1080", "[MovieQA] unplugged"]
+    if clock:
+        lines[0] += " source=clock"
     for t in range(0,seconds+1,5):
         lines.append(f"[MovieQA] ms={t*1000} uah={6000000-t*200} pct=95 deciC=332 heat=1 "
-                     f"budget=2 pss=562123 heap=128 frames={t*60} movie={t*24%1200}")
+                     f"budget=2 pss=562123 heap=128 frames={t*60} movie={min(t*24,259199) if clock else t*24%1200}")
     return "\n".join(lines+["[MovieQA] end=complete"])
 
 
@@ -16,6 +18,22 @@ class MovieTests(unittest.TestCase):
         self.assertTrue(result["complete"])
         self.assertEqual(result["device_mah"],2160)
         self.assertEqual(result["median_fps"],60)
+
+    def test_clock(self):
+        data = trace(10800, True)
+        result = report(data)
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["source"],"clock")
+        self.assertEqual(result["max_clock_error_s"],.042)
+        for change in ("movie=120", "movie=0", "movie=177"):
+            failed = report(data.replace("movie=240\n",change+"\n",1))
+            self.assertFalse(failed["complete"])
+            self.assertIsNone(failed["device_mah"])
+
+    def test_frozen_telemetry(self):
+        for bad in (trace().replace("frames=300 ", "frames=0 "),
+                    trace().replace("movie=120\n","movie=0\n",1)):
+            self.assertFalse(report(bad)["complete"])
 
     def test_reject_pressure_partial_and_gap(self):
         example=trace()

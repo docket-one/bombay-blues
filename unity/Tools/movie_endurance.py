@@ -12,9 +12,12 @@ def report(log):
               for line in log.splitlines() if "[MovieQA] " in line]
     if not events:
         raise ValueError("No movie trial events")
-    header = re.fullmatch(r"ready=(360|1800|10800) size=(\d+x\d+)", events[0])
+    header = re.fullmatch(r"ready=(360|1800|10800) size=(\d+x\d+)(?: source=(clock))?", events[0])
     if not header or events.count("unplugged") != 1 or events[1] != "unplugged":
         raise ValueError("Missing or ambiguous battery start")
+    clock = header[3] == "clock"
+    if any(e.startswith("end=") for e in events[2:-1]):
+        raise ValueError("Events after trial end")
     rows = []
     for event in events[2:]:
         if event.startswith("end="):
@@ -36,7 +39,15 @@ def report(log):
                  and all(a>=b for a,b in zip(counts,counts[1:])))
     heat=max(r["heat"] for r in rows)
     coverage=max(gaps)<=8000 and heat<3 and all(r["movie"]>=0 for r in rows)
-    complete = (end=="complete" and dt>=int(header[1]) and coverage
+    movie = [r["movie"] for r in rows]
+    wraps = sum(b<a for a,b in zip(movie,movie[1:]))
+    drift = max(abs(r["movie"]/24 - r["ms"]/1000) for r in rows) if clock else None
+    progress = (first["frames"] == 0 and all(a["frames"] < b["frames"]
+                for a,b in zip(rows,rows[1:]))
+                and all(a != b or gap < 3000 for a,b,gap in zip(movie,movie[1:],gaps)))
+    if clock:
+        progress = progress and not wraps and drift <= 2 and movie[0]==0 and movie[-1]<259200
+    complete = (end=="complete" and int(header[1])<=dt<=int(header[1])+6 and coverage and progress
                 and events.count("end=complete")==1 and header[2]=="1920x1080")
     def span(key):
         return [first[key],max(r[key] for r in rows),last[key]]
@@ -45,6 +56,8 @@ def report(log):
     fps=[1000*(b["frames"]-a["frames"])/gap
          for a,b,gap in zip(rows,rows[1:],gaps) if gap>=3000]
     return dict(complete=complete,end=end,seconds=dt,requested=int(header[1]),size=header[2],
+                source="clock" if clock else "loop",frame_reversals=wraps,
+                max_clock_error_s=round(drift,3) if clock else None,
                 samples=len(rows),max_gap_ms=max(gaps),median_fps=round(median(fps),2) if fps else None,
                 average_fps=round(last["frames"]/dt,2),peak_heat=heat,
                 battery_C=[v/10 for v in span("deciC")],battery_pct=[first["pct"],last["pct"]],
