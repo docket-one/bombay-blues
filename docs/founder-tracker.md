@@ -157,4 +157,8 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Independent implementation inspired by Android Vision. Under moderate load target 30 fps after 2 s stillness for ordinary films up to 30 fps. Exclude active hands, controls and capture. Keep severe protection. Your Room maintains full framing and scales the camera texture up to 1080 with available source detail, avoids duplicate draws, damps fingertip tremors and matches child graphics to the same button.
 - Penthouse baked floor contact and light falloff, adjusted upholstery, window treatments, lighting, art, shelves and sofa. Rendered six directions in Editor. EditMode 320/320 passed before final decorative changes. Unity generated metadata contains blank field spaces. Build and approved short Your Room test next, no recording. Longer unplugged thermal trial still pending. No co-founder queue.
 
+## 2026-12-20 | lane/qa-device | 94a85f0
+
+- Android build 2282cbc succeeded, 0 errors. Corrected picture rotation and positioning in 94a85f0 and rendered all six Editor views again. Before/after slider saved locally. Final Android rebuild, installation and authorized room check pending. No recording, no co-founder queue.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
