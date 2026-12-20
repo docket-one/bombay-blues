@@ -96,4 +96,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Four 1080p Cinema visits over 174.8 s, same process, 20/20 decoder progress checks. Per-visit median Unity FPS 59.8, 59.8, 59.6, 59.6. Exit ms 375.7, 379.9, 378.5, 367.9. Median idle image conversions/s 6.9, 6.8, 6.1, 6.4 versus roughly 15 in earlier idle samples. This is CPU work, not battery consumption or sensor FPS. Peak sampled PSS 602489 KiB, final 520335 KiB.
 - Thermal pressure rose from normal before launch to light and then moderate at ~137 s. Skin 38.23 to 43.82 C and battery 33 to 35 C, USB powered. Back to light after stopping. No evidence for long-session cooling or drain yet. Next compare an earlier moderate-heat reduction under matched conditions and check physical hand reacquisition. ScreenSnap pacing and Your Room physical checks remain pending. Keep on QA.
 
+## 2026-12-20 | lane/qa-device | ec1f61c
+
+- Added a moderate thermal tier at 76% linear eye resolution with the existing 60 fps ceiling. On Android a 10-second forecast of at least 0.88 while already warm can trigger it early. Share the forecast with telemetry. Trim hidden Cinema control updates, seek UI updates and ambient readback frequency.
+- Local build and tests pending. Founder is using the phone. Do not install or run phone tests until invited. No co-founder requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
