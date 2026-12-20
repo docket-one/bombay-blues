@@ -210,4 +210,8 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Added content and catalogue at priority 6 in [the roadmap](spatial-quality-plan.md). Implemented a 50 degree Home surface at 2 m with an installed-first catalogue and session recent item. Music and Friends access from the dock. Reproject hand pixels onto the live image plane, place the contact marker on the actual control ray and cancel a press on lost tracking.
 - In progress. EditMode checks running. Need local rendering, APK verification and eventual headset alignment tests. No device access or co-founder requests.
 
+## 2026-12-20 | lane/qa-device | 8d2b0a6
+
+- 330/330 EditMode passed at 2261d70. Added EnvironmentShots.Launcher. Center and offset desktop views under Builds/Spatial. First render exposed rain over the panel. Fixed render order, preview camera sky and dock initialization. Second center view verified. Test install state simulates Cinema available. ARM64 QA rebuild next, no installation. No co-founder requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
