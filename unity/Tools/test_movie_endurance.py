@@ -13,6 +13,27 @@ def trace(seconds=360, clock=False):
 
 
 class MovieTests(unittest.TestCase):
+    def test_start_timeout(self):
+        result = report("[MovieQA] ready=1800 size=1920x1080 source=clock\n[MovieQA] end=wait_timeout")
+        self.assertFalse(result["complete"])
+        self.assertEqual(result["end"], "wait_timeout")
+        self.assertEqual(result["samples"], 0)
+        self.assertIsNone(result["device_mah"])
+
+    def test_sustained_intervals(self):
+        data = trace(1800, True).replace("heat=1", "heat=2", 2)
+        result = report(data)
+        self.assertEqual(result["moderate_first_s"], 0)
+        self.assertEqual(result["budget2_first_s"], 0)
+        self.assertEqual(len(result["intervals"]), 6)
+        self.assertEqual(result["intervals"][-1]["end_s"], 1800)
+        self.assertEqual(result["intervals"][-1]["render_fps"], 60)
+        self.assertEqual(sum(i["device_mah"] for i in result["intervals"]), 360)
+        self.assertEqual(result["intervals"][0]["peak_heat"], 2)
+        self.assertEqual(result["intervals"][1]["peak_heat"], 1)
+        bad = report(data.replace("end=complete", "end=paused"))
+        self.assertTrue(all(i["device_mah"] is None for i in bad["intervals"]))
+
     def test_three_hours(self):
         result=report(trace(10800))
         self.assertTrue(result["complete"])

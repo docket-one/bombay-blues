@@ -13,6 +13,9 @@ def report(log):
     if not events:
         raise ValueError("No movie trial events")
     header = re.fullmatch(r"ready=(360|1800|10800) size=(\d+x\d+)(?: source=(clock))?", events[0])
+    if header and events[1:] == ["end=wait_timeout"]:
+        return dict(complete=False, end="wait_timeout", requested=int(header[1]),
+                    seconds=0, samples=0, device_mah=None, intervals=[])
     if not header or events.count("unplugged") != 1 or events[1] != "unplugged":
         raise ValueError("Missing or ambiguous battery start")
     clock = header[3] == "clock"
@@ -55,7 +58,31 @@ def report(log):
     used=round((counts[0]-counts[-1])/1000,3) if charge_ok and complete else None
     fps=[1000*(b["frames"]-a["frames"])/gap
          for a,b,gap in zip(rows,rows[1:],gaps) if gap>=3000]
+    def first_level(key):
+        return next((r["ms"]/1000 for r in rows if r[key] >= 2), None)
+
+    # Use actual sample boundaries near each five-minute mark. Avoid a
+    # misleading one-second tail when the final sample lands just after it.
+    intervals = []
+    start = 0
+    boundary = 300000
+    for i, row in enumerate(rows[1:], 1):
+        if i != len(rows)-1 and (row["ms"] < boundary or last["ms"]-row["ms"] < 8000):
+            continue
+        base = rows[start]
+        window = rows[start:i+1]
+        elapsed = (row["ms"] - base["ms"])/1000
+        intervals.append(dict(start_s=base["ms"]/1000, end_s=row["ms"]/1000,
+            render_fps=round((row["frames"]-base["frames"])/elapsed, 2),
+            peak_heat=max(r["heat"] for r in window),
+            peak_budget=max(r["budget"] for r in window),
+            end_battery_C=row["deciC"]/10, end_pss_kib=row["pss"],
+            device_mah=(base["uah"]-row["uah"])/1000 if used is not None else None))
+        start = i
+        boundary += 300000
     return dict(complete=complete,end=end,seconds=dt,requested=int(header[1]),size=header[2],
+                moderate_first_s=first_level("heat"), budget2_first_s=first_level("budget"),
+                intervals=intervals,
                 source="clock" if clock else "loop",frame_reversals=wraps,
                 max_clock_error_s=round(drift,3) if clock else None,
                 samples=len(rows),max_gap_ms=max(gaps),median_fps=round(median(fps),2) if fps else None,
