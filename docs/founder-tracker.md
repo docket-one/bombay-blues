@@ -147,4 +147,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - User confirmed continuous clock moving after USB disconnect. The 30-minute window elapsed with no USB connection. Awaiting reconnection to inspect the MovieQA session. Read before launching again. Neither completion nor drain established. ScreenSnap stayed off. Remove only the staged diagnostic after device checks when no further clock trials are planned.
 - Reviewed Android Vision 3fb90ecc as a reference only. Its 70 degree demo, stabilized recording pose and direct encoder surface at 1080p30 / 24 Mbps explain part of the visual difference. Keep ScreenSnap's requested 110 degree framing. Compare a direct GPU encoder path against current 720p / 6 Mbps readback before raising resolution under thermal load. No external code imported. Seven offline tests pass. Co-founder has no pending checks.
 
+## 2026-12-20 | lane/qa-device | player 5b7d9b6, report 58ccb5e
+
+- Verified installed APK 740383b85589aecdb37d800bb962d48cb365f7d2de0783bb1012f58efd1ef224. Recovered the continuous 1080p clock trial from session-previous.log after a later QA launch. Failed 30-minute endurance at 578.107 s with explicit end=thermal, Android status 3. No recording. 115 samples, max gap 5146 ms, zero movie reversals, largest sampled elapsed-time discrepancy 35 ms. Unity averaged 59.45 fps (59.43 then 59.47). PSS 520523 / 577617 / 566289 KiB. Battery 98 to 95%, 31 to 36 C. Incomplete trial, no drain projection.
+- Android status reached 2 at 270.191 s. Scale 0.76 at 60 fps persisted from about 117 s until status 3. Reduction to 30 fps coincided with the QA abort. Next compare earlier sustained-load reduction in Cinema, preserve the stop and measure headset clarity and tracking separately. Investigate repeat QA launch. No co-founder requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
