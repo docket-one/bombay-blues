@@ -8,15 +8,28 @@ namespace CardboardXR.Stereo.Tests
         [TestCase(0,true,.70f,true,false,1)]
         [TestCase(0,false,.18f,true,false,1)]
         [TestCase(0,false,.07f,false,false,0)]
-        [TestCase(0,false,.07f,true,false,2)]
-        [TestCase(0,false,.7f,false,true,2)]
+        [TestCase(0,false,.07f,true,false,3)]
+        [TestCase(0,false,.7f,false,true,3)]
         [TestCase(1,false,.7f,false,false,1)]
-        [TestCase(2,false,.7f,false,false,1)]
-        [TestCase(3,false,.7f,false,false,2)]
-        [TestCase(4,true,.7f,false,true,3)]
+        [TestCase(2,false,.7f,false,false,2)]
+        [TestCase(3,false,.7f,false,false,3)]
+        [TestCase(4,true,.7f,false,true,4)]
         public void UsesStrongestSignal(int heat, bool saver, float charge, bool draining, bool memory, int level)
         {
             Assert.AreEqual(level, PowerBudget.Demand(heat, saver, charge, draining, memory));
+        }
+
+        [TestCase(1,.87f,1)]
+        [TestCase(1,.88f,2)]
+        [TestCase(0,.99f,0)]
+        [TestCase(1,float.NaN,1)]
+        [TestCase(1,float.PositiveInfinity,1)]
+        [TestCase(2,float.NaN,2)]
+        [TestCase(3,.9f,3)]
+        [TestCase(4,.1f,4)]
+        public void ForecastOnlyPreemptsModeratePressureWhenAlreadyWarm(int status,float prediction,int level)
+        {
+            Assert.AreEqual(level,PowerBudget.Demand(status,false,.9f,true,false,prediction));
         }
 
         [Test]
@@ -56,9 +69,11 @@ namespace CardboardXR.Stereo.Tests
         {
             Assert.AreEqual(24, PowerBudget.Fps(24, 3));
             Assert.AreEqual(60, PowerBudget.Fps(60, 1));
-            Assert.AreEqual(30, PowerBudget.Fps(60, 2));
+            Assert.AreEqual(60, PowerBudget.Fps(60, PowerBudget.Moderate));
+            Assert.AreEqual(30, PowerBudget.Fps(60, PowerBudget.Severe));
+            Assert.AreEqual(30, PowerBudget.Fps(60, PowerBudget.Critical));
             Assert.AreEqual(1f, PowerBudget.Scale(0));
-            for (int i = 1; i <= 3; i++)
+            for (int i = 1; i <= 4; i++)
                 Assert.Less(PowerBudget.Scale(i), PowerBudget.Scale(i-1));
         }
     }

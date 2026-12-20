@@ -77,8 +77,8 @@ namespace BombayBlues.Shell
             int budget = CardboardXR.Stereo.PowerBudget.Current;
             if (budget != shownBudget && m_State is State.Home or State.Experience)
             {
-                if (budget >= 2 && budget > shownBudget)
-                    BBToasts.Show("apps", budget >= 3 ? "Phone very hot. Take a cooling break" : "Reducing load to protect your phone");
+                if (budget >= PowerBudget.Severe && budget > shownBudget)
+                    BBToasts.Show("apps", budget >= PowerBudget.Critical ? "Phone very hot. Take a cooling break" : "Reducing load to protect your phone");
                 shownBudget = budget;
             }
             if (m_State != State.Home && m_State != State.Experience)

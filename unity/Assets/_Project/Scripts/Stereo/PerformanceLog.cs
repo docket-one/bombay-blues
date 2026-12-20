@@ -193,7 +193,7 @@ namespace CardboardXR.Stereo
             try
             {
                 var status = m_PowerManager.Call<int>("getCurrentThermalStatus");
-                var headroom = m_PowerManager.Call<float>("getThermalHeadroom", 10);
+                var headroom = PowerBudget.Forecast;
                 return $"thermal status {status}, headroom {headroom:F2}";
             }
             catch (Exception e)

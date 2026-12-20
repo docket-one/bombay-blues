@@ -101,7 +101,8 @@ namespace BombayBlues.Experiences
         BBButton[] m_SeatButtons;
         BBButton[] m_FormatButtons;
         BBButton[] m_ShapeButtons;
-        float m_ControlsUntil;
+        float m_ControlsUntil, m_NextSeekRefresh;
+        int m_ShownSecond = -1, m_ShownDuration = -1;
         bool m_Seeking;
         bool m_Active;
         int m_Selected;
@@ -628,7 +629,7 @@ namespace BombayBlues.Experiences
             try { PollVisual(); }
             catch (System.Exception) { ShowLibrary("Cannot display this source."); }
             TickImmersive();
-            UpdateThumbnails();
+            if (m_Library && m_Library.gameObject.activeInHierarchy) UpdateThumbnails();
             UpdateBrightness();
             UpdateControls();
             UpdateAmbient();
@@ -716,6 +717,7 @@ namespace BombayBlues.Experiences
             if (mirror == null && RoomTransport.Room != null)
                 mirror = gameObject.AddComponent<MirrorSession>();
             m_State.text = "OPENING";
+            m_ShownSecond = m_ShownDuration = -1;
             m_Time.text = "--:-- / --:--";
             m_Seek.Value = 0f;
             m_Play.Interactable = false;
@@ -862,8 +864,7 @@ namespace BombayBlues.Experiences
             BBEnvironment.SetDim(Mathf.Lerp(0f, 0.75f, Mathf.InverseLerp(0.12f, 1f, m_Brightness)), instant: true);
         }
 
-        // The screen lights the room: its average colour (the video's smallest mip, read back four times a
-        // second) becomes the colour of a lamp at the screen.
+        // Sample the smallest mip at 4 Hz, or 2 Hz when warm. LightRoom still interpolates every frame.
         void UpdateAmbient()
         {
             if (m_Texture == null || m_Player == null || !m_Player.isPlaying || m_AmbientPending || Time.unscaledTime < m_NextAmbient
@@ -872,7 +873,7 @@ namespace BombayBlues.Experiences
                 LightRoom();
                 return;
             }
-            m_NextAmbient = Time.unscaledTime + 0.25f;
+            m_NextAmbient = Time.unscaledTime + (PowerBudget.Current >= PowerBudget.Moderate ? .5f : .25f);
             m_AmbientPending = true;
             AsyncGPUReadback.Request(m_Texture, m_Texture.mipmapCount - 1, TextureFormat.RGBA32, request =>
             {
@@ -922,13 +923,13 @@ namespace BombayBlues.Experiences
 
         void UpdateControls()
         {
-            if (!Viewing || m_Controls == null)
+            if (!Viewing || m_Controls == null || !BBFade.IsShown(m_Controls.gameObject))
                 return;
             // Pointing at the bar keeps it up.
             var target = m_Core.Gaze.Target;
             if (target != null && target.transform.IsChildOf(m_Controls))
                 m_ControlsUntil = Time.unscaledTime + k_ControlsSeconds;
-            if (BBFade.IsShown(m_Controls.gameObject) && Time.unscaledTime > m_ControlsUntil && (m_External || m_Player.isPlaying))
+            if (Time.unscaledTime > m_ControlsUntil && (m_External || m_Player.isPlaying))
                 BBFade.Hide(m_Controls.gameObject);
             if (m_External) return;
             m_Play.Icon = m_Player.isPlaying ? "pause" : "play";
@@ -938,10 +939,16 @@ namespace BombayBlues.Experiences
                 if (!m_NowPlaying.text.StartsWith(title)) m_NowPlaying.text = title + movieTitle;
             }
             m_State.text = m_Player.isPlaying ? "PLAYING" : "PAUSED";
+            if (Time.unscaledTime < m_NextSeekRefresh) return;
+            m_NextSeekRefresh = Time.unscaledTime + .1f;
             var length = (float)m_Player.length;
+            var position = (float)m_Player.time;
             if (length > 0f && !m_Seeking)
-                m_Seek.Value = (float)(m_Player.time / length);
-            m_Time.text = $"{Clock((float)m_Player.time)} / {Clock(length)}";
+                m_Seek.Value = position / length;
+            if (m_ShownSecond == (int)position && m_ShownDuration == (int)length) return;
+            m_ShownSecond = (int)position;
+            m_ShownDuration = (int)length;
+            m_Time.text = $"{Clock(position)} / {Clock(length)}";
         }
 
         void TogglePlay()
