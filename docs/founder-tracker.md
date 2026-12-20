@@ -161,4 +161,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 
 - Android build 2282cbc succeeded, 0 errors. Corrected picture rotation and positioning in 94a85f0 and rendered all six Editor views again. Before/after slider saved locally. Final Android rebuild, installation and authorized room check pending. No recording, no co-founder queue.
 
+## 2026-12-20 | lane/qa-device | 94a85f0 Android check
+
+- Final APK 071d18f74dec3fcbe2d2e6beb31ed915d03484cfa1685b858244dc39fa7815d5 built with zero errors. Installed and verified one matching launcher. Approved Your Room short live check with no media captured. Initial 1920x1080 image, 504 camera frames and 108 camera-relative detector images, toolbar and scan active, hands unpaused. NeedsLight true, no hands, hover, surface or anchor. Passthrough stopped and stereo baseline restored to 1. Home rendered 59.9 fps in three subsequent 5 s samples. Closed test process. No endurance evidence from this check.
+- Pending well-lit hand and room test and 30-minute unplugged Cinema repeat. Before/after desktop renders and viewer under unity/Builds/Penthouse, excluded from Git. No co-founder requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
