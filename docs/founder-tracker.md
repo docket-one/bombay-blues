@@ -132,4 +132,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Generated local 1723063442 byte H.264/AAC diagnostic, 259200 frames, 10800 s both streams. Decoded flash and stereo audio passed at seconds 0, 5400 and 10799. Verified final seek at 02:59:59.500. This low-motion source tests timing. Representative feature playback and heat remain open.
 - Phone still disconnected. Read MovieQA via movie_endurance.py before any launch or install. No six-minute result yet. Arrange separate windows for clock trials and full-length film, ScreenSnap stays off. No co-founder requests.
 
+## 2026-12-20 | lane/qa-device | 1ea27ca baseline and 5b7d9b6 follow-up
+
+- Verified previous installed hash before updating. Unplugged 1080p trailer loop finished 360.855 s, 72 samples, six wraps. Whole phone 51.053 mAh, 100 to 99%, battery 31 to 35 C. Unity render 59.46 average and 59.48 median fps. Peak PSS 594692 KiB, final 566064 KiB. Budget increased to 2 at 137.558 s and Android status reached 2 at 259.862 s. Short baseline only.
+- Installed and verified single QA launcher and APK 740383b85589aecdb37d800bb962d48cb365f7d2de0783bb1012f58efd1ef224. Staged continuous clock on phone and verified SHA256 match. User approved 30 min, ScreenSnap off. Waiting for unplug. No co-founder queue.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
