@@ -315,8 +315,7 @@ namespace BombayBlues.Experiences
         IEnumerator MovieTrial(int seconds)
         {
             SessionLog.KeepTag("[MovieQA]");
-            var snap = FindAnyObjectByType<BombayBlues.Shell.ScreenSnap>();
-            if (!snap || snap.Busy || LaunchOptions.GetInt("qaPower", 0) != 0)
+            if (m_Core.CaptureBusy?.Invoke() != false || LaunchOptions.GetInt("qaPower", 0) != 0)
             {
                 FinishTrial("invalid");
                 yield break;
@@ -344,7 +343,7 @@ namespace BombayBlues.Experiences
             while (movieTrial)
             {
                 double now = Time.realtimeSinceStartupAsDouble;
-                if (!m_Player || !m_Active || !snap || snap.Busy) { FinishTrial("interrupted"); yield break; }
+                if (!m_Player || !m_Active || m_Core.CaptureBusy?.Invoke() != false) { FinishTrial("interrupted"); yield break; }
                 if (m_Player.frame >= 0 && m_Player.frame != previous)
                 {
                     lastMove = now;

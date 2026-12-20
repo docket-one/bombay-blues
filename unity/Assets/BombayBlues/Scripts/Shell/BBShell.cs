@@ -202,6 +202,7 @@ namespace BombayBlues.Shell
             m_Clock.Initialize();
 
             snap = gameObject.AddComponent<ScreenSnap>();
+            m_Core.CaptureBusy = () => !snap || snap.Busy;
             snap.Initialize(m_Core);
             m_Quick = gameObject.AddComponent<BBQuickSettings>();
             m_Quick.Initialize(head, GoHome, () => Recenter(), ToggleYourRoom, () => m_YourRoom, ToggleHands, () => m_HandsOn, OpenLessons, snap.Open);
@@ -246,6 +247,7 @@ namespace BombayBlues.Shell
         {
             if (m_Core && m_Core.Demos)
             {
+                m_Core.CaptureBusy = null;
                 m_Core.Demos.Loaded -= OnLoaded;
                 m_Core.Demos.LoadFailed -= ReportLoadFailure;
             }
