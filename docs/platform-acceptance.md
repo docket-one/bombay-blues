@@ -210,3 +210,11 @@ Run the Unity EditMode PowerBudgetTests and `python -B unity/Tools/test_cinema_r
 | Critical heat or worse | 60% | 30 fps |
 
 Existing lower frame targets take precedence. Recovery requires 30 seconds below the current tier for each step. For a later authorized hardware run, compare the individual thermal changes with actual Android status, rendered FPS, small text legibility, and hand reacquisition. The budget can increase before the reported status changes. A forecast alone does not establish that a device overheated.
+
+### Continuous Cinema playback and battery
+
+The movie target is three hours of sustained viewing. Start with a six-minute unplugged check, followed by 30 minutes and 180 minutes on approved devices. The QA-only trial repeats one installed 1080p clip using a single player. It does not exercise long-file seeking, variable frame rates, HDR, every codec or headset ventilation. Validate those separately with representative full-length, authorized films. Record initial thermal state, room temperature if known, brightness, headset, sound output, hand tracking, battery state and device model for comparisons.
+
+Use an unlocked, cool QA device with Cinema installed. Verify the exact APK with `python -B unity/Tools/verify_qa.py --only`. Check that no capture or other session is active. Launch the QA activity with integer extras `dof=3`, `demo=0` (confirm Cinema is still first in DemoCatalog) and `qaMovieSeconds=360`, `1800` or `10800`. Do not combine with other QA launch modes. Wait for the MovieQA ready event before disconnecting USB. The app waits up to 90 seconds for disconnection. The test closes itself when finished or interrupted, including severe thermal status, low battery, stalled playback or reconnection. Reconnect after it closes.
+
+Before starting another session, run `python -B unity/Tools/movie_endurance.py`. The tool reads only MovieQA events. The three values for temperature, memory and heap are initial, peak and final samples. Unity FPS describes rendering, not film FPS. Verify progress and check decoder and audio errors separately. Missing terminal events, long gaps and partial trials do not count as passes. A missing or inconsistent charge delta does not establish drain. A measured charge delta includes the whole phone. Never extrapolate the six-minute result to a three-hour guarantee.
