@@ -176,4 +176,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - User reports hand disorientation and poor reliability. Keep interaction tuning in the controls pass. Current focus is rendering cost, room scanning and heat. Reuse foreground indices, reduce CPU pixel reads, space second-hand searches while mapping. Empty scans no longer count as successful. Added translation hints and provider, peak polygon and travel counters. 325 EditMode tests passed before removing a redundant scan branch. Android rebuild pending.
 - User approved 30 min on installed 94a85f0 with ScreenSnap off. Verified APK 071d18f74dec3fcbe2d2e6beb31ed915d03484cfa1685b858244dc39fa7815d5. QA ready 20:03:00, disconnected by 20:03:19. Read MovieQA before launching again. Other remote branch and both PR heads are ancestors of main. No co-founder updates.
 
+## 2026-12-20 | lane/qa-device | 94a85f0 phone, f694ad6 built
+
+- Continuous 30-minute retest invalid. Play before unplug and a large seek by 56 s. Quick Settings then Gestures, end=left at about 357 s. No evidence of a crash. Another ready event appeared after reconnect. Stopped that instance.
+- 70 samples, mean 50.53 render FPS with adaptive pacing, peak thermal status 1, battery 97 to 95%, 31 to 33 C. No endurance or drain conclusion. Isolate trial controls before repeating. Room build passed locally and awaits hardware checks.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
