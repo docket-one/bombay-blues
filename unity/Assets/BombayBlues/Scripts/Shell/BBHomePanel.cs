@@ -97,8 +97,10 @@ namespace BombayBlues.Shell
                     var caption=Text(rect,entry.Title,new Vector2(0,-36),138,17,Color.white);
                     caption.alignment=TextAlignmentOptions.Center;
                     if (!installed)
+                    {
                         BB.Surface("Badge",rect,new Vector2(50,31),new Vector2(28,28),Slate,14);
-                    if (!installed) BB.Icon("Store",rect,"plus",16,new Vector2(50,31),Color.white);
+                        BB.Icon("Store",rect,"plus",16,new Vector2(50,31),Color.white);
+                    }
                 }
             }
             return panel;

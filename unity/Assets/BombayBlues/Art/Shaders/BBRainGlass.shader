@@ -16,7 +16,7 @@ Shader "BombayBlues/RainGlass"
     }
     SubShader
     {
-        Tags { "RenderType" = "Transparent" "Queue" = "Transparent" "RenderPipeline" = "UniversalPipeline" }
+        Tags { "RenderType" = "Transparent" "Queue" = "Transparent-50" "RenderPipeline" = "UniversalPipeline" }
         Cull Off
         ZWrite Off
         Blend SrcAlpha OneMinusSrcAlpha
