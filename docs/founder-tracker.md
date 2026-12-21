@@ -239,4 +239,10 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Unity 6000.6.8f1 development build succeeded with zero errors. Local BombayBlues-Hands-370fbcc.apk, com.bombayblues.vr.qa ARM64, 199242231 bytes, SHA256 EC0401DB07E4AF607E0F928B549B7BBDBDD9C9574F16587433B16FA86A8DC1C3. APK signature v2 and archive integrity passed. Verified BBPointerMotion, BBPinchIntent, BBHandCursor and AimBeforePinch in packaged IL2CPP metadata. No generated files published.
 - Build only. Next physical check when authorized is the [hand comparison](hand-interaction.md), including dim light, two-hand loss, small controls, and thermally limited tracking. Home phone access and Cinema endurance checks still open. No co-founder test request.
 
+## 2026-12-21 | lane/qa-device | 76d4ed0
+
+- Installed 370fbcc in place on Moto G57 Power. Verified device APK SHA256. User reported the hand rapidly disappearing and a poor outline. Added a short render-only hold and fade, smoother contour and knuckle coverage, camera-ray alignment independent of depth, and a second contact path for foreshortened pinches.
+- Ran public left and right finger-tapping clips in the Unity CPU replay harness. 370fbcc detected 5 and 1 of ten visible closures respectively. 76d4ed0 detected 10 and 10 on those same tuning clips with 9 explicit releases each, then the pinched hand left view. Separate counting video, each hand cropped independently, zero false pinch starts in 794 single-hand frames. Source clips remain outside Git. No handset visual verification yet.
+- Next finish EditMode, build and install the revised APK in place as approved. No camera, launch or recording. Co-founder queue empty.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
