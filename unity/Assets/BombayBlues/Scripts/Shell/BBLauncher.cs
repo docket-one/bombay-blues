@@ -97,6 +97,7 @@ namespace BombayBlues.Shell
 
         public bool IsOpen => m_Open;
         public System.Action<string> Shortcut;
+        public System.Func<Transform,RectTransform> BuildSide;
         public void Access(string id)
         {
             int index = m_Demos.Catalog.IndexOf(id);
@@ -320,6 +321,13 @@ namespace BombayBlues.Shell
                 Layout(home, m_Center, m_Yaw, k_Pitch, k_Distance);
                 m_Tiles.Add(home);
                 BBFade.Show(home.gameObject);
+                if (BuildSide != null)
+                {
+                    var side = BuildSide(m_Root);
+                    Layout(side,m_Center,m_Yaw+36f,k_Pitch,k_Distance);
+                    m_Tiles.Add(side);
+                    BBFade.Show(side.gameObject);
+                }
                 return;
             }
             SetHeader(title, subtitle ?? (tiles.Length == 1 ? "1 to choose from" : $"{tiles.Length} to choose from"), back: true);

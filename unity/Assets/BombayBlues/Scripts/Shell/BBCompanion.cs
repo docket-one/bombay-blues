@@ -31,6 +31,103 @@ namespace BombayBlues.Shell
             return (setting == 1 ? .095f : .27f) * (quiet ? .42f : 1);
         }
 
+        // A sibling of the Home canvas, never a modal input root. The
+        // launcher owns its lifetime and moves it with the app grid.
+        RectTransform side;
+        BBButton play;
+        TMP_Text track;
+        readonly BBButton[] favourites = new BBButton[2];
+        TMP_Text empty;
+        Transform viewer;
+        public RectTransform Side(Transform parent, Transform head)
+        {
+            viewer = head;
+            side = BB.Canvas("Friends and music",parent,new Vector2(246,368),2,
+                new Color(.055f,.085f,.135f,.96f),24);
+            side.gameObject.AddComponent<GazeCanvas>();
+            BB.Text("Friends",side,"Friends",BBTheme.Type.Headline,new Vector2(-40,150),
+                new Vector2(128,36),Color.white,TextAlignmentOptions.Left).fontSize=22;
+            BB.IconButton("All friends",side,"chevron-right",BBButton.Variant.Text,
+                new Vector2(88,150),()=>Show(true,head,BBFollow.HeadingOf(head,0)));
+            for (int i=0;i<2;i++)
+            {
+                int row=i;
+                favourites[i]=BB.Button("Favourite "+i,side,"",BBButton.Variant.Tonal,
+                    new Vector2(0,88-i*63),()=>OpenFavourite(row),width:214);
+                var label=favourites[i].Label;
+                label.richText=false;
+                label.fontSize=17;
+                label.textWrappingMode=TextWrappingModes.NoWrap;
+                label.overflowMode=TextOverflowModes.Ellipsis;
+            }
+            empty=BB.Text("Voice hint",side,"Pick a friend to dictate a message.",BBTheme.Type.Callout,
+                new Vector2(0,25),new Vector2(212,54),BBTheme.OnSurfaceVariant);
+            empty.fontSize=16;
+            BB.Surface("Divider",side,new Vector2(0,-15),new Vector2(210,1),new Color(1,1,1,.16f),0);
+            BB.Text("Music",side,"Music",BBTheme.Type.Headline,new Vector2(-41,-43),
+                new Vector2(126,32),Color.white,TextAlignmentOptions.Left).fontSize=20;
+            track=BB.Text("Track",side,"",BBTheme.Type.Callout,new Vector2(0,-80),
+                new Vector2(208,32),new Color(.63f,.88f,1),TextAlignmentOptions.Left);
+            track.fontSize=17;
+            play=BB.Button("Playback",side,"",BBButton.Variant.Tonal,new Vector2(-39,-135),
+                ()=>{ if(mode==3) PhonePlayback(); else SetMode(mode is 1 or 2 ? 0 : 2); },width:135);
+            play.Label.rectTransform.sizeDelta=new Vector2(125,52);
+            play.Label.fontSize=16;
+            BB.IconButton("Music options",side,"volume",BBButton.Variant.Tonal,new Vector2(78,-135),
+                ()=>Show(false,head,BBFollow.HeadingOf(head,0)));
+            RefreshSide();
+            return side;
+        }
+
+        readonly int[] indices=new int[2];
+        void OpenFavourite(int row)
+        {
+            if (!viewer) return;
+            if (indices[row]<0)
+            {
+                Show(true,viewer,BBFollow.HeadingOf(viewer,0));
+                Call("pick",0,true);
+                return;
+            }
+            Show(true,viewer,BBFollow.HeadingOf(viewer,0),indices[row]);
+        }
+
+        void RefreshSide()
+        {
+            if (!side) return;
+            int count=0;
+            for(int i=0;i<Slots && count<2;i++)
+            {
+                string name=Call("name","",true,i);
+                if(string.IsNullOrEmpty(name)) continue;
+                indices[count]=i;
+                favourites[count].gameObject.SetActive(true);
+                favourites[count++].Text=name;
+            }
+            empty.gameObject.SetActive(count==0);
+            if (count<2)
+            {
+                indices[count]=-1;
+                favourites[count].gameObject.SetActive(true);
+                favourites[count].Text="Add friend";
+                if(count==0) favourites[1].gameObject.SetActive(false);
+            }
+            RefreshMusic();
+        }
+
+        void PhonePlayback()
+        {
+            if (!Call("key",false,true,85)) BBToasts.Show("volume","Phone player unavailable");
+        }
+
+        void RefreshMusic()
+        {
+            if (!side) return;
+            track.text=mode==3 ? "Phone player" : "Marine Drive";
+            play.Text=mode==3 ? "Play / pause" : mode==0 ? "Play" : "Pause";
+        }
+
+
         public void Initialize()
         {
             mode = Mathf.Clamp(PlayerPrefs.GetInt(Preference, 2), 0, 3);
@@ -99,6 +196,7 @@ namespace BombayBlues.Shell
             Destroy(panel.gameObject);
             panel = null;
             selected = -1;
+            RefreshSide();
         }
 
         TMP_Text Label(string value, float y, float height)
@@ -122,10 +220,10 @@ namespace BombayBlues.Shell
             Close();
             friends = people;
             selected = slot;
-            panel = BB.Canvas(people ? "Friends" : "Music",transform,new Vector2(360,520),2f,
+            panel = BB.Canvas(people ? "Friends" : "Music",transform,new Vector2(360,520),1.72f,
                 BBTheme.SurfaceContainer,BBTheme.k_ShapePanel);
             panel.gameObject.AddComponent<GazeCanvas>();
-            BBPlace.Around(panel,head.position,yaw,-5,2f);
+            BBPlace.Around(panel,head.position,yaw,-5,1.72f);
             BB.IconButton("Close",panel,"close",BBButton.Variant.Text,new Vector2(140,218),Close);
             Label(people ? "Friends" : "Music",218,40).fontSize = 26;
             status = Label("",people && slot<0 ? -258 : -224,54);
@@ -188,6 +286,7 @@ namespace BombayBlues.Shell
             mode = value;
             PlayerPrefs.SetInt(Preference,value);
             PlayerPrefs.Save();
+            RefreshMusic();
             if (modeButton) modeButton.Text = "Music · "+Modes[mode];
         }
 
@@ -213,14 +312,16 @@ namespace BombayBlues.Shell
             if (!Private || paused || Time.unscaledTime < nextPoll) return;
             nextPoll = Time.unscaledTime+.25f;
             var message = Call("status","Android required",false);
-            if (message == last) return;
+            if (message == last && selected < 0) return;
             last = message;
-            status.text = message;
-            if (selected < 0) RefreshList();
+            status.text = string.IsNullOrEmpty(message) && selected < 0 ? "Saved on this phone only" : message;
+            if (selected < 0) { RefreshList(); RefreshSide(); }
             else
             {
                 var draft = Call("draft","",false);
-                if (!string.IsNullOrEmpty(draft)) transcript.text = draft;
+                string preview = string.IsNullOrEmpty(draft) ? Call("partial","",false) : draft;
+                if (!string.IsNullOrEmpty(preview)) transcript.text = preview;
+                else if (transcript.text != "" && message.StartsWith("No transcript")) transcript.text = "";
                 compose.Interactable = !string.IsNullOrEmpty(draft);
             }
         }

@@ -29,7 +29,8 @@ namespace BombayBlues.Shell
             }
             listing = false;
             Root.gameObject.SetActive(false);
-            Destroy(Root.gameObject);
+            if (Application.isPlaying) Destroy(Root.gameObject);
+            else DestroyImmediate(Root.gameObject);
             Root = null;
         }
 
@@ -70,6 +71,14 @@ namespace BombayBlues.Shell
         public void Show(string name, Transform head, Action mirror, Action media)
         {
             Close();
+            if (name=="Browser")
+            {
+                Root=BB.Canvas(name,transform,new Vector2(766,514),1.65f,BBTheme.SurfaceContainer,BBTheme.k_ShapePanel);
+                Root.gameObject.AddComponent<GazeCanvas>();
+                BBPlace.Around(Root,head.position,BBFollow.HeadingOf(head,0),-5,1.65f);
+                Root.gameObject.AddComponent<BBBrowserView>().Initialize(Close);
+                return;
+            }
             Root=BB.Canvas(name,transform,new Vector2(480,530),1.65f,BBTheme.SurfaceContainer,BBTheme.k_ShapePanel);
             Root.gameObject.AddComponent<GazeCanvas>();
             BBPlace.Around(Root,head.position,BBFollow.HeadingOf(head,0),-5,1.65f);
@@ -79,11 +88,11 @@ namespace BombayBlues.Shell
             bool files=name=="Files", apps=name=="Phone apps";
             if (!files && !apps)
             {
-                BB.Text("Instructions",Root,"To watch in VR, choose My Phone in Mirror and share just your "+(name=="Browser"?"browser":"YouTube app")+
+                BB.Text("Instructions",Root,"To watch in VR, choose My Phone in Mirror and share just your YouTube app"+
                     ". Android asks on the phone. Protected video may be blank.",BBTheme.Type.Callout,
                     new Vector2(0,94),new Vector2(412,156));
                 Button("View with Mirror",-50,()=>{ Close(); mirror(); });
-                Button("Open on phone",-124,()=>Run(name=="Browser"?10:11));
+                Button("Open on phone",-124,()=>Run(11));
                 status.text="Opening a link leaves VR. Return with Android Back.";
                 return;
             }

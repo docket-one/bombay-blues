@@ -62,13 +62,17 @@ namespace ProjectBootstrap
                 camera.targetTexture=target;
                 var panel = BBHomePanel.Build(null,false,rail,_=>{});
                 BBPlace.Around(panel,Vector3.zero,0,-6,BBLauncher.k_Distance);
+                var companion = root.AddComponent<BBCompanion>();
+                companion.Initialize();
+                var side = companion.Side(root.transform,camera.transform);
+                BBPlace.Around(side,Vector3.zero,36,-6,BBLauncher.k_Distance);
                 var dock = root.AddComponent<BBDock>();
                 dock.Initialize(camera.transform,new (string,System.Action)[] {
                     ("home",()=>{}),("apps",()=>{}),("recenter",()=>{}),
                     ("brightness",()=>{}),("volume",()=>{}),("profile",()=>{}) });
                 dock.PlaceAt(Vector3.zero,0);
                 dock.Show(true);
-                camera.transform.rotation=Quaternion.Euler(7,0,0);
+                camera.transform.rotation=Quaternion.Euler(7,10,0);
                 foreach (var text in Object.FindObjectsByType<TMPro.TextMeshProUGUI>(FindObjectsSortMode.None))
                     text.ForceMeshUpdate();
                 Canvas.ForceUpdateCanvases();

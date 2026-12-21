@@ -17,6 +17,8 @@ public final class BBCompanion extends Activity {
     private static final int LIMIT = 5;
     private static volatile String status = "";
     private static volatile String draft = "";
+    private static volatile String partial = "";
+    public static String partial() { return partial; }
     private static SpeechRecognizer recognizer;
     private static SharedPreferences saved(Context c) {
         return c.getSharedPreferences("bb_favourites", MODE_PRIVATE);
@@ -89,6 +91,7 @@ public final class BBCompanion extends Activity {
     private static void release() {
         SpeechRecognizer old = recognizer;
         recognizer = null;
+        partial = "";
         if (old != null) old.destroy();
     }
     public static void clear(Activity a) {
@@ -126,13 +129,18 @@ public final class BBCompanion extends Activity {
                     public void onBeginningOfSpeech() {}
                     public void onRmsChanged(float value) {}
                     public void onBufferReceived(byte[] bytes) {}
-                    public void onEndOfSpeech() {}
-                    public void onPartialResults(Bundle b) {}
+                    public void onEndOfSpeech() { if (recognizer==session) status="Transcribing…"; }
+                    public void onPartialResults(Bundle b) {
+                        if (recognizer != session || b == null) return;
+                        ArrayList<String> words=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                        if (words!=null && !words.isEmpty()) partial=words.get(0);
+                    }
                     public void onEvent(int code, Bundle b) {}
                 });
                 status = "Listening…";
                 session.startListening(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true)
                     .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true));
                 new Handler(Looper.getMainLooper()).postDelayed(() -> {
                     if (session == recognizer) { release(); status = "Timed out. Tap Dictate again."; }

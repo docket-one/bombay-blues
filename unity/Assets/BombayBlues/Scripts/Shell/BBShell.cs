@@ -216,14 +216,14 @@ namespace BombayBlues.Shell
             snap.Initialize(m_Core);
             companion = gameObject.AddComponent<BBCompanion>();
             companion.Initialize();
+            m_Launcher.BuildSide = parent => companion.Side(parent,Head);
             phonePanel = gameObject.AddComponent<BBPhonePanel>();
             m_Launcher.Shortcut = OpenApp;
             m_Quick = gameObject.AddComponent<BBQuickSettings>();
             m_Quick.OpenSide = people => {
                 phonePanel.Close();
                 float yaw = BBFollow.HeadingOf(Head,m_ZeroYaw);
-                companion.Show(people,Head,yaw + (people ? 1 : -1) *
-                    (m_State == State.Home && m_Launcher.IsOpen ? 43f : 19f));
+                companion.Show(people,Head,yaw);
             };
             m_Quick.Initialize(head, GoHome, () => Recenter(), ToggleYourRoom, () => m_YourRoom, ToggleHands, () => m_HandsOn, OpenLessons, snap.Open);
             GazePointer.SystemPanel = ActivePanel;
@@ -868,7 +868,7 @@ namespace BombayBlues.Shell
                 var id = m_Core.Demos.Current?.Id;
                 bool home = m_State is State.Intro or State.Home or State.Countdown && id == null;
                 bool menu = home || id == "hand-lessons" || BBSound.MediaMenu;
-                companion.Mix(menu, m_YourRoom || m_Quick.IsOpen || !home || snap.PanelOpen,
+                companion.Mix(menu && !phonePanel.Root, m_YourRoom || m_Quick.IsOpen || !home || snap.PanelOpen,
                     m_Core.Gaze.TrialInputBlocked || snap.Busy || (!menu && id != null));
             }
             if (m_Core && m_Core.Gaze)

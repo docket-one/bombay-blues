@@ -30,6 +30,58 @@ namespace CardboardXR.Stereo.Tests
             }
         }
 
+        [TestCase("example.com/path","https://example.com/path")]
+        [TestCase("https://www.example.com/","https://www.example.com/")]
+        [TestCase("sea breeze","https://www.google.com/search?q=sea%20breeze")]
+        [TestCase("http://example.com",null)]
+        [TestCase("javascript:alert(1)",null)]
+        [TestCase("https://user@example.com",null)]
+        [TestCase("file:///sdcard/private",null)]
+        [TestCase("content://provider/id",null)]
+        [TestCase(" ",null)]
+        public void BrowserResolvesSearchAndRejectsNonWebDestinations(string value,string expected)
+            => Assert.AreEqual(expected,BBBrowserView.Resolve(value));
+
+        [Test]
+        public void WebSelectionMapsToTopLeftAndroidCoordinates()
+        {
+            var rect=new Rect(-312,-195,624,390);
+            Assert.AreEqual(Vector2.zero,BBBrowserView.PagePoint(rect,new Vector2(-312,195)));
+            Assert.AreEqual(Vector2.one,BBBrowserView.PagePoint(rect,new Vector2(312,-195)));
+            Assert.AreEqual(Vector2.one*.5f,BBBrowserView.PagePoint(rect,Vector2.zero));
+        }
+
+        [Test]
+        public void BrowserKeysAndSidebarUseGazeWithoutBlockingHome()
+        {
+            var root=new GameObject("Browser controls");
+            try
+            {
+                var companion=root.AddComponent<BBCompanion>();
+                var side=companion.Side(root.transform,root.transform);
+                Assert.IsFalse(companion.Open);
+                Assert.NotNull(side.GetComponent<GazeCanvas>());
+                Assert.NotNull(side.Find("Friends"));
+                Assert.NotNull(side.Find("Playback"));
+                var phone=root.AddComponent<BBPhonePanel>();
+                phone.Show("Browser",root.transform,()=>{},()=>{});
+                var panel=phone.Root;
+                Assert.NotNull(panel.GetComponent<BBBrowserView>());
+                Assert.True(GazePointer.IsInteractive(panel.Find("Web page").gameObject));
+                panel.Find("Address").GetComponent<Button>().onClick.Invoke();
+                var keys=panel.Find("Keyboard");
+                Assert.AreEqual(46,keys.GetComponentsInChildren<Button>().Length);
+                keys.Find("#+=").GetComponent<Button>().onClick.Invoke();
+                Assert.AreEqual("!",keys.Find("Key 0").GetComponent<BBButton>().Text);
+                keys.Find("Key 39").GetComponent<Button>().onClick.Invoke();
+                Assert.AreEqual("0|",panel.Find("Address").GetComponent<BBButton>().Text);
+                keys.Find("Cancel").GetComponent<Button>().onClick.Invoke();
+                Assert.IsTrue(panel.Find("Web page").gameObject.activeSelf);
+                Assert.IsFalse(keys.gameObject.activeSelf);
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
         [Test]
         public void HomeHasEqualAppIconsAndKeepsAllActionsReachable()
         {
