@@ -224,4 +224,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - New grid APK built with zero errors. ARM64 com.bombayblues.vr.qa, 199242209 bytes, SHA256 5396CE4E952E750C87E2B90B10B1E4F2C7204B4B4FD68AD6434427810E8F0C43. DEX and manifest include BBAccess and BBCompanion. No MANAGE_EXTERNAL_STORAGE, QUERY_ALL_PACKAGES, READ_CONTACTS or SEND_SMS.
 - Verified center view and measured all twelve icon positions across desktop offset renders. Vertical mismatch about 0.1 pixel maximum in this setup. Updated local standalone viewer with soundtrack below Friends. No phone installation. Pending physical file selection, navigation, Mirror consent, playback, speech, hand overlap and sustained Cinema checks. No co-founder queue.
 
+## 2026-12-21 | lane/qa-device | 370fbcc
+
+- Built original pinch recognition and adaptive pointer motion over the existing landmark input. Added camera freshness checks, overlap cancellation, intention-based aim timing, gesture sample gating, slider cancellation and room touch drift rejection.
+- Initial desktop pass 342/342 with synthetic 30 Hz RMS jitter 0.1611 to 0.1051 degrees. Added two more regressions for palm collisions and depth drift. Next rerun EditMode and build the QA APK. Device untouched under build-only instruction. No co-founder device requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
