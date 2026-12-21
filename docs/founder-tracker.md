@@ -260,4 +260,10 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Simplified hand input to index aim and pinch to select or drag. Your Room displays a fingertip dot and thumb ring merging into a green pinch with a separate target ring. Removed the inaccurate hand cutout, direct poke and grip-to-move. Kept explicit gestures, game grips and the timing fix from 11841b2.
 - All 351 EditMode tests passed including marker geometry and pinch / drag checks. Next build Android ARM64 and verify the approved in-place install on the Moto G57 Power. No launch, camera or recording. Headset stability and alignment still need wear testing. No co-founder device requests.
 
+## 2026-12-21 | lane/qa-device | f047102 installed
+
+- Unity built Android ARM64 with zero errors. Signature and ZIP verified. Installed the 199242846-byte QA APK over 76d4ed0 on Moto G57 Power with adb install -r. The local and installed APK SHA256 both matched C3FE61C9379E542EDB22ABBE4AE302ED2C43F90D312F6395C120069E7073ADB4. Verified one Bombay Blues package and its QA launcher. No launch, camera, microphone or recording.
+- Fresh desktop replay on the existing PARK tuning clips detected ten pinch starts and nine explicit releases on each hand, with the last pinch leaving frame closed. Median aim gap to estimated fingertip over frames 40–125 was 1.13 px left and 0.46 px right. Zero starts across both 397-frame finger-counting controls. These results measure recognition on known samples and do not establish live headset accuracy.
+- Next check flicker, marker alignment over buttons in each eye, click accuracy and interrupted drags in Your Room when live testing is authorized. No pending co-founder Android requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
