@@ -61,6 +61,8 @@ namespace BombayBlues.Shell
         bool m_PadConnected;
 
         float menuStart = -1;
+        float handLostAt = float.PositiveInfinity;
+        const string HandLostNotice = "Hand not seen. Look and hold to select.";
         ScreenSnap snap;
         BBCompanion companion;
         BBPhonePanel phonePanel;
@@ -269,6 +271,7 @@ namespace BombayBlues.Shell
 
         void OnDestroy()
         {
+            if (m_Cursor) m_Cursor.ActiveChanged -= OnHandChanged;
             if (m_Core && m_Core.Demos)
             {
                 m_Core.CaptureBusy = null;
@@ -650,8 +653,23 @@ namespace BombayBlues.Shell
 
         void OnHandChanged(bool handIsCursor)
         {
-            if (!handIsCursor && m_HandsOn && m_State == State.Home)
-                BBToasts.Show("hand", "Hand not seen: raise it in front of you, or look and hold");
+            handLostAt = !handIsCursor && m_HandsOn && m_State == State.Home && !m_PadConnected
+                ? Time.unscaledTime : float.PositiveInfinity;
+            if (handIsCursor) BBToasts.Dismiss(HandLostNotice);
+        }
+
+        void UpdateHandNotice()
+        {
+            if (!m_HandsOn || m_PadConnected || m_State != State.Home || !Application.isFocused ||
+                !m_Cursor || m_Cursor.IsActive)
+            {
+                handLostAt = float.PositiveInfinity;
+                BBToasts.Dismiss(HandLostNotice);
+                return;
+            }
+            if (Time.unscaledTime - handLostAt < .5f) return;
+            handLostAt = float.PositiveInfinity;
+            BBToasts.Show("hand", HandLostNotice);
         }
 
         // The wordmark in the display face and the line under it.
@@ -844,6 +862,7 @@ namespace BombayBlues.Shell
 
         void LateUpdate()
         {
+            UpdateHandNotice();
             if (companion && m_Core && m_Core.Demos)
             {
                 var id = m_Core.Demos.Current?.Id;

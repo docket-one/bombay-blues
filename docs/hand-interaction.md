@@ -10,6 +10,12 @@ Open the thumb and index before pinching. The recognizer compares the gap in the
 
 A stale observation, loss of focus, palm reversal or overlapping palm centres can interrupt a gesture. A cancelled window pinch cannot commit a button or slider. A cancelled prop release carries no throw velocity. The tracker may briefly hide the markers when ownership is uncertain. Open the fingers again after separation. Grip, fist, point, swipe, thumbs-up and double pinch now read distinct observations.
 
+## Penthouse and VR hand rendering
+
+Home and VR experiences use a skinned hand. Its thumb carries the parent orientation through each bend, avoiding the roll flip when a thumb segment crosses the palm normal. The XR skeleton bounds segment lengths against wrist-to-middle-knuckle distance. An isolated implausible joint uses its neighbours or the previous direction. These are rendering heuristics. The input landmarks, pinch measurements and Your Room markers stay independent of this correction.
+
+The Home fallback notice waits for half a second of continuous cursor loss. Reacquisition cancels the pending notice or dismisses the visible one. Test thumb opposition and rotation in both hands, then cover and uncover the thumb during a pinch. Check whether the visible thumb meets the index at the same time the pinch is detected.
+
 ## Reproducible desktop evidence
 
 Run the Unity EditMode suite and filter the editor log for [HandReplay]. BBHandIntentTests uses seed 312, ten seconds of stationary yaw noise uniformly distributed over ±0.28 degrees and one six-degree step. Values below measure root mean square angular error of the input and filtered direction in degrees. They isolate the pointer filter and exclude detection, camera exposure and display latency.

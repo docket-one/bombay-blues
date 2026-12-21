@@ -49,6 +49,19 @@ namespace CardboardXR.Stereo.Tests
                 var canvas=panel.GetComponent<GazeCanvas>();
                 var buttons=panel.GetComponentsInChildren<Button>();
                 Assert.AreEqual(16,buttons.Length);
+                var tiles = panel.GetComponentsInChildren<BBAppArtwork>();
+                Assert.AreEqual(12,tiles.Length);
+                var regions = new System.Collections.Generic.HashSet<Rect>();
+                foreach (var tile in tiles)
+                {
+                    Assert.IsNotNull(tile.texture);
+                    Assert.AreSame(tiles[0].texture,tile.texture);
+                    Assert.IsFalse(tile.raycastTarget);
+                    Assert.IsTrue(regions.Add(tile.uvRect));
+                    Assert.AreEqual(new Vector2(42,42),tile.rectTransform.rect.size);
+                }
+                Assert.IsTrue(panel.Find("Browser/Badge").GetComponent<BBAppArtwork>().uvRect.Contains(new Vector2(.125f,.83f)));
+                Assert.IsTrue(panel.Find("Friends/Badge").GetComponent<BBAppArtwork>().uvRect.Contains(new Vector2(.875f,.16f)));
                 foreach (var button in buttons)
                 {
                     var rect=(RectTransform)button.transform;

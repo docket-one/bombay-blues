@@ -11,10 +11,11 @@ namespace BombayBlues.Shell
         public const float Width = 672f;
         const float Height = 368f;
         static readonly Color Ice = new(.63f,.88f,1f);
-        static readonly (string label,string icon,int rgb)[] Apps = {
-            ("Browser","search",0x3264d8), ("Files","memories",0xb17423), ("Media","photo",0xbb4386), ("YouTube","play",0xce3642),
-            ("Phone apps","phone",0x1a947c), ("Cinema","cinema",0x7850be), ("Mirror","screen-size",0x2569a2), ("Escapes","escape",0x147e8a),
-            ("Gestures","hand",0x6654b6), ("ScreenSnap","record",0xd45838), ("Music","volume",0x296cc1), ("Friends","profile",0x9d5497)
+        // Row order in Resources/BBHomeApps, also used by the phone and VR routes.
+        static readonly string[] Apps = {
+            "Browser", "Files", "Media", "YouTube",
+            "Phone apps", "Cinema", "Mirror", "Escapes",
+            "Gestures", "ScreenSnap", "Music", "Friends"
         };
 
         public static RectTransform Build(Transform root, bool room, BBLauncher.Tile[] rail, Action<string> select)
@@ -38,15 +39,15 @@ namespace BombayBlues.Shell
                 BB.Icon("Symbol",rect,icon,16,new Vector2(-54,0),Ice);
                 Text(rect,label,new Vector2(12,0),105,17,Color.white);
             }
+            var sheet = Resources.Load<Texture2D>("BBHomeApps");
             for (int i=0; i<Apps.Length; i++)
             {
-                var (name,icon,rgb) = Apps[i];
+                var name = Apps[i];
                 var pos = new Vector2(-94+118*(i%4),77-96*(i/4));
                 var button = BB.Card(name,panel,pos,new Vector2(110,88),BBButton.Variant.Text,()=>select(name));
                 var rect = (RectTransform)button.transform;
-                var color = new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,255);
-                BB.Surface("Badge",rect,new Vector2(0,12),new Vector2(42,42),color,13);
-                BB.Icon("Symbol",rect,icon,22,new Vector2(0,12),Color.white);
+                var badge = BB.Group("Badge",rect,new Vector2(0,12),new Vector2(42,42));
+                badge.gameObject.AddComponent<BBAppArtwork>().SetTile(sheet,i);
                 Text(rect,name,new Vector2(0,-23),110,16,Color.white).alignment=TextAlignmentOptions.Center;
             }
             return panel;
