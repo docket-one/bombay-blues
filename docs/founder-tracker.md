@@ -234,4 +234,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Unity EditMode passed 344/344 at 370fbcc. [Interaction guide and replay](hand-interaction.md) covers per-rate RMS angular error and the pending physical tests. Raw versus filtered synthetic stationary yaw was 0.1616 to 0.1207 at 15 Hz, 0.1611 to 0.1051 at 30 Hz and 0.1611 to 0.0963 degrees at 60 Hz. Six-degree step response within 0.001 degree on the first sample. Real-world precision and latency remain unmeasured.
 - Next build and inspect ARM64 QA. No installation, device checks or co-founder requests.
 
+## 2026-12-21 | lane/qa-device | 370fbcc Android build verified
+
+- Unity 6000.6.8f1 development build succeeded with zero errors. Local BombayBlues-Hands-370fbcc.apk, com.bombayblues.vr.qa ARM64, 199242231 bytes, SHA256 EC0401DB07E4AF607E0F928B549B7BBDBDD9C9574F16587433B16FA86A8DC1C3. APK signature v2 and archive integrity passed. Verified BBPointerMotion, BBPinchIntent, BBHandCursor and AimBeforePinch in packaged IL2CPP metadata. No generated files published.
+- Build only. Next physical check when authorized is the [hand comparison](hand-interaction.md), including dim light, two-hand loss, small controls, and thermally limited tracking. Home phone access and Cinema endurance checks still open. No co-founder test request.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
