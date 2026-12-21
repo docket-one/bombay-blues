@@ -245,4 +245,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Ran public left and right finger-tapping clips in the Unity CPU replay harness. 370fbcc detected 5 and 1 of ten visible closures respectively. 76d4ed0 detected 10 and 10 on those same tuning clips with 9 explicit releases each, then the pinched hand left view. Separate counting video, each hand cropped independently, zero false pinch starts in 794 single-hand frames. Source clips remain outside Git. No handset visual verification yet.
 - Next finish EditMode, build and install the revised APK in place as approved. No camera, launch or recording. Co-founder queue empty.
 
+## 2026-12-21 | lane/qa-device | 76d4ed0 installed, 2380efd report
+
+- Passed 348/348 Unity EditMode and built Android ARM64 with zero errors. Signed APK 199248827 bytes SHA256 A10604024014DB86BA49C151BC0F799284066AC832CFCD6EE7660F25E8D16654. Verified runtime contains BBHandVisibility and BBHandContour. Installed in place on Moto G57 Power with approval and verified exact device APK hash and one QA launcher target. App and camera not launched.
+- Verified [replay guide](hand-interaction.md) and generated local report under unity/Builds/HandReplay-76d4ed0. Browser check exercised both clips, pinch jumps and slow playback. Median pointer-to-estimated-tip separation reduced from 13.99 to 1.13 px and 14.49 to 0.46 px on tuning clips. Physical hand dropout, outline and screen alignment remain unverified. Next check those in the headset when authorized. No pending co-founder device requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
