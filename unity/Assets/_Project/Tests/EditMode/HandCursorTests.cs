@@ -7,6 +7,44 @@ namespace CardboardXR.Stereo.Tests
     public class HandCursorTests
     {
         [Test]
+        public void DelayedFramesDoNotHandCursorToHeadOrAcceptStaleMotion()
+        {
+            var go = new GameObject("Control timing");
+            try
+            {
+                var tracker = go.AddComponent<CardboardXR.Hands.HandTracker>();
+                var cursor = go.AddComponent<BBHandCursor>();
+                const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+                typeof(BBHandCursor).GetField("m_Tracker", flags).SetValue(cursor,tracker);
+                var sample = typeof(BBHandCursor).GetMethod("UpdateAim", flags);
+                var h = tracker.Primary;
+                void Set(string name,object value) => h.GetType().GetProperty(name).SetValue(h,value);
+                Set("IsTracking",true);
+                Set("ShapeFits",true);
+                Set("Presence",.99f);
+                int drops=0;
+                for (int n=0;n<200;n++)
+                {
+                    bool late = n%9==5;
+                    Set("ResultCount",n+1);
+                    Set("ObservedAt",n*.05f);
+                    Set("CameraAgeAtResult",late ? .205f : .168f);
+                    h.Joints[4]=h.Joints[8]=new Vector3(late ? .32f : .05f,0,.45f);
+                    sample.Invoke(cursor,new object[]{0,true,go.transform,n*.05f});
+                    if (!cursor.TryGetAim(0,out var ray)) drops++;
+                    else Assert.Less(Vector3.Angle(ray.direction,new Vector3(.05f,0,.45f)),.1f);
+                }
+                Debug.Log($"[CursorReplay] Unexpected losses {drops}/200");
+                Assert.AreEqual(0,drops);
+                sample.Invoke(cursor,new object[]{0,true,go.transform,11f});
+                Assert.False(cursor.TryGetAim(0,out _),"frozen camera");
+                sample.Invoke(cursor,new object[]{0,false,go.transform,11.01f});
+                Assert.False(cursor.TryGetAim(0,out _),"focus lost");
+            }
+            finally { Object.DestroyImmediate(go); }
+        }
+
+        [Test]
         public void OnlyFreshRoomFramesCanUseCameraRelativeHands()
         {
             const long frame = 200_000_000;

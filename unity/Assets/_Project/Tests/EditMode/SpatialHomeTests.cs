@@ -67,6 +67,8 @@ namespace CardboardXR.Stereo.Tests
                 phone.Show("Browser",root.transform,()=>{},()=>{});
                 var panel=phone.Root;
                 Assert.NotNull(panel.GetComponent<BBBrowserView>());
+                Assert.NotNull(panel.GetComponentInParent<BBWindow>(),"Browser needs to own drag and resize");
+                Assert.NotNull(panel.Find("Resize"),"Grab the bottom right corner");
                 Assert.True(GazePointer.IsInteractive(panel.Find("Web page").gameObject));
                 panel.Find("Address").GetComponent<Button>().onClick.Invoke();
                 var keys=panel.Find("Keyboard");

@@ -37,7 +37,7 @@ namespace ProjectBootstrap
             var bytes = new byte[W*H*4];
             if (stream.Length != times.Length * (long)bytes.Length) throw new InvalidDataException(file);
             using var output = File.CreateText(Path.ChangeExtension(file, ".csv"));
-            output.WriteLine("frame,time,status,score,metric,image,facing,edge,pinched,released,tx,ty,px,py,aimx,aimy,depth");
+            output.WriteLine("frame,time,status,score,metric,image,facing,edge,pinched,released,tx,ty,px,py,aimx,aimy,depth,visionGap,thumbX,thumbY");
             using var pixels = new NativeArray<byte>(bytes.Length, Allocator.Persistent);
             var anchors = PalmDecoder.CreateAnchors();
             var boxes = new float[anchors.Length * PalmDecoder.ValuesPerAnchor];
@@ -118,6 +118,7 @@ namespace ProjectBootstrap
                 }
                 float palm = HandGeometry.PalmSize(shape);
                 if (!(palm > 0)) throw new InvalidDataException("Degenerate model output");
+                float visionGap = Vector3.Distance(shape[4],shape[8])/Mathf.Max(.01f,Vector3.Distance(shape[0],shape[9]));
                 float ratio = Vector3.Distance(shape[4],shape[8])/palm;
                 for (int k = 0; k < 21; k++) shape[k] *= size/palm;
                 var pos = HandGeometry.FitPosition(points,shape,HandGeometry.Palm,focal,centre,out float error);
@@ -146,7 +147,7 @@ namespace ProjectBootstrap
                 valid++;
                 if (pinch.StartedAt == t && pinch.IsPinched) starts++;
                 if (pinch.Released) releases++;
-                output.WriteLine(FormattableString.Invariant($"{n},{t},tracked,{confidence},{ratio},{image},{facing},{edge},{(pinch.IsPinched?1:0)},{(pinch.Released?1:0)},{points[8].x},{points[8].y},{320+520*p2.x/p2.z},{240+520*p2.y/p2.z},{320+520*aim.x/aim.z},{240+520*aim.y/aim.z},{distance}"));
+                output.WriteLine(FormattableString.Invariant($"{n},{t},tracked,{confidence},{ratio},{image},{facing},{edge},{(pinch.IsPinched?1:0)},{(pinch.Released?1:0)},{points[8].x},{points[8].y},{320+520*p2.x/p2.z},{240+520*p2.y/p2.z},{320+520*aim.x/aim.z},{240+520*aim.y/aim.z},{distance},{visionGap},{points[4].x},{points[4].y}"));
             }
             Debug.Log($"[Replay] {Path.GetFileName(file)} tracked {valid}/{times.Length} starts {starts} releases {releases}");
         }
