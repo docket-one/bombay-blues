@@ -281,4 +281,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Browser now uses a private Android display and WebView with in-headset HTTPS navigation, link presses, a virtual keyboard, zoom and page controls. Default Home shows a separate nonmodal Friends and Music canvas. Dictation previews partial speech and enables the Android SMS handoff only on a final draft.
 - Passed 369 Unity tests after correcting keyboard cancellation in EditMode. Inspected new Home render. A temporary Android 14 emulator activity exercised the actual Java bridge against a local test document. Measured 1024 × 640 RGBA frames, verified a click by DOM and pixel colour, text input, 616 px scroll, rejection of a file URL and reader shutdown. Editor and native tests are separate. Pending ARM64 APK and integrated testing including phone WebView, headset input, microphone permission and dictation. No user messages sent or contacts read. Co-founder queue empty.
 
+## 2026-12-21 | lane/qa-device | e64b8dc Android build and 76025e1 acceptance notes
+
+- Android ARM64 development build succeeded with zero errors. Verified v2 APK signature, ZIP integrity, WebView and speech bridge classes, Unity browser, tap handling, thumb and sidebar code. Local BombayBlues-Browser-e64b8dc.apk is 199256286 bytes, SHA256 F209302E4DEC509EBA5BBE8D0EB572CB1CB7B4F4AC0DE705F63F690D55F3753C. No APK or private imagery in Git.
+- 06beca9 is the last verified installation on Moto G57 Power. The newer browser update is built locally pending separate installation approval. No further phone launch, microphone use, contact access or recording. Next verify the integrated player and dictation with consent, check touch mapping, web input, battery and heat per docs/headset-apps.md. No reported co-founder changes or Android requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
