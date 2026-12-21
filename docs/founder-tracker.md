@@ -271,4 +271,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - One requested Penthouse screenshot showed a hand over the launcher alongside a stale loss notice. Kept the image local. Reproduced thumb roll reversal and stretched joints in six failing cases. Stabilized the XR skeleton, smoothed extreme bends and delayed and cleared the warning. Preserved gesture input. Replaced the twelve launcher badges with a generated shared texture and rounded UI geometry.
 - Passed 358/358 Unity EditMode tests and inspected Unity's Home render. Pending approved Android update, physical thumb validation and further work on in-headset browsing, persistent side panel and dictation. No co-founder requests.
 
+## 2026-12-21 | lane/qa-device | 06beca9 installed
+
+- Thumb and launcher revision passed 358 EditMode cases and built with zero Android errors. Verified v2 signature, archive, included marker and thumb code, Home art in the build report and SHA256 8E2ABEDBA53D6670047D8BF33DE5ADF7A11533D18DD1B8548F8E8AC5D9B51A23 on both sides of the approved in-place Moto G57 Power installation. One QA package. Did not launch the app or capture more images.
+- Physical confirmation of rotation and reach remains open. Next verify browser, Friends and music side panel and message dictation separately. No pending co-founder tests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
