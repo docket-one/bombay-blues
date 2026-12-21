@@ -266,4 +266,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Fresh desktop replay on the existing PARK tuning clips detected ten pinch starts and nine explicit releases on each hand, with the last pinch leaving frame closed. Median aim gap to estimated fingertip over frames 40–125 was 1.13 px left and 0.46 px right. Zero starts across both 397-frame finger-counting controls. These results measure recognition on known samples and do not establish live headset accuracy.
 - Next check flicker, marker alignment over buttons in each eye, click accuracy and interrupted drags in Your Room when live testing is authorized. No pending co-founder Android requests.
 
+## 2026-12-21 | lane/qa-device | 06beca9
+
+- One requested Penthouse screenshot showed a hand over the launcher alongside a stale loss notice. Kept the image local. Reproduced thumb roll reversal and stretched joints in six failing cases. Stabilized the XR skeleton, smoothed extreme bends and delayed and cleared the warning. Preserved gesture input. Replaced the twelve launcher badges with a generated shared texture and rounded UI geometry.
+- Passed 358/358 Unity EditMode tests and inspected Unity's Home render. Pending approved Android update, physical thumb validation and further work on in-headset browsing, persistent side panel and dictation. No co-founder requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
