@@ -27,14 +27,33 @@ namespace BombayBlues.Input
         float m_Shown;
         float m_Pinch;
 
+        readonly BBHandVisibility visibility = new();
+
+        void Awake()
+        {
+            var controller = GetComponent<UnityEngine.XR.Hands.XRHandMeshController>();
+            if (controller) controller.hideMeshWhenTrackingIsLost = false;
+        }
+
+        void OnDisable()
+        {
+            visibility.Reset();
+            if (m_Renderer) m_Renderer.enabled = false;
+            m_Shown = 0;
+        }
+
         void LateUpdate()
         {
-            if (m_Renderer) m_Renderer.forceRenderingOff = BBHandCursor.DrawingRoomHand;
-            if (m_Renderer == null || !m_Renderer.enabled)
+            if (!m_Renderer) return;
+            m_Renderer.forceRenderingOff = BBHandCursor.DrawingRoomHand;
+            float opacity = visibility.Update(Time.unscaledTime, m_Feed && m_Feed.HasPose(m_Side));
+            if (opacity <= 0 || !Application.isFocused)
             {
-                m_Shown = 0f;
+                m_Renderer.enabled = false;
+                m_Shown = 0;
                 return;
             }
+            if (!m_Renderer.enabled) return;
             m_Block ??= new MaterialPropertyBlock();
             m_Shown = Mathf.MoveTowards(m_Shown, 1f, Time.unscaledDeltaTime / k_FadeSeconds);
             var target = m_Feed != null ? m_Feed.PinchValueOn(m_Side) : 0f;
@@ -43,7 +62,7 @@ namespace BombayBlues.Input
             m_Block.SetVector(k_WristPos, m_Wrist.position);
             m_Block.SetVector(k_WristDir, m_MiddleKnuckle.position - m_Wrist.position);
             m_Block.SetFloat(k_Pinch, m_Pinch);
-            m_Block.SetFloat(k_Alpha, m_Shown);
+            m_Block.SetFloat(k_Alpha, m_Shown * opacity);
             m_Renderer.SetPropertyBlock(m_Block);
         }
     }

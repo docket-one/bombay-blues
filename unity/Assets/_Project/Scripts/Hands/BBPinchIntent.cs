@@ -16,13 +16,13 @@ namespace BombayBlues.Hands
         public float AimAt { get; private set; }
 
         bool armed, haveFacing;
-        float lastFacing, lastSample, uncertaintySince = -1f;
+        float openSpan, lastFacing, lastSample, uncertaintySince = -1f;
         int lastResult = -1, closes, opens;
 
         public void Reset()
         {
             Usable = IsPinched = Released = Closing = armed = haveFacing = false;
-            Closure = 0;
+            openSpan = Closure = 0;
             StartedAt = float.NegativeInfinity;
             closes = opens = 0;
             uncertaintySince = -1;
@@ -80,6 +80,7 @@ namespace BombayBlues.Hands
                 bool opened = metric > 1.03f && image > .83f;
                 opens = opened ? opens + 1 : 0;
                 if (opens < 2 && !(metric > 1.28f && image > 1.18f && presence >= .85f)) return;
+                openSpan = metric;
                 Released = true;
                 IsPinched = Closing = false;
                 armed = true;
@@ -95,6 +96,7 @@ namespace BombayBlues.Hands
             }
             if (metric >= 1.03f && image >= .83f && presence >= .6f)
             {
+                openSpan = !armed || Closing ? metric : Mathf.Max(metric, openSpan * .95f);
                 armed = true;
                 Closing = false;
                 closes = 0;
@@ -107,7 +109,12 @@ namespace BombayBlues.Hands
                 AimAt = Mathf.Max(previous, sampleTime - .09f);
             }
             if (Closing && sampleTime - AimAt > .16f) AimAt = sampleTime - .09f;
-            bool near = presence >= .65f && metric <= .82f && image <= .80f;
+            // Monocular depth often separates touching tips. Two confident
+            // image contacts can confirm a close if the model also contracted
+            // substantially relative to this hand's preceding open pose.
+            bool contact = presence >= .87f && image <= .28f && metric <= 1.15f &&
+                metric <= .70f * openSpan && Mathf.Abs(facing) >= .25f;
+            bool near = contact || (presence >= .65f && metric <= .82f && image <= .80f);
             closes = near ? closes+1 : 0;
             bool decisive = presence >= .85f && metric <= .59f && image <= .48f;
             if (!decisive && closes < 2) return;

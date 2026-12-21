@@ -8,6 +8,7 @@ Shader "BombayBlues/RoomHand"
             Cull Off
             ZTest Always
             ZWrite Off
+            Blend SrcAlpha OneMinusSrcAlpha
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
@@ -19,7 +20,7 @@ Shader "BombayBlues/RoomHand"
             float4 _BBRoomPlane;
             float _BBRoomVisible;
             struct Attributes { float4 pos : POSITION; half4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 pos : SV_POSITION; float3 cam : TEXCOORD0; half2 ink : TEXCOORD1; UNITY_VERTEX_OUTPUT_STEREO };
+            struct Varyings { float4 pos : SV_POSITION; float3 cam : TEXCOORD0; half3 ink : TEXCOORD1; UNITY_VERTEX_OUTPUT_STEREO };
             Varyings vert(Attributes v)
             {
                 Varyings o;
@@ -36,7 +37,7 @@ Shader "BombayBlues/RoomHand"
                     o.cam *= scale;
                 }
                 o.pos = TransformWorldToHClip(world);
-                o.ink = v.color.rg;
+                o.ink = v.color.rga;
                 return o;
             }
             half4 frag(Varyings i) : SV_Target
@@ -47,8 +48,8 @@ Shader "BombayBlues/RoomHand"
                 float2 uv = .5 + (i.cam.xy / max(i.cam.z,.001) - _BBRoomFrustum.xy) / _BBRoomFrustum.zw;
                 clip(min(min(uv.x,uv.y),min(1-uv.x,1-uv.y)));
                 half3 live = SAMPLE_TEXTURE2D(_BBRoomImage, sampler_BBRoomImage, uv).rgb;
-                half3 color = lerp(live, half3(.25,.74,.94), .64 * i.ink.r);
-                return half4(color,1);
+                half3 color = lerp(live, half3(.78,.93,1), .78 * i.ink.r);
+                return half4(color,i.ink.b);
             }
             ENDHLSL
         }

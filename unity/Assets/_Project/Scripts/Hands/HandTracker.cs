@@ -967,12 +967,19 @@ namespace CardboardXR.Hands
                 // The AR camera's local space has x right, y up and z forward on the screen.
                 var across = m_ImageXOnScreen * joint.x + m_ImageYOnScreen * joint.y;
                 var session = image.Position + image.Rotation * new Vector3(across.x, across.y, joint.z);
-                hand.ResultJoints[i] = hand.JointFilters[i].Filter(transform.TransformPoint(session), imageNs * 1e-9);
+                hand.ObservedJoints[i] = transform.TransformPoint(session);
+                hand.ResultJoints[i] = hand.JointFilters[i].Filter(hand.ObservedJoints[i], imageNs * 1e-9);
             }
             hand.CameraPosition = transform.TransformPoint(image.Position);
             hand.Stabilizer.Apply(hand.ResultJoints, hasSpeed ? (float)gap : 0f,
                 hand.InputFilter.Strength, presence);
-            hand.HandSpeed = hand.Stabilizer.Velocity;
+            // In passthrough the image is itself delayed. Predicting ahead of
+            // the texture can move an otherwise aligned outline off the hand.
+            if (m_Fusion.EyesAtCamera)
+                hand.Contour.Align(hand.CameraPosition,hand.ObservedJoints,hand.ResultJoints,
+                    hasSpeed ? (float)gap : 0,hand.InputFilter.Strength,presence);
+            else hand.Contour.Reset();
+            hand.HandSpeed = m_Fusion.EyesAtCamera ? Vector3.zero : hand.Stabilizer.Velocity;
             hand.ResultImageNs = imageNs;
             hand.ObservedAt = Time.unscaledTime;
             hand.CameraAgeAtResult = 0;

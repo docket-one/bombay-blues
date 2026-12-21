@@ -65,6 +65,8 @@ namespace CardboardXR.Hands
         // Which side the primary hand is reported as, or Invalid while it isn't tracked.
         public Handedness TrackedHandedness => PrimaryHand.Side;
 
+        public bool HasPose(Handedness side) => isActiveAndEnabled && OnSide(side) != null;
+
         public bool IsPinching => PrimaryHand.Pinch.IsPinched;
 
         // From 0 with the fingertips open to 1 once they pinch; 0 while there's no hand.

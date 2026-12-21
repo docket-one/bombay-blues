@@ -496,7 +496,7 @@ namespace BombayBlues.Input
                 contact = new Vector4(tip.x, tip.y, tip.z, power);
             }
             Shader.SetGlobalVector(RoomTip, contact);
-            if (room && foreground && m_Tracker && m_Tracker.isActiveAndEnabled && m_Tracker.TrackedCount > 0)
+            if (room && foreground && Application.isFocused && m_Tracker && m_Tracker.isActiveAndEnabled)
             {
                 foreground.gameObject.SetActive(true);
                 foreground.Draw(m_Tracker, m_Gaze.transform, m_Hand, contact.w, indicator);

@@ -8,11 +8,16 @@ namespace BombayBlues.Input
     // then cover internal seams with opaque live pixels from the same camera texture.
     public sealed class BBRoomHand : MonoBehaviour
     {
-        readonly List<Vector3> vertices = new(1600);
-        readonly List<Color32> colors = new(1600);
-        readonly List<int> indices = new(5000);
+        readonly List<Vector3> vertices = new(2300);
+        readonly List<Color32> colors = new(2300);
+        readonly List<int> indices = new(6200);
         readonly Vector3[] joints = new Vector3[21];
         readonly float[] sizes = new float[21];
+        readonly BBHandVisibility[] visibility = { new(), new() };
+        readonly float[] opacity = new float[2];
+        readonly Vector3[][] display = { new Vector3[21], new Vector3[21] };
+        readonly float[] width = new float[2];
+        readonly int[] last = { -1, -1 };
         static readonly int[] palm = { 0, 1, 2, 5, 9, 13, 17 };
         static readonly Vector2[] circle = Circle();
         Mesh mesh;
@@ -26,7 +31,7 @@ namespace BombayBlues.Input
 
         static Vector2[] Circle()
         {
-            var result = new Vector2[12];
+            var result = new Vector2[20];
             for (int i = 0; i < result.Length; i++)
             {
                 float angle = i * Mathf.PI * 2 / result.Length;
@@ -66,6 +71,17 @@ namespace BombayBlues.Input
             RenderFrames++;
         }
 
+        void OnDisable()
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                visibility[i].Reset();
+                last[i] = -1;
+                width[i] = 0;
+            }
+            if (surface) surface.enabled = false;
+        }
+
         void OnDestroy()
         {
             if (mesh) Destroy(mesh);
@@ -82,7 +98,20 @@ namespace BombayBlues.Input
             for (int i = 0; i < tracker.Hands.Length; i++)
             {
                 var hand = tracker.Hands[i];
-                if (hand.FreshAt(Time.unscaledTime) && CanDraw(hand.Joints, worldToEye)) visible |= 1 << i;
+                bool live = hand.FreshAt(Time.unscaledTime) && CanDraw(hand.Joints, worldToEye);
+                opacity[i] = visibility[i].Update(Time.unscaledTime, live);
+                if (live)
+                {
+                    System.Array.Copy(hand.Joints, display[i], 21);
+                    if (hand.ResultCount != last[i])
+                    {
+                        float measured = Mathf.Clamp(Vector3.Distance(hand.Joints[5],hand.Joints[17]), .05f, .095f);
+                        width[i] = width[i] <= 0 ? measured : Mathf.Lerp(width[i],measured,.18f);
+                        last[i] = hand.ResultCount;
+                    }
+                }
+                if (opacity[i] > 0 && CanDraw(display[i],worldToEye)) visible |= 1 << i;
+                else if (!live) width[i] = 0;
             }
             surface.enabled = visible != 0;
             if (!surface.enabled) return;
@@ -94,7 +123,7 @@ namespace BombayBlues.Input
             for (int pass = 0; pass < 2; pass++)
             for (int i = 0; i < tracker.Hands.Length; i++)
                 if ((visible & (1 << i)) != 0)
-                    AddHand(tracker.Hands[i].Joints, worldToEye, pass == 0);
+                    AddHand(display[i], worldToEye, pass == 0, width[i], opacity[i]);
             if (active >= 0 && strength > 0 && (visible & (1 << active)) != 0)
                 AddContact(worldToEye.MultiplyPoint3x4(contact), strength);
             if (buildIndices) mesh.Clear();
@@ -120,24 +149,41 @@ namespace BombayBlues.Input
             return true;
         }
 
-        void AddHand(Vector3[] source, Matrix4x4 worldToEye, bool border)
+        void AddHand(Vector3[] source, Matrix4x4 worldToEye, bool border, float width, float opacity)
         {
             // Flatten along optical rays so overlapping joints have identical image UVs.
             float depth = worldToEye.MultiplyPoint3x4(source[8]).z;
-            float width = Mathf.Clamp(Vector3.Distance(source[5], source[17]), .05f, .095f);
             for (int i = 0; i < 21; i++)
             {
                 var local = worldToEye.MultiplyPoint3x4(source[i]);
                 float ratio = depth / local.z;
                 joints[i] = local * ratio;
-                float radius = i == 0 ? .38f : i == 1 ? .25f : i <= 4 ? .16f :
-                    (i % 4 == 1 ? .16f : i % 4 == 0 ? .105f : .125f) * (i >= 17 ? .84f : 1f);
-                sizes[i] = (width * radius + (border ? depth * .0032f : 0f)) * ratio;
+                float radius = i switch
+                {
+                    0 => .39f, 1 => .28f, 2 => .20f, 3 => .155f, 4 => .138f,
+                    _ => (((i - 1) % 4) switch { 0 => .17f, 1 => .14f, 2 => .122f, _ => .108f })
+                        * (i >= 17 ? .82f : i >= 13 ? .94f : 1f)
+                };
+                sizes[i] = width * radius * ratio + (border ? depth * .0039f : 0f);
             }
             Color32 ink = border ? new Color32(255, 0, 0, 255) : new Color32(0, 0, 0, 255);
+            ink.a = (byte)(255 * opacity);
             int start = vertices.Count;
             foreach (int index in palm) Add(joints[index], ink);
             for (int i = 2; i < palm.Length; i++) Triangle(start, start+i-1, start+i);
+            // Bridge the finger roots. The uncovered wedges between tapered
+            // knuckles otherwise look like cracks through the palm on a spread hand.
+            for (int baseId = 5; baseId <= 13; baseId += 4)
+            {
+                int next = baseId + 4;
+                start = vertices.Count;
+                Add(joints[baseId],ink);
+                Add(joints[next],ink);
+                Add(Vector3.Lerp(joints[baseId],joints[baseId+1],.24f),ink);
+                Add(Vector3.Lerp(joints[next],joints[next+1],.24f),ink);
+                Triangle(start,start+1,start+2);
+                Triangle(start+2,start+1,start+3);
+            }
             for (int i = 0; i < 21; i++)
             {
                 start = vertices.Count;

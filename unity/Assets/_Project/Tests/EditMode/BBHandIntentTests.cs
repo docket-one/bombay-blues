@@ -108,6 +108,62 @@ namespace BombayBlues.Tests
             Assert.IsTrue(press.Step(target, .45f, 1.14f));
         }
 
+        [Test]
+        public void MonocularContactNeedsAnOpenPoseAndTwoConsistentContacts()
+        {
+            See(0,2.2f);
+            hand.Observe(1,.04f,.04f,.9f,.14f,.99f,true,.22f,-.51f);
+            Assert.IsFalse(hand.IsPinched, "A hand turn must first rearm");
+            hand.Observe(2,.08f,.08f,2.2f,2.4f,.99f,true,.22f,-.51f);
+            hand.Observe(3,.12f,.12f,.9f,.14f,.99f,true,.22f,-.51f);
+            Assert.IsFalse(hand.IsPinched);
+            hand.Observe(4,.16f,.16f,1.05f,.17f,.99f,true,.22f,-.51f);
+            Assert.IsTrue(hand.IsPinched);
+        }
+
+        [Test]
+        public void StationaryCrossedFingersDoNotActivate()
+        {
+            See(0,1.18f);
+            for (int i=1; i<10; i++)
+                hand.Observe(i,i*.04f,i*.04f,1.08f,.12f,.99f,true,.22f,.54f);
+            Assert.IsFalse(hand.IsPinched);
+        }
+
+        [Test]
+        public void MissedFramesHoldOnlyVisualsThenFadeAndClear()
+        {
+            var pose = new BBHandVisibility();
+            Assert.Zero(pose.Update(0,false));
+            Assert.AreEqual(1,pose.Update(.1f,true));
+            for (int n = 0; n < 120; n++)
+                Assert.AreEqual(1,pose.Update(.1f+n/60f,n%6==0));
+            Assert.That(pose.Update(2.17f,false),Is.InRange(.48f,.52f));
+            Assert.Zero(pose.Update(2.24f,false));
+            Assert.AreEqual(1,pose.Update(2.26f,true));
+            pose.Reset();
+            Assert.Zero(pose.Update(2.27f,false));
+        }
+
+        [Test]
+        public void ContourFollowsFastFingerMotionWithoutOverwritingSmoothedDistance()
+        {
+            var contour = new BBHandContour();
+            var observed = new Vector3[21];
+            var filtered = new Vector3[21];
+            var origin = new Vector3(3,1,-2);
+            observed[8] = origin + Vector3.forward;
+            filtered[8] = origin + .4f * Vector3.forward;
+            contour.Align(origin,observed,filtered,0,0,1);
+            observed[8] = origin + BBHandCursor.Direction(.15f,0);
+            contour.Align(origin,observed,filtered,.03f,0,1);
+            Assert.Less((filtered[8]-origin).normalized.x,.001f);
+            observed[8] = origin + BBHandCursor.Direction(7,0);
+            contour.Align(origin,observed,filtered,.03f,0,1);
+            Assert.Less(((filtered[8]-origin).normalized - (observed[8]-origin)).magnitude,.0001f);
+            Assert.AreEqual(.4f,(filtered[8]-origin).magnitude,.0001f);
+        }
+
         [TestCase(15)]
         [TestCase(30)]
         [TestCase(60)]
