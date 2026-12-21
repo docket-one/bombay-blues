@@ -229,4 +229,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Built original pinch recognition and adaptive pointer motion over the existing landmark input. Added camera freshness checks, overlap cancellation, intention-based aim timing, gesture sample gating, slider cancellation and room touch drift rejection.
 - Initial desktop pass 342/342 with synthetic 30 Hz RMS jitter 0.1611 to 0.1051 degrees. Added two more regressions for palm collisions and depth drift. Next rerun EditMode and build the QA APK. Device untouched under build-only instruction. No co-founder device requests.
 
+## 2026-12-21 | lane/qa-device | 370fbcc desktop verification
+
+- Unity EditMode passed 344/344 at 370fbcc. [Interaction guide and replay](hand-interaction.md) covers per-rate RMS angular error and the pending physical tests. Raw versus filtered synthetic stationary yaw was 0.1616 to 0.1207 at 15 Hz, 0.1611 to 0.1051 at 30 Hz and 0.1611 to 0.0963 degrees at 60 Hz. Six-degree step response within 0.001 degree on the first sample. Real-world precision and latency remain unmeasured.
+- Next build and inspect ARM64 QA. No installation, device checks or co-founder requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
