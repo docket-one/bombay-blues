@@ -255,4 +255,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - The wearer preferred the earlier behaviour. No screen clip was captured. Stop arrived after the start signal and before the capture command. Read existing QA logs only. During two adjacent 10 s Your Room windows on 76d4ed0 the cursor yielded to gaze 105 and 88 times, despite zero reported detector losses in the corresponding four 5 s samples. AR processing averaged 137–144 ms with roughly 20 images/s.
 - Separated the 190 ms delivery-age check from a 125 ms post-delivery expiry and added counters for distinct pose loss causes. The simulated 20 Hz delivery and 60 Hz render regression using the two measured average ages alternately switched 100 times under the former rule and zero under the new rule. Passed 350/350 Unity EditMode tests. Desktop simulation only, no replacement APK built or installed. Next verify pose counters, hand contour and interaction continuity in an authorized live comparison. No co-founder changes or Android requests.
 
+## 2026-12-21 | lane/qa-device | f047102
+
+- Simplified hand input to index aim and pinch to select or drag. Your Room displays a fingertip dot and thumb ring merging into a green pinch with a separate target ring. Removed the inaccurate hand cutout, direct poke and grip-to-move. Kept explicit gestures, game grips and the timing fix from 11841b2.
+- All 351 EditMode tests passed including marker geometry and pinch / drag checks. Next build Android ARM64 and verify the approved in-place install on the Moto G57 Power. No launch, camera or recording. Headset stability and alignment still need wear testing. No co-founder device requests.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
