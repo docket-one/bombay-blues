@@ -276,4 +276,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Thumb and launcher revision passed 358 EditMode cases and built with zero Android errors. Verified v2 signature, archive, included marker and thumb code, Home art in the build report and SHA256 8E2ABEDBA53D6670047D8BF33DE5ADF7A11533D18DD1B8548F8E8AC5D9B51A23 on both sides of the approved in-place Moto G57 Power installation. One QA package. Did not launch the app or capture more images.
 - Physical confirmation of rotation and reach remains open. Next verify browser, Friends and music side panel and message dictation separately. No pending co-founder tests.
 
+## 2026-12-21 | lane/qa-device | e64b8dc
+
+- Browser now uses a private Android display and WebView with in-headset HTTPS navigation, link presses, a virtual keyboard, zoom and page controls. Default Home shows a separate nonmodal Friends and Music canvas. Dictation previews partial speech and enables the Android SMS handoff only on a final draft.
+- Passed 369 Unity tests after correcting keyboard cancellation in EditMode. Inspected new Home render. A temporary Android 14 emulator activity exercised the actual Java bridge against a local test document. Measured 1024 × 640 RGBA frames, verified a click by DOM and pixel colour, text input, 616 px scroll, rejection of a file URL and reader shutdown. Editor and native tests are separate. Pending ARM64 APK and integrated testing including phone WebView, headset input, microphone permission and dictation. No user messages sent or contacts read. Co-founder queue empty.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
