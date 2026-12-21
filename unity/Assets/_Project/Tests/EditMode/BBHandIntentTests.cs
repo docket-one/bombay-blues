@@ -1,0 +1,150 @@
+using BombayBlues.Hands;
+using BombayBlues.Input;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace BombayBlues.Tests
+{
+    public class BBHandIntentTests
+    {
+        BBPinchIntent hand;
+        [SetUp] public void Setup() => hand = new BBPinchIntent();
+
+        void See(int id, float gap, float confidence = .95f, float facing = .65f, bool fits = true) =>
+            hand.Observe(id, id * .04f, id * .04f, gap, gap, confidence, fits, .2f, facing);
+
+        [Test]
+        public void ArrivingClosedCannotPressAndOpeningCommitsOnce()
+        {
+            See(0, .3f);
+            See(1, .3f);
+            Assert.IsFalse(hand.IsPinched);
+            See(2, 1.5f);
+            See(3, .4f);
+            Assert.IsTrue(hand.IsPinched);
+            Assert.AreEqual(.08f, hand.AimAt, .0001);
+            See(4, 1.5f);
+            Assert.IsTrue(hand.Released);
+            See(4, 1.5f);
+            Assert.IsFalse(hand.Released);
+        }
+
+        [Test]
+        public void RenderRateCannotTurnBorderlineSamplesIntoClicks()
+        {
+            See(0, 1.6f);
+            for (int i = 0; i < 8; i++) See(1, .7f);
+            Assert.IsFalse(hand.IsPinched);
+            Assert.IsTrue(hand.Closing);
+            See(2, .7f);
+            for (int i = 0; i < 8; i++) See(3, 1.1f);
+            Assert.IsTrue(hand.IsPinched);
+            See(4, 1.1f);
+            Assert.IsTrue(hand.Released);
+        }
+
+        [TestCase(.2f, 1.5f, .2f)]
+        [TestCase(1.5f, .2f, .2f)]
+        [TestCase(.3f, .3f, .004f)]
+        [TestCase(float.NaN, .3f, .2f)]
+        public void ImageAndModelMustAgreeAwayFromTheEdge(float metric, float image, float edge)
+        {
+            See(0, 1.4f);
+            for (int n = 1; n <= 4; n++)
+                hand.Observe(n, n*.04f, n*.04f, metric, image, .96f, true, edge, .5f);
+            Assert.IsFalse(hand.IsPinched);
+        }
+
+        [Test]
+        public void HandTurnCancelsAndRequiresFreshOpen()
+        {
+            See(0, 1.7f);
+            See(1, .4f);
+            See(2, 1.7f, facing: -.8f);
+            Assert.IsFalse(hand.Usable);
+            Assert.IsFalse(hand.Released);
+            See(3, .4f, facing: -.8f);
+            Assert.IsFalse(hand.IsPinched);
+        }
+
+        [Test]
+        public void MissingOrUncertainObservationsCancelWithoutRelease()
+        {
+            See(0, 1.5f);
+            See(1, .3f);
+            See(2, 1.5f, fits: false);
+            Assert.IsTrue(hand.IsPinched);
+            See(6, 1.5f);
+            Assert.IsFalse(hand.IsPinched || hand.Released);
+            See(7, 1.5f);
+            See(8, .3f);
+            Assert.IsTrue(hand.IsPinched);
+            hand.Observe(8, .6f, .32f, .3f, .3f, .98f, true, .12f, .6f);
+            Assert.IsFalse(hand.IsPinched || hand.Released || hand.Usable);
+        }
+
+        [Test]
+        public void ApproachingPalmsCancelBeforeTheTrackerMergesSlots()
+        {
+            See(0, 1.5f);
+            See(1, .3f);
+            Assert.IsTrue(hand.IsPinched);
+            foreach (float distance in new[] { 1.5f, .98f, .75f })
+                if (BBPinchIntent.Overlap(distance)) hand.Reset();
+            Assert.IsFalse(hand.IsPinched || hand.Released);
+            See(2, .3f);
+            Assert.IsFalse(hand.IsPinched);
+        }
+
+        [Test]
+        public void RoomRejectsDriftAndDepthJumpsThenAcceptsARealStroke()
+        {
+            var press = new BBHandCursor.RoomPress();
+            var target = new object();
+            for (int n = 0; n < 20; n++)
+                Assert.IsFalse(press.Step(target, .3f + n * .004f, n * .05f));
+            Assert.IsFalse(press.Step(target, .55f, 1));
+            Assert.IsFalse(press.Step(target, .4f, 1.05f));
+            Assert.IsTrue(press.Step(target, .45f, 1.14f));
+        }
+
+        [TestCase(15)]
+        [TestCase(30)]
+        [TestCase(60)]
+        public void StationaryReplayAndFastReach(int rate)
+        {
+            var filter = new BBPointerMotion();
+            var rng = new System.Random(312);
+            double raw = 0, filtered = 0;
+            int n = rate * 10;
+            for (int i = 0; i < n; ++i)
+            {
+                float yaw = (float)(rng.NextDouble() - .5) * .56f;
+                var input = BBHandCursor.Direction(yaw, 0);
+                var output = filter.Sample(i, (float)i/rate, input);
+                var repeat = filter.Sample(i, (float)i/rate, input);
+                Assert.Less((repeat - output).magnitude, .00001f);
+                raw += input.x * input.x;
+                filtered += output.x * output.x;
+            }
+            var reach = BBHandCursor.Direction(6, 0);
+            var moved = filter.Sample(n, 10, reach);
+            Debug.Log($"[HandReplay] {rate} Hz horizontal RMS in degrees {Mathf.Sqrt((float)(raw/n))*Mathf.Rad2Deg:F4} to {Mathf.Sqrt((float)(filtered/n))*Mathf.Rad2Deg:F4}, 6 degree step error {(moved-reach).magnitude*Mathf.Rad2Deg:F4}");
+            Assert.Less(filtered, raw * .60);
+            Assert.Less((moved - reach).magnitude, .0001f);
+        }
+
+        [Test]
+        public void SeparateHandsAndResetHaveNoSharedMotion()
+        {
+            var a = new BBPointerMotion();
+            var b = new BBPointerMotion();
+            a.Sample(0, 0, Vector3.forward);
+            var right = BBHandCursor.Direction(.1f, 0);
+            Assert.Less(a.Sample(1, .02f, right).x, right.x * .5f);
+            Assert.AreEqual(right, b.Sample(1, .02f, right));
+            a.Reset();
+            Assert.AreEqual(right, a.Sample(1, .02f, right));
+        }
+    }
+}

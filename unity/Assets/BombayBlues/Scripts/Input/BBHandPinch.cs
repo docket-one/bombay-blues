@@ -5,23 +5,18 @@ using UnityEngine;
 
 namespace BombayBlues.Input
 {
-    // The cursor hand's pinch, routed (design.md 6): when the fingers close, PinchRouter decides in one
-    // order what it does: the palm menu's button, a button under the cursor, the scene's demo, a small
-    // thing in reach of the pinch (BBGrabber), else a click where the cursor is. BBHandCursor has already
-    // moved the pointer back to where it aimed before the fingers closed (PinchRouter.Beginning).
-    // A brief loss keeps the pinch, so tracking flickers don't end a drag; after k_LostSeconds it ends.
-    // The other hand's pinches take the cursor first (BBHandCursor), then route here as the cursor hand.
+    // Only the hand that began an interaction can finish it. Track loss, focus
+    // changes and uncertain releases cancel the pending action.
     [DefaultExecutionOrder(-110)]
     public class BBHandPinch : MonoBehaviour
     {
-        const float k_LostSeconds = 0.25f;
-
         [SerializeField] HandTracker m_Tracker;
         [SerializeField] HandSubsystemFeed m_Feed;
         [SerializeField] GazePointer m_Gaze;
         [SerializeField] BBGrabber m_Grabber;
 
-        float m_LastSeen = float.NegativeInfinity;
+        int pinchOwner = -1;
+        float sliderStart;
         bool m_Pinched;
         bool m_Claimed;
 
@@ -70,6 +65,7 @@ namespace BombayBlues.Input
             owner = m_Tracker.Primary.Index;
             pressed = target;
             slider = target.GetComponentInParent<BBSlider>();
+            if (slider) sliderStart = slider.Value;
             startAim = filteredAim = Aim;
             motionResult = m_Tracker.Primary.ResultCount;
             movementVotes = 0;
@@ -85,7 +81,7 @@ namespace BombayBlues.Input
 
         void Gesture(int hand, BBGestures.Gesture gesture)
         {
-            if (!m_Tracker || !m_Tracker.IsTracking || hand != m_Tracker.Primary.Index ||
+            if (!Application.isFocused || m_Gaze.TrialInputBlocked || !m_Tracker || !m_Tracker.IsTracking || hand != m_Tracker.Primary.Index ||
                 !m_Gaze.isActiveAndEnabled || BBHandCursor.IsBusy?.Invoke(hand) == true) return;
             if (grip && gesture == BBGestures.Gesture.Fist) { End(); return; }
             if (window || m_Pinched) return;
@@ -110,7 +106,7 @@ namespace BombayBlues.Input
             }
         }
 
-        public static bool ShouldDrag(float seconds, float angle) => seconds >= .14f && angle >= 4f;
+        public static bool ShouldDrag(float seconds, float angle) => seconds >= .08f && angle >= 2.2f;
 
         void MoveWindow(float now)
         {
@@ -122,9 +118,15 @@ namespace BombayBlues.Input
                 motionResult = result;
                 filteredAim = Vector3.Slerp(filteredAim, Aim, 1f - Mathf.Exp(-22f * (now - lastMotion)));
                 lastMotion = now;
-                movementVotes = ShouldDrag(now - started, Vector3.Angle(startAim, filteredAim)) ? movementVotes + 1 : 0;
+                var travel = Vector3.Angle(startAim, filteredAim);
+                movementVotes = ShouldDrag(now - started, travel) ? movementVotes + (travel >= 5 ? 2 : 1) : 0;
             }
-            if (BBHandCursor.DrawingRoomHand && !slider && GazePointer.IsInteractive(pressed)) return;
+            if (!slider && GazePointer.IsInteractive(pressed))
+            {
+                // A deliberate sweep away from a button cancels its click.
+                if (movementVotes >= 2) End();
+                return;
+            }
             if (!dragging && movementVotes < 2) return;
             if (!dragging) Debug.Log("[Window] Drag started");
             dragging = true;
@@ -160,7 +162,11 @@ namespace BombayBlues.Input
             bool wasGrip = grip;
             grip = false;
             if (!release || !panel || !target || !m_Gaze.isActiveAndEnabled ||
-                WindowFor(target) != panel || owner != m_Tracker.Primary.Index || wasGrip) return;
+                WindowFor(target) != panel || owner != m_Tracker.Primary.Index || wasGrip)
+            {
+                if (track && dragging) track.Value = sliderStart;
+                return;
+            }
             if (dragging)
             {
                 if (track) track.SetFromPoint(lastHit);
@@ -186,15 +192,14 @@ namespace BombayBlues.Input
         void Update()
         {
             var now = Time.unscaledTime;
-            if (m_Tracker.enabled && m_Tracker.IsTracking)
-                m_LastSeen = now;
-            else if (now - m_LastSeen > k_LostSeconds)
+            if (!m_Tracker.isActiveAndEnabled || !m_Tracker.IsTracking || !m_Feed.Usable(m_Tracker.Primary.Index) ||
+                !Application.isFocused || m_Gaze.TrialInputBlocked || !m_Gaze.isActiveAndEnabled ||
+                (m_Pinched && pinchOwner != m_Tracker.Primary.Index))
             {
                 End();
+                blankWindow = null;
                 return;
             }
-            else
-                return;
 
             var pinched = m_Feed.IsPinching;
             if (gripCandidate)
@@ -217,12 +222,16 @@ namespace BombayBlues.Input
                 return;
             if (!pinched)
             {
-                Drop(true);
+                bool released = pinchOwner >= 0 && m_Feed.Released(pinchOwner);
+                if (!released) blankWindow = null;
+                Drop(released);
                 End();
                 return;
             }
-            m_Pinched = true;
             var hand = m_Tracker.Primary.Index;
+            if (m_Feed.PinchStartedAt(hand) != now) return;
+            pinchOwner = hand;
+            m_Pinched = true;
             var canGrab = m_Grabber != null && m_Grabber.CanPinchGrab(hand);
             var route = PinchRouter.Begin(PinchSource.Hand, m_Gaze, canGrab, BeginWindow);
             if (route == PinchRoute.Grab)
@@ -235,6 +244,7 @@ namespace BombayBlues.Input
             gripCandidate = null;
             Drop(false);
             m_Pinched = false;
+            pinchOwner = -1;
             if (!m_Claimed)
                 return;
             m_Claimed = false;

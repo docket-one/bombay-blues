@@ -36,6 +36,12 @@ namespace CardboardXR.Hands
 
         // Goes up by one with each result placed.
         public int ResultCount { get; internal set; }
+        public float ObservedAt { get; internal set; }
+        public float CameraAgeAtResult { get; internal set; }
+        internal int AmbiguousThrough = -1;
+        public float MetricGap { get; internal set; }
+        public bool FreshAt(float now) => IsTracking && ResultCount > AmbiguousThrough &&
+            now - ObservedAt + CameraAgeAtResult <= BombayBlues.Hands.BBPinchIntent.StaleSeconds;
 
         // For the latest result: the thumb and index fingertips' distance in the image over the palm's
         // size there, from the model's 2D landmarks, its most reliable output; its hand presence

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace BombayBlues.Input
 {
     // The hand interaction engine's gesture reader (design.md 6, "The hand interaction engine"): for each of
-    // HandTracker's two hands, every frame, from its 3D joints: grip (middle, ring and little fingers
+    // HandTracker's two hands, once per observation, from its 3D joints: grip (middle, ring and little fingers
     // curled), fist (grip plus the index), point (index straight, the rest curled), thumbs-up (held
     // k_ThumbsUpSeconds), an open-hand swipe, a double pinch, and the palm's velocity and grip pose that
     // grabbing and throwing use. Each state has hysteresis, so it never flickers. Finger curl is measured as
@@ -41,6 +41,8 @@ namespace BombayBlues.Input
         sealed class HandState
         {
             public bool Grip, Fist, Point, ThumbsUp, ThumbCandidate, Pinched;
+            public int LastResult = -1;
+            public float OpenSince = -1;
             public float ThumbSince;
             public float LastPinchStart = float.NegativeInfinity;
             public float LastSwipe = float.NegativeInfinity;
@@ -68,7 +70,8 @@ namespace BombayBlues.Input
         public bool IsFist(int hand) => m_Hands[hand].Fist;
         public bool IsPointing(int hand) => m_Hands[hand].Point;
         public bool IsTracking(int hand) => isActiveAndEnabled && m_Tracker != null &&
-            m_Tracker.isActiveAndEnabled && m_Tracker.Hands[hand].IsTracking;
+            m_Tracker.isActiveAndEnabled && m_Tracker.Hands[hand].FreshAt(Time.unscaledTime) &&
+            (!m_Feed || m_Feed.Usable(hand));
 
         // The palm's velocity in m/s, fitted over the last 100 ms: what a throw carries.
         public Vector3 Velocity(int hand) => m_Hands[hand].Velocity;
@@ -107,6 +110,8 @@ namespace BombayBlues.Input
 
         void ResetHand(int index, HandState state)
         {
+            state.LastResult = -1;
+            state.OpenSince = -1;
             state.Count = 0;
             state.Velocity = Vector3.zero;
             state.Pinched = false;
@@ -119,7 +124,7 @@ namespace BombayBlues.Input
 
         void UpdateHand(int index, TrackedHand hand, HandState state, float now)
         {
-            if (!hand.IsTracking)
+            if (!IsTracking(index))
             {
                 ResetHand(index, state);
                 return;
@@ -129,16 +134,23 @@ namespace BombayBlues.Input
             var length = Mathf.Max(0.03f, Vector3.Distance(j[0], j[9]));
             float Reach(int tip) => Vector3.Distance(j[tip], palm) / length;
 
+            state.GripPose = new Pose(palm, Quaternion.LookRotation(j[9] - j[0], j[5] - j[17]));
+            if (state.LastResult == hand.ResultCount) return;
+            state.LastResult = hand.ResultCount;
+            now = hand.ObservedAt;
+            bool pinched = m_Feed && m_Feed.IsPinchingHand(index);
+            bool reserved = pinched || (m_Feed && m_Feed.Closing(index));
+
             // The palm's track, for velocity and swipes.
             state.Times[state.Next] = now;
             state.Positions[state.Next] = palm;
             state.Next = (state.Next + 1) % k_History;
             state.Count = Mathf.Min(state.Count + 1, k_History);
             state.Velocity = BBReleaseMotion.Estimate(state.Times, state.Positions, state.Next, state.Count, now);
-            state.GripPose = new Pose(palm, Quaternion.LookRotation(j[9] - j[0], j[5] - j[17]));
 
             // Grip: middle, ring and little fingers curled (the index is free: a trigger finger).
-            var threeCurled = Curled(Reach(12), state.Grip) && Curled(Reach(16), state.Grip) && Curled(Reach(20), state.Grip);
+            var threeCurled = (state.Grip || (!reserved && hand.ShapeFits)) &&
+                Curled(Reach(12), state.Grip) && Curled(Reach(16), state.Grip) && Curled(Reach(20), state.Grip);
             Set(index, ref state.Grip, threeCurled, Gesture.Grip);
             Set(index, ref state.Fist, state.Grip && Curled(Reach(8), state.Fist), Gesture.Fist);
             Set(index, ref state.Point, state.Grip && Straight(Reach(8), state.Point), Gesture.Point);
@@ -146,7 +158,7 @@ namespace BombayBlues.Input
             // Thumbs-up: a fist with the thumb out and pointing up, held a moment.
             var thumbOut = Vector3.Distance(j[4], j[5]) / length > 0.7f;
             var thumbUp = Vector3.Dot((j[4] - j[2]).normalized, Vector3.up) > k_ThumbUp;
-            var candidate = state.Fist && thumbOut && thumbUp;
+            var candidate = !reserved && hand.ShapeFits && state.Fist && thumbOut && thumbUp;
             if (candidate && !state.ThumbCandidate)
                 state.ThumbSince = now;
             state.ThumbCandidate = candidate;
@@ -161,13 +173,16 @@ namespace BombayBlues.Input
             }
 
             // Swipe: an open hand moving sideways fast enough, far enough.
-            var open = Straight(Reach(8), false) && Straight(Reach(12), false) && Straight(Reach(16), false);
-            if (open && now - state.LastSwipe > k_SwipeCooldown && TryBack(state, now - k_SwipeWindow, out var from))
+            var open = !reserved && hand.ShapeFits && Straight(Reach(8), false) && Straight(Reach(12), false) && Straight(Reach(16), false);
+            if (!open) state.OpenSince = -1;
+            else if (state.OpenSince < 0) state.OpenSince = now;
+            if (open && now - state.LastSwipe > k_SwipeCooldown &&
+                TryBack(state, Mathf.Max(state.OpenSince, now - k_SwipeWindow), out var from))
             {
                 var right = m_Eyes != null ? Vector3.ProjectOnPlane(m_Eyes.right, Vector3.up).normalized : Vector3.right;
                 var across = Vector3.Dot(palm - from, right);
                 var speed = Vector3.Dot(state.Velocity, right);
-                if (Mathf.Abs(across) > k_SwipeDistance && Mathf.Abs(speed) > k_SwipeSpeed && Mathf.Sign(across) == Mathf.Sign(speed))
+                if (across * across > .6f * (palm - from).sqrMagnitude && Mathf.Abs(across) > k_SwipeDistance && Mathf.Abs(speed) > k_SwipeSpeed && Mathf.Sign(across) == Mathf.Sign(speed))
                 {
                     state.LastSwipe = now;
                     Raise(true, index, across > 0f ? Gesture.SwipeRight : Gesture.SwipeLeft);
@@ -175,7 +190,8 @@ namespace BombayBlues.Input
             }
 
             // Double pinch: two pinch starts on this hand within k_DoublePinchSeconds.
-            var pinched = m_Feed != null && m_Feed.IsPinchingHand(index);
+            if (state.Pinched && !pinched && (!m_Feed || !m_Feed.Released(index)))
+                state.LastPinchStart = float.NegativeInfinity;
             if (pinched && !state.Pinched)
             {
                 if (now - state.LastPinchStart < k_DoublePinchSeconds)
@@ -210,18 +226,16 @@ namespace BombayBlues.Input
             (started ? Started : Ended)?.Invoke(index, gesture);
         }
 
-        // The palm's position the given time ago, from its track.
+        // Require at least three distinct observations in the continuous open-hand interval.
         static bool TryBack(HandState state, float time, out Vector3 position)
         {
             position = default;
-            for (var k = 1; k <= state.Count; k++)
+            for (int k = state.Count; k >= 3; k--)
             {
-                var i = (state.Next - k + k_History) % k_History;
-                if (state.Times[i] <= time)
-                {
-                    position = state.Positions[i];
-                    return true;
-                }
+                int i = (state.Next - k + k_History) % k_History;
+                if (state.Times[i] < time) continue;
+                position = state.Positions[i];
+                return true;
             }
             return false;
         }

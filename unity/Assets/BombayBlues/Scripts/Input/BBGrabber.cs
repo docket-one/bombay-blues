@@ -120,7 +120,9 @@ namespace BombayBlues.Input
                     : !m_Gestures.IsGrip(hand);
                 if (open || (held.LostSince >= 0f && now - held.LostSince > k_LostSeconds))
                 {
-                    Release(hand, held.LostSince >= 0f ? Vector3.zero : m_Gestures.Velocity(hand));
+                    bool cancelled = held.LostSince >= 0f ||
+                        (held.ByPinch && (!m_Gestures.Feed || !m_Gestures.Feed.Released(hand)));
+                    Release(hand, cancelled ? Vector3.zero : m_Gestures.Velocity(hand));
                     continue;
                 }
                 held.LostSince = -1f;

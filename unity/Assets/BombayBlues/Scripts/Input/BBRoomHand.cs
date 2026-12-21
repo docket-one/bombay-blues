@@ -82,7 +82,7 @@ namespace BombayBlues.Input
             for (int i = 0; i < tracker.Hands.Length; i++)
             {
                 var hand = tracker.Hands[i];
-                if (hand.IsTracking && CanDraw(hand.Joints, worldToEye)) visible |= 1 << i;
+                if (hand.FreshAt(Time.unscaledTime) && CanDraw(hand.Joints, worldToEye)) visible |= 1 << i;
             }
             surface.enabled = visible != 0;
             if (!surface.enabled) return;

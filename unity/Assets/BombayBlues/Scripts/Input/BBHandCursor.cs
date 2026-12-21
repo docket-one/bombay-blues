@@ -6,52 +6,21 @@ using UnityEngine.EventSystems;
 
 namespace BombayBlues.Input
 {
-    // The hand is the cursor (founder rule, design.md section 6). While the camera sees a hand, the
-    // pointer that hovers and clicks (GazePointer) aims along the hand's ray instead of the head's, and a
-    // cursor dot shows where it lands, with a thin ray from the hand to it. When no hand has been seen
-    // for k_LostSeconds, the pointer goes back to the head and the reticle at the view's centre, with a
-    // tap or the headset button to click; the hand takes over again by itself as soon as it's seen.
-    //
-    // How each hand points (design.md 6, "Ray"): from the hand camera through the palm centre, tilted up
-    // k_LiftDegrees, so the cursor sits just above the hand as you see it and moves with it in a straight
-    // line. Only the hand's place in the camera image sets it, which the model reads precisely: not the
-    // hand's guessed distance (it jumps when the hand turns and the palm looks smaller), nor the
-    // fingertips (they move as the hand turns or pinches). No gain around a fixed direction, so the
-    // cursor stays with the hand wherever the head turns. Smoothed with a One Euro filter (steady when
-    // slow, quick when fast).
-    //
-    // Two hands, one cursor (design.md 6): the cursor hand is HandTracker.Primary. Only it hovers and
-    // clicks; the other hand shows a faint dot where it points. When the other hand pinches while the
-    // cursor hand isn't pinching, it becomes the cursor hand on that pinch, and the click lands where it
-    // pointed (its own aim history). A cursor hand holding a pinch is never interrupted.
-    //
-    // Within k_StickyDegrees of a control the cursor settles on it, and lets go past
-    // k_StickyReleaseDegrees. As a pinch closes (PinchRouter.Beginning) the click is aimed from
-    // k_LockSeconds before, since closing the fingers moves the point between them; the cursor stays
-    // there while the pinch is held. Values from design/tokens.json interaction.*. Runs after
-    // HandTracker (-120) and before HandSubsystemFeed (-115) and BBHandPinch (-110). Logs [Cursor].
+    // One cursor, independent motion and aim history per hand. The room uses
+    // the visible index fingertip. Outside passthrough the palm aims at distant
+    // panels and an extended finger can directly touch a control.
     [DefaultExecutionOrder(-118)]
     public class BBHandCursor : MonoBehaviour
     {
         // tokens: interaction.rayLiftDeg, otherHandDotAlpha, rayWidthMm.
         const float k_LiftDegrees = 15f;
         const float k_OtherAlpha = 0.4f;
-        // tokens: interaction.oneEuro, in degrees.
-        const float k_MinCutoff = 1f;
-        const float k_Beta = 0.02f;
-        const float k_DerivativeCutoff = 1f;
-        // tokens: interaction.stickyDeg, stickyReleaseDeg, lostHandMs.
+        // tokens: interaction.stickyDeg, stickyReleaseDeg.
         const float k_StickyDegrees = 2f;
         const float k_StickyReleaseDegrees = 3f;
-        const float k_LostSeconds = 0.5f;
-        // How far back a click aims from: before the fingers started closing. CardboardXR measured a
-        // median 5.6 degree swing of the fingertip point as a pinch closes.
-        const float k_LockSeconds = 0.2f;
         const float k_HistorySeconds = 0.5f;
         // How quickly the cursor eases back onto the hand after a pinch, as a time constant.
         const float k_ReturnSeconds = 0.08f;
-        // A pinch by the other hand this recent takes the cursor.
-        const float k_SwitchWindowSeconds = 0.25f;
 
         static readonly Vector2[] k_StickyRing =
         {
@@ -73,17 +42,13 @@ namespace BombayBlues.Input
         // One hand's aim, kept for both so either can take the cursor with its own history.
         sealed class HandAim
         {
-            public readonly OneEuroFilter Filter = new(k_MinCutoff, k_Beta, k_DerivativeCutoff);
+            public readonly BBPointerMotion Filter = new();
             public readonly AimHistory History = new(k_HistorySeconds);
             public Ray Ray;
             public bool Has;
-            public float LastYaw;
-            public Vector3 TipLocal;
-            public float TipTime;
         }
 
         readonly HandAim[] m_Aims = { new(), new() };
-        float m_LastSeen = float.NegativeInfinity;
         bool m_Active;
         bool m_Pinched;
         int m_Hand = -1;
@@ -93,6 +58,7 @@ namespace BombayBlues.Input
         float m_Return = 1f;
         GameObject m_Sticky;
         readonly TouchPress m_Press = new();
+        int lastTouchResult = -1;
         bool m_Touching;
         bool room;
         BBRoomHand foreground;
@@ -110,8 +76,6 @@ namespace BombayBlues.Input
             if (foreground) foreground.gameObject.SetActive(false);
         }
 
-        // Measure the forward stroke from where this finger settled on this control.
-        // A held finger must retract before it can fire again.
         // Suppress tiny camera-space tremors. Preserve deliberate motion and reset on loss.
         public static Vector3 SteadyTip(Vector3 previous, Vector3 current, float elapsed)
         {
@@ -132,7 +96,7 @@ namespace BombayBlues.Input
         public sealed class RoomPress
         {
             object target;
-            float start, last, near, peak;
+            float start, last, near, peak, previous;
             bool pressed;
 
             public bool Step(object button, float depth, float now)
@@ -141,10 +105,14 @@ namespace BombayBlues.Input
                 {
                     target = button;
                     start = last = now;
-                    near = depth;
+                    previous = near = depth;
                     pressed = false;
                     return false;
                 }
+                if (now <= last) return false;
+                float change = depth - previous;
+                previous = depth;
+                float dt = now - last;
                 last = now;
                 if (pressed)
                 {
@@ -155,8 +123,16 @@ namespace BombayBlues.Input
                     start = now;
                     return false;
                 }
-                near = Mathf.Min(depth, near);
-                if (now - start < .09f || depth - near < .038f) return false;
+                // Let the baseline follow slow depth drift. A discontinuity
+                // invalidates the stroke without activating the button.
+                if (Mathf.Abs(change) > .105f)
+                {
+                    near = depth;
+                    start = now;
+                    return false;
+                }
+                near = Mathf.Min(depth, near + .085f * dt);
+                if (now - start < .075f || depth - near < .033f || change < 0) return false;
                 peak = depth;
                 pressed = true;
                 return true;
@@ -216,6 +192,8 @@ namespace BombayBlues.Input
             gap = 0f;
             if (m_Pinched || !m_Gaze.isActiveAndEnabled || (m_Feed && m_Feed.IsPinchingHand(m_Hand))) return false;
             var hand = m_Tracker.Primary;
+            if (!hand.ShapeFits || hand.Presence < .60f || hand.EdgeDistance < .01f ||
+                m_Gaze.TrialInputBlocked || (m_Feed && m_Feed.Closing(m_Hand))) return false;
             var joints = hand.Joints;
             var tip = joints[8];
             var offset = tip - eyes.position;
@@ -306,13 +284,18 @@ namespace BombayBlues.Input
             for (var i = 0; i < m_Aims.Length; i++)
                 UpdateAim(i, tracking, eyes, now);
 
-            if (room && m_Active && m_Hand >= 0 && !m_Aims[m_Hand].Has)
+            if (m_Active && m_Hand >= 0 && !m_Aims[m_Hand].Has)
             {
                 m_Gaze.CancelPress();
                 SetActive(false);
             }
             if (tracking)
+            {
+                int first = m_Tracker.Primary.Index;
+                int other = 1 - first;
+                if (!m_Aims[first].Has && m_Aims[other].Has) m_Tracker.SetPrimary(other);
                 TakeCursorOnPinch(now);
+            }
             var primary = tracking ? m_Tracker.Primary.Index : -1;
             if (primary >= 0 && IsBusy != null && IsBusy(primary))
             {
@@ -332,11 +315,10 @@ namespace BombayBlues.Input
             {
                 if (primary != m_Hand)
                     SwitchTo(primary);
-                m_LastSeen = now;
                 m_Ray = room ? m_Aims[primary].Ray : Stick(m_Aims[primary].Ray);
                 SetActive(true);
             }
-            else if (m_Active && now - m_LastSeen > k_LostSeconds)
+            else if (m_Active)
             {
                 SetActive(false);
             }
@@ -359,7 +341,16 @@ namespace BombayBlues.Input
             float gap = 0f;
             m_Touching = primary >= 0 && m_Aims[primary].Has && TryFinger(eyes, ref shown, out button, out gap);
             m_Gaze.RayOverride = shown;
-            if (room ? roomPress.Step(button, gap, now) : m_Press.Step(button, gap, now))
+            var sample = m_Tracker.Primary;
+            bool fresh = sample.ResultCount != lastTouchResult;
+            lastTouchResult = sample.ResultCount;
+            if (!m_Touching)
+            {
+                m_Press.Reset();
+                roomPress.Step(null, 0, 0);
+            }
+            if (fresh && m_Touching && (room ? roomPress.Step(button, gap, sample.ObservedAt)
+                                             : m_Press.Step(button, gap, sample.ObservedAt)))
             {
                 m_Gaze.UpdateGaze();
                 if (m_Gaze.Target != null && ExecuteEvents.GetEventHandler<IPointerClickHandler>(m_Gaze.Target) == button &&
@@ -413,7 +404,7 @@ namespace BombayBlues.Input
         {
             var aim = m_Aims[index];
             var hand = tracking && index < m_Tracker.Hands.Length ? m_Tracker.Hands[index] : null;
-            if (hand == null || !hand.IsTracking)
+            if (hand == null || !hand.FreshAt(now) || (m_Feed && !m_Feed.Usable(index)))
             {
                 if (aim.Has)
                 {
@@ -423,24 +414,9 @@ namespace BombayBlues.Input
                 }
                 return;
             }
-            if (room)
-            {
-                var local = eyes.InverseTransformDirection(RoomDirection(eyes.position, hand.Joints[8]));
-                aim.TipLocal = aim.Has ? SteadyTip(aim.TipLocal, local, now - aim.TipTime) : local;
-                aim.TipTime = now;
-                aim.Ray = new Ray(eyes.position, eyes.TransformDirection(aim.TipLocal));
-                aim.History.Add(now, aim.Ray);
-                aim.Has = true;
-                return;
-            }
-            var direction = Aim(hand.CameraPosition, hand.PalmCentre);
-            var yaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
-            var pitch = Mathf.Asin(Mathf.Clamp(direction.y, -1f, 1f)) * Mathf.Rad2Deg;
-            // Kept continuous across north for the filter.
-            yaw = aim.Has ? aim.LastYaw + Mathf.DeltaAngle(aim.LastYaw, yaw) : yaw;
-            aim.LastYaw = yaw;
-            var filtered = aim.Filter.Filter(new Vector3(yaw, pitch, 0f), now);
-            aim.Ray = new Ray(eyes.position, Direction(filtered.x, filtered.y));
+            var raw = room ? RoomDirection(eyes.position, hand.Joints[8]) : Aim(hand.CameraPosition, hand.PalmCentre);
+            var filtered = aim.Filter.Sample(hand.ResultCount, hand.ObservedAt, raw);
+            aim.Ray = new Ray(eyes.position, filtered);
             aim.History.Add(now, aim.Ray);
             aim.Has = true;
         }
@@ -471,7 +447,7 @@ namespace BombayBlues.Input
             if (!m_Aims[other].Has || !m_Feed.IsPinchingHand(other) || m_Feed.IsPinchingHand(m_Hand))
                 return;
             var started = m_Feed.PinchStartedAt(other);
-            if (started <= m_SwitchedAt || now - started > k_SwitchWindowSeconds)
+            if (started <= m_SwitchedAt || started != now || m_Feed.Released(m_Hand))
                 return;
             m_Tracker.SetPrimary(other);
             Debug.Log($"[Cursor] The {m_Feed.SideOf(other)} hand pinched: it has the cursor");
@@ -482,6 +458,7 @@ namespace BombayBlues.Input
             m_Press.Reset();
             m_VisibleControl = null;
             roomPress.Step(null, 0, 0);
+            lastTouchResult = -1;
             m_Hand = hand;
             m_SwitchedAt = Time.unscaledTime;
             m_Sticky = null;
@@ -499,9 +476,10 @@ namespace BombayBlues.Input
             // Record exactly what the wearer saw, including a projected fingertip.
             // Raw palm history is a poor substitute as fingers curl to pinch.
             if (shown && !m_Pinched && m_Hand >= 0 && m_Aims[m_Hand].Has &&
-                GazePointer.IsInteractive(m_Gaze.Target) && m_Gaze.Target.GetComponentInParent<GazeCanvas>())
+                (!m_Feed || !m_Feed.Closing(m_Hand)))
             {
-                m_VisibleControl = m_Gaze.Target;
+                m_VisibleControl = GazePointer.IsInteractive(m_Gaze.Target) &&
+                    m_Gaze.Target.GetComponentInParent<GazeCanvas>() ? m_Gaze.Target : null;
                 m_VisibleRay = m_Gaze.RayOverride.Value;
                 m_VisibleHand = m_Hand;
                 m_VisibleAt = Time.unscaledTime;
@@ -630,17 +608,22 @@ namespace BombayBlues.Input
             m_Gaze.UpdateGaze();
         }
 
-        // The cursor hand's aim from k_LockSeconds ago, settled on a control as it was then.
+        // Prefer the control actually displayed just before closure. A new
+        // cursor owner uses its own history, never the previous hand's hover.
         void Lock()
         {
-            if (m_VisibleControl && m_VisibleHand == m_Hand && Time.unscaledTime - m_VisibleAt <= (room ? .22f : .12f) &&
-                m_Gaze.Peek(m_VisibleRay, out var hit, out _) && SameButton(hit, m_VisibleControl) && GazePointer.IsInteractive(hit))
+            float at = m_Feed && m_Hand >= 0 && m_Feed.IsPinchingHand(m_Hand)
+                ? m_Feed.AimBeforePinch(m_Hand) : Time.unscaledTime;
+            if (m_VisibleControl && m_VisibleHand == m_Hand && Mathf.Abs(at - m_VisibleAt) <= .10f &&
+                Time.unscaledTime - m_VisibleAt <= .17f && m_Gaze.Peek(m_VisibleRay, out var hit, out _) &&
+                SameButton(hit, m_VisibleControl) && GazePointer.IsInteractive(hit))
             {
                 m_LockedRay = m_VisibleRay;
                 return;
             }
             var history = m_Hand >= 0 ? m_Aims[m_Hand].History : null;
-            m_LockedRay = history != null && history.TryGetAt(Time.unscaledTime - k_LockSeconds, out var before) ? (room ? before : Stick(before)) : m_Ray;
+            m_LockedRay = history != null && history.TryGetAt(at, out var before)
+                ? (room ? before : Stick(before)) : m_Ray;
         }
 
         void SetActive(bool active)
@@ -658,6 +641,7 @@ namespace BombayBlues.Input
                 m_Handovers++;
                 m_LastShown = Vector3.zero;
                 m_VisibleControl = null;
+                lastTouchResult = -1;
                 m_Hand = -1;
                 if (m_Gaze != null)
                     m_Gaze.RayOverride = null;

@@ -816,8 +816,14 @@ namespace CardboardXR.Hands
             var a = Hands[0];
             var b = Hands[1];
             var span = Mathf.Max(1f, Mathf.Min(HandGeometry.PalmSpan(a.ImagePoints), HandGeometry.PalmSpan(b.ImagePoints)));
-            if (Vector2.Distance(a.ImagePalm, b.ImagePalm) > span * 0.5f)
-                return;
+            float separation = Vector2.Distance(a.ImagePalm, b.ImagePalm) / span;
+            // Suspend both owners before a merge can silently transfer a grab.
+            if (BombayBlues.Hands.BBPinchIntent.Overlap(separation))
+            {
+                a.AmbiguousThrough = a.ResultCount;
+                b.AmbiguousThrough = b.ResultCount;
+            }
+            if (separation > .5f) return;
             m_Merged++;
             var newer = a.TrackedSince > b.TrackedSince ? a : b;
             newer.Forget();
@@ -894,6 +900,7 @@ namespace CardboardXR.Hands
                     m_PalmSize = Mathf.Clamp(learned, k_MinPalmSize, k_MaxPalmSize);
                 }
                 hand.PinchDistance = Vector3.Distance(m_MetricLandmarks[HandGeometry.ThumbTip], m_MetricLandmarks[HandGeometry.IndexTip]);
+                hand.MetricGap = hand.PinchDistance / (palmSize * scale);
                 m_ClosestPinch = Mathf.Min(m_ClosestPinch, hand.PinchDistance);
                 m_WidestPinch = Mathf.Max(m_WidestPinch, hand.PinchDistance);
                 depth = hand.DepthFilter.Filter(new Vector3(position.z, 0f, 0f), imageNs * 1e-9).x;
@@ -967,8 +974,11 @@ namespace CardboardXR.Hands
                 hand.InputFilter.Strength, presence);
             hand.HandSpeed = hand.Stabilizer.Velocity;
             hand.ResultImageNs = imageNs;
+            hand.ObservedAt = Time.unscaledTime;
+            hand.CameraAgeAtResult = 0;
             if (TryGetImageAge(imageNs, out var resultAge))
             {
+                hand.CameraAgeAtResult = Mathf.Max(0, (float)resultAge);
                 m_ResultAgeSum += resultAge;
                 m_ResultAges++;
             }
