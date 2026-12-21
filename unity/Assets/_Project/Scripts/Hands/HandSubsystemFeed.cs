@@ -58,6 +58,7 @@ namespace CardboardXR.Hands
         float m_StatusStart;
         // XR Hands' updates since the last status line, early in the frame and just before rendering.
         int m_EarlyUpdates;
+        int expiredInTransit, stalled, ambiguous, lostTrack;
         int m_BeforeRenderUpdates;
 
         Hand PrimaryHand => m_Hands[m_Tracker.Primary.Index];
@@ -180,6 +181,13 @@ namespace CardboardXR.Hands
             var now = Time.unscaledTime;
             if (!Application.isFocused || !m_Tracker.isActiveAndEnabled || !tracked.FreshAt(now))
             {
+                if (hand.HasHand && Application.isFocused && m_Tracker.isActiveAndEnabled)
+                {
+                    if (!tracked.IsTracking) lostTrack++;
+                    else if (tracked.ResultCount <= tracked.AmbiguousThrough) ambiguous++;
+                    else if (tracked.CameraAgeAtResult > BBPinchIntent.StaleSeconds) expiredInTransit++;
+                    else stalled++;
+                }
                 hand.HasHand = false;
                 hand.Pinch.Reset();
                 hand.LastResult = -1;
@@ -329,7 +337,9 @@ namespace CardboardXR.Hands
                 if (device != null)
                     status += $", device pinch {device.pinchValue.ReadValue():F2} (touched {device.pinchTouched.isPressed})";
             }
-            status += $"; {m_EarlyUpdates} early and {m_BeforeRenderUpdates} before-render updates";
+            status += $"; {m_EarlyUpdates} early and {m_BeforeRenderUpdates} before-render updates" +
+                $"; pose drops lost={lostTrack} overlap={ambiguous} late={expiredInTransit} stalled={stalled}";
+            expiredInTransit = stalled = ambiguous = lostTrack = 0;
             Debug.Log(status);
             m_EarlyUpdates = m_BeforeRenderUpdates = 0;
         }

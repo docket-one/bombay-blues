@@ -164,6 +164,38 @@ namespace BombayBlues.Tests
             Assert.AreEqual(.4f,(filtered[8]-origin).magnitude,.0001f);
         }
 
+        [Test]
+        public void CameraProcessingDoesNotConsumeTheNextObservationInterval()
+        {
+            // Reproduce the handset cadence. A completed result first reaches
+            // consumers one render after the camera task finishes.
+            int before = 0, after = 0;
+            bool previousOld = true, previousNew = true;
+            for (int frame = 0; frame < 600; frame++)
+            {
+                float age = (frame / 3) % 2 == 0 ? .137f : .144f;
+                float elapsed = (1 + frame % 3) / 60f;
+                bool old = age + elapsed <= BBPinchIntent.StaleSeconds;
+                bool current = CardboardXR.Hands.TrackedHand.RecentResult(age,elapsed);
+                if (previousOld && !old) before++;
+                if (previousNew && !current) after++;
+                previousOld = old;
+                previousNew = current;
+            }
+            Assert.AreEqual(100,before);
+            Assert.Zero(after);
+        }
+
+        [Test]
+        public void StoppedStreamAndAlreadyExpiredImagesAreRejected()
+        {
+            Assert.IsTrue(CardboardXR.Hands.TrackedHand.RecentResult(.144f,.10f));
+            Assert.IsFalse(CardboardXR.Hands.TrackedHand.RecentResult(.144f,.13f));
+            Assert.IsFalse(CardboardXR.Hands.TrackedHand.RecentResult(.20f,0));
+            Assert.IsFalse(CardboardXR.Hands.TrackedHand.RecentResult(float.NaN,0));
+            Assert.IsFalse(CardboardXR.Hands.TrackedHand.RecentResult(.1f,-.01f));
+        }
+
         [TestCase(15)]
         [TestCase(30)]
         [TestCase(60)]

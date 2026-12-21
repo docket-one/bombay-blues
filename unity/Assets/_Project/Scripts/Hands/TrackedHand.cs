@@ -40,8 +40,15 @@ namespace CardboardXR.Hands
         public float CameraAgeAtResult { get; internal set; }
         internal int AmbiguousThrough = -1;
         public float MetricGap { get; internal set; }
+        // Validate capture latency when a result arrives. Between results the
+        // relevant clock is the time since delivery. Counting camera latency
+        // again on every render dropped a live hand at 20 Hz input / 60 Hz UI.
+        public static bool RecentResult(float ageAtDelivery, float sinceDelivery) =>
+            ageAtDelivery >= 0 && ageAtDelivery <= BombayBlues.Hands.BBPinchIntent.StaleSeconds &&
+            sinceDelivery >= 0 && sinceDelivery <= .125f;
+
         public bool FreshAt(float now) => IsTracking && ResultCount > AmbiguousThrough &&
-            now - ObservedAt + CameraAgeAtResult <= BombayBlues.Hands.BBPinchIntent.StaleSeconds;
+            RecentResult(CameraAgeAtResult, now - ObservedAt);
 
         // For the latest result: the thumb and index fingertips' distance in the image over the palm's
         // size there, from the model's 2D landmarks, its most reliable output; its hand presence
