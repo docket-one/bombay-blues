@@ -291,4 +291,8 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Installed the approved Browser, Friends and Music ARM64 QA update over 06beca9 with adb install -r on Moto G57 Power. Verified exact installed SHA256 F209302E4DEC509EBA5BBE8D0EB572CB1CB7B4F4AC0DE705F63F690D55F3753C, one Bombay Blues QA package and its launcher. Android reports WebView 159.0.8154.107, three speech recognition services and a Messages handler. Service presence does not confirm offline language availability.
 - No launch, screen capture, microphone use, contact access or messages. Next check live headset browsing and thumb movement, then verify a non-sensitive dictated draft with permission and cancel it before sending. Check heat during web use. No new co-founder work or Android requests reported.
 
+## 2026-12-21 | lane/qa-device | 420fe8b
+
+- Reproduced 22 cursor handoffs in 200 delayed samples. EditMode 368/370, cursor retention and browser resize red. Moto QA showed old dim Home despite active render loop after automatic Cinema dwell. Private recording stays off Git. Next integrate Android Vision detector, stabilize aim and investigate display. Co-founder QA queue empty.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
