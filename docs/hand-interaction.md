@@ -20,9 +20,36 @@ Run the Unity EditMode suite and filter the editor log for [HandReplay]. BBHandI
 | 30 | 0.1611 | 0.1051 | <0.001° error |
 | 60 | 0.1611 | 0.0963 | <0.001° error |
 
+## Real video replay on 21 December 2026
+
+The first install (370fbcc) flickered on the Moto G57 Power according to the wearer. Its synthetic stationary test cannot diagnose hand loss. Revision 76d4ed0 gives the last drawable pose a 110 ms visual hold followed by a 120 ms fade. Gesture state still expires independently. In Your Room the outline follows the measured image rays with adaptive smoothing while retaining filtered hand distance. Camera mode no longer extrapolates the hand ahead of the camera texture.
+
+The [ROC-HCI PARK sample videos](https://github.com/ROC-HCI/PARK/tree/main/code/feature_extraction_pipeline/finger_tapping/sample_videos) show ten thumb-index closures per hand by manual frame review. The revised pinch detector permits two strong image contacts when the fitted gap has also contracted substantially from the open pose. Both clips were used for tuning. The last pinch stays closed as each hand exits, so the expected number of explicit releases is nine per hand.
+
+| Clip | Pinch starts before / after | Releases before / after | Median pointer gap before / after | 95th percentile before / after |
+| --- | ---: | ---: | ---: | ---: |
+| Left, 173 frames | 5 / 10 | 4 / 9 | 13.99 / 1.13 px | 37.30 / 4.65 px |
+| Right, 155 frames | 1 / 10 | 0 / 9 | 14.49 / 0.46 px | 32.44 / 4.52 px |
+
+Gap is the distance between the projected aim before target lock and the detector's index tip in the 640 × 480 image, over zero-based frames 40–125 inclusive. This measures filter alignment with the estimated point. It does not measure distance to a hand-labelled contour, button success, visibility in the headset, or camera-to-display latency. The harness uses Unity Inference on CPU, one hand per pass, estimated focal length of 520 pixels, no head motion and the original presentation timestamps. Acquisition, recovery and scheduling differ from the Android LiteRT path.
+
+As negative controls, each half of [Finger-counting in Dutch](https://commons.wikimedia.org/wiki/File:Finger-counting_in_Dutch.webm) was cropped to one hand and fitted to 640 × 480 with padding. Both 397-frame runs produced zero pinch starts. Repeating frame 38 of each PARK clip 75 times also gave no pinch starts. These controls do not test crossing hands.
+
+### Reproduce from local video files
+
+Use an empty working folder outside the Unity project. Save the two original sample clips there as LEFT.mp4 and RIGHT.mp4. For each clip, produce a raw stream and one numeric presentation timestamp per line. Example for the left hand in PowerShell.
+
+```powershell
+ffmpeg -i LEFT.mp4 -an -fps_mode passthrough -pix_fmt rgba -f rawvideo LEFT.rgba
+ffprobe -v error -select_streams v -show_entries frame=best_effort_timestamp_time -of csv=p=0 LEFT.mp4 |
+    Where-Object { $_ -match '^\d' } | ForEach-Object { $_.Split(',')[0] } | Set-Content -Encoding ascii LEFT.time
+```
+
+Set BB_HAND_REPLAY to the absolute working folder. Run Unity with -batchmode -quit -projectPath pointing to the unity directory and -executeMethod ProjectBootstrap.HandVideoReplay.Run. This writes one CSV per .rgba file, replacing any same-named CSV. To compare revisions, preserve the baseline CSV files as LEFT.before.csv and RIGHT.before.csv before running the new code. For the original baseline, use the replay harness with the contour.Align call omitted on 370fbcc. Run `python tools/hand_replay_report.py <working-folder>` from the repository and open index.html locally. Keep videos, CSV traces and generated reports out of Git.
+
 ## Pending headset validation
 
-Compare 370fbcc with the preceding grid build on the same phone, lens profile, brightness, light level and mount. Use aggregate counters without recording. Separate left and right hands, bright and dim rooms, and cool and thermally throttled runs.
+Compare 76d4ed0 with 370fbcc on the same phone, lens profile, brightness, light level and mount. Use aggregate counters without recording. Separate left and right hands, bright and dim rooms, and cool and thermally throttled runs.
 
 1. Hold on the centre and four corners for five seconds each. Check finger, outline and contact alignment in each eye during head turns.
 2. Attempt 20 taps and 20 pinches on adjacent targets. Count correct first hits, misses, unintended activations and duplicate actions.
