@@ -4,11 +4,11 @@
 
 The existing phone camera and on-device model supply 21 landmarks per tracked hand. The new recognizer operates on these observations locally. It adds no camera stream, inference pass or network request. A rendered frame can move a predicted hand without voting again on the gesture.
 
-In Your Room, the index finger points at the panel. A forward stroke on the same control activates it. Retract to press again. The depth baseline follows slow changes, and an abrupt depth jump restarts the stroke. Outside passthrough an extended finger can reach a near control and the palm can aim at distant panels.
+Point with the index fingertip in Your Room and VR. A forward poke alone does not select. Your Room shows a blue index dot that brightens over controls and a small hollow thumb marker. Pinching merges them into a green contact dot. A separate green ring follows the captured aim at its target depth. The camera supplies the hand image. The two markers replace the former silhouette and projected line.
 
-Open the thumb and index before pinching. The recognizer compares the gap in the image and the fitted hand, each relative to palm size. A strong close can act on the first result. Borderline closes require two observations. Closing locks the most recent intended aim. A deliberate sweep on a window background moves it. Dragging a slider previews the new value and releasing commits it. Sweeping off a button cancels it.
+Open the thumb and index before pinching. The recognizer compares the gap in the image and the fitted hand, each relative to palm size. A strong close can act on the first result. Borderline closes require two observations. Closing locks the most recent intended aim. Release to select. Hold the pinch and move the hand on an empty part of a window to drag it. Curling the fingers alone cannot move a window. Dragging a slider previews the new value and releasing commits it. Sweeping off a button cancels it.
 
-A stale observation, loss of focus, palm reversal or overlapping palm centres can interrupt a gesture. A cancelled window pinch cannot commit a button or slider. A cancelled prop release carries no throw velocity. The tracker may briefly hide both hand outlines when ownership is uncertain. Open the fingers again after separation. Grip, fist, point, swipe, thumbs-up and double pinch now read distinct observations.
+A stale observation, loss of focus, palm reversal or overlapping palm centres can interrupt a gesture. A cancelled window pinch cannot commit a button or slider. A cancelled prop release carries no throw velocity. The tracker may briefly hide the markers when ownership is uncertain. Open the fingers again after separation. Grip, fist, point, swipe, thumbs-up and double pinch now read distinct observations.
 
 ## Reproducible desktop evidence
 
@@ -20,7 +20,9 @@ Run the Unity EditMode suite and filter the editor log for [HandReplay]. BBHandI
 | 30 | 0.1611 | 0.1051 | <0.001° error |
 | 60 | 0.1611 | 0.0963 | <0.001° error |
 
-## Real video replay on 21 December 2026
+The 11841b2 timing regression replays 20 Hz observations at alternating 137 and 144 ms processing ages, rendered at 60 Hz. Separating delivery age from the post-delivery expiry eliminated simulated handovers in that test. Check live handovers separately. The current EditMode suite also checks the marker mesh, gesture routing and drag thresholds.
+
+## Historical video replay on 21 December 2026 (370fbcc to 76d4ed0)
 
 The first install (370fbcc) flickered on the Moto G57 Power according to the wearer. Its synthetic stationary test cannot diagnose hand loss. Revision 76d4ed0 gives the last drawable pose a 110 ms visual hold followed by a 120 ms fade. Gesture state still expires independently. In Your Room the outline follows the measured image rays with adaptive smoothing while retaining filtered hand distance. Camera mode no longer extrapolates the hand ahead of the camera texture.
 
@@ -49,12 +51,12 @@ Set BB_HAND_REPLAY to the absolute working folder. Run Unity with -batchmode -qu
 
 ## Pending headset validation
 
-Compare 76d4ed0 with 370fbcc on the same phone, lens profile, brightness, light level and mount. Use aggregate counters without recording. Separate left and right hands, bright and dim rooms, and cool and thermally throttled runs.
+Compare the current two-marker build with 76d4ed0 on the same phone, lens profile, brightness, light level and mount. Use aggregate counters without recording. Separate left and right hands, bright and dim rooms, and cool and thermally throttled runs.
 
-1. Hold on the centre and four corners for five seconds each. Check finger, outline and contact alignment in each eye during head turns.
-2. Attempt 20 taps and 20 pinches on adjacent targets. Count correct first hits, misses, unintended activations and duplicate actions.
+1. Hold on the centre and four corners for five seconds each. Check index, thumb and pinch contact alignment in each eye during head turns.
+2. Try 20 forward pokes without pinching and expect no selections. Then try 20 pinch-and-release selections on adjacent targets. Count correct first hits, misses, unintended activations and duplicate actions.
 3. Drag the slider and panel ten times. Interrupt half the drags by crossing palms or leaving the image. Check for unwanted commits, throws and changes of owner.
 4. Check open-hand swipes, point, fist, grip, double pinch and thumbs-up independently. Repeat after reducing the tracking cadence.
-5. Report camera sample age, tracking and render cadence, touch-to-feedback timing where measurable, and thermal status separately. A synthetic one-sample response cannot establish end-to-end latency.
+5. Report camera sample age, tracking and render cadence, pinch-to-feedback timing where measurable, and thermal status separately. A synthetic one-sample response cannot establish end-to-end latency.
 
 The phone has a single rear view for this input. Occluded joints and depth are estimates. Device tuning is pending.

@@ -276,7 +276,7 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
-        public void RoomFingerSelectsOffsetButtonInsteadOfHeadTarget()
+        public void FingerOnlyHoversOverOffsetButtonUntilPinch()
         {
             var pointer = CreatePointer();
             var canvas = CreateWorldCanvas(Vector3.forward * 2f);
@@ -288,8 +288,6 @@ namespace CardboardXR.Stereo.Tests
             tile.onClick.AddListener(() => fingerClicks++);
             pointer.UpdateGaze();
             Assert.AreSame(centre.gameObject, pointer.Target);
-            var press = new BombayBlues.Input.BBHandCursor.TouchPress();
-            float now = 0;
             foreach (float depth in new[] { .39f, .43f, .48f, .49f })
             {
                 var tip = new Vector3(.12f, 0, 1).normalized * depth;
@@ -297,16 +295,24 @@ namespace CardboardXR.Stereo.Tests
                     BombayBlues.Input.BBHandCursor.RoomDirection(Vector3.zero, tip));
                 pointer.UpdateGaze();
                 Assert.AreSame(tile.gameObject, pointer.Target);
-                if (press.Step(pointer.Target, BombayBlues.Input.BBHandCursor.TouchDepth(pointer.TargetDistance) - tip.magnitude, now))
-                    Assert.IsTrue(pointer.TryControllerClick());
-                now += .05f;
+                pointer.Dwell(false);
+                Assert.Zero(fingerClicks);
             }
+            var previous = typeof(CardboardXR.Hands.PinchRouter).GetField("s_LastClick",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            var lastTime = previous.GetValue(null);
+            try
+            {
+                previous.SetValue(null,float.NegativeInfinity);
+                Assert.IsTrue(CardboardXR.Hands.PinchRouter.TryTouch(pointer));
+            }
+            finally { previous.SetValue(null,lastTime); }
             Assert.Zero(headClicks);
             Assert.AreEqual(1, fingerClicks);
         }
 
         [Test]
-        public void TouchPressClicksReachableButtonOnce()
+        public void RepeatedPinchReleaseClicksReachableButtonOnce()
         {
             var pointer = CreatePointer();
             var canvas = CreateWorldCanvas(Vector3.forward * BombayBlues.Shell.BBLauncher.k_Distance);
@@ -317,9 +323,6 @@ namespace CardboardXR.Stereo.Tests
             pointer.UpdateGaze();
             Assert.AreSame(button.gameObject, pointer.Target);
             Assert.AreEqual(2f, pointer.TargetDistance, .001f);
-            var touch = new BombayBlues.Input.BBHandCursor.TouchPress();
-            Assert.IsFalse(touch.Step(pointer.Target, BombayBlues.Input.BBHandCursor.TouchDepth(pointer.TargetDistance) - .4f, 0f));
-            Assert.IsTrue(touch.Step(pointer.Target, BombayBlues.Input.BBHandCursor.TouchDepth(pointer.TargetDistance) - .48f, .1f));
             var last = typeof(CardboardXR.Hands.PinchRouter).GetField("s_LastClick",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
             var previous = last.GetValue(null);

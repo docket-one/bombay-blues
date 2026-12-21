@@ -45,7 +45,7 @@ namespace BombayBlues.Input
         void LateUpdate()
         {
             if (!m_Renderer) return;
-            m_Renderer.forceRenderingOff = BBHandCursor.DrawingRoomHand;
+            m_Renderer.forceRenderingOff = BBHandCursor.InPassthrough;
             float opacity = visibility.Update(Time.unscaledTime, m_Feed && m_Feed.HasPose(m_Side));
             if (opacity <= 0 || !Application.isFocused)
             {

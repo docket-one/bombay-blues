@@ -557,36 +557,12 @@ namespace ProjectBootstrap
             throw new System.InvalidOperationException($"No {name} under {parent.name}");
         }
 
-        // The hand as the cursor (BBHandCursor, design.md 6): the cursor hand's reticle and a thin ray to
-        // it, and the other hand's faint dot, each on a pivot the cursor turns along its hand's ray; shown
-        // while a hand is seen, the head's reticle otherwise.
+        // One fingertip cursor for VR. Passthrough draws the two live contact markers.
         static void BuildHandCursor(HeadPoseFusion fusion, HandTracker tracker, HandSubsystemFeed feed, GazePointer gaze)
         {
             var cursorObject = new GameObject("Hand Cursor");
             var material = AssetDatabase.LoadAssetAtPath<Material>($"{GeneratedFolder}/Reticle.mat");
-            // tokens: interaction.cursorDotDp, about a degree at the windows' distance; the other hand's
-            // dot is smaller and never grows.
-            var reticle = HandReticle("Cursor", cursorObject.transform, material, 0.7f, 1.2f);
-            var other = HandReticle("Other Hand", cursorObject.transform, material, 0.5f, 0f);
-
-            // tokens: interaction.rayWidthMm; warm white, fading out along the way (design.md 6).
-            var rayObject = new GameObject("Cursor Ray");
-            rayObject.transform.SetParent(cursorObject.transform, false);
-            var line = rayObject.AddComponent<LineRenderer>();
-            line.sharedMaterial = SaveAsset(new Material(Shader.Find("Sprites/Default")) { name = "Cursor Ray" }, $"{GeneratedFolder}/Cursor Ray.mat");
-            line.positionCount = 2;
-            line.useWorldSpace = true;
-            line.widthCurve = new AnimationCurve(new Keyframe(0f, 0.0015f), new Keyframe(1f, 0.001f));
-            var warm = new Color(1f, 0.957f, 0.902f);
-            line.colorGradient = new Gradient
-            {
-                colorKeys = new[] { new GradientColorKey(warm, 0f), new GradientColorKey(warm, 1f) },
-                alphaKeys = new[] { new GradientAlphaKey(0.55f, 0f), new GradientAlphaKey(0f, 1f) },
-            };
-            line.shadowCastingMode = ShadowCastingMode.Off;
-            line.receiveShadows = false;
-            line.enabled = false;
-
+            var reticle = HandReticle("Cursor", cursorObject.transform, material, 0.62f, .65f);
             var cursor = cursorObject.AddComponent<BBHandCursor>();
             var serialized = new SerializedObject(cursor);
             serialized.FindProperty("m_Fusion").objectReferenceValue = fusion;
@@ -594,8 +570,6 @@ namespace ProjectBootstrap
             serialized.FindProperty("m_Feed").objectReferenceValue = feed;
             serialized.FindProperty("m_Gaze").objectReferenceValue = gaze;
             serialized.FindProperty("m_Cursor").objectReferenceValue = reticle;
-            serialized.FindProperty("m_OtherCursor").objectReferenceValue = other;
-            serialized.FindProperty("m_RayLine").objectReferenceValue = line;
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 

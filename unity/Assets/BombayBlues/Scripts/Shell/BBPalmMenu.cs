@@ -75,7 +75,7 @@ namespace BombayBlues.Shell
         // the menu and does nothing more.
         bool TryConsumePinch()
         {
-            if (!m_ButtonShown || (m_Fusion && m_Fusion.EyesAtCamera && m_OverWindow?.Invoke() == true))
+            if (!m_ButtonShown || m_OverWindow?.Invoke() == true)
                 return false;
             Debug.Log("[Palm] Pinched the menu button");
             ShowButton(false);

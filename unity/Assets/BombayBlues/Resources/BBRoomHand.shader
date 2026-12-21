@@ -13,43 +13,43 @@ Shader "BombayBlues/RoomHand"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            TEXTURE2D(_BBRoomImage);
-            SAMPLER(sampler_BBRoomImage);
             float4x4 _BBRoomCamera;
-            float4 _BBRoomFrustum;
             float4 _BBRoomPlane;
             float _BBRoomVisible;
-            struct Attributes { float4 pos : POSITION; half4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 pos : SV_POSITION; float3 cam : TEXCOORD0; half3 ink : TEXCOORD1; UNITY_VERTEX_OUTPUT_STEREO };
+            struct Attributes { float4 pos : POSITION; float2 uv : TEXCOORD0; half4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; half4 ink : TEXCOORD1; UNITY_VERTEX_OUTPUT_STEREO };
             Varyings vert(Attributes v)
             {
                 Varyings o;
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 float3 world = TransformObjectToWorld(v.pos.xyz);
-                o.cam = mul(_BBRoomCamera, float4(world, 1)).xyz;
-                // Put camera pixels on the same plane as the passthrough quad in both eyes.
-                // Green vertices are the actual UI contact and stay at the hit depth.
-                if (v.color.g < .01)
+                // Finger markers share the camera plane in stereo. The target
+                // ring instead converges on the actual window in both eyes.
+                if (v.color.r < .9)
                 {
-                    float scale = _BBRoomPlane.w / max(o.cam.z, .001);
-                    world = _BBRoomPlane.xyz + (world - _BBRoomPlane.xyz) * scale;
-                    o.cam *= scale;
+                    float z = mul(_BBRoomCamera, float4(world,1)).z;
+                    world = _BBRoomPlane.xyz + (world - _BBRoomPlane.xyz) * (_BBRoomPlane.w / max(z,.001));
                 }
                 o.pos = TransformWorldToHClip(world);
-                o.ink = v.color.rga;
+                o.uv = v.uv;
+                o.ink = v.color;
                 return o;
             }
             half4 frag(Varyings i) : SV_Target
             {
-                clip(_BBRoomVisible - .5);
-                if (i.ink.g > .01)
-                    return half4(i.ink.g > .9 ? half3(1,.6,.18) : i.ink.g > .6 ? half3(.1,1,.86) : half3(.9,.95,1), 1);
-                float2 uv = .5 + (i.cam.xy / max(i.cam.z,.001) - _BBRoomFrustum.xy) / _BBRoomFrustum.zw;
-                clip(min(min(uv.x,uv.y),min(1-uv.x,1-uv.y)));
-                half3 live = SAMPLE_TEXTURE2D(_BBRoomImage, sampler_BBRoomImage, uv).rgb;
-                half3 color = lerp(live, half3(.78,.93,1), .78 * i.ink.r);
-                return half4(color,i.ink.b);
+                clip(_BBRoomVisible * i.ink.a - .001);
+                float r = length(i.uv);
+                float aa = max(fwidth(r) * .65, .02);
+                bool target = i.ink.r > .9;
+                bool thumb = i.ink.r > .2 && i.ink.r < .5;
+                float dist = target ? abs(r-.68)-.105 : thumb ? abs(r-.49)-.17 : r-.54;
+                half fill = 1-smoothstep(-aa,aa,dist);
+                half outline = 1-smoothstep(.135-aa,.135+aa,dist);
+                half3 tint = i.ink.r > .5 ? half3(.12,1,.51) :
+                    lerp(half3(.21,.74,1),half3(.86,1,1),i.ink.g);
+                half3 color = lerp(half3(.006,.018,.045),tint,fill);
+                return half4(color,outline*i.ink.a);
             }
             ENDHLSL
         }

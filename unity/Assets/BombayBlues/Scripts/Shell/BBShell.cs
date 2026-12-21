@@ -241,7 +241,11 @@ namespace BombayBlues.Shell
             desk = gameObject.AddComponent<BBRoomDesk>();
             desk.Initialize(m_Core, m_Launcher, Recenter, OpenQuick, GoHome);
             m_Palm = gameObject.AddComponent<BBPalmMenu>();
-            m_Palm.Initialize(m_Core.Fusion, m_Core.HandTracker, () => GazePointer.IsInteractive(m_Core.Gaze.Target),
+            m_Palm.Initialize(m_Core.Fusion, m_Core.HandTracker, () =>
+                {
+                    var target = m_Core.Gaze.Target;
+                    return target && (GazePointer.IsInteractive(target) || target.GetComponentInParent<BBWindow>());
+                },
                 () =>
                 {
                     if (!m_YourRoom) { OpenQuick(); return; }
@@ -390,7 +394,7 @@ namespace BombayBlues.Shell
                     yield return null;
                 }
                 Debug.Log($"[RoomQA] horizontal={horizontal} travelCm={Mathf.RoundToInt(travel*100)} peakUpward={peakUpward}");
-                Debug.Log($"[RoomQA] foregroundFrames={BBRoomHand.RenderFrames-beforeDraw} hoverFrames={BBHandCursor.RoomHoverFrames-beforeHover}");
+                Debug.Log($"[RoomQA] markerFrames={BBRoomHand.RenderFrames-beforeDraw} hoverFrames={BBHandCursor.RoomHoverFrames-beforeHover}");
                 Debug.Log($"[RoomQA] attemptedPin={triedPin} located={located} needsLight={m_Core.Fusion.NeedsLight}");
                 Debug.Log($"[RoomQA] detectorImages={m_Core.HandTracker.ArImageCount} cameraRelative={m_Core.HandTracker.CameraRelativeImages} peakHands={peakHands}");
                 Debug.Log($"[RoomQA] active={m_Core.Passthrough.IsOn} frames={m_Core.Passthrough.DrawnFrames} baseline={m_Core.Rig.EyeSeparation} hands={m_Core.HandTracker.TrackedCount}");

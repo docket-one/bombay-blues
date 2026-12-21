@@ -4,9 +4,6 @@ using UnityEngine;
 
 namespace CardboardXR.Stereo.Tests
 {
-    // design.md 6 (Ray): the cursor lies on the ray from the hand camera through the palm centre, tilted
-    // up a little. It moves with the hand in a straight line, and neither the hand's guessed distance nor
-    // the head's turn moves it.
     public class HandCursorTests
     {
         [Test]
@@ -35,12 +32,14 @@ namespace CardboardXR.Stereo.Tests
         [Test]
         public void RoomTipDampsTremorButReacquiresAndMovesWithoutTrailing()
         {
+            var motion = new BBPointerMotion();
             var still = Vector3.forward;
             var jitter = Quaternion.Euler(0,.25f,0) * still;
             var sweep = Quaternion.Euler(0,4,0) * still;
-            Assert.Less(BBHandCursor.SteadyTip(still,jitter,.016f).x, jitter.x*.5f);
-            Assert.Less(Vector3.Distance(sweep,BBHandCursor.SteadyTip(still,sweep,.016f)),.0001f);
-            Assert.AreEqual(jitter,BBHandCursor.SteadyTip(still,jitter,.25f));
+            motion.Sample(0,0,still);
+            Assert.Less(motion.Sample(1,.016f,jitter).x,jitter.x*.5f);
+            Assert.Less(Vector3.Distance(sweep,motion.Sample(2,.032f,sweep)),.0001f);
+            Assert.AreEqual(jitter,motion.Sample(3,.3f,jitter));
         }
 
         [Test]
@@ -62,17 +61,47 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
-        public void ForegroundIndicesFollowHandOwnershipAndVisibility()
+        public void PinchMarkerFollowsTheMidpointOfTheLiveTips()
         {
-            Assert.AreEqual(BBRoomHand.Layout(3,0,.25f),BBRoomHand.Layout(3,0,1));
-            Assert.AreNotEqual(BBRoomHand.Layout(3,0,1),BBRoomHand.Layout(3,1,1));
-            Assert.AreNotEqual(BBRoomHand.Layout(1,0,1),BBRoomHand.Layout(1,0,0));
-            Assert.AreEqual(BBRoomHand.Layout(1,-1,0),BBRoomHand.Layout(1,1,1));
-            var joints = new Vector3[21];
-            for (int i=0;i<21;i++) joints[i] = Vector3.forward*.4f;
-            Assert.IsTrue(BBRoomHand.CanDraw(joints,Matrix4x4.identity));
-            joints[4] = new Vector3(.2f,.1f,.01f);
-            Assert.IsFalse(BBRoomHand.CanDraw(joints,Matrix4x4.identity));
+            var index = new Vector3(.02f,.03f,.45f);
+            var thumb = new Vector3(-.02f,.01f,.35f);
+            var contact = BBRoomHand.Contact(index,thumb);
+            Assert.Less(Vector3.Distance(contact,new Vector3(0,.02f,.4f)),.00001f);
+            Assert.AreEqual(contact,BBRoomHand.Contact(thumb,index));
+        }
+
+        [Test]
+        public void RoomMarkersUseOnlyTwoQuadsAndKeepTargetAtPanelDepth()
+        {
+            var markers = BBRoomHand.Create();
+            Assert.IsNotNull(markers);
+            var eyes = new GameObject("Eyes");
+            try
+            {
+                var index = new Vector3(.05f,.02f,.4f);
+                var thumb = new Vector3(.02f,0,.4f);
+                var hit = new Vector3(.15f,.2f,1.8f);
+                markers.Draw(eyes.transform,index,thumb,hit,false,true,true,1);
+                var mesh = markers.GetComponent<MeshFilter>().sharedMesh;
+                Assert.AreEqual(8,mesh.vertexCount);
+                Assert.AreEqual(12,mesh.triangles.Length);
+                Assert.AreEqual(85,mesh.colors32[0].r);
+                Assert.AreEqual(0,mesh.colors32[4].r);
+                Assert.Less(Vector3.Distance((mesh.vertices[4]+mesh.vertices[6])*.5f,index),.00001f);
+                markers.Draw(eyes.transform,index,thumb,hit,true,true,true,1);
+                Assert.AreEqual(170,mesh.colors32[0].r);
+                Assert.AreEqual(255,mesh.colors32[4].r);
+                Assert.Less(Vector3.Distance((mesh.vertices[4]+mesh.vertices[6])*.5f,hit),.00001f);
+                Assert.Less(Vector3.Distance((mesh.vertices[0]+mesh.vertices[2])*.5f,(index+thumb)*.5f),.00001f);
+                markers.Draw(eyes.transform,index,thumb,hit,false,true,false,1);
+                Assert.Zero(mesh.colors32[0].a);
+                Assert.AreEqual(255,mesh.colors32[4].a);
+            }
+            finally
+            {
+                Object.DestroyImmediate(markers.gameObject);
+                Object.DestroyImmediate(eyes);
+            }
         }
 
         [Test]
@@ -94,68 +123,50 @@ namespace CardboardXR.Stereo.Tests
             Assert.Less(Vector3.Distance(ray.GetPoint(1.8f / ray.direction.z), eyes + new Vector3(.4f, -.08f, 1.8f)), .0001f);
         }
 
-        [TestCase(.23f)]
-        [TestCase(.52f)]
-        public void RoomPressRequiresSameButtonStrokeAndRetraction(float depth)
+        [Test]
+        public void BehindCameraOrInvalidTipsCannotSteer()
         {
-            var touch = new BBHandCursor.RoomPress();
-            var a = new object();
-            var b = new object();
-            Assert.IsFalse(touch.Step(a, depth, 0));
-            Assert.IsFalse(touch.Step(b, depth + .05f, .1f));
-            Assert.IsFalse(touch.Step(b, depth, .15f));
-            Assert.IsTrue(touch.Step(b, depth + .05f, .25f));
-            Assert.IsFalse(touch.Step(b, depth + .09f, .35f));
-            Assert.IsFalse(touch.Step(b, depth, .45f));
-            Assert.IsTrue(touch.Step(b, depth + .05f, .55f));
-            Assert.IsFalse(touch.Step(b, depth + .1f, .9f));
+            Assert.IsTrue(BBHandCursor.ValidTip(Vector3.zero,Vector3.forward,Vector3.forward*.3f));
+            Assert.IsFalse(BBHandCursor.ValidTip(Vector3.zero,Vector3.forward,Vector3.back));
+            Assert.IsFalse(BBHandCursor.ValidTip(Vector3.zero,Vector3.forward,new Vector3(float.NaN,0,.4f)));
+            Assert.IsFalse(BBHandCursor.ValidTip(Vector3.zero,Vector3.forward,new Vector3(0,0,float.PositiveInfinity)));
         }
 
         [Test]
-        public void TouchRequiresApproachAndRetraction()
+        public void FingerCurlAndBriefTremorsDoNotStartDrag()
         {
-            var touch = new BBHandCursor.TouchPress();
-            var button = new object();
-            Assert.IsFalse(touch.Step(button, -.01f, 0));
-            Assert.IsFalse(touch.Step(button, .065f, .1f));
-            Assert.IsTrue(touch.Step(button, .005f, .15f));
-            Assert.IsFalse(touch.Step(button, .02f, .2f));
-            Assert.IsFalse(touch.Step(button, -.01f, .3f));
-            Assert.IsFalse(touch.Step(button, .07f, .4f));
-            Assert.IsTrue(touch.Step(button, 0, .5f));
+            Assert.Zero(BBHandPinch.DragVotes(0,.03f,9));
+            int votes = BBHandPinch.DragVotes(0,.1f,3);
+            Assert.AreEqual(1,votes);
+            Assert.Zero(BBHandPinch.DragVotes(votes,.15f,1));
+            Assert.AreEqual(2,BBHandPinch.DragVotes(votes,.15f,3));
+            Assert.AreEqual(2,BBHandPinch.DragVotes(0,.12f,6));
         }
 
-        [Test]
-        public void ChangingButtonOrLosingTrackingCancelsTouch()
+        [TestCase(.25f)]
+        [TestCase(.65f)]
+        public void ProjectedAimIsIndependentOfFingerDepth(float depth)
         {
-            var touch = new BBHandCursor.TouchPress();
-            var first = new object();
-            var second = new object();
-            Assert.IsFalse(touch.Step(first, .08f, 0));
-            Assert.IsFalse(touch.Step(second, 0, .05f));
-            Assert.IsFalse(touch.Step(second, .1f, .1f));
-            touch.Reset();
-            Assert.IsFalse(touch.Step(second, 0, .15f));
-            Assert.IsFalse(touch.Step(second, .1f, .2f));
-            Assert.IsFalse(touch.Step(second, 0, .6f));
+            var axis = new Vector3(.28f,-.15f,1).normalized;
+            Assert.Less((axis - BBHandCursor.RoomDirection(Vector3.zero,axis*depth)).magnitude,.00001f);
         }
 
         static float Yaw(Vector3 d) => Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
         static float Pitch(Vector3 d) => Mathf.Asin(d.y) * Mathf.Rad2Deg;
 
         [Test]
-        public void HandStraightAheadOfTheCamera_PointsAheadAndALittleUp()
+        public void FingerStraightAheadHasNoArtificialLift()
         {
-            var aim = BBHandCursor.Aim(Vector3.zero, new Vector3(0f, 0f, 0.4f));
+            var aim = BBHandCursor.RoomDirection(Vector3.zero, new Vector3(0f, 0f, 0.4f));
             Assert.AreEqual(0f, Yaw(aim), 0.01f);
-            Assert.AreEqual(15f, Pitch(aim), 0.01f, "the ray lift");
+            Assert.AreEqual(0f, Pitch(aim), 0.01f);
         }
 
         [Test]
         public void MovingTheHand_MovesTheCursorByTheSameAngle()
         {
             // 10 cm right at 40 cm: the hand moved atan(0.1 / 0.4) = 14 degrees as you see it.
-            var aim = BBHandCursor.Aim(Vector3.zero, new Vector3(0.1f, 0f, 0.4f));
+            var aim = BBHandCursor.RoomDirection(Vector3.zero, new Vector3(0.1f, 0f, 0.4f));
             Assert.AreEqual(14.04f, Yaw(aim), 0.05f);
         }
 
@@ -166,8 +177,8 @@ namespace CardboardXR.Stereo.Tests
             // along the same pixel's ray. The old shoulder ray swung here; this one must not.
             var camera = new Vector3(0.02f, 1.6f, 0.05f);
             var palm = new Vector3(0.12f, -0.25f, 0.4f);
-            var near = BBHandCursor.Aim(camera, camera + palm);
-            var far = BBHandCursor.Aim(camera, camera + palm * 1.4f);
+            var near = BBHandCursor.RoomDirection(camera, camera + palm);
+            var far = BBHandCursor.RoomDirection(camera, camera + palm * 1.4f);
             Assert.Less(Vector3.Angle(near, far), 0.01f);
         }
 
@@ -176,7 +187,7 @@ namespace CardboardXR.Stereo.Tests
         {
             // The aim has no head input at all: a hand held still keeps its cursor wherever you look.
             var hand = Quaternion.Euler(0f, 40f, 0f) * new Vector3(0f, -0.1f, 0.45f);
-            Assert.AreEqual(40f, Yaw(BBHandCursor.Aim(Vector3.zero, hand)), 0.01f, "the old gain put this at 64 degrees");
+            Assert.AreEqual(40f, Yaw(BBHandCursor.RoomDirection(Vector3.zero, hand)), 0.01f, "the old gain put this at 64 degrees");
         }
     }
 }

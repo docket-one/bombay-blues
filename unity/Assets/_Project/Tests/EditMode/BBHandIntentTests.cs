@@ -97,15 +97,16 @@ namespace BombayBlues.Tests
         }
 
         [Test]
-        public void RoomRejectsDriftAndDepthJumpsThenAcceptsARealStroke()
+        public void MovingAnOpenHandInDepthCannotPressOrRelease()
         {
-            var press = new BBHandCursor.RoomPress();
-            var target = new object();
             for (int n = 0; n < 20; n++)
-                Assert.IsFalse(press.Step(target, .3f + n * .004f, n * .05f));
-            Assert.IsFalse(press.Step(target, .55f, 1));
-            Assert.IsFalse(press.Step(target, .4f, 1.05f));
-            Assert.IsTrue(press.Step(target, .45f, 1.14f));
+            {
+                float depth = n % 2 == 0 ? .29f : .56f;
+                var facing = BBPinchIntent.Facing(Vector2.zero,new Vector2(1,2)/depth,new Vector2(-1,2)/depth);
+                See(n,1.6f,facing:facing);
+                Assert.IsTrue(hand.Usable);
+                Assert.IsFalse(hand.IsPinched || hand.Released);
+            }
         }
 
         [Test]
