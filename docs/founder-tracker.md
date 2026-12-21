@@ -286,4 +286,9 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Android ARM64 development build succeeded with zero errors. Verified v2 APK signature, ZIP integrity, WebView and speech bridge classes, Unity browser, tap handling, thumb and sidebar code. Local BombayBlues-Browser-e64b8dc.apk is 199256286 bytes, SHA256 F209302E4DEC509EBA5BBE8D0EB572CB1CB7B4F4AC0DE705F63F690D55F3753C. No APK or private imagery in Git.
 - 06beca9 is the last verified installation on Moto G57 Power. The newer browser update is built locally pending separate installation approval. No further phone launch, microphone use, contact access or recording. Next verify the integrated player and dictation with consent, check touch mapping, web input, battery and heat per docs/headset-apps.md. No reported co-founder changes or Android requests.
 
+## 2026-12-21 | lane/qa-device | e64b8dc installed
+
+- Installed the approved Browser, Friends and Music ARM64 QA update over 06beca9 with adb install -r on Moto G57 Power. Verified exact installed SHA256 F209302E4DEC509EBA5BBE8D0EB572CB1CB7B4F4AC0DE705F63F690D55F3753C, one Bombay Blues QA package and its launcher. Android reports WebView 159.0.8154.107, three speech recognition services and a Messages handler. Service presence does not confirm offline language availability.
+- No launch, screen capture, microphone use, contact access or messages. Next check live headset browsing and thumb movement, then verify a non-sensitive dictated draft with permission and cancel it before sending. Check heat during web use. No new co-founder work or Android requests reported.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
