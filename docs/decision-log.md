@@ -3,6 +3,16 @@
 Founder decisions and the facts behind them, newest first. A decision changes here (and in `docs/design.md`
 when it's a design rule) before the code does.
 
+## 2026-12-21 — Browser inside the headset
+Founder: "build proper browser and functions". This replaces the earlier "no browsers" rule for our own
+in-headset browser (Android WebView, HTTPS only). Its window moves and resizes by pinch, like other windows.
+
+## 2026-12-21 — Android Vision's pinch detector, for trial
+Founder: "please use androidvision - controls are better than what you give me". Its PinchDetector decides when a
+pinch closes and opens on Android QA builds. It is GPL v3: an app that contains it can't be published closed, so
+StereoBuilder refuses it outside `.qa` app ids. OPEN before release: another licence from its author, or delete the
+folder and ship BBPinchIntent, our own recognizer. The aim (midway between thumb and index) and the resizing are our own code.
+
 ## 2026-12-11 — Hands in every mode, VR and XR
 Founder: "i should have hand gesture access in all modes, VR and XR". The hand cursor and every gesture work the same in
 3DoF, 6DoF, "Your room" and AR experiences (design.md 6). Found the same day on the G57: ARCore tracks in a lit room,
