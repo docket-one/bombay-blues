@@ -6,7 +6,7 @@ using UnityEngine.EventSystems;
 
 namespace BombayBlues.Input
 {
-    // The index finger aims. Only a pinch can activate the hand pointer.
+    // The apparent midpoint between thumb and index aims. Only a pinch can activate the hand pointer.
     // Display the live contact separately from the locked target during a drag.
     [DefaultExecutionOrder(-118)]
     public class BBHandCursor : MonoBehaviour
@@ -26,7 +26,9 @@ namespace BombayBlues.Input
         {
             public readonly BBPointerMotion Filter = new();
             public readonly BBPointerMotion Thumb = new();
-            public Vector3 ThumbPoint;
+            public Vector3 ThumbPoint, IndexPoint;
+            public float LastGood;
+            public bool Fresh;
             public readonly AimHistory History = new(k_HistorySeconds);
             public Ray Ray;
             public bool Has;
@@ -115,6 +117,13 @@ namespace BombayBlues.Input
         void OnDisable()
         {
             PinchRouter.Beginning -= OnPinchBeginning;
+            foreach (var aim in m_Aims)
+            {
+                aim.Has = aim.Fresh = false;
+                aim.History.Clear();
+                aim.Filter.Reset();
+                aim.Thumb.Reset();
+            }
             HideForeground();
             InPassthrough = room = false;
             ShowCursor(false);
@@ -242,6 +251,8 @@ namespace BombayBlues.Input
         {
             var aim = m_Aims[index];
             var hand = tracking && index < m_Tracker.Hands.Length ? m_Tracker.Hands[index] : null;
+            aim.Fresh = false;
+            if (hand != null && aim.Has && !hand.FreshAt(now) && hand.CanHold(now, aim.LastGood)) return;
             // A covered thumb can disarm a pinch without losing the pointer.
             if (hand == null || !hand.FreshAt(now) || !ValidTip(eyes.position,eyes.forward,hand.Joints[8]))
             {
@@ -254,17 +265,41 @@ namespace BombayBlues.Input
                 }
                 return;
             }
-            var raw = RoomDirection(eyes.position, hand.Joints[8]);
+            aim.LastGood = now;
+            aim.Fresh = true;
+            var indexDelta = hand.MeasuredJoint(8) - eyes.position;
+            var thumb = hand.MeasuredJoint(4) - eyes.position;
+            if (!ValidTip(eyes.position, eyes.forward, hand.MeasuredJoint(4)) || !hand.ShapeFits)
+                thumb = indexDelta;
             if (room)
             {
-                var thumb = hand.Joints[4] - eyes.position;
                 aim.ThumbPoint = eyes.position + aim.Thumb.Sample(hand.ResultCount, hand.ObservedAt,
                     thumb.normalized) * thumb.magnitude;
+                aim.IndexPoint = eyes.position + aim.Filter.Sample(hand.ResultCount, hand.ObservedAt,
+                    indexDelta.normalized) * indexDelta.magnitude;
             }
-            var filtered = aim.Filter.Sample(hand.ResultCount, hand.ObservedAt, raw);
-            aim.Ray = new Ray(eyes.position, filtered);
+            var midpoint = AngularMidpoint(eyes.forward, indexDelta, thumb);
+            aim.Ray = new Ray(eyes.position, aim.Has
+                ? Follow(aim.Ray.direction, midpoint, Time.unscaledDeltaTime) : midpoint);
             aim.History.Add(now, aim.Ray);
             aim.Has = true;
+        }
+
+        // Eases the shown aim toward the hand every rendered frame. Within a tremor (k_Tremor) it closes
+        // slowly, so the cursor rests; past k_Sweep it all but sits on the hand, so a sweep doesn't lag.
+        const float k_Tremor = .25f, k_Sweep = 3f, k_RestRate = 7f, k_SweepRate = 40f;
+        public static Vector3 Follow(Vector3 shown, Vector3 hand, float seconds)
+        {
+            float rate = Mathf.Lerp(k_RestRate, k_SweepRate,
+                Mathf.InverseLerp(k_Tremor, k_Sweep, Vector3.Angle(shown, hand)));
+            return Vector3.Slerp(shown, hand, 1f - Mathf.Exp(-seconds * rate));
+        }
+
+        public static Vector3 AngularMidpoint(Vector3 forward, Vector3 index, Vector3 thumb)
+        {
+            float a = Mathf.Max(.04f, Vector3.Dot(forward,index));
+            float b = Mathf.Max(.04f, Vector3.Dot(forward,thumb));
+            return (index / a + thumb / b).normalized;
         }
 
         public static bool ValidTip(Vector3 eye, Vector3 forward, Vector3 tip)
@@ -293,7 +328,7 @@ namespace BombayBlues.Input
                 m_Gaze.Reticle.HandSeen = m_Active;
             var shown = m_Active && m_Gaze.RayOverride.HasValue;
             // Record exactly what the wearer saw, including a projected fingertip.
-            if (shown && !m_Pinched && m_Hand >= 0 && m_Aims[m_Hand].Has &&
+            if (shown && !m_Pinched && m_Hand >= 0 && m_Aims[m_Hand].Fresh &&
                 (!m_Feed || !m_Feed.Closing(m_Hand)))
             {
                 m_VisibleControl = GazePointer.IsInteractive(m_Gaze.Target) &&
@@ -302,7 +337,7 @@ namespace BombayBlues.Input
                 m_VisibleHand = m_Hand;
                 m_VisibleAt = Time.unscaledTime;
             }
-            ShowCursor(shown && !room);
+            ShowCursor(shown && (!room || !m_Pinched));
             if (!room || !foreground) return;
             if (!Application.isFocused || !m_Tracker || !m_Tracker.isActiveAndEnabled)
             {
@@ -321,7 +356,7 @@ namespace BombayBlues.Input
             {
                 var hand = m_Tracker.Hands[m_Hand];
                 var ray = m_Gaze.RayOverride.Value;
-                indexPoint = ContactPoint(m_Aims[m_Hand].Ray,0,hand.Joints[8],false);
+                indexPoint = m_Aims[m_Hand].IndexPoint;
                 thumbPoint = m_Aims[m_Hand].ThumbPoint;
                 thumbVisible = hand.ShapeFits && hand.Presence >= .6f &&
                     ValidTip(ray.origin,m_Gaze.transform.forward,thumbPoint);
@@ -379,8 +414,9 @@ namespace BombayBlues.Input
         {
             float at = m_Feed && m_Hand >= 0 && m_Feed.IsPinchingHand(m_Hand)
                 ? m_Feed.AimBeforePinch(m_Hand) : Time.unscaledTime;
-            if (m_VisibleControl && m_VisibleHand == m_Hand && Mathf.Abs(at - m_VisibleAt) <= .10f &&
-                Time.unscaledTime - m_VisibleAt <= .17f && m_Gaze.Peek(m_VisibleRay, out var hit, out _) &&
+            if (m_VisibleControl && m_VisibleHand == m_Hand && Mathf.Abs(at - m_VisibleAt) <= .16f &&
+                Vector3.Angle(m_VisibleRay.direction,m_Ray.direction) < 6f &&
+                Time.unscaledTime - m_VisibleAt <= .22f && m_Gaze.Peek(m_VisibleRay, out var hit, out _) &&
                 SameButton(hit, m_VisibleControl) && GazePointer.IsInteractive(hit))
             {
                 m_LockedRay = m_VisibleRay;

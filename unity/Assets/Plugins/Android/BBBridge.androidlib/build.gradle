@@ -2,7 +2,26 @@
 // library module. Dependencies come from Google's Maven at build time; nothing binary is committed.
 apply plugin: 'com.android.library'
 
+// Android Vision's pinch detector (GPL v3, QA builds only: vision/NOTICE.md). Built from the pinned
+// source with the Kotlin compiler bundled in Gradle, and left out when the folder is deleted.
+def hasVision = file('vision/VisionBridge.kt').exists()
+def visionJar = layout.buildDirectory.file('vision/controls.jar')
+def gradleLib = new File(gradle.gradleHomeDir, 'lib')
+def visionSources = files('vision/PinchDetector.kt', 'vision/VisionBridge.kt')
+def compileControls = !hasVision ? null : tasks.register('compileVisionControls', JavaExec) {
+    classpath = fileTree(gradleLib) { include '*.jar' }
+    mainClass.set('org.jetbrains.kotlin.cli.jvm.K2JVMCompiler')
+    inputs.files(visionSources)
+    outputs.file(visionJar)
+    def std = fileTree(gradleLib) { include 'kotlin-stdlib-*.jar' }.singleFile
+    args '-no-stdlib', '-no-reflect', '-classpath', std.absolutePath, '-jvm-target', '1.8',
+         '-d', visionJar.get().asFile.absolutePath
+    args visionSources.files.collect { it.absolutePath }
+    doFirst { visionJar.get().asFile.parentFile.mkdirs() }
+}
+
 dependencies {
+    if (hasVision) implementation files(visionJar).builtBy(compileControls)
     implementation 'androidx.core:core:1.13.1'
     // Unity probes AssetPackManager during Android initialization, including standalone APKs.
     implementation 'com.google.android.play:asset-delivery:2.3.0'

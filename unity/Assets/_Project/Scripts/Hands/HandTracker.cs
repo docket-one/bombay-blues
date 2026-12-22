@@ -872,6 +872,8 @@ namespace CardboardXR.Hands
             // The hand's real size doesn't change, but the model's estimate of it wavers from image to
             // image, so each shape is scaled to the user's palm size (one user: both hands share it).
             ShapeFromModel(hand.MetricValues, region.rotation, m_MetricLandmarks);
+            hand.VisionGap = Vector3.Distance(m_MetricLandmarks[4], m_MetricLandmarks[8]) /
+                Mathf.Max(.01f, Vector3.Distance(m_MetricLandmarks[0], m_MetricLandmarks[9]));
             var palmSize = HandGeometry.PalmSize(m_MetricLandmarks);
             if (!(palmSize > 0f))
             {

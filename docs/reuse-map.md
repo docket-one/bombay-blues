@@ -28,6 +28,8 @@ Licence key: ✅ MIT/Apache/Unlicense (can ship in a paid closed app, keep notic
 | Marketplace pack publishing (tooling only, not shipped in the app) | **rclone** | ✅ MIT | 2026-12 | Used by `docs/marketplace/scripts/` (publish, pull, withdraw) to upload packs to Firebase Storage and Cloudflare R2 |
 | Fonts for all scripts | Google Noto | ✅ OFL | — | TextMesh Pro SDF atlases |
 
+**Trial only, never in a release:** Android Vision's PinchDetector (GPL v3), in `BBBridge.androidlib/vision/`, at the founder's request (21 Dec). StereoBuilder blocks it outside `.qa` builds. Before release: ask its author for another licence, or delete the folder and use BBPinchIntent.
+
 Avoid: Meta/Oculus SDK samples (Meta platform licence), anything GPL (ArcCreate, 3D-Chess-Unity, unity-carrom), repos with no licence.
 
 Still to search: Ludo with a licence, onboarding/tutorial kits, Hindi/Arabic TextMesh Pro shaping, Play Billing for Unity (Unity IAP), install-referrer plugin.

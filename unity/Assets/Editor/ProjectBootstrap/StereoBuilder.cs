@@ -98,6 +98,8 @@ namespace ProjectBootstrap
             BuildAndExit(BuildScenes(), XcodeProject, BuildTarget.iOS);
         }
 
+        const string GplControls = "Assets/Plugins/Android/BBBridge.androidlib/vision";
+
         // A release build unless CARDBOARDXR_DEVELOPMENT=1: a development build is debuggable on
         // Android and lets the Unity Profiler connect over the local network. CARDBOARDXR_BUNDLE_ID
         // builds under another app id, since an iOS bundle id belongs to the Apple team that first
@@ -113,6 +115,12 @@ namespace ProjectBootstrap
                     bundleId.Trim());
                 Debug.Log($"[Build] App id {bundleId.Trim()}");
             }
+            // Android Vision's pinch detector is GPL v3: it may be tried in QA builds, but an app that
+            // contains it can't be published closed. Without the folder, BBPinchIntent reads pinches.
+            if (target == BuildTarget.Android && System.IO.Directory.Exists(GplControls) &&
+                !PlayerSettings.GetApplicationIdentifier(namedTarget).EndsWith(".qa"))
+                throw new BuildFailedException("GPL code in a release build. Delete " + GplControls +
+                    " (see its NOTICE.md), or build QA with CARDBOARDXR_BUNDLE_ID=" + BBBranding.k_AppId + ".qa");
             var development = System.Environment.GetEnvironmentVariable("CARDBOARDXR_DEVELOPMENT") == "1";
             var version = PlayerSettings.bundleVersion;
             var versionCode = PlayerSettings.Android.bundleVersionCode;

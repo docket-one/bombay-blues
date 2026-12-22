@@ -45,6 +45,36 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
+        public void AimRestsThroughTremorAndKeepsUpWithASweep()
+        {
+            const float frame = 1f / 60;
+            var random = new System.Random(312);
+            var shown = Vector3.forward;
+            double raw = 0, eased = 0;
+            var hand = Vector3.forward;
+            for (int n = 0; n < 600; n++)
+            {
+                if (n % 3 == 0) hand = Quaternion.Euler(0, (float)(random.NextDouble() * .56 - .28), 0) * Vector3.forward;
+                shown = BBHandCursor.Follow(shown, hand, frame);
+                raw += Mathf.Pow(Vector3.Angle(Vector3.forward, hand), 2);
+                eased += Mathf.Pow(Vector3.Angle(Vector3.forward, shown), 2);
+            }
+            Assert.Less(System.Math.Sqrt(eased / raw), .45, "Under half the tremor reaches the cursor");
+            // 30 degrees in half a second, hand results at 20 a second.
+            shown = hand = Vector3.forward;
+            float worst = 0;
+            for (int n = 0; n <= 30; n++)
+            {
+                if (n % 3 == 0) hand = Quaternion.Euler(0, n, 0) * Vector3.forward;
+                shown = BBHandCursor.Follow(shown, hand, frame);
+                worst = Mathf.Max(worst, Vector3.Angle(shown, hand));
+            }
+            Assert.Less(worst, 3.5f, "A sweep trails by about one hand result at most");
+            for (int n = 0; n < 12; n++) shown = BBHandCursor.Follow(shown, hand, frame);
+            Assert.Less(Vector3.Angle(shown, hand), .5f, "Arrives within 0.2 s");
+        }
+
+        [Test]
         public void OnlyFreshRoomFramesCanUseCameraRelativeHands()
         {
             const long frame = 200_000_000;

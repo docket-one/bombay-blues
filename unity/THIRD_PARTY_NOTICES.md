@@ -127,3 +127,7 @@ SOFTWARE.
 
 - sea_salt is the original dining set and six procedural textures made with Blender 5.2.1. Rebuild from tools/art/sea_salt/dining.py in an empty output directory with Blender in background factory-startup mode. Verify the exported FBX there with verify.py. No external model or texture is used.
 - HallSpec, the Auditorium mesh and finish generators and HallLights derive from the project-supplied prototypes/archives/cinema.zip (SHA-256 ac87c523b8c4b6ed4539c27a8f444f8595254f25ffb0b543be4ef85dcb9a6880). Geometry follows the supplied All-VR section 0.5. Confirm redistribution rights with the project owner before public distribution.
+
+## Android Vision pinch detector • yessGlory17 (QA builds only)
+
+`Assets/Plugins/Android/BBBridge.androidlib/vision/PinchDetector.kt`, from https://github.com/yessGlory17/android-vision at 3fb90eccd9990c2190d98c558481da67fbe78315, unchanged. GNU GPL v3, full text in `vision/LICENSE`. It is built only into QA apps (application id ending in `.qa`) and must not be in a published app: see `vision/NOTICE.md`.

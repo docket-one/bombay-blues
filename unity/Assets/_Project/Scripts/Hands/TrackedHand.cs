@@ -39,6 +39,14 @@ namespace CardboardXR.Hands
         public float ObservedAt { get; internal set; }
         public float CameraAgeAtResult { get; internal set; }
         internal int AmbiguousThrough = -1;
+        public float VisionGap { get; internal set; }
+        public Vector3 MeasuredJoint(int index) =>
+            ResultJoints[index] != Vector3.zero ? ResultJoints[index] : Joints[index];
+
+        // Preserve ownership briefly without accepting any input from a late frame.
+        public bool CanHold(float now, float lastGood) => IsTracking && ResultCount > AmbiguousThrough &&
+            now >= lastGood && now - lastGood <= .18f;
+
         public float MetricGap { get; internal set; }
         // Validate capture latency when a result arrives. Between results the
         // relevant clock is the time since delivery. Counting camera latency

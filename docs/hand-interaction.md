@@ -4,11 +4,13 @@
 
 The existing phone camera and on-device model supply 21 landmarks per tracked hand. The new recognizer operates on these observations locally. It adds no camera stream, inference pass or network request. A rendered frame can move a predicted hand without voting again on the gesture.
 
-Point with the index fingertip in Your Room and VR. A forward poke alone does not select. Your Room shows a blue index dot that brightens over controls and a small hollow thumb marker. Pinching merges them into a green contact dot. A separate green ring follows the captured aim at its target depth. The camera supplies the hand image. The two markers replace the former silhouette and projected line.
+Aim with the point midway between the thumb and index fingertips, in Your Room and VR. A forward poke alone does not select. Your Room shows a blue index dot that brightens over controls and a small hollow thumb marker. Pinching merges them into a green contact dot. A separate green ring follows the captured aim at its target depth. The camera supplies the hand image. The two markers replace the former silhouette and projected line.
 
-Open the thumb and index before pinching. The recognizer compares the gap in the image and the fitted hand, each relative to palm size. A strong close can act on the first result. Borderline closes require two observations. Closing locks the most recent intended aim. Release to select. Hold the pinch and move the hand on an empty part of a window to drag it. Curling the fingers alone cannot move a window. Dragging a slider previews the new value and releasing commits it. Sweeping off a button cancels it.
+Open the thumb and index before pinching. The recognizer compares the gap in the image and the fitted hand, each relative to palm size. A strong close can act on the first result. Borderline closes require two observations. Closing locks the most recent intended aim. Release to select. Hold the pinch and move the hand on an empty part of a window to drag it. Pull a window's bottom-right corner to resize it. Curling the fingers alone cannot move a window. Dragging a slider previews the new value and releasing commits it. Sweeping off a button cancels it.
 
 A stale observation, loss of focus, palm reversal or overlapping palm centres can interrupt a gesture. A cancelled window pinch cannot commit a button or slider. A cancelled prop release carries no throw velocity. The tracker may briefly hide the markers when ownership is uncertain. Open the fingers again after separation. Grip, fist, point, swipe, thumbs-up and double pinch now read distinct observations.
+
+On Android QA builds, [Android Vision's detector](../unity/Assets/Plugins/Android/BBBridge.androidlib/vision/NOTICE.md) (GPL v3) decides when a pinch closes and opens. It needs the hand open once before the first pinch. Builds without that folder, the Editor and iOS use BBPinchIntent. A result that arrives late holds the cursor for up to 180 ms and can't click.
 
 ## Penthouse and VR hand rendering
 

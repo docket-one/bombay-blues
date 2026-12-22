@@ -19,6 +19,21 @@ namespace BombayBlues.Hands
         float openSpan, lastFacing, lastSample, uncertaintySince = -1f;
         int lastResult = -1, closes, opens;
 
+        public void Hold() => Released = false;
+
+        // The Kotlin detector owns both edges. Keep its state separate from
+        // the editor/non-Android recognizer, including cancellation on loss.
+        public void VisionState(int state, float now)
+        {
+            Released = IsPinched && state != 2;
+            if (state == 2 && !IsPinched) StartedAt = now;
+            if (state != 0 && !Closing && !IsPinched) AimAt = now - .075f;
+            Usable = true;
+            IsPinched = state == 2;
+            Closing = state == 1;
+            Closure = .5f * state;
+        }
+
         public void Reset()
         {
             Usable = IsPinched = Released = Closing = armed = haveFacing = false;

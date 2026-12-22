@@ -45,6 +45,44 @@ namespace CardboardXR.Hands
             // The smoothed chance that the hand is a right hand.
             public float RightChance;
             public int LastResult = -1;
+            public float LastGood;
+            // The Android Vision detector read this hand's pinch, rather than BBPinchIntent.
+            public bool VisionPinch;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            AndroidJavaObject detector;
+            static bool s_NoDetector;
+
+            // Android Vision's pinch detector (GPL, QA builds only: vision/NOTICE.md). False when the
+            // build leaves it out, and BBPinchIntent, our own recognizer, takes the hand instead.
+            public bool ProcessVision(float now)
+            {
+                if (s_NoDetector) return false;
+                if (!(Tracked.VisionGap >= 0 && Tracked.VisionGap < 8 && Tracked.PinchRatio >= 0 &&
+                    Tracked.PinchRatio < 8 && Tracked.Presence >= .6f && Tracked.EdgeDistance >= .01f))
+                {
+                    Cancel();
+                    return true;
+                }
+                try { detector ??= new AndroidJavaObject("com.bombayblues.bridge.VisionBridge"); }
+                catch (AndroidJavaException)
+                {
+                    s_NoDetector = true;
+                    Debug.Log("[Hands] Pinches: BBPinchIntent (this build has no Android Vision detector)");
+                    return false;
+                }
+                int state = detector.Call<int>("sample", Tracked.VisionGap, Tracked.PinchRatio, Tracked.Presence);
+                Pinch.VisionState(state, now);
+                return true;
+            }
+            public void Dispose() => detector?.Dispose();
+#endif
+            public void Cancel()
+            {
+#if UNITY_ANDROID && !UNITY_EDITOR
+                if (Pinch.Usable) detector?.Call("clear");
+#endif
+                Pinch.Reset();
+            }
 
             public Handedness Side => !HasHand ? Handedness.Invalid : IsRight ? Handedness.Right : Handedness.Left;
             public string SideName => IsRight ? "right" : "left";
@@ -155,13 +193,16 @@ namespace CardboardXR.Hands
             foreach (var hand in m_Hands)
             {
                 hand.HasHand = false;
-                hand.Pinch.Reset();
+                hand.Cancel();
                 hand.LastResult = -1;
             }
         }
 
         void OnDestroy()
         {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (m_Hands != null) foreach (var hand in m_Hands) hand?.Dispose();
+#endif
             m_Updater?.Destroy();
             m_Subsystem?.Destroy();
             m_Subsystem = null;
@@ -183,21 +224,32 @@ namespace CardboardXR.Hands
             {
                 if (hand.HasHand && Application.isFocused && m_Tracker.isActiveAndEnabled)
                 {
+                    if (tracked.CanHold(now, hand.LastGood))
+                    {
+                        hand.Pinch.Hold();
+                        return;
+                    }
                     if (!tracked.IsTracking) lostTrack++;
                     else if (tracked.ResultCount <= tracked.AmbiguousThrough) ambiguous++;
                     else if (tracked.CameraAgeAtResult > BBPinchIntent.StaleSeconds) expiredInTransit++;
                     else stalled++;
                 }
                 hand.HasHand = false;
-                hand.Pinch.Reset();
+                hand.Cancel();
                 hand.LastResult = -1;
                 return;
             }
+            hand.LastGood = now;
+            hand.Pinch.Hold();
             if (tracked.ResultCount != hand.LastResult)
             {
                 hand.LastResult = tracked.ResultCount;
                 UpdateSide(hand);
+#if UNITY_ANDROID && !UNITY_EDITOR
+                hand.VisionPinch = hand.ProcessVision(now);
+#endif
             }
+            if (hand.VisionPinch) return;
             var points = tracked.ImageLandmarks;
             hand.Pinch.Observe(tracked.ResultCount, now, tracked.ObservedAt, tracked.MetricGap,
                 tracked.PinchRatio, tracked.Presence, tracked.ShapeFits, tracked.EdgeDistance,

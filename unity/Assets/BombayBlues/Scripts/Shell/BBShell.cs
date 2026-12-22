@@ -22,7 +22,7 @@ namespace BombayBlues.Shell
     //              launcher leaves the room, the clock and the dock (idle);
     //   Experience something from the launcher is open; the launcher and clock step aside, the dock stays.
     // Recenter (palm hold, quick settings, Settings) re-runs a 1 s version and places Home at the new
-    // forward. The hand is the cursor (BBHandCursor); when it isn't seen, a toast says to look and hold.
+    // forward. The hand is the cursor (BBHandCursor); when it isn't seen, a toast explains tap fallback.
     // Logs [Shell].
     [DefaultExecutionOrder(-55)]
     public class BBShell : MonoBehaviour
@@ -62,7 +62,7 @@ namespace BombayBlues.Shell
 
         float menuStart = -1;
         float handLostAt = float.PositiveInfinity;
-        const string HandLostNotice = "Hand not seen. Look and hold to select.";
+        const string HandLostNotice = "Hand not seen. Look at a control and tap.";
         ScreenSnap snap;
         BBCompanion companion;
         BBPhonePanel phonePanel;
@@ -92,7 +92,20 @@ namespace BombayBlues.Shell
                 return;
             if (m_Core.Gaze.TrialInputBlocked) return;
             if (m_Viewer && m_Viewer.Scanning) { m_LastArTime = Time.unscaledTime; return; }
+            if (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+            {
+                m_Core.Gaze.CancelPress();
+                if (phonePanel && phonePanel.Root) phonePanel.Close();
+                else GoHome();
+                return;
+            }
             var pad = UnityEngine.InputSystem.Gamepad.current;
+            // Pairing alone must never disable tracking.
+            if (!m_PadConnected && pad != null && !(pad.dpad.ReadValue().sqrMagnitude > .25f ||
+                pad.buttonSouth.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame ||
+                pad.startButton.wasPressedThisFrame || pad.selectButton.wasPressedThisFrame ||
+                pad.leftStickButton.wasPressedThisFrame || pad.rightTrigger.wasPressedThisFrame))
+                pad = null;
             if (m_PadConnected != (pad != null))
             {
                 padFocus.Clear(m_Core.Gaze);
@@ -104,7 +117,7 @@ namespace BombayBlues.Shell
                 if (m_Cursor) m_Cursor.enabled = !m_PadConnected;
                 if (m_Palm) m_Palm.enabled = !m_PadConnected;
                 m_Core.HandTracker.enabled = !m_PadConnected && m_HandsOn;
-                BBToasts.Show("apps", m_PadConnected ? "Gamepad connected. Select for Home" : "Gamepad disconnected. Look and hold");
+                BBToasts.Show("apps", m_PadConnected ? "Gamepad connected. Select for Home" : "Gamepad disconnected. Look and tap");
                 Debug.Log($"[Shell] Gamepad connected: {m_PadConnected}");
             }
             if (pad != null)
@@ -718,6 +731,8 @@ namespace BombayBlues.Shell
             try
             {
                 yield return Send(default);
+                if (m_PadConnected) { Debug.LogError("[PadQA] Idle pad stole input"); yield break; }
+                yield return Send(stick);
                 if (!m_PadConnected) { Debug.LogError("[PadQA] Detection failed"); yield break; }
                 demos.Enter(demos.Catalog.IndexOf("cinema"));
                 float deadline = Time.realtimeSinceStartup + 20;
@@ -873,7 +888,7 @@ namespace BombayBlues.Shell
             }
             if (m_Core && m_Core.Gaze)
                 m_Core.Gaze.Dwell((m_State == State.Home || m_State == State.Experience) &&
-                    Application.isFocused && !m_PadConnected && (!m_Cursor || !m_Cursor.IsActive));
+                    Application.isFocused && !m_HandsOn && !m_PadConnected && (!m_Cursor || !m_Cursor.IsActive));
             if (m_Countdown != null && m_Countdown.gameObject.activeSelf && m_State == State.Countdown)
                 BBPlace.Around(m_Countdown, Head.position, BBFollow.HeadingOf(Head, 0f), -Mathf.DeltaAngle(0f, Head.eulerAngles.x), k_LogoDistance);
         }
