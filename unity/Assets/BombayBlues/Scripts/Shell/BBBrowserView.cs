@@ -63,12 +63,16 @@ namespace BombayBlues.Shell
             page.uvRect=new Rect(0,1,1,-1);
             page.color=new Color(.09f,.12f,.16f);
             rect.gameObject.AddComponent<BBWebTap>().Pressed=p=>Press(PagePoint(rect.rect,p));
-            Control(panel,"Up",314,143,102,()=>Command("up"));
-            Control(panel,"Down",314,75,102,()=>Command("down"));
-            Control(panel,"+",314,7,102,()=>Command("+"));
-            Control(panel,"−",314,-61,102,()=>Command("-"));
-            Control(panel,"Type",314,-129,102,()=>Keyboard(false));
-            Control(panel,"Home",314,-197,102,()=>Command("go","https://www.google.com/"));
+            Control(panel,"Up",314,145,102,()=>Command("up"));
+            Control(panel,"Down",314,83,102,()=>Command("down"));
+            Control(panel,"+",314,21,102,()=>Command("+"));
+            Control(panel,"−",314,-41,102,()=>Command("-"));
+            Control(panel,"Type",314,-103,102,()=>Keyboard(false));
+            Control(panel,"Home",314,-165,102,()=>Command("go","https://www.google.com/"));
+            // Pinch the corner and pull to resize. Pinch any empty edge to move the window.
+            var corner=BB.IconButton("Resize",panel,"screen-size",BBButton.Variant.Text,new Vector2(349,-227),
+                ()=>GetComponent<BBWindow>().StepSize());
+            corner.gameObject.AddComponent<BBResizeCorner>();
             notice=BB.Text("Status",panel,"Opening browser…",BBTheme.Type.Caption,
                 new Vector2(-52,-232),new Vector2(624,38),BBTheme.OnSurfaceVariant);
             notice.richText=false;

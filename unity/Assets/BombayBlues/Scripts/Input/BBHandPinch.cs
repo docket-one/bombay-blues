@@ -25,6 +25,7 @@ namespace BombayBlues.Input
         BBWindow window;
         GameObject pressed;
         BBSlider slider;
+        bool resizing;
         int owner;
         bool dragging;
         int motionResult, movementVotes;
@@ -65,6 +66,7 @@ namespace BombayBlues.Input
             pressed = target;
             slider = target.GetComponentInParent<BBSlider>();
             if (slider) sliderStart = slider.Value;
+            resizing = target.GetComponentInParent<BBResizeCorner>();
             startAim = filteredAim = Aim;
             motionResult = m_Tracker.Primary.ResultCount;
             movementVotes = 0;
@@ -74,6 +76,7 @@ namespace BombayBlues.Input
             startHit = lastHit = ray.GetPoint(m_Gaze.TargetDistance);
             started = Time.unscaledTime;
             dragging = false;
+            if (resizing) panel.BeginResize(startHit);
             return true;
         }
 
@@ -111,7 +114,7 @@ namespace BombayBlues.Input
                 var travel = Vector3.Angle(startAim, filteredAim);
                 movementVotes = DragVotes(movementVotes,now - started,travel);
             }
-            if (!slider && GazePointer.IsInteractive(pressed))
+            if (!slider && !resizing && GazePointer.IsInteractive(pressed))
             {
                 // A deliberate sweep away from a button cancels its click.
                 if (movementVotes >= 2) End();
@@ -136,6 +139,14 @@ namespace BombayBlues.Input
                 }
                 return;
             }
+            if (resizing)
+            {
+                var ray = new Ray(eyes, delta * (startHit - eyes));
+                if (new Plane(window.transform.forward, startHit).Raycast(ray, out var distance))
+                    window.Resize(ray.GetPoint(distance));
+                m_Gaze.RayOverride = ray;
+                return;
+            }
             var direction = Vector3.RotateTowards(startDirection, delta * startDirection, .62f, 0f);
             if (Mathf.Abs(direction.y) < .75f) window.Move(eyes, direction);
             m_Gaze.RayOverride = new Ray(eyes, delta * (startHit - eyes));
@@ -146,6 +157,8 @@ namespace BombayBlues.Input
             var panel = window;
             var target = pressed;
             var track = slider;
+            var corner = resizing;
+            resizing = false;
             window = null;
             pressed = null;
             slider = null;
@@ -153,6 +166,7 @@ namespace BombayBlues.Input
                 WindowFor(target) != panel || owner != m_Tracker.Primary.Index)
             {
                 if (track && dragging) track.Value = sliderStart;
+                if (corner && dragging && panel) panel.CancelResize();
                 return;
             }
             if (dragging)

@@ -144,6 +144,32 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
+        public void PullingTheCornerResizesAroundTheCentreWithinLimits()
+        {
+            var root = Track(new GameObject("Browser"));
+            root.transform.position = Vector3.forward * 1.65f;
+            root.transform.localScale = Vector3.one * .002f;
+            var window = root.AddComponent<BombayBlues.UI.BBWindow>();
+            var centre = window.Centre;
+            var corner = centre + new Vector3(.4f, -.3f, 0);
+            window.BeginResize(corner);
+            window.Resize(centre + (corner - centre) * 1.25f);
+            Assert.AreEqual(1.25f, window.Scale, .001f, "The corner stays under the hand");
+            Assert.Less(Vector3.Distance(window.Centre, centre), .0001f);
+            window.Resize(centre + (corner - centre) * 9f);
+            Assert.AreEqual(BombayBlues.UI.BBWindow.MaxScale, window.Scale, .001f);
+            window.CancelResize();
+            Assert.AreEqual(1f, window.Scale, .001f, "Losing the hand restores the size");
+            // A second pull starts from the current size, not the original.
+            window.Resize(centre + (corner - centre) * 1.2f);
+            window.BeginResize(corner);
+            window.Resize(centre + (corner - centre) * .1f);
+            Assert.AreEqual(BombayBlues.UI.BBWindow.MinScale, window.Scale, .001f);
+            window.StepSize();
+            Assert.AreEqual(1f, window.Scale, .001f);
+        }
+
+        [Test]
         public void ControllerSkipsDisabledButtonsAndReturnsToHeadAim()
         {
             var pointer = CreatePointer();

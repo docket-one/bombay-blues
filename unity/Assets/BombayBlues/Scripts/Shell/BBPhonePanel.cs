@@ -75,12 +75,14 @@ namespace BombayBlues.Shell
             {
                 Root=BB.Canvas(name,transform,new Vector2(766,514),1.65f,BBTheme.SurfaceContainer,BBTheme.k_ShapePanel);
                 Root.gameObject.AddComponent<GazeCanvas>();
+                Root.gameObject.AddComponent<BBWindow>();
                 BBPlace.Around(Root,head.position,BBFollow.HeadingOf(head,0),-5,1.65f);
                 Root.gameObject.AddComponent<BBBrowserView>().Initialize(Close);
                 return;
             }
             Root=BB.Canvas(name,transform,new Vector2(480,530),1.65f,BBTheme.SurfaceContainer,BBTheme.k_ShapePanel);
             Root.gameObject.AddComponent<GazeCanvas>();
+            Root.gameObject.AddComponent<BBWindow>();
             BBPlace.Around(Root,head.position,BBFollow.HeadingOf(head,0),-5,1.65f);
             BB.IconButton("Close",Root,"close",BBButton.Variant.Text,new Vector2(192,223),Close);
             BB.Text("Title",Root,name,BBTheme.Type.Headline,new Vector2(0,223),new Vector2(290,40));
