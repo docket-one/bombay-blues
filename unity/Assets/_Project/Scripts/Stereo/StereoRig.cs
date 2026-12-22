@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 
 namespace CardboardXR.Stereo
 {
@@ -338,6 +339,9 @@ namespace CardboardXR.Stereo
         void CreateCompositor(Vector2 screenSize)
         {
             m_Compositor = new GameObject("Distortion Compositor") { layer = CompositorLayer };
+            // New roots land in the active scene, which is Home's once it has loaded. Rebuilt there (Headset
+            // settings), this was unloaded with Home and the screen kept showing its last frames.
+            SceneManager.MoveGameObjectToScene(m_Compositor, gameObject.scene);
             var compositorCamera = m_Compositor.AddComponent<Camera>();
             compositorCamera.stereoTargetEye = StereoTargetEyeMask.None;
             compositorCamera.clearFlags = CameraClearFlags.SolidColor;
