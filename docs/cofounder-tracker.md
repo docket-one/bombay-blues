@@ -47,4 +47,38 @@ Publish on lane/cofounder. See [assignments](codex-prompts/cofounder.md). Founde
 - **Android request CF-003**, revision 658369e578f73fab89f018fb8374f73425e5a33c. Drone Racer only; the Dome's request follows once its new look is in. Adds to CF-002. Setup: "drone-racer" in `IncludedInPlayer` (`DemoScenes.cs`, founder's file). Steps: (1) one race a stage, following only the arrow. (2) Miss a checkpoint on purpose. (3) Change the music with D-pad up and down. Expected: the arrow and distance are easy to read, and music stays under the motors. Collect: frame times, whether the way was ever lost, which music level feels right.
 - Next: the Dome's new look, then its Android request. After that, Immersive 3D's moving-edge test.
 
+## 2026-12-24 (handover) | lane/cofounder | code at 658369e, seat model in this commit
+
+For whoever picks this up next. No Unity, Blender or helper is running, and nothing unfinished is in the app itself: 658369e builds and passes 377/377.
+
+**What the user asked for last, in their words**
+1. "what are these ugly turds?" (the Dome's audience), then "you can keep the seats empty also, just ensure proper seats".
+2. "the dome is good but it has to look more premium and more effects".
+
+**Step 1: empty hall, proper seats. Seat made, not in the scene yet.**
+- `design/models/theatre-seat.json` is the finished seat. Two versions, `near` (1,012 triangles) and `far` (160), each a list of parts with `kind` (cloth, shell, arms, plate), `v`, `n`, `shade` (baked shadow) and `t`. Metres, x right, y up, z toward the stage, origin on the floor.
+- Remake it in about 20 s: `blender -b --factory-startup --python design/models/theatre_seat.py -- design/models/theatre-seat.json <preview folder>` (Blender 5.2). Known flaw: small pinches where the two back seams meet the lower cushion. Start the seams higher.
+- In `DomeSetup.cs`: delete `Crowd()`, `Neighbours()`, `s_Clothes`, `Near`, `Yours`, `k_Person`, `k_Phone`, and the "rail of chair backs" strip in `Steps()`. Put a seat at every `DomeHall.Seats()`: `near` within about 2.2 m of the three seats you can sit in, `far` within about 5 m, a simple box seat of about 10 triangles beyond. Colour = part colour x `shade`. Neighbours share an armrest: draw one per seat and an extra at the start of each row.
+- An empty hall can't clap: delete `Applaud`, `m_Crowd` and `m_Applause` in `DomeSound.cs`, both calls in `DomeShow.cs`, `Audio/Dome/applause.wav`, `design/sounds/synth_dome_sounds.py`, and the person and phone branches and sway in `BBDomeHall.shader`.
+- Keep the whole scene under 150,000 triangles (118,834 now, of which 63,160 near people and about 35,000 crowd go away).
+- Change `docs/design.md` 3.2c and `docs/references/dome-show.md` first: both still say crowd.
+
+**Step 2: more premium, more effects. Nothing started. Proposed:**
+- Hall: glossy stage floor that reflects the screen, warm lights along the steps and aisles, panelled walls, a brighter rim, haze that takes the screen's colour.
+- In the air: fans of thin lasers and moving beams that change pattern with each scene, sparks or petals that leave the screen and drift past you, a burst when the small picture opens to fill the dome, a ripple from each pinch.
+- Scenes: whales or birds crossing Dawn, more depth and gold in Rangoli, better paper lanterns (they are plain trapezoids), a surface pass and ring shadow on the planet, stronger scene changes, a finale.
+- Limits: never pulse the whole screen faster than three times a second, *Calm* must tone all of it down, no added post-processing, everything in few draw calls (21 now).
+
+**Step 3: finish.** Pictures from every seat, a played film, all tests, a clip for the user, then Android request CF-004 for the Dome ("the-dome" in `IncludedInPlayer`).
+
+**How to check (Git Bash, repository root, one Unity at a time, `U` = Unity 6000.6.8f1's Unity.exe, `P` = `$(cygpath -m "$PWD/unity")`)**
+- Rebuild a scene and take its pictures: `"$U" -batchmode -projectPath "$P" -executeMethod ProjectBootstrap.EscapeShots.Run -escape Dome -shots <folder> -logFile <log>` (about 40 s; `DroneRacer` also works).
+- Play the Dome with a pretend controller: `-executeMethod ProjectBootstrap.DomeFilm.Run -film <folder> -video <any mp4>`. Drone Racer: `ProjectBootstrap.DroneFilm.Run -film <folder>`.
+- Tests: `-runTests -testPlatform EditMode -testResults <xml> -logFile <log>` (about a minute, longer after an asset change; stopping it early looks like a Unity crash).
+- Before committing, drop Unity's own change to `unity/ProjectSettings/ProjectSettings.asset`, and leave the four `_Project/UI/*SDF.asset` files out. Never `git add -A`: the `VR-Glass-*`, `probe` and `.claude` folders are not part of the project.
+
+**Waiting on the user**
+- Whether to push the other 28 songs (about 100 MB, permanent, public repository). They are only in `design/music/` on the co-founder's PC. The four in use are pushed.
+- Whether any of the old repository copies on that PC can be deleted. None has been touched.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android requests and next action.
