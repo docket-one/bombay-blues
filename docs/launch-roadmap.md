@@ -22,7 +22,7 @@ What was asked for: thrill first (racing drones, stunts, race POV), standalone, 
 | 05 | **Orbital** | Cockpit combat among wreckage | Solo | Co-founder | Planned | |
 | 07 | **The Ruins** | Climbing, traps, sword and bow | Solo | Co-founder | Planned | |
 | 02 | **Abyss** | Air running out, something large below | Solo | Co-founder | Planned | |
-| 09 | **GFC: Galactic Football Center** | Football through the player's own eyes, with huge special moves | Solo | Founder | Research started | 2 |
+| 09 | **GFC: Galactic Football Center** | Football as one player, seen from behind (Pro camera) or through their eyes, with huge special moves | Solo | Founder | [Researched](references/gfc.md); look to approve next | 2 |
 | 10 | **Hunter Inbound** | Move by pushing off floors and walls: one monster hunts ten survivors | Online for up to 11, or solo with bots | Founder | Planned; three tests come first, below | 5 |
 
 **Hunter Inbound on our hardware** (the GILLA-like game). GILLA is arm-driven movement, scavenging, sound-hunting monsters and a mode where a player is the monster; its page rates it Mature 17+ and its comfort as Intense. Three things have to be proven first, in this order:

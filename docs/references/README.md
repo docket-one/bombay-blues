@@ -16,4 +16,5 @@ Each record answers, with links and the date checked:
 | GILLA | Hunter Inbound | [gilla.md](gilla.md) |
 | Liftoff, TRYP FPV and Quest drone games | Drone Racer | [drone-racing.md](drone-racing.md) |
 | The Las Vegas Sphere, VR concert apps | The Dome | [dome-show.md](dome-show.md) |
+| EA FC's Pro camera, Inazuma Eleven, Galactik Football, REMATCH | GFC | [gfc.md](gfc.md) |
 | Everything else in the [roadmap's list](../launch-roadmap.md#what-the-reference-list-teaches) | The title it is matched to | Not started: write it before that title is built |

@@ -20,7 +20,7 @@ Dead Signal is now a zombie shooter. Only Drone Racer, Night Circuit and Hunter 
 | 06 | **DRONE RACER** | FPV drone simulation |
 | 07 | **THE RUINS** | Fantasy action adventure |
 | 08 | **DEAD SIGNAL** | Zombie survival shooter: a long story with checkpoints |
-| 09 | **GFC: GALACTIC FOOTBALL CENTER** | First-person football with huge special moves |
+| 09 | **GFC: GALACTIC FOOTBALL CENTER** | Football as one player, with huge special moves |
 | 10 | **HUNTER INBOUND** | One monster hunts ten survivors, online or with bots |
 
 The catalogue is for teenagers and adults, and it holds games. Home, Cinema, the Escapes, the hand lessons and Memories
