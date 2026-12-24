@@ -39,7 +39,7 @@ Publish on lane/cofounder. See [assignments](codex-prompts/cofounder.md). Founde
 ## 2026-12-24 (third session) | lane/cofounder | 658369e578f73fab89f018fb8374f73425e5a33c (checkpoints, music, the Dome)
 
 - **Drone Racer** (8b53959): the rings are gone. Two checkpoints and a finish each lap, a small guide arrow with the distance under it, 5 seconds for a missed checkpoint, boost that refills in flight. The arrow's mesh was left out of that commit and is in 658369e: use that or later.
-- **Music:** 32 instrumental songs collected from dig.ccMixter, all CC BY, with licences and sources in `design/music/`. Four are used and pushed (three stages and the Dome). The other 28 audio files, about 100 MB, are only on the co-founder's PC until a decision on repository size. Music starts at 3 of 10, one setting for every title. Nobody has listened to the songs.
+- **Music:** 32 instrumental songs collected from dig.ccMixter, all CC BY, with licences and sources in `design/music/`. Four are used and pushed (three stages and the Dome). The other 28 audio files, about 100 MB, stay on the co-founder's PC, by the user's decision. Music starts at 3 of 10, one setting for every title. Nobody has listened to the songs.
 - **The Dome** (85703c0), slot 20: a hall with three seats and one wraparound screen, a four-scene show drawn live, and any video file on the phone spread over the dome as it plays. Five shapes: fill, wrap, screen, 180 and 360. Sound stays with the stage as you turn. YouTube itself is not included: its terms don't allow downloading or changing its videos.
 - Checks on the PC: EditMode 377/377. Played runs through a pretend controller: all three races and Freestyle with no crash or penalty; the Dome's menu, four scenes, seat change, and a real mp4 in every shape with sound. Dome 118,834 triangles, Drone Racer at most 124,142 in view. Loudness: Drone Racer -16.3 to -19.3 LUFS, with peaks touching 0 dBFS in two stages; the Dome -17.7 to -25.9.
 - **In progress:** the Dome's audience looked bad on review. It is being replaced by empty, properly modelled theatre seats, with a more premium hall and more effects.
@@ -77,8 +77,9 @@ For whoever picks this up next. No Unity, Blender or helper is running, and noth
 - Tests: `-runTests -testPlatform EditMode -testResults <xml> -logFile <log>` (about a minute, longer after an asset change; stopping it early looks like a Unity crash).
 - Before committing, drop Unity's own change to `unity/ProjectSettings/ProjectSettings.asset`, and leave the four `_Project/UI/*SDF.asset` files out. Never `git add -A`: the `VR-Glass-*`, `probe` and `.claude` folders are not part of the project.
 
+**Decided by the user:** the other 28 songs stay local, in `design/music/` on the co-founder's PC. Never commit the audio files there. Only songs a title uses are pushed, from `Audio/Music/`.
+
 **Waiting on the user**
-- Whether to push the other 28 songs (about 100 MB, permanent, public repository). They are only in `design/music/` on the co-founder's PC. The four in use are pushed.
 - Whether any of the old repository copies on that PC can be deleted. None has been touched.
 
 Append dated sessions with branch, code SHA, work, checks, blockers, Android requests and next action.
