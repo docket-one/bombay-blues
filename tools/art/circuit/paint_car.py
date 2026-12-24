@@ -109,3 +109,20 @@ def dash(name, gear, speed, place, lap, gap, power, hot):   # what the game will
         d.rounded_rectangle([x+8, 625, x+(W-60)/4-8, 820], 16, fill=tuple(v//4 for v in c), outline=c, width=6); t(x+(W-60)/8, 722, f'{h}°', 78)
     im.save(f'{out}/dash-{name}.png')
 dash('day', '7', '296', '3', '4/12', '0.6', .72, (96, 98, 101, 99)); dash('night', '5', '214', '2', '9/12', '1.1', .44, (92, 95, 99, 97)); dash('rain', '4', '168', '5', '2/12', '0.9', .88, (74, 77, 82, 80))
+
+# ---- Rivals wear the same shapes in their own colours ----
+base = np.array([RED, NAVY, CREAM, AMBER], float); im = np.array(car.resize((1024, 1024), Image.LANCZOS), float)
+w = np.exp(-((im[:, :, None] - base) ** 2).sum(-1) / 900.); w /= w.sum(-1, keepdims=True)
+for i, colours in enumerate([((18, 120, 116), (12, 32, 36), (240, 244, 240), (190, 230, 60)), ((236, 234, 228), (30, 58, 160), (20, 26, 60), (225, 60, 120)), ((242, 178, 28), (24, 24, 28), (250, 246, 236), (214, 48, 26))]):
+    Image.fromarray((w @ np.array(colours, float)).clip(0, 255).astype('u1')).save(f'{out}/rival-{i}.png')
+
+# ---- The boards beside the track: our own names only. Eight, one above another, 16 to 1 ----
+sheet = Image.new('RGB', (1024, 512)); d = ImageDraw.Draw(sheet)
+def board(i, back, front, words=None, logo=False):
+    d.rectangle([0, i*64, 1024, i*64+63], fill=back)
+    for x in (256, 768):
+        if logo: m = word.resize((int(38*word.width/word.height), 38), Image.LANCZOS); sheet.paste(Image.new('RGB', m.size, front), (x-m.width//2, i*64+13), m)
+        else: d.text((x, i*64+31), words, font=F('InstrumentSans-SemiBold', 44), fill=front, anchor='mm')
+board(0, NAVY, CREAM, logo=True); board(1, RED, CREAM, 'NIGHT CIRCUIT'); board(2, CREAM, NAVY, logo=True); board(3, (14, 14, 18), AMBER, 'ScreenSnap')
+board(4, (18, 120, 116), CREAM, 'Hey Bombay'); board(5, AMBER, NAVY, 'ROYAL PARK'); board(6, (30, 58, 160), CREAM, 'GFC'); board(7, CREAM, RED, 'DRONE RACER')
+sheet.save(f'{out}/boards.png')
