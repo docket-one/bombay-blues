@@ -427,7 +427,7 @@ namespace BombayBlues.Experiences
             if (active)
             {
                 m_Depth ??= new ImmersiveDepth(m_Media,m_LeftMaterial,m_RightMaterial);
-                m_Depth.Tick(m_Texture,m_External ? !m_Live : !m_Player.isPlaying);
+                m_Depth.Tick(m_Texture,m_External ? !m_Live : !m_Player.isPlaying,m_External ? Time.frameCount : m_Player.frame);
             }
             else if (m_ActiveDepth) m_Depth?.Reset();
             m_ActiveDepth = active;

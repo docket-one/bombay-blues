@@ -20,8 +20,10 @@ Our record already holds exactly 20 numbered titles, 10 of them games. A GILLA-l
 | 05 | **Orbital** | Cockpit combat among wreckage | Solo, then wings of four | Co-founder | Planned | 3 |
 | 07 | **The Ruins** | Climbing, traps, sword and bow | Solo, then co-op | Co-founder | Planned | 4 |
 | 02 | **Abyss** | Air running out, something large below | Solo, then co-op | Co-founder | Planned | 5 |
-| 09 | **Clubhouse** | Sports against real people | 2 to 4 | Founder | Internal study | Founder's call |
-| 10 | **Wildwater** | Big fish, bad weather | Solo, then shared water | Co-founder | Planned | 6 |
+| 09 | **GFC: Galactic Football Center** (working title) | Football through the player's own eyes, with huge special moves | Solo first, then live matches | Founder | Research started | Founder's request, 24 December |
+| 10 | **Open**: suggested, the arm-run horror beside Dead Signal instead of replacing it | | | | Founder to decide | |
+
+**On hold (founder, 24 December 2026):** Clubhouse and Wildwater. Nothing is deleted.
 
 **A GILLA-like game on our hardware.** GILLA is arm-driven movement, scavenging, sound-hunting monsters and a mode where a player is the monster; its page rates it Mature 17+ and its comfort as Intense. Three things have to be proven first, in this order:
 

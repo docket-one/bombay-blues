@@ -16,7 +16,7 @@ Use the [Windows QA launcher](android-device-test.md). Its model fetch downloads
 
 The existing Unity Cinema screen receives a video render texture or an upright copy of the selected photo or app frame. Photo decoding is capped at 2048 pixels on the long edge. App sharing uses Android MediaProjection with a foreground notification, latest-frame queue and a 960-pixel long edge. This CPU copy path targets a maximum of about 24 source frames per second. It needs device profiling before fast gameplay.
 
-An asynchronous readback takes a 256-square sample at most ten times per second. A separate LiteRT worker runs MiDaS v2.1 small with two CPU threads. The filter normalizes inverse depth and smooths stable regions. Each eye uses an opposite horizontal shift with a maximum of 0.35 percent of screen width per eye. Invalid maps, changed luminance, borders and depth discontinuities suppress the effect. Moving content fades toward zero displacement for maps aged 160–360 ms. The original frame remains visible. Stationary photos reuse one depth estimate. Controls are rendered outside the effect. Text embedded in the source is not individually segmented. Single-view estimation cannot reconstruct hidden surfaces.
+An asynchronous readback takes a 256-square sample at most ten times per second. A separate LiteRT worker runs MiDaS v2.1 small with two CPU threads. The filter keeps the overall range steady and starts afresh when the layout of light and dark says a new shot has begun. Each answer belongs to a picture shown a fraction of a second ago, so `BBImmersiveFollow.hlsl` finds on the GPU where everything has moved since and carries the depth along, snapped to outlines. Anything just uncovered takes the depth of what is behind it. At a cut the depth goes flat at once and returns over a third of a second. Subtitles in the lower third are held flat at the screen. Each eye uses an opposite horizontal shift with a maximum of 0.35 percent of screen width per eye. If no new map arrives, depth fades between 0.7 and 1.1 s. Stationary photos reuse one depth estimate. Controls are rendered outside the effect. Text outside the lower third, or without a dark outline, is not recognised. Single-view estimation cannot reconstruct hidden surfaces.
 
 ## Regression check
 
@@ -27,3 +27,19 @@ out=$(mktemp -d)
 javac -d "$out" Assets/Plugins/Android/BBBridge.androidlib/src/main/java/com/bombayblues/bridge/DepthFilter.java Tools/DepthFilterTest.java
 java -cp "$out" com.bombayblues.bridge.DepthFilterTest
 ```
+
+## Moving-edge test
+
+`Unity -batchmode -projectPath unity -executeMethod ProjectBootstrap.ImmersiveEdges.Run -edges <folder>` (about a minute, desktop GPU). It plays a made-up film whose depth is known through the shipping timing code, Java filter and shaders, with an imitated depth model that answers after 0.15 s and then after 0.3 s. It exits 1 if a figure passes its limit.
+
+Averages once a shot has settled, 0.15 s model, 24 December 2026. Pixels are of a 1280-wide picture.
+
+| | Before | After |
+| --- | --- | --- |
+| Depth between near and far | 1.7 px, swinging by 0.67 | 4.9 px, swinging by 0.12 |
+| Wrong pixels at outlines | 40% | 17%, mostly the soft step from near to far |
+| Background shimmer per frame | 0.30 px | 0.02 px |
+| Bend across subtitles | 0.10 px | 0 |
+| Near drawn far, or far near, just after a cut | 3.4% | 0% |
+
+**Downsides.** About nine million texture reads for each new film frame, not yet timed on a phone. Depth is absent for up to about 0.7 s after a cut on a slow phone. Things that turn or change shape quickly can take the depth behind them for a moment. The depth between near and far is now almost three times what reached the eye before, so comfort needs a fresh check. The real depth model makes mistakes this test does not imitate.

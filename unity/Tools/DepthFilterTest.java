@@ -42,6 +42,13 @@ public class DepthFilterTest {
         f.prepare(ByteBuffer.allocate(4*n),rgb);
         f.finish(z,guide,false);
         for(int i=0;i<n;i++) check(guide.getInt(4*i)==0,"blank source");
+        // A new shot as bright as the last: only its layout differs. Its depth range must apply at once.
+        for(int i=0;i<n;i++){ rgba.putInt(i*4,(i&255)<128?0xffffffff:0x202020ff); z.putFloat(i*4,(i&255)<128?10:20); }
+        f.prepare(rgba,rgb); f.finish(z,guide,true);
+        for(int i=0;i<n;i++){ rgba.putInt(i*4,(i&255)<128?0x707070ff:0x8f8f8fff); z.putFloat(i*4,(i&255)<128?12:26); }
+        f.prepare(rgba,rgb); f.finish(z,guide,false);
+        int near=guide.get(4*200)&255, distant=guide.get(4*20)&255;
+        check(Math.abs(near-201)<3 && Math.abs(distant-53)<3,"lookalike cut "+near+" "+distant);
         System.out.println("Depth filter tests passed");
     }
     static void check(boolean condition,String test){
