@@ -73,6 +73,48 @@ namespace CardboardXR.Tests
             Assert.Less(After(Aa, Say(0.05f, 560f, 1200f, 2200f, 0.95f)).Scream, 0.5f);
         }
 
+        // What the ear takes for the pitch: how often the sound repeats.
+        static float PitchOf(float[] sound)
+        {
+            int from = sound.Length / 2, best = 0;
+            var most = float.MinValue;
+            for (var lag = 24; lag < 260; lag++)
+            {
+                float dot = 0f, a = 0f, b = 0f;
+                for (var i = 0; i < 1600; i++)
+                    (dot, a, b) = (dot + sound[from + i] * sound[from + i + lag], a + sound[from + i] * sound[from + i], b + sound[from + i + lag] * sound[from + i + lag]);
+                // Two waves match as well as one: the shorter wins.
+                var match = dot / Mathf.Sqrt(a * b + 1e-9f) - lag * 0.0004f;
+                if (match > most) (most, best) = (match, lag);
+            }
+            return (float)HunterVoice.Rate / best;
+        }
+
+        [TestCase(100f), TestCase(125f), TestCase(170f), TestCase(220f)]
+        public void EveryPlayerSoundsLikeAChild(float pitch)
+        {
+            var sound = Say(2.5f, pitch, 700f, 1200f, 0.4f);
+            new HunterVoiceChanger(false).Change(sound, 0, sound.Length);
+            Assert.That(PitchOf(sound), Is.InRange(240f, 350f));
+        }
+
+        [Test]
+        public void AMonsterSoundsDeepAndNeitherIsSilentOrBroken()
+        {
+            var sound = Say(2.5f, 130f, 700f, 1200f, 0.4f);
+            new HunterVoiceChanger(true).Change(sound, 0, sound.Length);
+            Assert.Less(PitchOf(sound), 100f);
+            var scream = Say(1f, 560f, 1200f, 2200f, 0.95f);
+            new HunterVoiceChanger(false).Change(scream, 0, scream.Length);
+            float power = 0f;
+            foreach (var s in scream)
+            {
+                Assert.LessOrEqual(Mathf.Abs(s), 1.6f);
+                power += s * s;
+            }
+            Assert.Greater(Mathf.Sqrt(power / scream.Length), 0.05f);
+        }
+
         [Test]
         public void AFaceScreamsAndCalmsDown()
         {

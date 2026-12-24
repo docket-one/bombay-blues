@@ -2,14 +2,21 @@ using UnityEngine;
 
 namespace BombayBlues.Experiences
 {
-    // The player's own microphone, listened to while they let it. Nothing is kept: each piece is turned into the shape of
-    // a mouth and forgotten. Unity's microphone is the same on Android, iPhone and a computer.
+    // The player's own microphone, listened to while they let it. Nothing is kept: each piece becomes the shape of
+    // a mouth and a character's voice, and is forgotten. Unity's microphone is the same on Android, iPhone and a computer.
     public sealed class HunterMic : MonoBehaviour
     {
         public readonly HunterVoice Voice = new HunterVoice();
         // What the player chose, and the hold-to-talk or hold-to-mute button.
         [System.NonSerialized] public bool On;
         public bool Listening => m_Clip != null;
+        // Whose voice it becomes. Set when a round gives out the parts.
+        [System.NonSerialized] public bool Monster;
+        // Each piece of sound in the character's voice, for whoever sends it to friends. The real one goes nowhere.
+        public event System.Action<float[]> Spoken;
+
+        HunterVoiceChanger m_Changer;
+        bool m_Was;
 
         // Its length is what each reading takes.
         readonly float[] m_Piece = new float[256];
@@ -47,6 +54,10 @@ namespace BombayBlues.Experiences
             {
                 m_Clip.GetData(m_Piece, m_At);
                 Voice.Hear(m_Piece, 0, m_Piece.Length);
+                if (m_Changer == null || m_Was != Monster)
+                    (m_Changer, m_Was) = (new HunterVoiceChanger(Monster), Monster);
+                m_Changer.Change(m_Piece, 0, m_Piece.Length);
+                Spoken?.Invoke(m_Piece);
                 m_At = (m_At + m_Piece.Length) % m_Clip.samples;
                 waiting -= m_Piece.Length;
             }

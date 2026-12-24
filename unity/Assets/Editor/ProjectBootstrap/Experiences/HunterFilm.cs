@@ -238,6 +238,22 @@ namespace ProjectBootstrap
                 for (var i = 0; i < s_Speech.Length; i++)
                     s_Speech[i] = BitConverter.ToInt16(bytes, 44 + i * 2) / 32768f;
             }
+            if (s_Said == 0)
+            {
+                // The sound of the film: the same recording as the others in the game would hear it.
+                var made = (float[])s_Speech.Clone();
+                var changer = new HunterVoiceChanger(clip == "growl");
+                for (var i = 0; i < made.Length; i += 256)
+                    changer.Change(made, i, Mathf.Min(256, made.Length - i));
+                var file = Path.Combine(s_Folder, "../voice/" + clip + ".wav");
+                if (File.Exists(file))
+                {
+                    var bytes = File.ReadAllBytes(file);
+                    for (var i = 0; i < made.Length; i++)
+                        BitConverter.GetBytes((short)(Mathf.Clamp(made[i], -1f, 1f) * 32767f)).CopyTo(bytes, 44 + i * 2);
+                    File.WriteAllBytes(Path.Combine(s_Folder, clip + ".wav"), bytes);
+                }
+            }
             var until = Mathf.Min(s_Speech.Length, (int)(t * HunterVoice.Rate));
             if (until > s_Said)
                 s_Voice.Hear(s_Speech, s_Said, until - s_Said);

@@ -822,7 +822,8 @@ namespace BombayBlues.Experiences
         void Give(in Wish wish, float dt)
         {
             var body = m_Body;
-            // It leans into what it does: forward to speed up, back to stop, inward in a turn, toward the hand it is on.
+            // Weight stays behind (founder, 25 December): it leans back as it speeds up and runs, forward as it stops,
+            // outward in a turn, and a little toward the hand it is on.
             var gained = Vector3.ClampMagnitude((Speed - m_LastGiven) / dt, 30f);
             m_LastGiven = Speed;
             gained.y = 0f;
@@ -832,17 +833,17 @@ namespace BombayBlues.Experiences
             {
                 case State.Ground:
                     var sway = (m_Hands[1].Down ? 1f : 0f) - (m_Hands[0].Down ? 1f : 0f);
-                    goal = Vector3.up + gained * 0.016f + flat * 0.052f + Facing * Vector3.right * (sway * 0.07f * Mathf.Clamp01(flat.magnitude / 3f));
+                    goal = Vector3.up - gained * 0.020f - flat * 0.034f + Facing * Vector3.right * (sway * 0.07f * Mathf.Clamp01(flat.magnitude / 3f));
                     break;
                 case State.Air:
-                    goal = Vector3.up + flat * 0.045f - flat.normalized * (Mathf.Clamp(Speed.y, -4f, 6f) * 0.03f);
+                    goal = Vector3.up - flat * 0.030f - flat.normalized * (Mathf.Clamp(Speed.y, -4f, 6f) * 0.03f);
                     break;
                 case State.Climb:
                     var swing = Vector3.Cross(Vector3.up, m_Wall) * (Mathf.Sin(m_Beat * Mathf.PI) * 0.16f * Mathf.Clamp01(Speed.magnitude));
                     goal = Vector3.up + m_Wall * 0.12f + swing;
                     break;
                 case State.WallRun:
-                    goal = Vector3.up + m_Wall * 0.62f + flat * 0.05f;
+                    goal = Vector3.up + m_Wall * 0.62f - flat * 0.030f;
                     break;
             }
             m_Push = Vector3.Lerp(m_Push, Vector3.zero, 1f - Mathf.Exp(-6f * dt));
