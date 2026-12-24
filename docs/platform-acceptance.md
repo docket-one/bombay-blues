@@ -101,6 +101,8 @@ Offline Beach → Home → Cinema → Home completed with two Home resumes. Reco
 
 ## ScreenSnap
 
+24 Dec: a tall 720 × 1280 shape for Reels is the default and is remembered. Wide 1280 × 720 stays. The frame pacing fixes made on `lane/qa-device` on 20 Dec are included. **Neither has run on a phone yet.** Every trial below is of the wide shape.
+
 19 Dec QA on the connected phone, 110° centre view, 1280 × 720, 30 seconds with generated AAC tones. The cross-scene route was Beach → Home → Cinema chart → Home. The baseline and repeat used offline content. The middle run installed Cinema before recording. The separate Beach-only check produced 873 frames (29.1 fps) and a 67.46 ms maximum gap. That check used the pacing build before adding the Cinema preflight.
 
 | Trial | Frames | FPS | Median interval | 95th percentile | Maximum | Over 100 ms |

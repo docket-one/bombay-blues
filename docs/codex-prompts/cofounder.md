@@ -9,6 +9,8 @@ Effective 19 December 2026. Each product owner handles design, implementation, a
 
 Changed 24 December 2026: Clubhouse is on hold and Wildwater is dropped; see the [launch roadmap](../launch-roadmap.md). Follow [Revision 6](../build-plan.md) for game scope and acceptance. The founder keeps all three launch games. Drone Racer counts once in the ten. The [founder tracker](../founder-tracker.md) records phone results. The [co-founder tracker](../cofounder-tracker.md) records feature work and test requests. Check the remote branches using [the session rules](../../AGENTS.md) to see work awaiting merge.
 
+**ScreenSnap works in every app and game** (founder, 24 December 2026): people share tall Reels, and we film for our own Instagram. Your products must wait while its panel is open and look right in a tall clip. The rule is in [design.md 11.1](../design.md).
+
 ## Copy into the co-founder's coding session
 
 ```text

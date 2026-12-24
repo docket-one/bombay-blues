@@ -44,9 +44,16 @@ namespace BombayBlues.Shell
 
     public sealed class ScreenSnap : MonoBehaviour
     {
-        const int W = 1280, H = 720;
-        public const float HorizontalFov = 110f;
-        public static float VerticalFov => Camera.HorizontalToVerticalFieldOfView(HorizontalFov, (float)W/H);
+        // Tall is for Reels, Shorts and Status; wide for everything else. The same number of pixels, so the
+        // same work for the phone.
+        public const int LongSide = 1280, ShortSide = 720;
+        public const float HorizontalFov = 110f, TallVerticalFov = 95f;
+        public static float VerticalFov => Camera.HorizontalToVerticalFieldOfView(HorizontalFov, (float)LongSide/ShortSide);
+        const string k_Tall = "snap.tall";
+        bool tall = true;
+        int W => tall ? ShortSide : LongSide;
+        int H => tall ? LongSide : ShortSide;
+        BBButton reel, wide;
         CoreServices core;
         Camera spectator;
         RenderTexture target;
@@ -77,6 +84,14 @@ namespace BombayBlues.Shell
         public static float CaptureClock(float now,float displaySeconds) =>
             now + Mathf.Min(.008f, .45f * displaySeconds);
 
+        public enum FrameSource { Wait, Scene, Fade }
+        public static FrameSource SelectFrame(bool switching, float clock, float deadline,
+            float sinceLast, int rate)
+        {
+            if (clock < deadline || sinceLast < .5f/rate) return FrameSource.Wait;
+            return switching ? FrameSource.Fade : FrameSource.Scene;
+        }
+
         int recoveryChecks, submittedFrames, encoderDrops, queueMisses;
         float lastCapture;
 
@@ -92,7 +107,7 @@ namespace BombayBlues.Shell
         string Folder => Path.Combine(Application.persistentDataPath,"Captures");
         string Route => core.Demos.Current?.Id ?? "home";
         bool Eligible(bool video) => (!changing || recording) && Application.isFocused && SystemInfo.supportsAsyncGPUReadback &&
-            CapturePolicy.Resolve(Route, core.State.Passthrough, SystemInfo.maxTextureSize >= W).Allows(video);
+            CapturePolicy.Resolve(Route, core.State.Passthrough, SystemInfo.maxTextureSize >= LongSide).Allows(video);
 
         public void Initialize(CoreServices services)
         {
@@ -113,9 +128,8 @@ namespace BombayBlues.Shell
             spectator.nearClipPlane = .05f;
             spectator.farClipPlane = 1000;
             // The shared capture camera keeps the same wide framing across VR routes.
-            spectator.fieldOfView = VerticalFov;
-            Debug.Log($"[Snap] Wide capture {HorizontalFov} horizontal, {VerticalFov:F1} vertical");
-            spectator.aspect = (float)W/H;
+            tall = PlayerPrefs.GetInt(k_Tall, 1) == 1;
+            Frame();
             spectator.allowHDR = false;
             spectator.allowMSAA = false;
             // Panorama is opaque with ZWrite Off. Rendering a Unity skybox later would paint over it.
@@ -124,7 +138,7 @@ namespace BombayBlues.Shell
             Directory.CreateDirectory(Folder);
             Recover();
             if (SnapNative.HasAudio) SnapNative.Publish(Folder);
-            panel = BB.Canvas("ScreenSnap",transform,new Vector2(590,458),1.3f,BBTheme.Surface,BBTheme.k_ShapeDialog);
+            panel = BB.Canvas("ScreenSnap",transform,new Vector2(590,532),1.3f,BBTheme.Surface,BBTheme.k_ShapeDialog);
             panel.gameObject.AddComponent<GazeCanvas>();
             panel.gameObject.AddComponent<BBWindow>();
             BB.Icon("Camera",panel,"photo",30,new Vector2(-246,129),Color.white);
@@ -149,10 +163,13 @@ namespace BombayBlues.Shell
             full=BB.Button("Full",panel,"Full system",BBButton.Variant.Tonal,new Vector2(133,-129),
                 ()=>{microphone=true;Refresh();},width:248);
             stopButton=BB.Button("Stop",panel,"Stop recording",BBButton.Variant.Text,new Vector2(0,-129),Stop,width:233);
-            prepare=BB.Button("Prepare",panel,"Prepare for VR",BBButton.Variant.Text,new Vector2(0,-189),
+            reel=BB.Button("Reel",panel,"Reel, tall",BBButton.Variant.Tonal,new Vector2(-133,-197),()=>Shape(true),width:248);
+            wide=BB.Button("Wide",panel,"Wide",BBButton.Variant.Tonal,new Vector2(133,-197),()=>Shape(false),width:248);
+            prepare=BB.Button("Prepare",panel,"Prepare for VR",BBButton.Variant.Text,new Vector2(0,-257),
                 Prepare,width:320);
             BB.Text("Audio limit",panel,"Records VR, including Your room when visible.",BBTheme.Type.Caption,
                 new Vector2(0,186),new Vector2(550,35)).gameObject.SetActive(SnapNative.HasAudio);
+            foreach(RectTransform part in panel)part.anchoredPosition+=new Vector2(0,34);
 #if !UNITY_ANDROID || UNITY_EDITOR
             saved=BB.Canvas("Saved",transform,new Vector2(580,78),1.4f,BBTheme.Surface,BBTheme.k_ShapePanel);
             saved.gameObject.AddComponent<GazeCanvas>();
@@ -171,6 +188,22 @@ namespace BombayBlues.Shell
             foreach(var t in panel.GetComponentsInChildren<Transform>(true)) t.gameObject.layer=5;
             strip.gameObject.SetActive(false);
             Close();
+        }
+
+        void Frame()
+        {
+            spectator.fieldOfView = tall ? TallVerticalFov : VerticalFov;
+            spectator.aspect = (float)W/H;
+        }
+
+        // Each clip keeps the shape it was started with.
+        void Shape(bool value)
+        {
+            if (Busy) return;
+            tall = value;
+            PlayerPrefs.SetInt(k_Tall, value ? 1 : 0);
+            Frame();
+            Refresh();
         }
 
         public void Open()
@@ -200,6 +233,9 @@ namespace BombayBlues.Shell
             device.Selected=!microphone;
             full.Selected=microphone;
             device.Interactable=full.Interactable=Eligible(true) && !Busy && !armed;
+            reel.Selected=tall;
+            wide.Selected=!tall;
+            reel.Interactable=wide.Interactable=!Busy;
             stopButton.gameObject.SetActive(recording);
             for (int i=0;i<4;i++) actions[i].Interactable = !Busy && Eligible(i!=0);
         }
@@ -314,7 +350,7 @@ namespace BombayBlues.Shell
                 requestedSeconds=seconds;
                 start = next = Time.unscaledTime;
                 until=start+seconds;
-                frames=0;
+                frames=failedFrames=0;
                 stopReason=null;
                 fps=30;
                 recoveryChecks=submittedFrames=encoderDrops=queueMisses=0;
@@ -432,55 +468,113 @@ namespace BombayBlues.Shell
             // transfers and skip deadlines instead of blocking head tracking.
             float now=Time.unscaledTime;
             float clock=CaptureClock(now,averageMs*.001f);
-            if(changing || clock<next || now-lastCapture<.5f/fps)return;
+            var source = SelectFrame(changing, clock, next, now-lastCapture, fps);
+            if(source == FrameSource.Wait)return;
             if(queued>=3){queueMisses++;return;}
             lastCapture=now;
             next=NextFrame(next,clock,fps);
             submittedFrames++;
-            Read(true);
+            Read(true, source);
         }
 
-        void Read(bool video)
+        void Read(bool video, FrameSource source = FrameSource.Scene)
         {
-            var token=generation;
+            var token = generation;
+            try
+            {
+                RenderFrame(source);
+                SubmitFrame(ref queued, () => AsyncGPUReadback.Request(target, 0, TextureFormat.RGBA32,
+                    request => OnFrame(request, video, token)));
+            }
+            catch (Exception ex)
+            {
+                FrameFailed(video, ex.GetType().Name);
+                if (!recording) ReleaseTarget();
+            }
+        }
+
+        // A rejected submission has no completion callback to return its slot.
+        public static void SubmitFrame(ref int outstanding, Action submit)
+        {
+            outstanding++;
+            try { submit(); }
+            catch
+            {
+                outstanding--;
+                throw;
+            }
+        }
+
+        int failedFrames;
+
+        void FrameFailed(bool video, string reason)
+        {
+            if (failedFrames++ == 0)
+                Debug.LogWarning("[Snap] Frame unavailable " + reason);
+            if (!video) BBToasts.Show("apps","Snapshot unavailable. Try again");
+        }
+
+        void RenderFrame(FrameSource source)
+        {
             // The reticle belongs to the headset. Exclude it only during the
             // centre-camera pass, even if rendering throws or the readback fails.
             var dot = core.Gaze != null ? core.Gaze.Reticle : null;
             int layer = dot != null ? dot.gameObject.layer : 0;
-            try
+            // DemoManager raises Leaving after its fade reaches black. Keep the
+            // encoder clock running without rendering a partially unloaded scene.
+            if (source == FrameSource.Fade)
             {
-                if (dot != null) dot.gameObject.layer = 5;
-                spectator.Render();
-            }
-            finally { if (dot != null) dot.gameObject.layer = layer; }
-            queued++;
-            AsyncGPUReadback.Request(target,0,TextureFormat.RGBA32,request=>{
-                queued--;
+                var previous = RenderTexture.active;
                 try
                 {
-                    if (!this || request.hasError || token!=generation || !Eligible(video) || (video && !recording))return;
-                    var data=request.GetData<byte>();
-                    if(video)
+                    RenderTexture.active = target;
+                    GL.Clear(false, true, Color.black);
+                }
+                finally { RenderTexture.active = previous; }
+            }
+            else
+            {
+                try
+                {
+                    if (dot != null) dot.gameObject.layer = 5;
+                    spectator.Render();
+                }
+                finally { if (dot != null) dot.gameObject.layer = layer; }
+            }
+        }
+
+        void OnFrame(AsyncGPUReadbackRequest request, bool video, int token)
+        {
+            queued--;
+            try
+            {
+                if (!this || token!=generation || !Eligible(video) || (video && !recording))return;
+                if (request.hasError) { FrameFailed(video,"readback"); return; }
+                var data=request.GetData<byte>();
+                if(video)
+                {
+                    if(!SnapNative.Frame(data)){encoderDrops++;return;}
+                    if(++frames==1)
                     {
-                        if(!SnapNative.Frame(data)){encoderDrops++;return;}
-                        if(++frames==1)
-                        {
-                            // The encoder session begins with its first image, after warm-up.
-                            start=Time.unscaledTime;
-                            until=start+requestedSeconds;
-                            next=Mathf.Max(next,start);
-                        }
-                    }
-                    else
-                    {
-                        using var jpeg=ImageConversion.EncodeNativeArrayToJPG(data, UnityEngine.Experimental.Rendering.GraphicsFormat.R8G8B8A8_UNorm,W,H,0,92);
-                        File.WriteAllBytes(output+".partial",jpeg.ToArray());
-                        Save();
+                        // The encoder session begins with its first image, after warm-up.
+                        start=Time.unscaledTime;
+                        until=start+requestedSeconds;
+                        next=Mathf.Max(next,start);
                     }
                 }
-                catch(Exception ex){Debug.LogWarning("[Snap] "+ex.Message);Stop();}
-                finally { if(!recording)ReleaseTarget(); }
-            });
+                else
+                {
+                    using var jpeg=ImageConversion.EncodeNativeArrayToJPG(data, UnityEngine.Experimental.Rendering.GraphicsFormat.R8G8B8A8_UNorm,(uint)W,(uint)H,0,92);
+                    File.WriteAllBytes(output+".partial",jpeg.ToArray());
+                    Save();
+                }
+            }
+            catch(Exception ex)
+            {
+                FrameFailed(video,ex.GetType().Name);
+                if (video) { stopReason="Video encoder unavailable"; Stop(); }
+            }
+            finally { if(!recording)ReleaseTarget(); }
         }
 
         void Stop()
@@ -490,7 +584,7 @@ namespace BombayBlues.Shell
             if(badge)badge.transform.parent.gameObject.SetActive(false);
             generation++;
             microphone=false;
-            Debug.Log($"[Snap] Rendered {submittedFrames}, accepted {frames}, encoder drops {encoderDrops}, full queue ticks {queueMisses}");
+            Debug.Log($"[Snap] Rendered {submittedFrames}, accepted {frames}, encoder drops {encoderDrops}, full queue ticks {queueMisses}, frame errors {failedFrames}");
             SnapNative.Stop(Time.unscaledTime>=until && frames>0 ? requestedSeconds : 0);
             finalizing=true;
             ReleaseTarget();

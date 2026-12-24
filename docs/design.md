@@ -476,6 +476,9 @@ A game missing any of these isn't finished, and doesn't go in the catalogue.
 | **Play time** | Story games: at least 4 hours. Sports and racing: a season of at least 3 hours, then reasons to come back. No padding: a repeat must bring a new place, rival or twist |
 | **Soundtrack** | Its own: menu, calm, tense and victory pieces at least, that change with play. Free licences only, credited in the game |
 | **Hosted online** | Everything but the shared code is a download. The menu tile shows its size first, it resumes after a break, plays offline once there, and can be removed without losing progress |
+| **ScreenSnap** | Recording works in every part of it, from Quick settings or left stick click with the right bumper, and doesn't disturb play: the game waits while the panel is open. Clips are tall for Reels or wide, 30, 60 or 120 s, with the game's sound and no menus, pointer or lens shape. A tall and a wide clip are watched before release |
+
+**ScreenSnap is for every app too, not only games** (founder, 24 Dec 2026): people share short Reels, and we film Bombay Blues for our own Instagram with it. What it can't record is said on screen: protected films, and other apps opened inside ours, such as YouTube.
 
 **Show the look first.** A proposal to build or rebuild comes with a rendered picture or film of our own version beside what it was measured against, and says plainly where ours is worse. The founder judges the look before the rest is built.
 

@@ -119,11 +119,33 @@ namespace ProjectBootstrap
                 RenderTexture.active = null;
             }
             UnityEngine.Debug.Log($"[EscapeShots] {escape}: {watch.Elapsed.TotalMilliseconds / frames:F3} ms a view on this PC, {folder}");
+            Reels(camera, folder, poses);
             Object.DestroyImmediate(camera.gameObject);
             target.Release();
             // What the phone draws round a shared app, for Tools/live_dome_preview.py.
             if (Object.FindFirstObjectByType<BombayBlues.Experiences.DomeShow>() is { } dome)
                 File.WriteAllBytes(Path.Combine(folder, "hall.bin"), dome.Packed());
+        }
+
+        // What ScreenSnap saves as a Reel: its own view, layers and shape.
+        static void Reels(Camera camera, string folder, (string name, float yaw, float pitch, Action pose)[] poses)
+        {
+            var tall = new RenderTexture(BombayBlues.Shell.ScreenSnap.ShortSide, BombayBlues.Shell.ScreenSnap.LongSide, 24, RenderTextureFormat.ARGB32);
+            var image = new Texture2D(tall.width, tall.height, TextureFormat.RGB24, false);
+            camera.targetTexture = tall;
+            camera.ResetAspect();
+            camera.fieldOfView = BombayBlues.Shell.ScreenSnap.TallVerticalFov;
+            camera.cullingMask = BombayBlues.Shell.ScreenSnap.SceneMask;
+            if (poses == null || poses.Length == 0)
+                Shoot(camera, tall, image, Vector3.zero, Quaternion.identity, Path.Combine(folder, "0-reel-R.png"));
+            else
+                foreach (var (name, yaw, pitch, pose) in poses)
+                {
+                    pose();
+                    Shoot(camera, tall, image, Vector3.zero, Quaternion.Euler(pitch, yaw, 0f), Path.Combine(folder, $"{name}-reel-R.png"));
+                }
+            camera.targetTexture = null;
+            tall.Release();
         }
 
         // What the scene asks of a phone, once per eye.
