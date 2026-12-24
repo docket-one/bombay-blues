@@ -35,6 +35,9 @@ final class BBFilmBars {
             else if(best==0){w=part[2];h=part[3];}
             else if(end==0)w=best/aspect;
             else if(side==0)h=aspect/best;
+            // A hair inside the edge, so no black line is left round the film.
+            if(side>0)w*=.994f;
+            if(end>0)h*=.994f;
             part[0]=(1-w)/2;part[1]=(1-h)/2;part[2]=w;part[3]=h;
         }
         if(looks%20==0){System.arraycopy(newer,0,older,0,N*N);java.util.Arrays.fill(newer,0);}

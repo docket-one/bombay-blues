@@ -45,3 +45,7 @@ __pycache__/
 
 # Generated store origin and public verification key
 **/bb_store.json
+
+# Night Circuit's scene pieces, made again from code by CircuitFilm
+unity/Assets/_Project/Demos/NightCircuit/
+unity/Assets/_Project/Demos/NightCircuit.meta

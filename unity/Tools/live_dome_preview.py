@@ -13,8 +13,8 @@ JAVA = Path(__file__).resolve().parents[1] / "Assets/Plugins/Android/BBBridge.an
 CHROME = [r"C:\Program Files\Google\Chrome\Application\chrome.exe", "google-chrome", "chrome"]
 
 
-def strings():
-    """Every `String NAME="..."+OTHER+...;` constant, joined up."""
+def raw(owner, key):
+    """The shader text a `String NAME="..."+OTHER+...;` constant joins up to, as WebGL takes it."""
     found = {}
     for name in ("BBLiveView", "BBLiveDome"):
         code = "\n".join(re.sub(r"^\s*//.*", "", line) for line in (JAVA / f"{name}.java").read_text("utf-8").splitlines())
@@ -33,11 +33,15 @@ def strings():
 
     def web(code):
         return code.replace("#extension GL_OES_EGL_image_external_essl3 : require\n", "").replace("samplerExternalOES", "sampler2D")
-    return {k: web(v) for k, v in dict(
-        full=value("BBLiveView", "VERTEX"), lens=value("BBLiveView", "HEAD") + value("BBLiveDome", "PICTURE"),
-        cinema=value("BBLiveView", "FRAGMENT"),
-        copy=value("BBLiveDome", "COPY"), unroll=value("BBLiveDome", "UNROLL"),
-        hallv=value("BBLiveDome", "VERTEX"), hallf=value("BBLiveDome", "FRAGMENT")).items()}
+    return web(value(owner, key))
+
+
+def strings():
+    return dict(
+        full=raw("BBLiveView", "VERTEX"), lens=raw("BBLiveView", "HEAD") + raw("BBLiveDome", "PICTURE"),
+        cinema=raw("BBLiveView", "FRAGMENT"),
+        copy=raw("BBLiveDome", "COPY"), unroll=raw("BBLiveDome", "UNROLL"),
+        hallv=raw("BBLiveDome", "VERTEX"), hallf=raw("BBLiveDome", "FRAGMENT"))
 
 
 PAGE = r"""<!doctype html><body style="margin:0;background:#000"><canvas id=c width=1440 height=648></canvas><pre id=log></pre><script>
