@@ -17,7 +17,7 @@ namespace ProjectBootstrap
     {
         const string k_Armed = "Bombay.HunterFilm", k_Yard = HunterBodies.Folder + "/Yard.unity";
         const float k_Rate = 30f;
-        static readonly (string name, float time)[] s_All = { ("run", 9f), ("climb", 6.5f), ("wallrun", 5f), ("throw", 7f), ("monster", 9f), ("face", 12f), ("own", 6f), ("talk", 11.6f), ("growl", 11.6f) };
+        static readonly (string name, float time)[] s_All = { ("run", 9f), ("wall", 6.5f), ("wallrun", 5f), ("throw", 7f), ("monster", 9f), ("face", 12f), ("own", 6f), ("talk", 11.6f), ("growl", 11.6f) };
 
         static string s_Folder, s_Clips;
         static HunterBody s_Monkey, s_Monster;
@@ -203,7 +203,7 @@ namespace ProjectBootstrap
             switch (clip)
             {
                 case "run": Actor(false, new Vector3(-4, 0, -4), 0f); break;
-                case "climb": Actor(false, new Vector3(9, 0, -4), 0f, new Color(0.75f, 0.28f, 0.02f)); break;
+                case "wall": Actor(false, new Vector3(9, 0, -4), 0f, new Color(0.75f, 0.28f, 0.02f)); break;
                 case "wallrun": Actor(false, new Vector3(-12.6f, 0, -12), 0f, new Color(0.04f, 0.16f, 0.75f)); break;
                 case "throw":
                     Actor(false, new Vector3(-3, 0, 0), 90f);
@@ -280,7 +280,7 @@ namespace ProjectBootstrap
                     else if (t < 7.4f) { Go(Vector3.right); wish.Jump = t is > 6.75f and < 7.0f; }
                     face.Now = t > 7.8f ? HunterFace.Mood.Happy : HunterFace.Mood.Calm;
                     break;
-                case "climb":
+                case "wall":
                     if (t < 3.6f) Go(Vector3.forward);
                     else if (t < 4.3f) wish.Look = Vector3.back;
                     else if (t < 5.4f) { Go(Vector3.back); wish.Jump = t is > 4.75f and < 5.0f; }
@@ -373,6 +373,7 @@ namespace ProjectBootstrap
                     foreach (var (key, (worst, when)) in s_Jerk)
                         if (worst > 0.05f)
                             Debug.Log($"[Hunter] jerk {worst * 100f:F0} cm: {key} at {when:F2}");
+                    Debug.Log($"[Hunter] running, the hips are {s_Hips / Mathf.Max(1, s_HipsCount) * 100f:F1} cm ahead of the chest");
                     Debug.Log($"[Hunter] a planted hand slid at most {s_Slid * 100f:F1} cm, {s_SlidAt}");
                     Debug.Log($"[Hunter] a body and its physics: {s_Cost / Mathf.Max(1, s_Steps):F3} ms each frame here");
                     EditorApplication.update -= Step;
@@ -420,8 +421,18 @@ namespace ProjectBootstrap
         static float s_Slid;
         static string s_SlidAt;
 
+        // How far the hips are ahead of the chest while running: below nought is behind, as it should be.
+        static float s_Hips;
+        static int s_HipsCount;
+
         static void Measure(string clip, int who, HunterMover me)
         {
+            var flat = Vector3.ProjectOnPlane(me.Speed, Vector3.up);
+            if (me.Now == HunterMover.State.Ground && flat.magnitude > 5f)
+            {
+                s_Hips += Vector3.Dot(me.Body.Joint("Hips").position - me.Body.Joint("Chest").position, flat.normalized) / me.Body.Size;
+                s_HipsCount++;
+            }
             foreach (var joint in new[] { "Head", "Hips", "ForeL", "ForeR", "HandL", "HandR" })
             {
                 var at = me.Body.Joint(joint).localPosition;
@@ -476,7 +487,7 @@ namespace ProjectBootstrap
                 var (offset, aim, view) = clip switch
                 {
                     "run" => (new Vector3(2.1f, 0.7f, -1.9f), lead.At, 44f),
-                    "climb" => (s_Time > 2.6f ? new Vector3(-3.4f, 1.0f, 0.6f) : new Vector3(-2.4f, 0.8f, -2.6f), lead.At, 46f),
+                    "wall" => (s_Time > 2.6f ? new Vector3(-3.4f, 1.0f, 0.6f) : new Vector3(-2.4f, 0.8f, -2.6f), lead.At, 46f),
                     "wallrun" => (new Vector3(3.0f, 0.7f, 1.6f), lead.At, 46f),
                     "throw" => (new Vector3(0.2f, 1.1f, -4.6f), new Vector3(0.1f, 0.6f, 0f), 58f),
                     "monster" => (new Vector3(4.2f, 1.4f, -4.4f), lead.At + Vector3.right * 0.6f, 54f),

@@ -35,6 +35,8 @@ namespace BombayBlues.Experiences
 
         public HunterFace Face;
         [NonSerialized] public Vector3 Chest, Speed, Up = Vector3.up;
+        // The way out of the wall it is pushing off, so elbows stay out of it.
+        [NonSerialized] public Vector3 Wall;
         [NonSerialized] public Quaternion Look = Quaternion.identity;
         [NonSerialized] public float Facing;
         public readonly Palm[] Hands = new Palm[2];
@@ -49,6 +51,8 @@ namespace BombayBlues.Experiences
             public float Upper, Lower;
             public Vector3 Heel;
             public HunterSpring Elbow;
+            // Where the elbow would point, and where it points now.
+            public Vector3 Pole, Out;
             public HunterDial[] Curl;
             public HunterDial Splay;
             public Quaternion Turn;
@@ -119,10 +123,12 @@ namespace BombayBlues.Experiences
             m_HeadTurn = Look;
             m_Twist = new HunterDial { At = Facing };
             m_Lag = new HunterSpring { Speed = Speed };
+            (m_Trail, m_Pull, m_LastSpeed) = (default, Vector3.zero, Speed);
             for (var side = 0; side < 2; side++)
             {
                 m_Arms[side].Elbow = new HunterSpring { At = Shoulder(side), Speed = Speed };
                 m_Arms[side].Turn = turn;
+                m_Arms[side].Pole = m_Arms[side].Out = Pole(side).normalized;
             }
         }
 
@@ -168,11 +174,17 @@ namespace BombayBlues.Experiences
             (m_Spine[3].At, m_Spine[3].Speed) = (chest, Speed);
             m_Squash.Follow(0f, 3.6f * pace, 0.32f, dt);
             var tall = Mathf.Clamp(1f + m_Squash.At, 0.55f, 1.5f) * Stretch;
+            // The body follows after the chest (founder, 25 December): dragged behind while it moves, further while it speeds
+            // up, swinging on past when it stops. Late and a little loose, so it never moves as one piece.
+            var pulled = Vector3.ProjectOnPlane(Speed, Vector3.up) * 0.085f + Vector3.ProjectOnPlane(m_Pull, Vector3.up) * 0.022f;
+            m_Trail.Follow(Vector3.ClampMagnitude(pulled / Mathf.Sqrt(m_Size), 0.95f), Vector3.zero, 1.9f * pace, 0.42f, dt);
             // Down the back: each joint hangs from the one above, later and looser the lower it is.
             var hang = Quaternion.FromToRotation(Vector3.up, Up) * Quaternion.Euler(0f, m_Twist.At, 0f);
             for (var i = 2; i >= 0; i--)
             {
-                var bend = Quaternion.Slerp(m_SpineTurn[i + 1], hang, 0.45f);
+                // More with every joint, so the back curves instead of tipping.
+                var after = Quaternion.FromToRotation(Vector3.up, Vector3.up + m_Trail.At * ((3 - i) / 3f)) * hang;
+                var bend = Quaternion.Slerp(m_SpineTurn[i + 1], after, 0.7f);
                 var rest = m_Rest[m_Torso[i]] - m_Rest[m_Torso[i + 1]];
                 Link(ref m_Spine[i], m_Spine[i + 1], bend * rest * tall, (4.6f - 0.7f * (2 - i)) * pace, m_Heavy ? 0.55f : 0.42f, dt, 0.25f);
                 m_SpineTurn[i] = Aim(-rest, Vector3.forward, m_Spine[i + 1].At - m_Spine[i].At, bend * Vector3.forward);
@@ -192,12 +204,15 @@ namespace BombayBlues.Experiences
             m_HeadTurn = Quaternion.Slerp(m_HeadTurn, look, 1f - Mathf.Exp(-22f * pace * dt));
             m_Lag.Follow(Vector3.zero, Vector3.zero, 3f, 0.4f, dt);
             m_Lag.At = Vector3.ClampMagnitude(m_Lag.At - (Speed - m_LastSpeed) * 0.10f, 1f);
+            m_Pull = Vector3.Lerp(m_Pull, Vector3.ClampMagnitude((Speed - m_LastSpeed) / dt, 30f), 1f - Mathf.Exp(-12f * dt));
             m_LastSpeed = Speed;
             for (var side = 0; side < 2; side++)
                 Bend(ref m_Arms[side], side, dt, pace);
         }
 
-        Vector3 m_LastSpeed;
+        Vector3 m_LastSpeed, m_Pull;
+        // How far the lower body hangs behind, as a slope.
+        HunterSpring m_Trail;
 
         static void Link(ref HunterSpring joint, in HunterSpring from, Vector3 offset, float hertz, float damping, float dt, float slack)
         {
@@ -244,7 +259,11 @@ namespace BombayBlues.Experiences
             far = Mathf.Max(far, Mathf.Abs(a - b) * 1.05f);
             var along = to.normalized;
             var x = Mathf.Clamp((a * a - b * b + far * far) / (2f * far), -a, a);
-            var pole = Vector3.ProjectOnPlane(Pole(side), along).normalized;
+            // Turned, never flipped, however fast the hand passes the shoulder; and kept out of a wall.
+            arm.Pole = Vector3.Slerp(arm.Pole, (Pole(side) + Wall * 1.6f).normalized, 1f - Mathf.Exp(-12f * pace * dt));
+            var flat = Vector3.ProjectOnPlane(arm.Pole, along);
+            var pole = Vector3.Slerp(arm.Out, flat.normalized, 1f - Mathf.Exp(-(4f + 40f * flat.magnitude) * dt));
+            pole = arm.Out = Vector3.ProjectOnPlane(pole, along).normalized;
             var elbow = shoulder + along * x + pole * Mathf.Sqrt(Mathf.Max(0f, a * a - x * x));
             arm.Elbow.Follow(elbow, Speed * (hand.Down ? 0.5f : 1f), 10.5f * pace, 0.48f, dt);
             // Never so late that the arm folds wrongly.

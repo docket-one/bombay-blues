@@ -3,7 +3,7 @@
 # work out each one from where it is and which way it points.
 import struct
 big = who == 'monster'; S = 2.35 if big else 1.0
-if big: TORSO = [(0, 0, .86), (0, .01, 1.12), (0, -.02, 1.40), (0, -.10, 1.70), (0, .08, 1.95), (0, .26, 2.08)]; ARM = [(.24, -.10, 1.80), (.480, -.10, 1.780), (.985, -.40, 1.080), (1.010, .300, .250)]; PALM = ((1.010, .330, .170), (.03, 1, -.12), (0, -.12, -1), .900, .0560, FOUR); LIP = lambda x: 1.975 + .110 * np.clip(x / .20, 0, 1)**2; LIPW, LIPY, HINGE = .205, .40, (0, .26, 2.02); TIP = (0, .42, 2.46)
+if big: TORSO = [(0, 0, .86), (0, .01, 1.12), (0, -.02, 1.40), (0, -.10, 1.70), (0, .08, 1.95), (0, .26, 2.08)]; ARM = [(.24, -.10, 1.80), (.480, -.10, 1.780), (.985, -.40, 1.080), (1.010, .300, .250)]; PALM = ((1.010, .330, .170), (.03, 1, -.12), (0, -.12, -1), .860, .0700, CLAW); LIP = lambda x: 1.975 + .110 * np.clip(x / .20, 0, 1)**2; LIPW, LIPY, HINGE = .205, .40, (0, .26, 2.02); TIP = (0, .42, 2.46)
 else: TORSO = [(0, .01, .33), (0, .005, .43), (0, .005, .54), (0, .010, .65), (0, .012, .74), (0, .010, .83)]; ARM = [(.10, -.01, .690), (.200, -.015, .690), (.425, -.100, .390), (.450, .110, .095)]; PALM = ((.450, .125, .075), (.04, 1, -.10), (0, -.10, -1), .350, .0480, TWO); LIP = lambda x: .818 + .006 * np.cos(x * 30); LIPW, LIPY, HINGE = .102, .07, (0, .0, .850); TIP = (0, .0, 1.15)
 ARC = rope if 0 else None
 sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
@@ -93,7 +93,9 @@ for lod, (tris, round_, teeth) in enumerate(((17000, 24, 1), (5200, 14, 1), (150
     fn = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); flip = (fn * N[T].mean(1)).sum(1) < 0; print('lod', lod, len(P), len(T), 'turned', int(flip.sum()))
     W = weights(P.astype(float)); H = faces(P, W); b_ = bare(P); hidden = whole(P, False) < -.0045 * S; slit = hidden & (np.abs(P[:, 2] - LIP(np.abs(P[:, 0]))) < .06 * S) & (np.abs(P[:, 0]) < LIPW * 1.05)
     far = np.clip((ARM[2][2] - P[:, 2]) / (ARM[2][2] * .8), 0, 1) * (np.abs(P[:, 0]) > ARM[1][0] * 1.3); long_ = np.clip(1 - .65 * far, 0, 1) * np.clip(b_ / (.05 * S), .15, 1)
-    C = np.c_[shade(P, N), 1 - sm(-.003 * S, .003 * S, b_), long_, np.where(slit, KIND['mouth'], 0)]; U = np.zeros((len(P), 2))
+    claw = np.zeros(len(P))
+    if big: f_ = unit(PALM[1]); n_ = unit(np.array(PALM[2]) - f_ * np.dot(PALM[2], f_)); s_ = np.cross(f_, -n_); s_ = s_ if s_[0] > 0 else -s_; R_ = np.c_[np.abs(P[:, 0]), P[:, 1:]] - PALM[0]; a_, c_ = R_ @ f_ / PALM[3], R_ @ s_ / PALM[3]; claw = np.maximum(sm(.995, 1.03, a_), sm(.595, .63, a_) * (c_ < -.33)); long_ = long_ * (1 - claw)   # dark and bare
+    C = np.c_[shade(P, N), (1 - sm(-.003 * S, .003 * S, b_)) * (1 - claw), long_, np.where(slit, KIND['mouth'], 0)]; U = np.zeros((len(P), 2))
     X = dict(p=[], n=[], c=[], w=[], h=[], u=[], f=[]); count_ = [0]
     def extra(V, Nn, f, bone_, kind, uv=None, ao=1.0):
         w = np.zeros((len(V), nb)); w[:, where[bone_]] = 1

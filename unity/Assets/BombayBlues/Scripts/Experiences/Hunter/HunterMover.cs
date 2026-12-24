@@ -18,7 +18,7 @@ namespace BombayBlues.Experiences
             public bool Sprint, Jump, Grab, Throw;
         }
 
-        public enum State { Ground, Air, Climb, WallRun, Tumble, Held }
+        public enum State { Ground, Air, Wall, Tumble, Held }
         public enum Sound { Slap, Jump, Land, Knock, Grab, Throw, Free }
 
         const float k_Gravity = 13f;
@@ -39,8 +39,12 @@ namespace BombayBlues.Experiences
         readonly HunterBody m_Body;
         readonly Hand[] m_Hands = new Hand[2];
         readonly float m_Size;
+        // Pushes off walls since it last stood on something, and which hand gives the next.
+        const int k_Hops = 7;
+        int m_Hops, m_Side;
+        Vector3 m_Slap;
         Vector3 m_Up = Vector3.up, m_Wall, m_Push, m_Spin, m_LastSpeed, m_LeanBy, m_Ledge;
-        float m_Yaw, m_YawSpeed, m_Crouch, m_Coyote, m_Hold, m_Dizzy, m_AirTime, m_WallTime, m_WallRest, m_Beat, m_Windup, m_MantleTime, m_Knocks;
+        float m_Yaw, m_YawSpeed, m_Crouch, m_Coyote, m_Hold, m_Dizzy, m_AirTime, m_WallTime, m_WallRest, m_NearWall, m_Beat, m_Windup, m_MantleTime, m_Knocks;
         bool m_Jumped, m_WasGrab, m_WasThrow, m_Leap;
         HunterDial m_Height;
         Rigidbody m_Thing;
@@ -136,11 +140,8 @@ namespace BombayBlues.Experiences
                 case State.Tumble:
                     Roll(dt);
                     return;
-                case State.Climb:
-                    Climb(want, wish, dt);
-                    break;
-                case State.WallRun:
-                    RunWall(want, wish, dt);
+                case State.Wall:
+                    Push(want, wish, dt);
                     break;
                 default:
                     Stand(want, wish, dt);
@@ -167,6 +168,7 @@ namespace BombayBlues.Experiences
                 }
                 Now = State.Ground;
                 m_AirTime = 0f;
+                m_Hops = 0;
                 m_Coyote = 0.10f;
                 // The arms are springs: they give when it lands and push it back up.
                 var stride = Mathf.Clamp01(flat.magnitude / Top);
@@ -217,40 +219,73 @@ namespace BombayBlues.Experiences
                     (m_Leap, m_Hold) = (true, 0f);
             }
 
-            // A wall in the way: up it, or along it.
-            if (m_WallRest > 0f || want.sqrMagnitude < 0.05f)
+            // Nobody climbs (founder, 25 December): a wall is slapped and jumped off, again and again, along it or up it.
+            m_NearWall = 0f;
+            if (want.sqrMagnitude < 0.05f)
                 return;
             var ahead = want.normalized;
-            if (Wall(ahead, 0.62f * m_Size, out var front) && Vector3.Dot(ahead, -front.normal) > 0.72f)
+            // Nearly over the top: both hands push down on the edge.
+            if (Now == State.Air && m_Hops > 0 && m_MantleTime <= 0f && Ray(At - Vector3.up * 0.38f * m_Size, ahead, 0.75f * m_Size, out _) && !Ray(At + Vector3.up * 0.10f * m_Size, ahead, 0.95f * m_Size, out _))
             {
-                // Low things are stepped over by the spring; only what is above the chest is climbed.
-                if (Ray(At + Vector3.up * 0.25f * m_Size, -front.normal, 0.8f * m_Size, out _))
-                    Hold(State.Climb, front);
+                Speed.y = Mathf.Max(Speed.y, Mathf.Sqrt(2f * k_Gravity * 0.60f * m_Size));
+                Speed += ahead * 1.4f;
+                m_MantleTime = 0.4f;
+                m_WallRest = 0.3f;
+                Heard?.Invoke(Sound.Jump, At, 0.4f);
+                return;
             }
-            else if (wish.Sprint && Now == State.Air && flat.magnitude > Top * 0.5f)
+            if (m_Hops >= k_Hops || m_MantleTime > 0f)
+                return;
+            // Feels for walls as far ahead as it gets in a quarter of a second, so the hand is out in time.
+            var far = 0.62f * m_Size + (Now == State.Air ? flat.magnitude * 0.25f : 0f);
+            if (Wall(ahead, far, out var wall) && Vector3.Dot(ahead, -wall.normal) > 0.35f)
+            {
+                // Low things are stepped over by the spring; only what is above the chest is a wall.
+                if (Ray(At + Vector3.up * 0.25f * m_Size, -wall.normal, far + 0.3f * m_Size, out _))
+                    Meet(wall, far);
+            }
+            else if (Now == State.Air && flat.magnitude > Top * 0.4f)
                 for (var side = -1; side <= 1; side += 2)
-                    if (Wall(Vector3.Cross(Vector3.up, flat.normalized) * side, 0.75f * m_Size, out var beside))
+                    if (Wall(Vector3.Cross(Vector3.up, flat.normalized) * side, 0.95f * m_Size, out var beside))
                     {
-                        Hold(State.WallRun, beside);
+                        // Skimming along it: drawn in a little, as somebody reaching for it would be.
+                        if (m_WallRest <= 0f)
+                            Speed -= Vector3.ProjectOnPlane(beside.normal, Vector3.up).normalized * (7f * dt);
+                        Meet(beside, 0.95f * m_Size);
                         break;
                     }
         }
 
+        void Meet(in RaycastHit wall, float far)
+        {
+            var normal = Vector3.ProjectOnPlane(wall.normal, Vector3.up).normalized;
+            // The hand on the wall's side; facing it, left and right by turns.
+            var beside = Vector3.Dot(Facing * Vector3.right, -normal);
+            var side = Mathf.Abs(beside) > 0.40f ? (beside > 0f ? 1 : 0) : m_Hops % 2;
+            if (m_Thing != null || Victim != null || m_Windup > 0f)
+                side = 0;
+            var right = Vector3.Cross(Vector3.up, -normal);
+            var along = Vector3.ProjectOnPlane(Speed, normal);
+            var spot = At + right * ((side == 0 ? -0.20f : 0.20f) * m_Size) + Vector3.up * (0.24f * m_Size) + new Vector3(along.x, 0f, along.z) * 0.05f;
+            m_Slap = Ray(spot + normal * 0.1f, -normal, far + 0.8f * m_Size, out var there) ? there.point : wall.point;
+            (m_NearWall, m_Wall) = (1f, normal);
+            if (m_WallRest <= 0f && wall.distance < 0.34f * m_Size)
+            {
+                Now = State.Wall;
+                m_Side = side;
+                m_WallTime = 0f;
+                m_Leap = false;
+                m_Crouch = 0f;
+                m_Hops++;
+            }
+            else if (m_WallRest <= 0f)
+                m_Side = side;
+            else
+                m_NearWall = 0f;
+        }
+
         bool Wall(Vector3 way, float far, out RaycastHit hit) =>
             Physics.SphereCast(At - way * 0.05f, Radius * 0.6f, way, out hit, far, Solid, QueryTriggerInteraction.Ignore) && Mathf.Abs(hit.normal.y) < 0.35f && hit.rigidbody == null;
-
-        void Hold(State state, in RaycastHit wall)
-        {
-            Now = state;
-            m_Wall = Vector3.ProjectOnPlane(wall.normal, Vector3.up).normalized;
-            m_WallTime = 0f;
-            // A hand on its way to the floor turns for the wall from where it is.
-            for (var side = 0; side < 2; side++)
-                if (!m_Hands[side].Down)
-                    (m_Hands[side].From, m_Hands[side].FromUp, m_Hands[side].Part, m_Hands[side].Time, m_Hands[side].Fresh) = (m_Hands[side].At, m_Hands[side].Up, 0f, 0.13f * Mathf.Sqrt(m_Size), true);
-            m_Leap = false;
-            m_Crouch = 0f;
-        }
 
         void Let(float rest)
         {
@@ -259,72 +294,36 @@ namespace BombayBlues.Experiences
             m_WallRest = rest;
         }
 
-        void Climb(Vector3 want, in Wish wish, float dt)
-        {
-            m_WallTime += dt;
-            var away = 0.36f * m_Size;
-            if (!Physics.SphereCast(At, Radius * 0.6f, -m_Wall, out var hit, away * 2.4f, Solid, QueryTriggerInteraction.Ignore) || Mathf.Abs(hit.normal.y) > 0.4f)
-            {
-                // Over the top: both hands push down on the edge.
-                var up = Mathf.Sqrt(2f * k_Gravity * 0.62f * m_Size);
-                Speed = Vector3.up * up - m_Wall * 2.6f * Mathf.Sqrt(m_Size);
-                m_MantleTime = 0.4f;
-                Let(0.35f);
-                Heard?.Invoke(Sound.Jump, At, 0.4f);
-                return;
-            }
-            m_Wall = Vector3.Slerp(m_Wall, Vector3.ProjectOnPlane(hit.normal, Vector3.up).normalized, 14f * dt);
-            if (m_Hold > 0f && m_WallTime > 0.12f)
-            {
-                // Off the wall, where you look if that is away from it.
-                var look = Vector3.ProjectOnPlane(wish.Look, Vector3.up).normalized;
-                var off = Vector3.Dot(look, m_Wall) > 0f ? look : m_Wall;
-                Speed = off * 5.2f + Vector3.up * 6.4f;
-                m_Hold = 0f;
-                Let(0.3f);
-                m_Body.Thump(-0.3f);
-                Heard?.Invoke(Sound.Jump, At, 0.8f);
-                return;
-            }
-            var into = Vector3.Dot(want, -m_Wall) / Top;
-            var side = Vector3.ProjectOnPlane(want, m_Wall) * 0.6f;
-            // In pulls, hand over hand; run at a wall and you go up it faster at first.
-            var pull = 0.72f + 0.42f * Mathf.Abs(Mathf.Sin(m_Beat * Mathf.PI));
-            var rush = 1f + 0.8f * Mathf.Exp(-m_WallTime * 2.2f);
-            var goal = side + Vector3.up * (into > 0.1f ? (wish.Sprint ? 4.6f : 3.0f) * pull * rush : into < -0.1f ? -3f : 0f);
-            Speed = Vector3.Lerp(Speed, goal, 1f - Mathf.Exp(-13f * dt));
-            Speed += m_Wall * ((away - (hit.distance + Radius * 0.6f)) * 90f * dt * 6f - Vector3.Dot(Speed, m_Wall) * 0.5f);
-            // Down to the floor.
-            if (into < -0.1f && Ray(At, Vector3.down, m_Body.Stand * 1.05f, out _))
-                Let(0.4f);
-        }
-
-        void RunWall(Vector3 want, in Wish wish, float dt)
+        // On the wall for a tenth of a second: the arm gives, then throws the body on.
+        void Push(Vector3 want, in Wish wish, float dt)
         {
             m_WallTime += dt;
             var along = Vector3.ProjectOnPlane(want, m_Wall);
-            if (!Physics.SphereCast(At, Radius * 0.6f, -m_Wall, out var hit, 0.9f * m_Size, Solid, QueryTriggerInteraction.Ignore) || Mathf.Abs(hit.normal.y) > 0.35f || along.magnitude < 1.5f || m_WallTime > 2.2f)
-            {
-                Let(0.35f);
+            var into = Mathf.Max(0f, Vector3.Dot(want, -m_Wall)) / Top;
+            var goal = along * 0.85f + Vector3.up * Mathf.Max(0f, Speed.y * 0.6f);
+            Speed = Vector3.Lerp(Speed, goal, 1f - Mathf.Exp(-13f * dt));
+            if (m_WallTime < 0.10f * Mathf.Sqrt(m_Size))
                 return;
-            }
-            m_Wall = Vector3.Slerp(m_Wall, Vector3.ProjectOnPlane(hit.normal, Vector3.up).normalized, 14f * dt);
-            if (m_Hold > 0f)
+            // Each push lifts a little less than the last, until the floor gives the arms a rest.
+            var tired = 1f - 0.06f * (m_Hops - 1);
+            var look = Vector3.ProjectOnPlane(wish.Look, Vector3.up).normalized;
+            if (m_Hold > 0f && Vector3.Dot(look, m_Wall) > 0.2f)
             {
-                Speed = along.normalized * Mathf.Max(5f, along.magnitude) + m_Wall * 4.4f + Vector3.up * 6.2f;
+                // Looking away and jumping: right across to the other side.
+                Speed = look * (Top * 0.95f) + Vector3.up * 6.4f;
                 m_Hold = 0f;
-                Let(0.3f);
-                m_Body.Thump(-0.3f);
-                Heard?.Invoke(Sound.Jump, At, 0.8f);
-                return;
+                Let(0.25f);
             }
-            var flat = Vector3.MoveTowards(Vector3.ProjectOnPlane(Speed, Vector3.up), along.normalized * Top * 1.08f, Gain * dt);
-            // Rises at first, then sinks: an arc along the wall.
-            var up = Mathf.Lerp(Speed.y, Mathf.Lerp(2.6f, -2.4f, m_WallTime / 1.7f), 1f - Mathf.Exp(-7f * dt));
-            Speed = new Vector3(flat.x, up, flat.z);
-            Speed += m_Wall * ((0.42f * m_Size - (hit.distance + Radius * 0.6f)) * 90f * dt * 6f - Vector3.Dot(Speed, m_Wall) * 0.5f);
-            if (Speed.y < 0f && Ray(At, Vector3.down, m_Body.Stand, out _))
-                Let(0.2f);
+            else
+            {
+                // Straight at it goes up; along it goes far.
+                var up = (wish.Sprint ? 4.6f : 3.8f) + 1.5f * into + (m_Hold > 0f ? 0.8f : 0f);
+                Speed = along * 1.06f + Vector3.up * (up * tired * Mathf.Pow(m_Size, 0.25f)) + m_Wall * (1.5f * Mathf.Sqrt(m_Size));
+                m_Hold = 0f;
+                Let(0.12f);
+            }
+            m_Body.Thump(-0.28f);
+            Heard?.Invoke(Sound.Jump, At, 0.6f);
         }
 
         // Moves the solid body, sliding along whatever is in its way.
@@ -486,8 +485,9 @@ namespace BombayBlues.Experiences
         void Hands(in Wish wish, float dt)
         {
             var speed = Speed.magnitude;
-            var onWall = Now is State.Climb or State.WallRun;
-            var planting = Now == State.Ground || onWall;
+            var planting = Now == State.Ground;
+            // The pushing arm stays on the wall until the body has flown out of its reach.
+            var pushing = Now == State.Wall || Now == State.Air && m_Hops > 0 && m_AirTime < 0.17f && m_WallRest > 0f;
             // How often a hand comes down: faster and longer strides together.
             var stride = Mathf.Lerp(0.62f, 1.45f, Mathf.Clamp01(speed / Top)) * m_Size;
             m_Beat += speed * dt / stride;
@@ -501,6 +501,26 @@ namespace BombayBlues.Experiences
                     hand.Down = false;
                     continue;
                 }
+                if (pushing && side == m_Side && m_Slap != Vector3.zero)
+                {
+                    if (!hand.Down)
+                    {
+                        var ease = 1f - Mathf.Exp(-34f * dt);
+                        hand.At = Vector3.MoveTowards(Vector3.Lerp(hand.At, m_Slap, ease), m_Slap, 2.5f * dt);
+                        hand.Up = Vector3.Slerp(hand.Up, m_Wall, ease);
+                        hand.Point = Vector3.Slerp(hand.Point, Point(m_Wall, side), ease).normalized;
+                        hand.Loose = new HunterSpring { At = hand.At, Speed = Speed };
+                        if (Now == State.Wall && Vector3.Distance(hand.At, m_Slap) < 0.05f * m_Size)
+                        {
+                            hand.Down = true;
+                            (hand.At, hand.Up, hand.Point, hand.Time) = (m_Slap, m_Wall, Point(m_Wall, side), 0f);
+                            Heard?.Invoke(Sound.Slap, hand.At, 1f);
+                        }
+                        continue;
+                    }
+                    if (Vector3.Distance(hand.At, m_Body.Shoulder(side)) < m_Body.Reach * 1.10f)
+                        continue;
+                }
                 if (!planting)
                 {
                     if (hand.Down)
@@ -508,7 +528,7 @@ namespace BombayBlues.Experiences
                     Free(ref hand, side, wish, dt);
                     continue;
                 }
-                var normal = onWall ? m_Wall : Vector3.up;
+                var normal = Vector3.up;
                 var shoulder = m_Body.Shoulder(side);
                 var going = Vector3.ProjectOnPlane(Speed, normal);
                 var pace = going.magnitude;
@@ -516,7 +536,7 @@ namespace BombayBlues.Experiences
                 if (hand.Down)
                 {
                     hand.Time += dt;
-                    var home = onWall ? WallHome(side) : Home(side, Vector3.zero);
+                    var home = Home(side, Vector3.zero);
                     var off = Vector3.ProjectOnPlane(hand.At - home, normal);
                     var behind = -Vector3.Dot(off, way);
                     var limit = pace > 0.6f ? (0.20f + 0.055f * Mathf.Min(pace, 7f) / Mathf.Sqrt(m_Size)) * m_Size : 0.15f * m_Size;
@@ -536,7 +556,7 @@ namespace BombayBlues.Experiences
                     // Aim ahead: where the shoulder will be when it lands, and half a push further.
                     var left = Mathf.Max(0f, 1f - hand.Part) * hand.Time;
                     var ahead = going * left + way * ((0.17f + 0.045f * Mathf.Min(pace, 7f) / Mathf.Sqrt(m_Size)) * m_Size);
-                    var from = (onWall ? WallHome(side) : Home(side, Vector3.zero)) + ahead;
+                    var from = Home(side, Vector3.zero) + ahead;
                     if (Ray(from + normal * 0.55f * m_Size, -normal, 1.7f * m_Size, out var hit) && Vector3.Dot(hit.normal, normal) > 0.45f)
                         (hand.Goal, hand.GoalUp) = (hit.point, hit.normal);
                     else if (Ray(At, from - At, Vector3.Distance(from, At) + 0.2f, out hit))
@@ -580,17 +600,9 @@ namespace BombayBlues.Experiences
             return hand;
         }
 
-        Vector3 WallHome(int side)
-        {
-            // Above the shoulders when climbing; when running along, the near hand works lower and the far one reaches over.
-            var right = Vector3.Cross(Vector3.up, -m_Wall);
-            var high = Now == State.Climb ? 0.34f : 0.16f;
-            return At - m_Wall * 0.3f * m_Size + right * ((side == 0 ? -0.24f : 0.24f) * m_Size) + Vector3.up * high * m_Size;
-        }
-
         Vector3 Point(Vector3 up, int side)
         {
-            var ahead = Now is State.Climb or State.WallRun ? Vector3.up + Vector3.ProjectOnPlane(Speed, m_Wall) * 0.06f : Facing * new Vector3(side == 0 ? 0.10f : -0.10f, 0f, 1f);
+            var ahead = Mathf.Abs(up.y) < 0.5f ? Vector3.up + Vector3.ProjectOnPlane(Speed, m_Wall) * 0.05f : Facing * new Vector3(side == 0 ? 0.10f : -0.10f, 0f, 1f);
             var point = Vector3.ProjectOnPlane(ahead, up);
             return point.sqrMagnitude > 1e-4f ? point.normalized : Vector3.ProjectOnPlane(Facing * Vector3.forward + Vector3.up * 0.1f, up).normalized;
         }
@@ -604,12 +616,24 @@ namespace BombayBlues.Experiences
             Vector3 goal, up, point;
             float hertz = 4.2f, damping = 0.55f;
             var reach = m_Body.Reach;
-            if (Now == State.Air)
+            if (Now == State.Air && m_NearWall > 0f && side == m_Side)
+            {
+                // Out to the wall before the body gets there.
+                (goal, up, point) = (m_Slap + m_Wall * 0.05f * m_Size, m_Wall, Vector3.up);
+                (hertz, damping) = (6.5f, 0.75f);
+            }
+            else if (Now is State.Air or State.Wall)
             {
                 // Thrown back and down by the push, wide at the top, reaching for the ground before it comes.
                 var rise = Mathf.Clamp(Speed.y / 6f, -1f, 1f);
                 var ahead = Vector3.ProjectOnPlane(Speed, Vector3.up) * 0.05f;
                 goal = shoulder + body * new Vector3(out_ * (0.34f + 0.16f * (1f - Mathf.Abs(rise))), -0.42f + 0.34f * (1f - Mathf.Abs(rise)), rise > 0f ? -0.30f * rise + 0.06f : -0.34f * rise + 0.06f) * m_Size + ahead;
+                if (m_Hops > 0 && m_MantleTime <= 0f && Speed.y > -2f)
+                {
+                    // Between pushes the other arm swings through, back to front.
+                    var swing = Mathf.SmoothStep(-1f, 1f, m_AirTime / 0.28f);
+                    goal += body * new Vector3(out_ * -0.06f, 0.10f + 0.16f * swing, 0.30f * swing) * m_Size;
+                }
                 if (m_MantleTime > 0f)
                     goal = shoulder + body * new Vector3(out_ * 0.22f, -0.62f, 0.12f) * m_Size;
                 if (Speed.y < 0f && Ray(goal + Vector3.up * 0.3f * m_Size, Vector3.down, 0.3f * m_Size - Speed.y * 0.22f + 0.4f * m_Size, out var floor))
@@ -822,8 +846,7 @@ namespace BombayBlues.Experiences
         void Give(in Wish wish, float dt)
         {
             var body = m_Body;
-            // Weight stays behind (founder, 25 December): it leans back as it speeds up and runs, forward as it stops,
-            // outward in a turn, and a little toward the hand it is on.
+            // The chest leads and stays nearly upright; the back and hips are dragged after it (HunterBody's trail).
             var gained = Vector3.ClampMagnitude((Speed - m_LastGiven) / dt, 30f);
             m_LastGiven = Speed;
             gained.y = 0f;
@@ -833,17 +856,13 @@ namespace BombayBlues.Experiences
             {
                 case State.Ground:
                     var sway = (m_Hands[1].Down ? 1f : 0f) - (m_Hands[0].Down ? 1f : 0f);
-                    goal = Vector3.up - gained * 0.020f - flat * 0.034f + Facing * Vector3.right * (sway * 0.07f * Mathf.Clamp01(flat.magnitude / 3f));
+                    goal = Vector3.up + flat * 0.012f + Facing * Vector3.right * (sway * 0.07f * Mathf.Clamp01(flat.magnitude / 3f));
                     break;
                 case State.Air:
-                    goal = Vector3.up - flat * 0.030f - flat.normalized * (Mathf.Clamp(Speed.y, -4f, 6f) * 0.03f);
+                    goal = Vector3.up + flat * 0.012f;
                     break;
-                case State.Climb:
-                    var swing = Vector3.Cross(Vector3.up, m_Wall) * (Mathf.Sin(m_Beat * Mathf.PI) * 0.16f * Mathf.Clamp01(Speed.magnitude));
-                    goal = Vector3.up + m_Wall * 0.12f + swing;
-                    break;
-                case State.WallRun:
-                    goal = Vector3.up + m_Wall * 0.62f - flat * 0.030f;
+                case State.Wall:
+                    goal = Vector3.up + m_Wall * 0.30f + flat * 0.012f;
                     break;
             }
             m_Push = Vector3.Lerp(m_Push, Vector3.zero, 1f - Mathf.Exp(-6f * dt));
@@ -854,6 +873,7 @@ namespace BombayBlues.Experiences
             body.Speed = Speed;
             body.Up = m_Up;
             body.Facing = m_Yaw;
+            body.Wall = m_NearWall > 0f || Now == State.Wall || m_Hops > 0 && m_WallRest > 0f ? m_Wall : Vector3.zero;
             var look = Quaternion.LookRotation(wish.Look, Vector3.up);
             // The neck turns so far; past that the body has to. Knocked about, the head goes with the body.
             var ahead = Quaternion.FromToRotation(Vector3.up, m_Up) * Facing;

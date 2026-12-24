@@ -28,6 +28,21 @@ First checked 24 December 2026, extended 25 December for the founder: "check out
 | Skewer, 100 | long blades | quiet, long reach: SS |
 | Grapple, 140 | a rope that aims itself | "overpowered", said again and again |
 
+**Hands, looked at up close** (founder, 25 December: "checkout properly, there hands also"; same video, some 50 moments):
+
+| Monster | Weapon hand | Other hand |
+|---|---|---|
+| Grinner | both the same: two long fingers and a thumb, dark pointed nails, red to the elbow | |
+| Robot | a saw bar standing out of the forearm, with thin bent metal fingers | bare, red, two fingers and a thumb |
+| Rot | both the same: long, dark, two fingers and a thumb; the mouth is the weapon | |
+| Crush | no hand at all: the forearm ends in a round steel hammer as wide as its chest | a big black glove, fingers spread wide |
+| Pickaxe | a fist round the wooden handle | huge open palm; it also stands on two legs |
+| Skewer | a fist round a blade as long as its forearm | bare; horns on the head, spikes on the shoulders |
+
+Grapple does not appear in the moments looked at; its row above comes from what is said. Players' comments add that Rot makes no sound at all and gets faster when it bites a head.
+
+**What this tells us:** you know a monster by its **right arm** from across the hall, before you see a face. The left stays free to run, push off walls and catch. All share the monkey's two fingers and thumb, only longer and clawed.
+
 Mannequin and Mako are run by the computer. **Lesson:** a good monster is one clear way to catch plus one clear weakness you can hear or see. Reach without a weakness ruins the round, and so does a power nobody notices.
 
 ## Maps, and what is in them
@@ -124,7 +139,7 @@ The yellow Halls: patterned wallpaper, carpet, square ceiling lights. Low corrid
 | Juke, stop | both palms flat to stop; the next stroke, sideways, sends you off | flick the left stick | let go; look away and press |
 | Jump | both hands draw down together | A; hold for higher | tap |
 | Wall run | at speed, stroke the wall beside you: each stroke holds you about a second | L1 towards a wall | runs up by itself at speed |
-| Climb, launch | hand over hand; both together launch you | left stick up; A launches | look up and hold |
+| Up and along walls | slap the wall and push off, hand after hand: each push is a jump (founder, 25 December: "players dont climb wall, they jump along the wall"). Seven pushes at most before you touch a floor | left stick into the wall; A away from it, looking away | look at the wall and hold |
 | Take, throw | close the hand; open it while moving | R1; R2 throws where you look | look at it for a moment; tap throws |
 | Shake free (once a round) | both fists, empty, held for a third of a second | B | offered when you are held: tap |
 | Whistle, signs, mute | palm up: three buttons on the wrist | X, Y, menu | look at your wrist |
@@ -181,6 +196,8 @@ GILLA has one ape for survivors with colours, hats and paid bundles. Its model a
 **Every surface is decorated** (founder, 25 December: "check out artwork on floor, walls, props and ceiling … Gilla had a lot of decorations. You can do better"). No bare floor, wall or ceiling in any map: patterned floors with borders and wear, papered or tiled walls with dado, cornice, posters, frames and signs, ceilings with coffers, fans, pipes or painted panels, and props that belong to the place. Each map gets its own list for floor, walls, ceiling and props, and is shown in all six directions before it counts as done. The plain yellow yard in the movement films is a test room, not a map.
 
 **Several monsters, each with a tool and a power** (founder, 25 December, with the ranking video above). One skeleton, so all move equally well; each is one clear way to catch and one weakness you can hear or see. Names and numbers are first drafts, to be settled by play:
+
+**Hands** (from the close look above): every monster gets long clawed hands with two fingers and a thumb, like the monkey's but larger. Its tool replaces or fills the **right** hand and is big enough to know from far off: Tinker a saw bar with metal fingers folding round it, Crusher a drum of a hammer instead of a hand, Hook a winch on the forearm with the hook for a hand, Climber a pick in each fist, Whisper nails as long as the forearm, Bellows a brass horn grown round the wrist. The left hand always runs, pushes off and catches. Shapes are our own.
 
 | Monster | Tool | Power | Weakness |
 |---|---|---|---|

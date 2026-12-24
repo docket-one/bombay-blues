@@ -63,7 +63,7 @@ namespace ProjectBootstrap
             nameList.arraySize = restList.arraySize = joints;
             for (var i = 0; i < joints; i++)
                 (nameList.GetArrayElementAtIndex(i).stringValue, restList.GetArrayElementAtIndex(i).vector3Value) = (names[i], rest[i]);
-            fields.FindProperty("m_FingerCount").intValue = heavy ? 4 : 2;
+            fields.FindProperty("m_FingerCount").intValue = 2;
             fields.FindProperty("m_Size").floatValue = heavy ? 2.35f : 1f;
             fields.FindProperty("m_Heavy").boolValue = heavy;
             fields.ApplyModifiedPropertiesWithoutUndo();

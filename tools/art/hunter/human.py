@@ -5,17 +5,19 @@ import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sculpt import *
 who, out = sys.argv[sys.argv.index('--') + 1:][:2]; os.makedirs(out, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True)
 unit = lambda a: np.array(a, float) / np.linalg.norm(a)
-FOUR = ((-.165, .90, -.10), (-.055, 1.0, -.02), (.055, .95, .06), (.155, .80, .16)); TWO = ((-.115, 1.0, -.09), (.115, .95, .13))   # each finger: where across the palm, how long, how far it spreads
-def hand(P, wrist, f, n, size, thick, pad, fingers=FOUR):  # f: where the fingers point, n: out of the palm. Thumb on the inside. size: wrist to middle fingertip
+CLAW = ((-.120, 1.0, -.08), (.115, .96, .12)); TWO = ((-.115, 1.0, -.09), (.115, .95, .13))   # each finger: where across the palm, how long, how far it spreads
+def hand(P, wrist, f, n, size, thick, pad, fingers=CLAW, nail=0):  # f: where the fingers point, n: out of the palm. Thumb on the inside. size: wrist to middle fingertip
     f = unit(f); n = unit(np.array(n) - f * np.dot(n, f)); s = np.cross(f, -n); s = s if s[0] > 0 else -s; w = np.array(wrist, float); at = lambda a, b, c: tuple(w + (f * a + s * b + n * c) * size)
     T = np.stack([s, f, -n], 1).astype(F)
     d = ell(P, at(.24, 0, 0), (.225 * size, .27 * size, .115 * size), T)
     for x, reach, splay in fingers:
         a, b, c, e = at(.40, x, -.01), at(.40 + (reach - .40) * .42, x + splay * .3, -.045), at(.40 + (reach - .40) * .75, x + splay * .62, -.015), at(reach, x + splay, .05)
         g = smin(smin(cone(P, a, b, thick * 1.12, thick), cone(P, b, c, thick, thick * .92), .01), cone(P, c, e, thick * .92, thick * .80), .01)
+        if nail: g = smin(g, smin(cone(P, at(reach - .01, x + splay, .035), at(reach + .10, x + splay * 1.08, .055), thick * .62, thick * .36), cone(P, at(reach + .10, x + splay * 1.08, .055), at(reach + .19, x + splay * 1.1, .115), thick * .36, .006), .01), .008)
         if pad: g = smin(g, ell(P, at(reach - .01, x + splay, .06), (pad, pad * 1.1, pad * .55), T), .012)
         d = smin(d, g, thick * .7)
     a, b, c = at(.12, -.13, .03), at(.36, -.33, .09), at(.58, -.40, .10); g = smin(cone(P, a, b, thick * 1.35, thick * 1.05), cone(P, b, c, thick * 1.05, thick * .85), .01)
+    if nail: g = smin(g, cone(P, c, at(.76, -.43, .16), thick * .55, .006), .008)
     if pad: g = smin(g, ell(P, c, (pad * 1.05, pad * 1.1, pad * .6), T), .012)
     return smin(d, g, thick * .9)
 def socket(d, A, eye, gaze, r):
@@ -57,7 +59,7 @@ else:
         for i in range(7): t = smin(t, ell(P, (0, -.355 + i * .030, 1.88 - i * .135), (.030, .050, .040)), .03)                                 # knuckles of the spine
         arm = smin(ell(A, (.480, -.10, 1.780), (.185, .175, .185)), cone(A, (.480, -.10, 1.780), (.985, -.40, 1.080), .130, .090), .09)
         arm = smin(arm, cone(A, (.985, -.40, 1.080), (1.010, .300, .250), .105, .088), .07); arm = smin(arm, ell(A, (1.000, -.12, .750), (.118, .330, .120), turn((.02, .70, -.83))), .08)
-        arm = smin(arm, hand(A, (1.010, .330, .170), (.03, 1, -.12), (0, -.12, -1), .900, .0560, 0), .06)
+        arm = smin(arm, hand(A, (1.010, .330, .170), (.03, 1, -.12), (0, -.12, -1), .860, .0700, 0, CLAW, 1), .06)
         d = smin(d, t, .06); d = smin(d, arm, .10)
         lip = 1.975 + .110 * np.clip(x / .20, 0, 1)**2; m = np.maximum(np.abs(P[:, 2] - lip) - .040 * np.sqrt(np.clip(1 - (x / .205)**2, 0, 1)) - .002, np.maximum(x - .205, .40 - P[:, 1])); return smax(d, -m, .010) if cut else d
     def bare(P):  # a pale cracked mask of a face, and raw hands
