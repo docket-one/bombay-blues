@@ -1,6 +1,6 @@
 # Night Circuit: cockpit racing
 
-**Status, 25 December 2026: studied; our car and one circuit, Royal Park, can be looked at** by day, at night and in rain ([first look](../../reports/screens/night-circuit/look-1.jpg), [second](../../reports/screens/night-circuit/look-2.jpg)). The cars now drive themselves on real physics, with sound. You cannot take the wheel yet.
+**Status, 25 December 2026: studied; our car and one circuit, Royal Park, can be looked at** by day, at night and in rain ([first look](../../reports/screens/night-circuit/look-1.jpg), [second](../../reports/screens/night-circuit/look-2.jpg)). **It can be raced on a computer**: three laps against three rivals. The founder played it: "superb", with the list below. Nothing has run on a phone.
 
 ## What the founder asked for, 24 December
 
@@ -65,6 +65,39 @@ Two short films from the founder, both watched: [a lap of what looks like Spa](h
 - The engine is made from sums, not recorded: right in pitch and rhythm, thinner than a real one.
 - Rain over the whole view paints every pixel twice, which costs most on a phone. Not measured.
 
+## The founder's list after racing it, 25 December: noted, not built
+
+"Night circuit is superb." Seven points, in the founder's words where quoted. **Nothing here is built; the founder says when.**
+
+| # | Asked for | What we would do | To watch |
+|---|---|---|---|
+| 1 | "Remove all help" | The Help button goes. You brake, steer and catch slides yourself | In our tests, the keyboard with no help left the road and hit walls often, because a key is all or nothing. The steering itself would be eased for keys, which is feel, not help. It replaces "offer braking help and slide help" below |
+| 2 | "20 opponents, all at same setting" | 20 rivals of one skill, each with their own habits. The Rivals button goes | Needs a longer grid, simpler cars far away, and rivals that queue and pass without a pile-up at the first corner |
+| 3 | "Move all status at bottom (position, fuel and so on)" | One slim row low in the view, just over the dash: place, lap, time, gap, fuel, tyres, damage. The dash's painted numbers become live | It must not cover the road or shake with the car |
+| 4 | "Crash animations, fires, accidents, engine, slow mo, car health (visible effect, including performance)" | Wings, wheels and panels bend and break off. A bent wing loses grip, a bent arm pulls to one side, a hot engine loses power, smokes, then burns. Heavy crashes replay in slow motion | Slow motion while you sit in a spinning car would make people ill. The view should leave the car first, or stay level and dark at the edges |
+| 5 | "I can brute force the game, give some penalties" | Leaning on walls and other cars costs damage. Cutting a corner: a warning, then 5 s. Knocking someone off: 5 s or give the place back. Jumping the start: a drive through the pits | Only when you caused it, and always say why. Rivals get the same rules |
+| 6 | "Pit crew: tyre status, fuel, changeover" | A real stop: speed limit, stop on your marks, crew of our own change tyres and fuel, held until clear. Tyres wear and heat; soft, hard and rain ones. Fuel is weight too | With 3 laps there is no reason to stop. It needs longer races, about 8 laps or more, or faster wear. Crew must look as good as the cars: no crude people |
+| 7 | "Things like fastest lap" | Fastest lap in purple, your best in green, three timed parts of a lap, gap to the car ahead, a results page, and records for each circuit | |
+
+**Order we suggest:** 1, 3, 5 and 7 first (small), then damage (4), then 20 cars (2) once a phone has shown it can draw them, then pits (6).
+
+**Dust, 25 December** ("does not follow physics, it should be impact and surface dependent"): **built.** Each wheel raises what its load and scraping would lift from the ground under it. Rolling on tarmac: nothing. Wheelspin and slides: rubber smoke. Gravel: tan dust and stones, more with speed. Grass: soil only once torn. Rain: mud and stones, no dust. Walls: broken carbon, dust and sparks by how hard you hit. Passing cars stir it. Shortcut: clouds are flat pictures that face you, so they look thin if you are right inside one.
+
+**Eight circuits, asked for on 25 December** ("inspired by popular circuits, Monaco and so on"): layouts drawn, scenery not started. They replace the shorter list below.
+
+| Ours | Spirit | Length | Known for |
+|---|---|---|---|
+| Harbour Steps | Monaco | 2.5 km | walls close by, a hairpin, a tunnel, the sea |
+| Marine Drive | Baku, on Mumbai's sea front | 3.7 km | long flat sea road, then tight town streets |
+| Red Hills | Spa | 4.3 km | forest and the biggest climbs |
+| Temple Esses | Suzuka | 3.1 km | one flowing bend after another |
+| Old Aerodrome | Silverstone | 4.1 km | flat, wide, very fast |
+| Lake Bowl | Interlagos | 3.1 km | runs the other way round, in a bowl by a lake |
+| Neon Docks | Singapore | 2.8 km | night, street, 90 degree corners |
+| Desert Star | Bahrain and Las Vegas | 3.4 km | dunes and floodlights |
+
+The real ones [climb by](https://www.formula1.com/en/latest/features/2016/10/highs-and-lows---which-f1-track-has-the-most-elevation-changes-.html) 102 m at Spa, 43 at Interlagos, 42 at Monaco, 40 at Suzuka and 11 at Silverstone. Ours keep that order. Names, shapes and buildings are our own.
+
 ## What people like and dislike
 
 | Source | Liked | Disliked |
@@ -98,7 +131,7 @@ All in km/h. Ours is checked against these numbers.
 
 The usual published shape for grip against slip angle, [Pacejka's formula](https://andresmendes.github.io/openvd/build/html/tire.html): `F = D sin(C arctan(B a - E(B a - arctan(B a))))`. Past its peak the grip falls, which is what makes a slide something you can hold. We write it ourselves; no code is taken.
 
-## Proposed circuits, for the founder to choose from
+## First proposed circuits, now replaced by the eight above
 
 | Circuit | Spirit | Light |
 |---|---|---|

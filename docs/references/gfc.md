@@ -289,4 +289,18 @@ Budget for each eye at 60 frames a second, to be measured on the phone and not y
 
 Both downloaded 24 Dec 2026, licences read in the files. The bodies come without clothes: kits, boots, more hair and faces are ours to make. Fourteen players in two eyes are too heavy at full detail, so far ones need lighter versions.
 
+### Smoother bodies: what is free, 25 December
+
+Founder: "everything is great but the characters, that is where we have to fix (search online free body animations to smoothen it)." **Noted, not built, nothing downloaded.**
+
+| What | Good for | Licence | Can we use it? |
+|---|---|---|---|
+| [100STYLE](https://www.ianxmason.com/100style/) | over 4 million frames of one actor walking, running, sidestepping, going backwards, turning and idling in 100 styles | Creative Commons Attribution 4.0, read on its page | **Yes, with a credit.** First choice for running. [A version already on a character](https://github.com/orangeduck/100style-retarget) exists; its own licence is not checked |
+| [Motion Matching for Unity](https://github.com/JLPM22/MotionMatching) | picks the next best moment of real movement many times a second, smooths the joins and locks feet to the ground | MIT, read on its page | **Yes.** Made for Unity 6. The author calls it work in progress; its cost for 14 players on a phone is unknown |
+| [Mixamo](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html) | celebrations, falls, tackles | free in commercial games, read on its page | **In the app, probably; in our public repository, no.** Forum answers say the raw files may not be shared, so they would stay on this computer. Needs an Adobe account |
+| CMU motion capture | many everyday and sports moves | summaries say it may be used in products but not resold | Its site didn't answer, so not confirmed |
+| [Bandai Namco](https://github.com/BandaiNamcoResearchInc/Bandai-Namco-Research-Motiondataset) | walking styles | non-commercial | **No** |
+
+**What makes ours robotic, and the plan:** we have 283 short football clips and join them by fading, so weight vanishes at each join. Keep those clips for touches, shots and tackles. Take running, stopping and turning from 100STYLE, let the matcher choose, and keep our lean, hair and planted feet on top. Then test: feet slide under 2 cm a step, and no joint jumps at a join. **100STYLE has no football in it,** so the change from running to kicking is where the work is. If the matcher is too dear on the phone, only you and the nearest three players use it.
+
 **Not checked:** comfort, hand controls for football, frame rate, any of the videos from start to end, other VR football games by hand.

@@ -15,7 +15,7 @@ What was asked for: thrill first (racing drones, stunts, race POV), standalone, 
 | # | Game | The thrill | Players | Owner | State | Order |
 | --- | --- | --- | --- | --- | --- | --- |
 | 06 | **Drone Racer** | Pilot's-eye racing in three places (night city, sunny old town, derelict works), stunts that pay in boost, and Freestyle with no rings | Solo with rivals and a ghost, then live races | Co-founder | In development | 1 |
-| 03 | **Night Circuit** | Cockpit racing | Solo with rivals, and live races online | Founder | Research started | 3 |
+| 03 | **Night Circuit** | Cockpit racing | Solo with rivals, and live races online | Founder | Raced on a computer; [next changes noted](references/night-circuit.md); not on a phone | 3 |
 | 01 | **Blackout** | One complete tactical mission | Solo | Founder | Planned | Flagship |
 | 04 | **Dead Frequency** | Hunted through a dead metro | Solo | Founder | Planned | Flagship |
 | 08 | **Dead Signal** | Zombie shooter and survival through your own eyes: a long story with checkpoints | Solo | Founder | Planned; needs its record and an original plot | 4 |
@@ -23,7 +23,7 @@ What was asked for: thrill first (racing drones, stunts, race POV), standalone, 
 | 07 | **The Ruins** | Climbing, traps, sword and bow | Solo | Co-founder | Planned | |
 | 02 | **Abyss** | Air running out, something large below | Solo | Co-founder | Planned | |
 | 09 | **GFC: Galactic Football Center** | Football as one player, seen from behind (Pro camera) or through their eyes, with huge special moves | Solo | Founder | [Researched](references/gfc.md); look to approve next | 2 |
-| 10 | **Hunter Inbound** | Move by pushing off floors and walls: one monster hunts ten survivors | Online for up to 11, or solo with bots | Founder | Planned; three tests come first, below | 5 |
+| 10 | **Hunter Inbound** | Move by pushing off floors and walls: one monster hunts ten survivors | Online for up to 11, or solo with bots | Founder | [Studied, controls designed](references/gilla.md); three tests come first, below | 5 |
 
 **Hunter Inbound on our hardware** (the GILLA-like game). GILLA is arm-driven movement, scavenging, sound-hunting monsters and a mode where a player is the monster; its page rates it Mature 17+ and its comfort as Intense. Three things have to be proven first, in this order:
 

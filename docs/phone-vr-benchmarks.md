@@ -106,3 +106,35 @@ python -B unity/Tools/summarize_android.py (Join-Path $run "frames.log")
 1. Record the build SHA, viewer, orientation, scene, route, permissions, gamepad, brightness, refresh mode, charging and room temperature. Capture the Unity view, both eyes, Android screen and gameplay using only authorized content. Separate recording overhead from the timed run.
 2. Repeat the same route on the comparison build. Include camera-denied and hands-enabled runs. Inspect the first and last five minutes and any background samples, missing intervals, restarts or thermal changes. Exclude interrupted trials from continuous-play claims.
 3. Compare the Unity frame log with a presentation trace where available. Five-second averages and worst frames cannot prove every frame met the 16.67 ms target. Check clarity and comfort in the viewer before sign-off. Repeat on release builds.
+
+## Can a phone run these games without crashing or overheating? 25 December
+
+The founder asked. **Honest answer: as they are now on the computer, no. Cut down to a budget, probably, and only a run on the phone will tell.** Not one of the PC games (GFC, Night Circuit) has run on it.
+
+**What the G57 has shown**
+
+- Home, about 206,000 triangles: 60 pictures a second cool, 45 after about three minutes hot, with the hand camera on.
+- A 35 minute run of an earlier build at 120 pictures a second: smooth for 20 minutes, then down to about 90. Skin of the phone 44.9 degrees, memory 486 MB, no crash. We now stop at 60, which is far less work.
+- Long use on 19 December reached heat level 3, "severe".
+
+**What Night Circuit asks for, measured on this PC**
+
+| | Now | With 20 rivals, unchanged | Aim for the phone |
+|---|---|---|---|
+| Triangles, whole scene | 298,000 | about 1 million | 150,000 in view |
+| One rival | 40,752, in 11 pieces | 815,000 for all, 220 pieces | nearest three 8,000; the next six 2,000; the rest 300 |
+| Driving and dust | 0.2 ms for 4 cars | about 1 ms, several times that on a phone | full physics for the nearest cars, simple for the rest |
+
+Two eyes double the drawing, and mirrors draw it again.
+
+**What we do, for every game**
+
+1. **Simpler copies far away,** each drawn in one piece.
+2. **No picture layers over the whole view:** rain on the visor and glow cost most. On a phone, fewer drops and smaller clouds.
+3. **The game steps down before the phone does.** It reads the phone's own heat warning and, in this order, softens the picture, drops mirrors to every third frame, thins rain and crowd, then offers a break. It never drops below 60, and driving never changes.
+4. **The camera is off in games played on a controller.** That saves the hand models' work as well, the largest steady cost outside drawing.
+5. **One circuit or ground in memory at a time,** cleared before the next: this is what prevents crashes.
+6. **Race length matched to heat:** 5 to 8 minutes, with a cooler menu between.
+7. **A game counts as working only after 20 minutes at a steady 60 on the G57,** in the headset, not plugged in.
+
+**What this costs:** far cars and crowds look plainer, and the phone will not look as rich as the PC version. **Next step before more is added:** put Night Circuit as it is on the phone once and measure it. An hour of measuring decides how many cars, how much rain and how many mirrors we can have, instead of guessing. It needs the founder's phone and go-ahead.

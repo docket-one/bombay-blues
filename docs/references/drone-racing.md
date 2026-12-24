@@ -45,6 +45,12 @@ The first version steered a speed along the drone's nose: no thrust, gravity or 
 
 **Checked by test:** level flight goes nowhere sideways; 40 degrees of tilt at hover throttle sinks; dead motors fall at 1 g; it slides on after levelling; a clipped propeller spins it; a scripted pilot using only throttle, tilt and yaw finishes all three stages with no crash or missed gate.
 
+**Noted 25 December, not built** (founder): "dont add multiple controls - keep one, acceleration can be higher."
+
+- **One way to fly.** Easy, Level and Acro become one: Easy's accelerator flying, the one the founder called "epic" after the fix. The choice goes from the menu, and the Controls page gets shorter. The cost: drone pilots who want full manual flying lose it.
+- **Stronger acceleration.** Now about three seconds from the 25 km/h crawl to 145 km/h. Aim for under two. The real 5-inch drones above have the thrust for it. More push means stronger edge darkening for comfort.
+- Drone Racer belongs to the co-founder: agree who does it before starting.
+
 ## Pace, against real footage
 
 Watched frame by frame, 24 December 2026.
