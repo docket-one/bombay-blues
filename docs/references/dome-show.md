@@ -35,12 +35,23 @@ Sampled as still frames, not watched in full: [a visitor's film of the building 
 
 Similar VR apps: AmazeVR sells filmed concerts one by one. A reviewer of a [dome concert in VR](https://skarredghost.com/2021/09/23/stageverse-muse-review/) found that people inside a 360 dome look badly fitted to it.
 
+## How it sounds from the seats
+
+Checked 24 December 2026.
+
+- **Clear everywhere.** Speakers sit behind the whole screen and aim at the seats, so bass isn't muddied by echo ([Star Tribune](https://www.startribune.com/review-u2s-las-vegas-residency-at-the-hi-fi-high-buck-sphere-is-a-ball/600311356)) and vocals stay clean at the back ([Las Vegas Weekly](https://lasvegasweekly.com/news/2023/sep/28/sphere-specs-a-look-at-the-state-of-the-art-tech)). "The same in every seat" is the operator's claim; nobody has published a seat-by-seat test that we found.
+- **Measured** over 20 s of [a fan's recording](https://www.youtube.com/watch?v=dCRe9jxJxnk) at 1:45:00: 30 to 60 Hz only 3 dB below the voice band, almost nothing above 8 kHz, left and right 0.76 alike. A phone's microphone and YouTube shape this as much as the room does, so it guides the feel, not the numbers.
+- **What we took:** deep bass, a wide but centred picture, a short tail rather than a cathedral's, and sound that stays with the stage when you turn your head.
+
+**The seats.** A flat floor and four levels, each steeper, facing a stage at the front ([SeatGeek](https://seatgeek.com/blog/best-seats-at-the-sphere-for-las-vegas-concerts-sections-views-and-tips)). Back rows of the lowest level lose the top of the screen under the level above. No published rake or radius was found, so ours are our own.
+
 ## What we build
 
-- **Take:** the size jump, the crowd and rim for scale, long scenes with quick changes, beams over the crowd.
-- **Leave:** filmed video. A phone can't show a 16K dome, and a stretched video would look soft. We draw the show live, so it is sharp and has real depth.
-- **Do better:** the picture breaks out of the screen into the room; you play the show with your hands or controller; your own music drives it (files on the phone; streaming apps' sound is protected).
-- **First version:** one 8 to 10 minute show in four scenes with our own music, choice of three seats, Calm setting, hands, controller or just watching.
-- **Honest limits:** one phone speaker or headphones instead of a wall of speakers, a phone's buzz instead of shaking seats, a crowd of shapes rather than people.
+- **Take:** the size jump, the crowd and rim for scale, long scenes with quick changes, beams over the crowd, light from the screen falling on the seats.
+- **A show of our own**, drawn live so it is sharp: *Dawn* (a small picture in the dark that opens to fill everything), *Rangoli*, *Lanterns* (they leave the screen and rise past you), *Stars*. It lasts as long as its music.
+- **Your own videos** (co-founder, 24 December 2026). Any video saved on the phone fills the dome as it plays; nothing is re-encoded and the file is never changed. Black bars are found and cut. A flat film sits in front at full sharpness and its edges flow out over the rest of the dome; 180 and 360 degree films wrap. The film's colours light the seats and beams, and its sound goes through the hall.
+- **YouTube is not included.** Its [terms](https://www.youtube.com/terms) bar downloading or altering videos unless YouTube or the owner allows it, and its [developer rules](https://developers.google.com/youtube/terms/developer-policies) bar apps from offering downloads or changing the picture and sound. A video you made, or whose owner lets you save it, works like any other file.
+- **Do better:** no hidden seats; three seats to choose from at any time; point at the screen and it answers.
+- **Honest limits:** a phone's screen and a flat film can't show a 16K dome; a filled edge is soft colour, not picture; headphones instead of a wall of speakers; a crowd of shapes rather than people.
 
-**Not checked:** either video from start to end, or its sound; audience forums; hands-on use of any VR concert app.
+**Not checked:** any of the videos from start to end; hands-on use of any VR concert app; our dome on a phone.

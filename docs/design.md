@@ -94,6 +94,17 @@ Every environment, Home and each experience, is furnished all the way around, no
 - **Budget:** at most 150,000 triangles and 20 draw calls an eye before the interface, reported by `EscapeShots` until the phone gives a measured ceiling.
 - **Downside we accept:** generated land and plants are less detailed close up than scanned models or a photograph.
 
+### 3.2c The Dome (co-founder, 24 Dec 2026)
+
+A great hall whose inside is one screen. Record: [dome-show](references/dome-show.md).
+
+- **The hall is always there.** The rim, seats, stage and crowd stay still and in view, so the eye has scale and a steady anchor however fast the screen moves. Your head is never moved.
+- **Small, then everything.** A show opens as a small picture in the dark and grows to fill the dome.
+- **The screen lights the room:** seats, crowd and beams take their colour from what is on it.
+- **Any video on the phone can fill it.** Flat films keep their full picture in front; only colour is spread beyond its edges. Black bars are cut. The file is never changed.
+- **Sound belongs to the hall:** it stays with the stage as you turn, with deep bass and a short tail.
+- **No flashing:** the whole screen never pulses faster than three times a second. *Calm* halves the speed and takes the pulse out.
+
 ### 3.3 The home layout
 
 **Version 2 (Bible V3 BB-01/BB-02), replacing the two-window layout below:**
