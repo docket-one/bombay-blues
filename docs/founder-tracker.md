@@ -93,4 +93,17 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **For the phone (FD-004, and Drone Racer's checks):** comfort of a camera that turns by itself in GFC, and of the fixed drone camera now that Steady is gone.
 - Next: the founder's verdict on Night Circuit's look, then real driving with grip, weight and drift.
 
+## 2026-12-25 | lane/founder | Night Circuit raced by the founder; GILLA studied; three games' next changes noted
+
+- **Night Circuit can be raced on a computer:** real physics, hills, sound, rain on the visor, three laps, three rivals, best laps kept. Founder: "superb". `DeskBuild -game circuit`; the copy already built still has the old dust.
+- **Dust built** to follow the ground and the force ("impact and surface dependent"). Seen on film on gravel, grass, a slide and a wall.
+- **Noted, not built, by the founder's order:** seven points for [Night Circuit](references/night-circuit.md) (no help, 20 rivals, status low, damage and crashes, penalties, pits, fastest lap); one way to fly and stronger acceleration for [Drone Racer](references/drone-racing.md), which is the co-founder's; better body movement for [GFC](references/gfc.md), with free sources found and their licences read.
+- **Eight circuits:** layouts drawn (`tools/art/circuit/circuits.py`), scenery not started.
+- **Hunter Inbound:** [record](references/gilla.md) extended with the founder's five videos: 27 ways to be caught, faces, coming back, the see-through alert, moving, the map they like, and controls designed for our headset. Not playable. Waiting for the founder on the gecko, the stork and the Regal.
+- **The Dome:** stays open through a hiccup, hall sound on a PC, edge softened less. The softer edge has not been looked at by the founder.
+- **NCS songs:** a list to download by hand (`design/music/ncs/songs.html`); they stay on this PC until NCS says yes.
+- **Heat and crashes on the phone:** [answer and budget](phone-vr-benchmarks.md). No PC game has run on the phone. One rival car is 40,752 triangles, so 20 of them cannot go there as they are.
+- **Checks:** EditMode 422/422, then 3/3 new dust tests. A pretend keyboard raced a whole race in the editor. Nothing on a phone.
+- Next, for the founder to choose: measure Night Circuit on the phone, the seven points, the eight circuits, or GFC's bodies.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
