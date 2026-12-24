@@ -47,7 +47,7 @@ def cloth(p):
     rest = box(bend, (0, .985, -.165), (.215, .085, .050), .048)
     pads = join(.020, back, lumbar)
     # Two seams down the back and one between it and the headrest.
-    for x in (-.105, .105): pads = cut(pads, limb(bend, (x, .50, -.118), (x, .93, -.128), .006, .006), .010)
+    for x in (-.105, .105): pads = cut(pads, limb(bend, (x, .69, -.118), (x, .87, -.126), .006, .006), .010)
     r = turned(p, (0, .42, -.1), -5, 0, 0)
     pan = join(.03, box(r, (0, .405, .055), (.236, .060, .235), .050), limb(r, (-.18, .405, .265), (.18, .405, .265), .050, .050))
     return np.minimum(np.minimum(pads, rest), pan)

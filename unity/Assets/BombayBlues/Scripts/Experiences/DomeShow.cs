@@ -23,10 +23,10 @@ namespace BombayBlues.Experiences
 
         const string k_Film = "BB_DOME_FILM", k_SeatKey = "bb.dome.seat", k_CalmKey = "bb.dome.calm", k_VolumeKey = "bb.dome.volume";
         const int k_Rows = 5, k_Scenes = 4;
-        const float k_Fade = 4f, k_Silent = 240f;
+        const float k_Fade = 4f, k_Silent = 240f, k_Finale = 14f;
         static readonly int s_Scene = Shader.PropertyToID("_DomeScene"), s_Beat = Shader.PropertyToID("_DomeBeat"), s_Window = Shader.PropertyToID("_DomeWindow"),
             s_Light = Shader.PropertyToID("_DomeLight"), s_Touch = Shader.PropertyToID("_DomeTouch"), s_Touched = Shader.PropertyToID("_DomeTouched"),
-            s_Pinch = Shader.PropertyToID("_DomePinch"), s_Level = Shader.PropertyToID("_DomeLevel"), s_Shine = Shader.PropertyToID("_DomeShine"),
+            s_Burst = Shader.PropertyToID("_DomeBurst"), s_Map = Shader.PropertyToID("_DomeMap"), s_Pinch = Shader.PropertyToID("_DomePinch"), s_Level = Shader.PropertyToID("_DomeLevel"), s_Shine = Shader.PropertyToID("_DomeShine"),
             s_FilmPart = Shader.PropertyToID("_FilmPart"), s_FilmFit = Shader.PropertyToID("_FilmFit"), s_FilmTop = Shader.PropertyToID("_FilmTop");
         static readonly string[] s_SceneNames = { "Dawn", "Rangoli", "Lanterns", "Stars" };
 
@@ -46,6 +46,10 @@ namespace BombayBlues.Experiences
         Vector3 m_Pointed = Vector3.forward;
         float m_PointedFor;
         Vector4 m_Sent;
+        // The screen unrolled small, which lights the hall and shows in the stage floor.
+        RenderTexture m_Map;
+        float m_BurstAge = 99f, m_BurstPower, m_Lasers, m_Air = 0.8f;
+        bool m_BurstFromPinch;
 
         RectTransform m_Menu, m_Library, m_Controls;
         TMP_Text m_Title, m_Detail, m_VolumeText, m_CreditText, m_LibraryNote, m_Now;
@@ -92,6 +96,11 @@ namespace BombayBlues.Experiences
 
         void OnDestroy()
         {
+            if (m_Map != null)
+            {
+                m_Map.Release();
+                if (Application.isPlaying) Destroy(m_Map); else DestroyImmediate(m_Map);
+            }
             Release(ref m_Picture);
             Release(ref m_Small);
         }
@@ -115,6 +124,10 @@ namespace BombayBlues.Experiences
             m_Light = Lit(scene, at);
             Shader.DisableKeyword(k_Film);
             Shader.SetGlobalVector(s_Scene, new Vector4(scene, scene, 0f, at));
+            var finale = scene == 3 && at > 70f;
+            (m_BurstAge, m_BurstPower, m_BurstFromPinch) = window is > 0f and < 1f || finale ? (1.3f, 1f, false) : (99f, 0f, false);
+            m_Lasers = scene == 1 || finale ? 0.9f : 0f;
+            m_Air = window > 0f ? 0.8f : 0.1f;
             Send(new Vector3(0.5f, 0.5f, 0.4f), scene == 2 ? 1f : 0f, 0.8f);
         }
 
@@ -161,12 +174,12 @@ namespace BombayBlues.Experiences
             m_Clock = 0f;
             m_Paused = false;
             m_Open = 0f;
+            m_BurstAge = 99f;
             m_Sound.Source.clip = m_Music;
             m_Sound.Source.loop = false;
             m_Sound.Source.time = 0f;
             if (m_Music != null)
                 m_Sound.Source.Play();
-            m_Sound.Applaud(0.7f);
             Show(Mode.Show);
         });
 
@@ -260,10 +273,19 @@ namespace BombayBlues.Experiences
             Vector4 scene;
             if (m_Mode == Mode.Show)
             {
+                var was = m_Clock;
                 if (playing)
                     // The music is the clock, so pictures can't drift from it.
                     m_Clock = m_Music != null && m_Sound.Source.isPlaying ? m_Sound.Source.time : m_Clock + dt;
                 scene = At(m_Clock, Length);
+                // Sparks fly as the picture opens, as each scene gives way to the next, and through the finale.
+                var left = Length - m_Clock;
+                var changes = At(was, Length).z < 0.3f && scene.z >= 0.3f;
+                if (playing && (was < 9.6f && m_Clock >= 9.6f || changes || left < k_Finale && Mathf.Floor(left / 3.5f) != Mathf.Floor((Length - was) / 3.5f)))
+                    Burst(left < k_Finale ? 0.8f : 1f, false);
+                var lasers = scene.x is > 0.5f and < 1.5f ? Mathf.InverseLerp(14f, 24f, scene.w) * 0.85f : scene.x > 2.5f ? Mathf.InverseLerp(44f, 54f, scene.w) * 0.6f + (left < k_Finale ? 0.4f : 0f) : 0f;
+                m_Lasers = lasers * (1f - scene.z);
+                m_Air = Mathf.Clamp01((m_Clock - 10f) / 8f) * (scene.x < 0.5f ? 0.7f : 1f);
                 // A small picture in the dark first; then it opens.
                 m_Open = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(9f, 15f, m_Clock));
                 m_Light = Color.Lerp(Lit((int)scene.x, scene.w), Lit((int)scene.y, 0f), scene.z) * Mathf.Lerp(0.08f, 1f, m_Open);
@@ -271,7 +293,6 @@ namespace BombayBlues.Experiences
                 rising = scene.x > 1.5f && scene.x < 2.5f ? Mathf.Clamp01(scene.w / 14f) * (1f - scene.z) : 0f;
                 if (m_Clock >= Length - 0.15f)
                 {
-                    m_Sound.Applaud(1f);
                     Leave();
                     m_Clock = 0f;
                 }
@@ -281,6 +302,8 @@ namespace BombayBlues.Experiences
                 scene = new Vector4(0f, 0f, 0f, Time.time % 3600f);
                 m_Open = 1f;
                 Watch();
+                m_Lasers = 0f;
+                m_Air = 0.25f;
                 m_Light = Color.Lerp(m_Light, m_FilmLight, 1f - Mathf.Exp(-dt * 4f));
                 shine = m_Layout is DomeVideo.Layout.Half or DomeVideo.Layout.Full ? 0f : 0.35f;
             }
@@ -290,6 +313,8 @@ namespace BombayBlues.Experiences
                 m_Clock += dt;
                 scene = new Vector4(3f, 3f, 0f, 14f + 3f * Mathf.Sin(m_Clock * 0.05f));
                 m_Open = 1f;
+                m_Lasers = 0f;
+                m_Air = 0.8f;
                 m_Light = Lit(3, 0f) * 0.8f;
             }
             var bright = m_Mode is Mode.Lobby or Mode.Library ? 0.5f : m_Paused ? 0.55f : 1f;
@@ -300,6 +325,8 @@ namespace BombayBlues.Experiences
                 beat *= 0.25f;
                 shine *= 0.4f;
             }
+            if (!m_Paused)
+                m_BurstAge += dt;
             m_Sent = scene;
             Shader.SetGlobalVector(s_Scene, scene);
             Send(beat, rising, shine);
@@ -318,13 +345,28 @@ namespace BombayBlues.Experiences
         {
             Shader.SetGlobalVector(s_Beat, new Vector4(beat.x, beat.y, beat.z, m_Calm ? 0f : beat.x));
             // From a window 34 by 19 degrees to all of it.
-            Shader.SetGlobalVector(s_Window, new Vector4(Mathf.Lerp(0.30f, 3.6f, m_Open * m_Open), Mathf.Lerp(0.17f, 1.8f, m_Open), Mathf.Lerp(0.16f, 0.3f, m_Open), Mathf.Lerp(0.006f, 0.25f, m_Open)));
+            Shader.SetGlobalVector(s_Window, new Vector4(Mathf.Lerp(0.30f, 3.6f, m_Open), Mathf.Lerp(0.17f, 1.8f, m_Open * m_Open), Mathf.Lerp(0.16f, 0.3f, m_Open), Mathf.Lerp(0.006f, 0.25f, m_Open)));
             Shader.SetGlobalVector(s_Light, m_Light);
             Shader.SetGlobalFloat(s_Level, m_Level * (m_Core != null ? m_Dark : 1f));
-            Shader.SetGlobalVector(s_Shine, new Vector4(shine * m_Level, rising * m_Level, 0f, 0f));
+            Shader.SetGlobalVector(s_Shine, new Vector4(shine * m_Level, rising * m_Level, m_Lasers * m_Level * (m_Calm ? 0.25f : 1f), m_Air * m_Level * (m_Calm ? 0.5f : 1f)));
+            Shader.SetGlobalVector(s_Burst, new Vector4(m_BurstAge, m_BurstPower * m_Level * (m_Calm ? 0.35f : 1f), m_BurstFromPinch ? 1f : 0f, 0f));
             Shader.SetGlobalVector(s_Touch, new Vector4(m_Pointed.x, m_Pointed.y, m_Pointed.z, m_PointedFor));
             Shader.SetGlobalVector(s_Touched, new Vector4(m_SincePinch, 0f, 0f, 0f));
+            DrawMap();
         }
+
+        // The hall is lit by what is really on the screen, show or film: its second pass draws that unrolled.
+        void DrawMap()
+        {
+            if (m_Map == null)
+                m_Map = new RenderTexture(256, 128, 0, RenderTextureFormat.ARGBHalf) { name = "Dome light", useMipMap = true, autoGenerateMips = true, wrapModeU = TextureWrapMode.Repeat, wrapModeV = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, hideFlags = HideFlags.HideAndDontSave };
+            var active = RenderTexture.active;
+            Graphics.Blit(null, m_Map, m_Screen, 1);
+            RenderTexture.active = active;
+            Shader.SetGlobalTexture(s_Map, m_Map);
+        }
+
+        void Burst(float power, bool fromPinch) => (m_BurstAge, m_BurstPower, m_BurstFromPinch) = (0f, power, fromPinch);
 
         // A raised hand lights the screen where it points.
         void Point(float dt)
@@ -348,6 +390,7 @@ namespace BombayBlues.Experiences
             var ray = m_Core.Gaze.RayOverride ?? new Ray(m_Core.Head.position, m_Core.Head.forward);
             Shader.SetGlobalVector(s_Pinch, Toward(ray));
             m_SincePinch = 0f;
+            Burst(m_Mode == Mode.Film ? 0.4f : 0.8f, true);
             Controls();
         }
 

@@ -98,9 +98,11 @@ Every environment, Home and each experience, is furnished all the way around, no
 
 A great hall whose inside is one screen. Record: [dome-show](references/dome-show.md).
 
-- **The hall is always there.** The rim, seats, stage and crowd stay still and in view, so the eye has scale and a steady anchor however fast the screen moves. Your head is never moved.
+- **The hall is always there.** The rim, seats, aisles and stage stay still and in view, so the eye has scale and a steady anchor however fast the screen moves. Your head is never moved.
 - **Small, then everything.** A show opens as a small picture in the dark and grows to fill the dome.
-- **The screen lights the room:** seats, crowd and beams take their colour from what is on it.
+- **The screen lights the room:** seats, walls, stage and beams are lit by the picture itself, from the side it is on, and the stage floor reflects it. This holds for your own videos too.
+- **It is your own private show.** The seats are empty and properly made: padded, stitched, with armrests and number plates, and aisles with small warm lights. No people (co-founder: crude figures "ugly"; "keep the seats empty, just ensure proper seats").
+- **The show leaves the screen:** beams, lasers, sparks and lanterns cross the hall. A pinch throws sparks from where you point. *Calm* tones all of it down.
 - **Any video on the phone can fill it.** Flat films keep their full picture in front; only colour is spread beyond its edges. Black bars are cut. The file is never changed.
 - **Sound belongs to the hall:** it stays with the stage as you turn, with deep bass and a short tail.
 - **No flashing:** the whole screen never pulses faster than three times a second. *Calm* halves the speed and takes the pulse out.

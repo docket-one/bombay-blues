@@ -47,11 +47,11 @@ Checked 24 December 2026.
 
 ## What we build
 
-- **Take:** the size jump, the crowd and rim for scale, long scenes with quick changes, beams over the crowd, light from the screen falling on the seats.
+- **Take:** the size jump, rows of seats and the rim for scale, long scenes with quick changes, beams over the seats, light from the screen falling on the seats.
 - **A show of our own**, drawn live so it is sharp: *Dawn* (a small picture in the dark that opens to fill everything), *Rangoli*, *Lanterns* (they leave the screen and rise past you), *Stars*. It lasts as long as its music.
 - **Your own videos** (co-founder, 24 December 2026). Any video saved on the phone fills the dome as it plays; nothing is re-encoded and the file is never changed. Black bars are found and cut. A flat film sits in front at full sharpness and its edges flow out over the rest of the dome; 180 and 360 degree films wrap. The film's colours light the seats and beams, and its sound goes through the hall.
 - **YouTube is not included.** Its [terms](https://www.youtube.com/terms) bar downloading or altering videos unless YouTube or the owner allows it, and its [developer rules](https://developers.google.com/youtube/terms/developer-policies) bar apps from offering downloads or changing the picture and sound. A video you made, or whose owner lets you save it, works like any other file.
 - **Do better:** no hidden seats; three seats to choose from at any time; point at the screen and it answers.
-- **Honest limits:** a phone's screen and a flat film can't show a 16K dome; a filled edge is soft colour, not picture; headphones instead of a wall of speakers; a crowd of shapes rather than people.
+- **Honest limits:** a phone's screen and a flat film can't show a 16K dome; a filled edge is soft colour, not picture; headphones instead of a wall of speakers; the seats are empty, since crude people looked worse than none.
 
 **Not checked:** any of the videos from start to end; hands-on use of any VR concert app; our dome on a phone.

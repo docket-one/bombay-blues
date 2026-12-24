@@ -1,6 +1,6 @@
-// Everything in the Dome that isn't the screen, lit only by it: steps, chairs, stage and crowd.
-// uv0.x = how far it sways (0..1), uv0.y = its own phase. uv1.x = what: 0 plain, 1 a person, 2 a light on the
-// stage, 3 a raised phone; uv1.y = 1 at the edge of a shape, which catches the light behind it.
+// Everything in the Dome that isn't the screen, lit by the picture on it (DomeSeen): steps, seats, walls and
+// stage. uv1.x = what: 0 plain, 2 a light on the stage, 3 a small warm lamp that is always on.
+// uv1.y = how polished it is: it mirrors the screen, sharply at 1.
 Shader "BombayBlues/Dome Hall"
 {
     SubShader
@@ -13,37 +13,43 @@ Shader "BombayBlues/Dome Hall"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma target 3.5
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Dome.hlsl"
-            struct Varyings { float4 positionCS : SV_POSITION; half3 color : TEXCOORD0; };
-            Varyings vert(float4 positionOS : POSITION, float3 normal : NORMAL, half4 color : COLOR, float2 sway : TEXCOORD0, float2 kind : TEXCOORD1)
+            struct Varyings { float4 positionCS : SV_POSITION; half3 color : TEXCOORD0; half4 normal : TEXCOORD1; float3 toEye : TEXCOORD2; };
+            Varyings vert(float4 positionOS : POSITION, float3 normal : NORMAL, half4 color : COLOR, float2 kind : TEXCOORD1)
             {
                 Varyings o;
-                float3 at = positionOS.xyz;
-                float t = _DomeScene.w;
-                // Heads move a little with the music; nobody moves as one.
-                at.x += sin(t * (1.1 + sway.y * 0.7) + sway.y * 40.0) * 0.035 * sway.x;
-                at.y += (sin(t * 2.1 + sway.y * 25.0) * 0.4 + _DomeBeat.x) * 0.030 * sway.x;
-                // The screen is a huge soft light: strongest from the front and above.
-                float3 to = normalize(float3(0, 26, 46) - at);
-                half facing = saturate(dot(normal, to) * 0.6 + 0.4), sky = saturate(normal.y * 0.5 + 0.5);
-                half3 light = _DomeLight.rgb * _DomeLevel;
-                half3 lit = color.rgb * (light * (facing * 0.20 + sky * 0.16) + 0.004);
+                half dim = 1.0 - _BBEnvDim * 0.8;
                 if (kind.x > 2.5)
-                {
-                    half on = step(frac(sway.y * 7.31), 0.25 + 0.5 * _DomeBeat.y);
-                    lit = color.rgb * (0.5 + 0.2 * sin(t * 1.3 + sway.y * 60.0));
-                    at = on > 0.5 ? at : float3(0, -50, 0);
-                }
+                    // House lights: down low while a show is on.
+                    o.color = color.rgb * (0.30 + 0.35 * saturate(1.0 - _DomeLevel)) * dim;
                 else if (kind.x > 1.5)
-                    lit = color.rgb * (light * 1.1 + 0.05) * (0.7 + 0.8 * _DomeBeat.x);
+                    o.color = color.rgb * (_DomeLight.rgb * _DomeLevel * 1.2 + 0.05) * (0.7 + 0.9 * _DomeBeat.x) * dim;
                 else
-                    lit += light * kind.y * 0.20;
-                o.positionCS = TransformObjectToHClip(at);
-                o.color = lit * (1.0 - _BBEnvDim * 0.8);
+                {
+                    // The screen is all round and above: each side takes the light from its own part of it.
+                    half3 light = DomeSeen(normalize(normal + float3(0, 0.45, 0.25)), 5.0) * 0.55 + DomeSeen(normalize(normal + float3(0, 0.15, 0.10)), 4.0) * 0.45;
+                    o.color = color.rgb * (light * 0.62 + _DomeLight.rgb * _DomeLevel * 0.03 + 0.003) * dim;
+                }
+                o.normal = half4(normal, kind.x > 0.5 ? 0.0 : kind.y);
+                o.toEye = TransformWorldToObject(GetCameraPositionWS()) - positionOS.xyz;
+                o.positionCS = TransformObjectToHClip(positionOS.xyz);
                 return o;
             }
-            half4 frag(Varyings i) : SV_Target { return half4(i.color, 1); }
+            half4 frag(Varyings i) : SV_Target
+            {
+                half3 total = i.color;
+                if (i.normal.w > 0.02)
+                {
+                    float3 n = normalize(i.normal.xyz), eye = normalize(i.toEye);
+                    half facing = saturate(abs(dot(n, eye)));
+                    half grazing = 1.0 - facing;
+                    half sheen = 0.05 + 0.75 * grazing * grazing * grazing * grazing;
+                    total += DomeSeen(reflect(-eye, n), lerp(4.5, 0.6, i.normal.w)) * sheen * i.normal.w * (1.0 - _BBEnvDim * 0.8);
+                }
+                return half4(total, 1);
+            }
             ENDHLSL
         }
     }

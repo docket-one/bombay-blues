@@ -18,7 +18,7 @@ using Object = UnityEngine.Object;
 namespace ProjectBootstrap
 {
     // Plays the Dome for real on the PC with a pretend simple Bluetooth controller: the menu, a few seconds of
-    // each scene with its sound, a change of seat, then a video file in every shape. Films it at 30 a second,
+    // each scene, a scene change and the finale with their sound, a change of seat, then a video file in every shape. Films it at 30 a second,
     // and fails if a video doesn't play, stays dark or makes no sound.
     //   Unity -batchmode -projectPath unity -executeMethod ProjectBootstrap.DomeFilm.Run -film <folder> -video <file>
     [InitializeOnLoad]
@@ -175,9 +175,14 @@ namespace ProjectBootstrap
                 case 2: case 3: case 4: case 5:
                 {
                     var scene = s_Part - 2;
+                    // The whale; the change into Rangoli and on; fireworks; the finale.
                     if (s_Tick == 1)
-                        Jump(length / 4f * scene + (scene == 0 ? 40f : 32f), music);
-                    if (Film($"{s_Part}-scene", 170, scene is 1 or 3 ? 14f : 4f, scene == 2 ? 25f : 0f))
+                        Jump(scene switch { 0 => 44f, 1 => length / 4f - 4.5f, 2 => length / 2f + 40f, _ => length - 9f }, music);
+                    if (scene == 1 && s_Tick == 150)
+                        Jump(length / 4f + 28f, music);
+                    if (scene == 2 && s_Tick == 60)
+                        typeof(DomeShow).GetMethod("Pressed", k_Any).Invoke(s_Show, null);
+                    if (Film($"{s_Part}-scene", scene == 1 ? 300 : 210, scene is 0 or 1 ? 16f : 6f, scene == 2 ? 20f : 0f))
                     {
                         Check(Mathf.Approximately(Get<Vector4>("m_Sent").x, scene), $"scene {scene} was not on");
                         Next();

@@ -8,9 +8,6 @@ namespace BombayBlues.Experiences
     public sealed class DomeSound : MonoBehaviour
     {
         [SerializeField] AudioSource m_Source;
-        [Tooltip("The crowd, as the lights go down and at the end.")]
-        [SerializeField] AudioSource m_Crowd;
-        [SerializeField] AudioClip m_Applause;
 
         DomeAcoustics m_Hall;
         float m_LowA, m_LowB, m_Rate;
@@ -35,7 +32,6 @@ namespace BombayBlues.Experiences
             m_Hall.Turn = Mathf.DeltaAngle(0f, turn) * Mathf.Deg2Rad;
             m_Hall.Seat = seat;
             m_Source.volume = Mathf.MoveTowards(m_Source.volume, volume, dt * 1.5f);
-            m_Crowd.volume = volume * 0.5f;
             // Measured against the loudest so far, slowly forgotten, so quiet films move the lights too.
             var now = new Vector3(m_Bass, m_Middle, m_Treble) / Mathf.Max(m_Source.volume, 0.05f);
             if (!m_Source.isPlaying)
@@ -47,12 +43,6 @@ namespace BombayBlues.Experiences
             for (var i = 0; i < 3; i++)
                 levels[i] = Mathf.Lerp(levels[i], Mathf.Clamp01(now[i]), 1f - Mathf.Exp(-dt * (now[i] > levels[i] ? 11f : 2.6f)));
             Levels = levels;
-        }
-
-        public void Applaud(float level)
-        {
-            if (m_Applause != null)
-                m_Crowd.PlayOneShot(m_Applause, level);
         }
 
         // On the audio thread.
