@@ -104,7 +104,7 @@ namespace ProjectBootstrap
             if (!s_Asked)
             {
                 // Starts as a new player. These are this PC's Editor settings for the game, not a phone's.
-                foreach (var key in new[] { "bb.drone.stage", "bb.drone.best.0", "bb.drone.best.1", "bb.drone.best.2", "bb.drone.level", "bb.drone.view", "bb.drone.style", "bb.drone.music", "bb.drone.points.2" })
+                foreach (var key in new[] { "bb.drone.stage", "bb.drone.best.0", "bb.drone.best.1", "bb.drone.best.2", "bb.drone.level", "bb.drone.style", "bb.drone.music", "bb.drone.points.2" })
                     PlayerPrefs.DeleteKey(key);
                 EditorSceneManager.LoadSceneInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Single));
                 s_Asked = true;
@@ -134,6 +134,20 @@ namespace ProjectBootstrap
                 filming = s_Tick < 20;
                 if (s_Tick == 10)
                     Snap($"menu-{s_Stage}");
+                // The controls page for each way to fly, once.
+                if (s_Stage == 0 && s_Tick is (21 or 25))
+                {
+                    if (s_Tick == 25)
+                        typeof(DroneRacer).GetMethod("NextStyle", k_Any).Invoke(s_Racer, null);
+                    typeof(DroneRacer).GetMethod("ShowControls", k_Any).Invoke(s_Racer, new object[] { true });
+                }
+                if (s_Stage == 0 && s_Tick is (23 or 27))
+                    Snap($"controls-{s_Tick}");
+                if (s_Stage == 0 && s_Tick == 28)
+                {
+                    typeof(DroneRacer).GetMethod("ShowControls", k_Any).Invoke(s_Racer, new object[] { false });
+                    s_Racer.GetType().GetField("m_Style", k_Any).SetValue(s_Racer, DroneRace.Style.Level);
+                }
                 if (s_Tick is >= 30 and < 33)
                     state = state.WithButton(GamepadButton.South);
             }

@@ -34,7 +34,7 @@ Material:
     m_Ints: []
     m_Floats: []
     m_Colors:
-    - _Away: {r: 0.8, g: 0.05, b: 0.22, a: 1}
+    - _Away: {r: 0.345, g: 0.635, b: 0.4345, a: 1}
     - _Home: {r: 1, g: 0.36, b: 0.06, a: 1}
     - _Planet: {r: 0.35, g: 0.62, b: 0.75, a: 0.42}
   m_BuildTextureStacks: []

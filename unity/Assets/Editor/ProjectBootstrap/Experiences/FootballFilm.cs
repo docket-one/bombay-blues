@@ -42,7 +42,7 @@ namespace ProjectBootstrap
         static Texture2D s_Image;
         static int s_LastFrame, s_Shot, s_Tick, s_Part;
         static bool s_Asked;
-        static float s_Extra, s_Played, s_Hold, s_Fastest, s_Behind;
+        static float s_Extra, s_Played, s_Hold, s_Fastest, s_Behind, s_Lined, s_Off, s_Fastturn;
         static readonly Dictionary<Happening, int> s_Count = new();
 
         static FootballFilm() => EditorApplication.playModeStateChanged += state =>
@@ -102,7 +102,7 @@ namespace ProjectBootstrap
             EditorApplication.update -= Step;
             Time.captureDeltaTime = 0f;
             Debug.Log("[FootballFilm] " + string.Join(", ", s_Count.Select(c => $"{c.Key} {c.Value}")));
-            Debug.Log($"[FootballFilm] camera at most {s_Fastest:F1} m/s; ball behind you for {s_Behind:F1} s of {s_Played:F0} s played");
+            Debug.Log($"[FootballFilm] camera at most {s_Fastest:F1} m/s; {s_Off / Mathf.Max(s_Lined, 0.01f):F1} degrees off the line to the ball on average, over 45 for {s_Behind:F1} s of {s_Lined:F0}; turns at most {s_Fastturn:F0} degrees/s");
             EditorApplication.Exit(code);
         }
 
@@ -214,8 +214,18 @@ namespace ProjectBootstrap
                         Drive(match, ref state);
                     filming = s_Part switch { 1 => s_Tick < 15 * 30, 2 => s_Tick < 5 * 30, _ => true } || s_Extra > 0f;
                     s_Fastest = Mathf.Max(s_Fastest, Get<Vector3>("m_Going").magnitude);
-                    if (match.Ball.Position.z < Get<Vector3>("m_At").z)
-                        s_Behind += Time.deltaTime;
+                    // How well the camera keeps to the line from you to the ball, whenever there is one to speak of.
+                    var line = match.Ball.Position - match.You.At;
+                    line.y = 0f;
+                    s_Fastturn = Mathf.Max(s_Fastturn, Mathf.Abs(Get<float>("m_Turning")));
+                    if (match.Now == FootballMatch.Phase.Play && match.Holder != match.You && line.magnitude > 2.5f && !match.Moving)
+                    {
+                        var off = Mathf.Abs(Mathf.DeltaAngle(Get<float>("m_Yaw"), Mathf.Atan2(line.x, line.z) * Mathf.Rad2Deg));
+                        s_Lined += Time.deltaTime;
+                        s_Off += off * Time.deltaTime;
+                        if (off > 45f)
+                            s_Behind += Time.deltaTime;
+                    }
                     Check(s_Tick < 260 * 30, $"stuck in {match.Now} {match.Kind}, half {match.Half} at {match.Clock:F0} s");
                     break;
             }
@@ -316,9 +326,8 @@ namespace ProjectBootstrap
                     state = state.WithButton(GamepadButton.West);
             }
             way.y = 0f;
-            // Through your eyes, forward is where you look.
-            if (s_Part == 3)
-                way = Quaternion.Inverse(Quaternion.Euler(0f, Mathf.Atan2(LookNow().x, LookNow().z) * Mathf.Rad2Deg, 0f)) * way;
+            // Through your eyes, forward is where you look; behind your player, where the camera faces.
+            way = Quaternion.Inverse(Quaternion.Euler(0f, s_Part == 3 ? Mathf.Atan2(LookNow().x, LookNow().z) * Mathf.Rad2Deg : Get<float>("m_Yaw"), 0f)) * way;
             var push = Vector2.ClampMagnitude(new Vector2(way.x, way.z), 1f);
             state.leftStick = push.magnitude < 0.01f ? push : push.normalized * Mathf.Lerp(0.125f, 0.925f, push.magnitude);
         }

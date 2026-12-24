@@ -13,10 +13,10 @@ using Happening = BombayBlues.Experiences.FootballMatch.Event;
 
 namespace BombayBlues.Experiences
 {
-    // GFC as you play it: one player in a team of seven. Your head is never turned or tilted for you: the pitch moves
-    // past it (design.md 7.3). The Pro camera slides behind your player and always faces the goal you attack; Eyes puts
-    // you in their boots. Played with raised hands, a controller, or a look and a tap.
-    public sealed partial class FootballGame : Demo
+    // GFC as you play it: one player in a team of seven. The pitch moves past your head (design.md 7.3). Both cameras
+    // turn to face from your player to the ball; the horizon never tips. The Pro camera stays behind your player and Eyes
+    // puts you in their boots. Played with raised hands, a controller, or a look and a tap.
+    public sealed partial class FootballGame : Demo, IDeskGame
     {
         enum Mode { Trailer, Menu, Quick, Settings, Controls, Playing, Paused, Half, Done }
         enum View { Pro, Eyes }
@@ -45,7 +45,7 @@ namespace BombayBlues.Experiences
         View m_Camera;
         bool m_InSeason, m_Sure;
         Vector3 m_At = new(0f, 3f, -16f), m_Going;
-        float m_Yaw, m_Dark, m_Unseen = 9f, m_SaidFor, m_Stride, m_Pillar, m_HoldTap, m_Turned, m_HandsFor;
+        float m_Yaw, m_Dark, m_Unseen = 9f, m_SaidFor, m_Stride, m_Pillar, m_HoldTap, m_HandsFor;
         int m_YourGoals;
         readonly Vector2[] m_Centre = new Vector2[2];
         readonly bool[] m_Seen = new bool[2], m_Pinched = new bool[2], m_Shooting = new bool[2];
@@ -63,6 +63,8 @@ namespace BombayBlues.Experiences
         public FootballMatch Match => m_Match;
         // A menu is up, to be pointed at.
         public bool Choosing => m_Mode is not (Mode.Playing or Mode.Trailer);
+        bool IDeskGame.OwnKeys => true;
+        bool IDeskGame.Drives => false;
 
         // ---- Arriving and leaving ----
 
@@ -254,7 +256,6 @@ namespace BombayBlues.Experiences
             m_Camera = m_Camera == View.Pro ? View.Eyes : View.Pro;
             PlayerPrefs.SetInt(k_View, (int)m_Camera);
             m_Dark = 1f;
-            m_Turned = 0f;
             Settle();
             if (m_Mode != Mode.Settings)
                 Say(m_Camera == View.Pro ? "Pro camera" : "Your eyes");
@@ -576,19 +577,15 @@ namespace BombayBlues.Experiences
                 m_Now.ShotUp = pad.buttonEast.wasReleasedThisFrame;
                 m_Now.Skill = pad.buttonWest.wasPressedThisFrame;
                 m_Now.Pulse = pad.buttonNorth.wasPressedThisFrame;
-                Snap(pad.rightStick.ReadValue().x);
                 m_Unseen = 0f;
             }
             else if (keys != null && m_HandsFor <= 0f && Keys(keys, ref stick))
                 m_Unseen = 0f;
             else
                 Hands(ref stick, dt);
-            if (Eyes)
-            {
-                // Forward is where you face.
-                var flat = Mathf.Atan2(look.x, look.z);
-                stick = new Vector2(stick.x * Mathf.Cos(flat) + stick.y * Mathf.Sin(flat), stick.y * Mathf.Cos(flat) - stick.x * Mathf.Sin(flat));
-            }
+            // Forward is where you face in Eyes, and where the camera faces in Pro.
+            var flat = Eyes ? Mathf.Atan2(look.x, look.z) : m_Yaw * Mathf.Deg2Rad;
+            stick = new Vector2(stick.x * Mathf.Cos(flat) + stick.y * Mathf.Sin(flat), stick.y * Mathf.Cos(flat) - stick.x * Mathf.Sin(flat));
             m_Now.Move = Vector2.ClampMagnitude(stick, 1f);
         }
 
@@ -611,21 +608,6 @@ namespace BombayBlues.Experiences
         }
 
         float m_Keyed;
-
-        // In Eyes, the right stick turns you in steps: a smooth turn is what makes people ill.
-        void Snap(float across)
-        {
-            if (m_Camera != View.Eyes)
-                return;
-            if (Mathf.Abs(across) > 0.7f && Mathf.Abs(m_Turned) < 0.5f)
-            {
-                m_Yaw += Mathf.Sign(across) * 45f;
-                m_Turned = 1f;
-                m_Dark = Mathf.Max(m_Dark, 0.7f);
-            }
-            else if (Mathf.Abs(across) < 0.3f)
-                m_Turned = 0f;
-        }
 
         // Any raised hand runs: where it appears is the middle, and pushing past the edge sprints. Either hand pinches.
         void Hands(ref Vector2 stick, float dt)
@@ -735,34 +717,50 @@ namespace BombayBlues.Experiences
 
         void Settle()
         {
+            m_Yaw = Facing();
             m_At = Wanted();
             m_Going = Vector3.zero;
-            if (m_Camera == View.Pro)
-                m_Yaw = 0f;
+            m_Turning = 0f;
         }
 
-        // Where the Pro camera would be: far and high in your own half, close and low when you run at goal with the ball,
-        // and never so near that the ball is behind you.
+        float m_Turning;
+
+        // Both cameras face along the line from your player to the ball (founder, 24 December). With the ball at your
+        // own feet that line swings with every touch, so there it hands over to the line to the goal you attack.
+        float Facing()
+        {
+            if (m_LinedUp)
+                return 0f;
+            var you = m_Match.You.At;
+            float Toward(Vector3 to) => Mathf.Atan2(to.x - you.x, to.z - you.z) * Mathf.Rad2Deg;
+            var goal = Toward(new Vector3(0f, 0f, FootballMatch.HalfLong + 2f));
+            if (m_Match.Caster == m_Match.You || m_Match.Holder == m_Match.You)
+                return goal;
+            var ball = m_Match.Ball.Position;
+            var away = new Vector2(ball.x - you.x, ball.z - you.z).magnitude;
+            return Mathf.LerpAngle(m_Yaw, Toward(ball), Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.7f, 2.2f, away)));
+        }
+
+        // Where the Pro camera would be: behind your player on that line, close and low when you run at goal with the ball.
         Vector3 Wanted()
         {
             var you = m_Match.You;
-            var ball = m_Match.Ball.Position;
             if (m_LinedUp)
                 return s_LineEye;
             var with = m_Match.Holder == you || m_Match.Caster == you;
             var up = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-14f, 10f, you.At.z));
-            var behind = Mathf.Lerp(with ? 5.2f : 7f, with ? 3.7f : 5.2f, up);
+            var behind = Mathf.Lerp(with ? 5.2f : 6.5f, with ? 3.7f : 5.2f, up);
             if (m_Match.Caster == you)
                 behind = 4f;
             if (m_Match.Now == FootballMatch.Phase.Goal)
                 behind = 5f;
-            // The ball stays in front of you, though not at the price of losing sight of your player.
-            var z = Mathf.Max(Mathf.Min(you.At.z - behind, ball.z - (with ? 2.6f : 3.2f)), you.At.z - 15f);
-            var far = you.At.z - z;
-            var high = Mathf.Lerp(1.85f, 4.2f, Mathf.InverseLerp(3.8f, 15f, far));
-            // The whole of the player's path to goal, and a little of where the ball is.
-            var x = you.At.x * 0.93f + (ball.x - you.At.x) * 0.10f;
-            return new Vector3(Mathf.Clamp(x, -19f, 19f), high, Mathf.Max(z, -34.6f));
+            var back = Quaternion.Euler(0f, m_Yaw, 0f) * Vector3.back;
+            // Inside the boards: near a line it comes closer and looks down more, rather than off the line to the ball.
+            float Room(float at, float way, float edge) => Mathf.Abs(way) < 0.01f ? 99f : (Mathf.Sign(way) * edge - at) / way;
+            var room = Mathf.Min(Room(you.At.x, back.x, FootballMatch.HalfWide + 2.4f), Room(you.At.z, back.z, FootballMatch.HalfLong + 4.4f));
+            var far = Mathf.Clamp(behind, 1.8f, Mathf.Max(1.8f, room));
+            var high = Mathf.Lerp(1.85f, 2.6f, Mathf.InverseLerp(3.8f, 6.5f, behind)) + (behind - far) * 0.25f;
+            return new Vector3(you.At.x, 0f, you.At.z) + back * far + Vector3.up * high;
         }
 
         // Through your own eyes only while you simply play: a leap, a flip or a team piling onto you is seen from behind.
@@ -777,6 +775,8 @@ namespace BombayBlues.Experiences
                 m_Dark = 1f;
                 Settle();
             }
+            // Slow enough to follow: half a second to come round, and never more than a third of a turn in a second.
+            m_Yaw = m_LinedUp ? 0f : Mathf.SmoothDampAngle(m_Yaw, Facing(), ref m_Turning, 0.38f, 120f, Mathf.Max(dt, 1e-4f));
             if (Eyes)
             {
                 var motion = m_Match.You.Motion;
@@ -795,10 +795,8 @@ namespace BombayBlues.Experiences
             }
             else
             {
-                m_Yaw = 0f;
-                var want = Wanted();
-                // It sets off gently and arrives gently: about a second and a half from far to near.
-                m_At = Vector3.SmoothDamp(m_At, want, ref m_Going, m_Match.Holder == m_Match.You ? 0.42f : 0.55f, 14f, Mathf.Max(dt, 1e-4f));
+                // It follows gently, but swings round your player rather than cutting across them.
+                m_At = Vector3.SmoothDamp(m_At, Wanted(), ref m_Going, 0.26f, 18f, Mathf.Max(dt, 1e-4f));
             }
             var back = Quaternion.Inverse(Quaternion.Euler(0f, m_Yaw, 0f));
             m_View.World.SetPositionAndRotation(m_Core.Head.position - back * m_At, back);
@@ -807,7 +805,7 @@ namespace BombayBlues.Experiences
 
             // Dark for the moment everyone is moved, narrower while the camera slides fast.
             var moving = m_Match.Moving && m_Mode == Mode.Playing;
-            var slide = !Eyes ? Mathf.InverseLerp(5.5f, 13f, m_Going.magnitude) * 0.55f : 0f;
+            var slide = Mathf.Max(!Eyes ? Mathf.InverseLerp(6.5f, 14f, m_Going.magnitude) * 0.55f : 0f, Mathf.InverseLerp(25f, 110f, Mathf.Abs(m_Turning)) * 0.6f);
             m_Dark = Mathf.MoveTowards(m_Dark, moving ? 1f : slide, Time.deltaTime * (moving ? 6f : 2.4f));
             m_Block ??= new MaterialPropertyBlock();
             m_Block.SetFloat(s_Strength, m_Dark);

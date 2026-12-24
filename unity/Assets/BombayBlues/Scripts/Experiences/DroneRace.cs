@@ -18,6 +18,9 @@ namespace BombayBlues.Experiences
             public Style Style;
             // Easy: turn (right +) and climb (up +), -1..1; brake 0..1.
             public float Turn, Climb, Brake;
+            // Easy with an accelerator: how far it is pressed, 0..1. Without one, the drone holds its cruise by itself.
+            public bool Throttled;
+            public float Gas;
             // Easy in a race: how far it flies the racing line for you, 0..1, and how wide of it (m, right +).
             public float Follow, Aside;
             // Easy in freestyle: a push away from what it is about to hit (m/s2), from Guard.
@@ -35,6 +38,8 @@ namespace BombayBlues.Experiences
         public const float MissedPenalty = 5f;
         const float k_Step = 1f / 240f;
         const float k_Cruise = 31f, k_BoostExtra = 15f, k_Slowest = 9f;
+        // Easy's accelerator: let go it slows to a crawl, or a hover in freestyle; full, it builds to a race drone's pace.
+        const float k_Crawl = 7f, k_Top = 40f, k_Gain = 13f, k_Fade = 11f;
         const float k_TurnRate = 110f, k_ClimbAngle = 62f, k_TurnPull = 40f;
         const float k_Tilt = 65f, k_YawRate = 220f;
         // How fast a stunt asked for by a button or a flick goes round (rad/s).
@@ -214,7 +219,7 @@ namespace BombayBlues.Experiences
             var speed = Velocity.magnitude;
             var at = At + speed * 0.12f;
             var along = m_Course.Along(at);
-            var want = k_Cruise + (easy.Boost ? k_BoostExtra : 0f) - along.y * 10f;
+            var want = Mathf.Lerp(Pace(easy), Mathf.Min(Pace(easy), k_Slowest), Mathf.Clamp01(easy.Brake)) + (easy.Boost ? k_BoostExtra : 0f) - along.y * 10f;
             for (var d = 0f; d < 72f; d += 6f)
             {
                 var bend = Bend(at + d);
@@ -252,13 +257,27 @@ namespace BombayBlues.Experiences
             ? DroneBody.Hover * (1f + stick)
             : Mathf.Lerp(DroneBody.Hover, boost ? 1f : DroneBody.Usual, 0.3f * stick + 0.7f * stick * stick);
 
+        float m_Pace;
+
+        // The speed Easy aims for, before hills and boost.
+        float Pace(Sticks easy) => easy.Throttled ? m_Pace : Free ? k_FreeCruise : k_Cruise;
+
+        // Speed is built up and lost, never set at once: that is what you feel as acceleration.
+        void Press(Sticks easy, float seconds)
+        {
+            var want = Mathf.Lerp(Free ? 0f : k_Crawl, k_Top, Mathf.Clamp01(easy.Gas));
+            // After a corner it builds again from the speed you came out with.
+            var now = Mathf.Min(m_Pace, Velocity.magnitude + 7f);
+            m_Pace = Mathf.MoveTowards(now, want, seconds * (want > now ? k_Gain : k_Fade));
+        }
+
         // The push (m/s2) that brings the drone to the speed and direction asked for, against gravity and the air.
         Vector3 Demand(Sticks easy, float heading, bool byHand = false)
         {
             var brake = Mathf.Clamp01(easy.Brake);
             var nose = Quaternion.Euler(-Clean(easy.Climb) * k_ClimbAngle, heading, 0f) * Vector3.forward;
             // Diving gains speed and climbing costs it.
-            var want = Mathf.Lerp(Free ? k_FreeCruise : k_Cruise, Free ? 0f : k_Slowest, brake) + (easy.Boost ? k_BoostExtra : 0f) - nose.y * 13f * (Free ? 1f - brake : 1f);
+            var want = Mathf.Lerp(Pace(easy), Free ? 0f : Mathf.Min(Pace(easy), k_Slowest), brake) + (easy.Boost ? k_BoostExtra : 0f) - nose.y * 13f * (Free ? 1f - brake : 1f);
             var going = nose * Mathf.Max(want, 0f);
             // Stopped, the climb stick lifts straight up and down.
             if (Free)
@@ -284,6 +303,8 @@ namespace BombayBlues.Experiences
 
         public void Advance(float seconds, Sticks sticks)
         {
+            if (sticks.Throttled)
+                Press(sticks, seconds);
             if (!(seconds > 0f) || Finished)
                 return;
             m_Owed = Mathf.Min(m_Owed + seconds, 0.25f);

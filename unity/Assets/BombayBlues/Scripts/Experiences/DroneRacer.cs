@@ -15,13 +15,12 @@ namespace BombayBlues.Experiences
 {
     // Drone Racer from the pilot's eye: three laps of a stage against three rivals and your own best.
     // The head is never moved: the city moves past it (design.md 7.3). The camera is bolted to the drone, so
-    // every roll, dive and knock is in the view; Steady is the same flight with the horizon held level.
+    // every roll, dive and knock is in the view. Only the system's Reduce motion holds the horizon level.
     // Flown with real sticks (throttle, yaw, pitch, roll) on a controller or as two raised hands, or Easy: one
     // stick, one hand or a look says where to go, and the same drone tilts and throttles itself to get there.
     // Freestyle is the same drone and places with nothing to follow.
-    public sealed class DroneRacer : Demo
+    public sealed class DroneRacer : Demo, IDeskGame
     {
-        enum View { OnDrone, Steady }
         enum Mode { Ready, Countdown, Racing, Paused, Done }
 
         [Serializable]
@@ -38,7 +37,7 @@ namespace BombayBlues.Experiences
         const float k_Shutter = 1f / 60f;
         const float k_Sample = 0.2f;
         const int k_MostSamples = 1500;
-        const string k_BestKey = "bb.drone.best.", k_StageKey = "bb.drone.stage", k_LevelKey = "bb.drone.level", k_ViewKey = "bb.drone.view", k_StyleKey = "bb.drone.style", k_WonKey = "bb.drone.won.";
+        const string k_BestKey = "bb.drone.best.", k_StageKey = "bb.drone.stage", k_LevelKey = "bb.drone.level", k_StyleKey = "bb.drone.style", k_WonKey = "bb.drone.won.";
         // How far the hand moves from where it appeared for full stick, in degrees seen from the head.
         const float k_HandReach = 11f, k_HeadReach = 26f;
         // Racers point the camera up, so that leaning into full speed looks ahead and not at the ground.
@@ -78,9 +77,8 @@ namespace BombayBlues.Experiences
         Trace m_Best;
         Mode m_Mode;
         int m_Level;
-        View m_View;
         DroneRace.Style m_Style;
-        float m_Rush;
+        float m_Rush, m_Surge;
         Vector3 m_Swing;
         Quaternion m_LastView = Quaternion.identity;
         bool m_WasBoosting;
@@ -88,12 +86,12 @@ namespace BombayBlues.Experiences
         float m_Clock, m_Count, m_NextSample, m_Dark, m_SaidFor, m_PressedAt, m_After;
         readonly float[] m_Spins = new float[4];
         readonly Vector2[] m_HandCentre = new Vector2[2];
-        readonly bool[] m_HandSeen = new bool[2];
+        readonly bool[] m_HandSeen = new bool[2], m_Fist = new bool[2];
         DroneRace.Trick m_Asked;
         RectTransform m_Menu, m_Hud, m_Boost, m_Throttle;
         TMP_Text m_Title, m_Detail, m_Hint, m_Credit, m_Place, m_Speed, m_Laps, m_Said, m_Far, m_Music;
         GameObject m_FarBack;
-        BBButton m_Go, m_FreeButton, m_Quieter, m_Louder, m_StageButton, m_LevelButton, m_ViewButton, m_StyleButton;
+        BBButton m_Go, m_FreeButton, m_Quieter, m_Louder, m_StageButton, m_LevelButton, m_StyleButton;
         RoomTransport m_Room;
         RaceVoice m_Voice;
         string m_Invite;
@@ -163,7 +161,7 @@ namespace BombayBlues.Experiences
             Shader.SetGlobalMatrix(s_From, m_World.worldToLocalMatrix);
             Shader.SetGlobalVector(s_Velocity, velocity);
             Shader.SetGlobalFloat(s_Time, time);
-            Shader.SetGlobalVector(s_Blur, velocity * (k_Shutter * (m_View == View.Steady ? 0.35f : 1f)));
+            Shader.SetGlobalVector(s_Blur, velocity * (k_Shutter * (BBFade.ReduceMotion ? 0.35f : 1f)));
             // Turning smears less than it would on film, or the next gate would be lost in it.
             Shader.SetGlobalVector(s_Swing, m_Swing * (k_Shutter * 0.35f));
             Shader.SetGlobalFloat(s_Next, nextGate);
@@ -207,15 +205,16 @@ namespace BombayBlues.Experiences
             m_Core = core;
             m_Invite = RoomTransport.Room;
             m_Level = Mathf.Clamp(PlayerPrefs.GetInt(k_LevelKey, 0), 0, 2);
-            m_View = (View)Mathf.Clamp(PlayerPrefs.GetInt(k_ViewKey, 0), 0, 1);
             m_Style = (DroneRace.Style)Mathf.Clamp(PlayerPrefs.GetInt(k_StyleKey, (int)DroneRace.Style.Level), 0, 2);
             Choose((DroneCourse.Stage)Mathf.Clamp(PlayerPrefs.GetInt(k_StageKey, 0), 0, m_Stages.Length - 1));
             m_Best = Read();
             m_Sound.Follow(m_Rivals);
             m_Sound.Enter(m_Stage);
             BBGestures.Started += OnGesture;
+            BBGestures.Ended += OnGestureEnd;
             BuildHud();
             BuildMenu();
+            BuildControls();
             Line();
             Show(Mode.Ready);
         }
@@ -223,6 +222,8 @@ namespace BombayBlues.Experiences
         public override void OnDemoExit(CoreServices core)
         {
             BBGestures.Started -= OnGesture;
+            BBGestures.Ended -= OnGestureEnd;
+            m_Fist[0] = m_Fist[1] = false;
             LeaveRoom();
             m_Sound.Silence();
             Shader.DisableKeyword(k_Day);
@@ -258,6 +259,7 @@ namespace BombayBlues.Experiences
             m_Mode = mode;
             var menu = mode is Mode.Ready or Mode.Paused or Mode.Done;
             m_Menu.gameObject.SetActive(menu);
+            m_Controls.gameObject.SetActive(false);
             m_Hud.gameObject.SetActive(!menu);
             if (menu)
                 Describe();
@@ -309,18 +311,82 @@ namespace BombayBlues.Experiences
             m_Menu.localPosition = new Vector3(0f, -0.12f, distance);
             m_Title = BB.Text("Title", m_Menu, "", BBTheme.Type.Title1, new Vector2(0f, 158f), new Vector2(590f, 44f), BBTheme.OnSurface);
             m_Detail = BB.Text("Detail", m_Menu, "", BBTheme.Type.Body, new Vector2(0f, 102f), new Vector2(590f, 66f), BBTheme.OnSurfaceVariant);
-            m_Go = BB.Button("Go", m_Menu, "Race", BBButton.Variant.Filled, new Vector2(-202f, 36f), Go, width: 186f);
-            m_FreeButton = BB.Button("Freestyle", m_Menu, "", BBButton.Variant.Outlined, new Vector2(0f, 36f), FreeOrEnd, width: 186f);
-            BB.Button("Home", m_Menu, "Home", BBButton.Variant.Outlined, new Vector2(202f, 36f), () => m_Core.Demos.ExitToLobby(), width: 186f);
+            m_Go = BB.Button("Go", m_Menu, "Race", BBButton.Variant.Filled, new Vector2(-227f, 36f), Go, width: 136f);
+            m_FreeButton = BB.Button("Freestyle", m_Menu, "", BBButton.Variant.Outlined, new Vector2(-76f, 36f), FreeOrEnd, width: 152f);
+            BB.Button("Controls page", m_Menu, "Controls", BBButton.Variant.Outlined, new Vector2(83f, 36f), () => ShowControls(true), width: 152f);
+            BB.Button("Home", m_Menu, "Home", BBButton.Variant.Outlined, new Vector2(231f, 36f), () => m_Core.Demos.ExitToLobby(), width: 128f);
             m_StageButton = BB.Button("Stage", m_Menu, "", BBButton.Variant.Outlined, new Vector2(-101f, -32f), NextStage, width: 388f);
             m_Quieter = BB.Button("Music quieter", m_Menu, "-", BBButton.Variant.Outlined, new Vector2(137f, -32f), () => TurnMusic(-1), width: 56f);
             m_Music = BB.Text("Music", m_Menu, "", BBTheme.Type.Callout, new Vector2(202f, -32f), new Vector2(74f, 30f), BBTheme.OnSurface);
             m_Louder = BB.Button("Music louder", m_Menu, "+", BBButton.Variant.Outlined, new Vector2(267f, -32f), () => TurnMusic(1), width: 56f);
-            m_LevelButton = BB.Button("Rivals", m_Menu, "", BBButton.Variant.Outlined, new Vector2(-202f, -100f), NextLevel, width: 186f);
-            m_StyleButton = BB.Button("Flying", m_Menu, "", BBButton.Variant.Outlined, new Vector2(0f, -100f), NextStyle, width: 186f);
-            m_ViewButton = BB.Button("Camera", m_Menu, "", BBButton.Variant.Outlined, new Vector2(202f, -100f), NextView, width: 186f);
+            m_LevelButton = BB.Button("Rivals", m_Menu, "", BBButton.Variant.Outlined, new Vector2(-151.5f, -100f), NextLevel, width: 287f);
+            m_StyleButton = BB.Button("Flying", m_Menu, "", BBButton.Variant.Outlined, new Vector2(151.5f, -100f), NextStyle, width: 287f);
             m_Hint = BB.Text("Controls", m_Menu, "", BBTheme.Type.Callout, new Vector2(0f, -151f), new Vector2(610f, 46f), BBTheme.OnSurfaceVariant);
             m_Credit = BB.Text("Song", m_Menu, "", BBTheme.Type.Callout, new Vector2(0f, -186f), new Vector2(600f, 20f), BBTheme.OnSurfaceVariant);
+        }
+
+        // Every control for the way you fly, beside what you'd use: your hands, a controller, or on a PC the keyboard.
+        static readonly string[] s_EasyControls =
+        {
+            "Accelerate|Pinch and hold|Right trigger|W", "Slow down|Let go|Left trigger brakes|S brakes", "Turn|Move your raised hand|Left stick|A and D",
+            "Climb and dive|Raise or lower it|Left stick|Up and down arrows", "Boost, from the orange bar|Make a fist|A|Shift", "Roll|Swipe|X, or flick right stick|Q and E",
+        };
+        static readonly string[] s_RealControls =
+        {
+            "Throttle|Left hand up, down|Left stick up, down|W and S", "Turn|Left hand sideways|Left stick sideways|A and D", "Tilt forward and back|Right hand up, down|Right stick|Up and down arrows",
+            "Tilt sideways|Right hand sideways|Right stick|Left and right arrows", "Boost, from the orange bar|Pinch|A or right trigger|Shift", "Stunt|Fly it yourself|X|Space",
+        };
+        static readonly string[] s_SameControls =
+        {
+            "Back on course|Happens by itself|Y|R", "Pause|Turn your palm up|Start or B|Esc", "Look around|Turn your head|Turn your head|Mouse",
+        };
+
+        void BuildControls()
+        {
+            const float distance = 2.1f;
+            m_Controls = BB.Canvas("Drone Racer controls", transform, new Vector2(720f, 440f), distance, BBTheme.Surface);
+            m_Controls.gameObject.AddComponent<GazeCanvas>();
+            m_Controls.localPosition = new Vector3(0f, -0.12f, distance);
+            m_ControlsTitle = BB.Text("Title", m_Controls, "", BBTheme.Type.Title1, new Vector2(0f, 184f), new Vector2(660f, 40f), BBTheme.OnSurface);
+            for (var row = 0; row < m_Cells.GetLength(0); row++)
+            {
+                var y = 142f - row * 31f;
+                if (row % 2 == 1)
+                    BB.Surface("Row", m_Controls, new Vector2(0f, y), new Vector2(676f, 30f), new Color(1f, 1f, 1f, 0.07f), 8f);
+                for (var column = 0; column < 3; column++)
+                    m_Cells[row, column] = BB.Text("Cell", m_Controls, "", BBTheme.Type.Callout, new Vector2(column == 0 ? -218f : column == 1 ? 24f : 238f, y), new Vector2(column == 0 ? 224f : 204f, 28f),
+                        row == 0 ? BBTheme.OnSurfaceVariant : column == 0 ? BBTheme.OnSurface : new Color(1f, 0.74f, 0.36f), TextAlignmentOptions.Left);
+            }
+            m_ControlsStyle = BB.Button("Other way to fly", m_Controls, "", BBButton.Variant.Outlined, new Vector2(-172f, -184f), () => { NextStyle(); ShowControls(true); }, width: 320f);
+            BB.Button("Done", m_Controls, "Done", BBButton.Variant.Filled, new Vector2(172f, -184f), () => ShowControls(false), width: 320f);
+            m_Controls.gameObject.SetActive(false);
+        }
+
+        RectTransform m_Controls;
+        TMP_Text m_ControlsTitle;
+        BBButton m_ControlsStyle;
+        readonly TMP_Text[,] m_Cells = new TMP_Text[10, 3];
+
+        void ShowControls(bool shown)
+        {
+            m_Controls.gameObject.SetActive(shown);
+            m_Menu.gameObject.SetActive(!shown);
+            if (!shown)
+                return;
+            var easy = m_Style == DroneRace.Style.Easy;
+            m_ControlsTitle.text = "Controls: " + m_Style;
+            m_ControlsStyle.Text = "Flying: " + m_Style;
+            void Fill(int row, string words)
+            {
+                var part = words.Split('|');
+                (m_Cells[row, 0].text, m_Cells[row, 1].text, m_Cells[row, 2].text) = (part[0], Application.isMobilePlatform ? part[1] : part[3], part[2]);
+            }
+            Fill(0, "|Hands|Controller|Keyboard");
+            var own = easy ? s_EasyControls : s_RealControls;
+            for (var i = 0; i < own.Length; i++)
+                Fill(1 + i, own[i]);
+            for (var i = 0; i < s_SameControls.Length; i++)
+                Fill(1 + own.Length + i, s_SameControls[i]);
         }
 
         void TurnMusic(int by)
@@ -332,13 +398,6 @@ namespace BombayBlues.Experiences
                 Say(BBMusic.Name);
             else
                 Describe();
-        }
-
-        void NextView()
-        {
-            m_View = m_View == View.OnDrone ? View.Steady : View.OnDrone;
-            PlayerPrefs.SetInt(k_ViewKey, (int)m_View);
-            Describe();
         }
 
         void NextStyle()
@@ -381,7 +440,6 @@ namespace BombayBlues.Experiences
             m_Music.text = m_Sound.HasSong ? BBMusic.Name : "";
             m_LevelButton.Text = "Rivals: " + s_Levels[m_Level];
             m_StyleButton.Text = "Flying: " + m_Style;
-            m_ViewButton.Text = m_View == View.OnDrone ? "Camera: Fixed" : "Camera: Steady";
             var best = m_Best == null ? "No time set yet" : "Your best " + Clock(m_Best.Time);
             if (m_Mode == Mode.Done)
             {
@@ -399,14 +457,18 @@ namespace BombayBlues.Experiences
                     ? $"3 laps for points. Stunts anywhere, more through violet rings.\n{Best()}"
                     : $"3 laps, {Course.Gates.Count - 1} checkpoints, 3 rivals.  {s_Levels[m_Level]}: {won}\n{best}";
             }
-            var easy = m_Style == DroneRace.Style.Easy;
-            m_Hint.text = Gamepad.current != null
-                ? easy ? "Left stick: steer   LT: brake   RT: boost\nX: stunt   Y: reset   D-pad up, down: music"
-                    : "Left stick: throttle, turn   Right stick: tilt   RT: boost\nTilting makes you sink: add throttle   X: stunt   Y: reset"
-                : easy ? "Move a raised hand to steer   Pinch: boost   Swipe: roll\nNo hand? Look where you want to go, tap to boost"
-                    : "Left hand: throttle, turn   Right hand: tilt   Pinch: boost\nTilting makes you sink: raise your left hand";
+            m_Hint.text = m_Style switch
+            {
+                DroneRace.Style.Easy => "Easy: you steer and accelerate, it balances itself",
+                DroneRace.Style.Level => "Level: a real drone that levels when you let go. Tilting makes it sink: add throttle",
+                _ => "Acro: a real drone that stays as you tilt it",
+            };
             m_Credit.text = m_Sound.HasSong ? "Music: " + m_Sound.Credit : "";
         }
+
+        public bool Choosing => m_Mode is not (Mode.Racing or Mode.Countdown);
+        bool IDeskGame.OwnKeys => false;
+        bool IDeskGame.Drives => m_Style == DroneRace.Style.Easy;
 
         void BuildHud()
         {
@@ -609,7 +671,7 @@ namespace BombayBlues.Experiences
             var racing = m_Mode is Mode.Racing or Mode.Countdown;
             if (pad == null)
                 return;
-            if (pad.startButton.wasPressedThisFrame || (racing && pad.buttonEast.wasPressedThisFrame))
+            if (pad.startButton.wasPressedThisFrame && !m_Controls.gameObject.activeSelf || (racing && pad.buttonEast.wasPressedThisFrame))
             {
                 if (racing)
                     Show(Mode.Paused);
@@ -628,6 +690,12 @@ namespace BombayBlues.Experiences
                     m_Race.GiveUp();
                 return;
             }
+            if (m_Controls.gameObject.activeSelf)
+            {
+                if (pad.buttonEast.wasPressedThisFrame || pad.buttonSouth.wasPressedThisFrame && !GazePointer.IsInteractive(m_Core.Gaze.Target))
+                    ShowControls(false);
+                return;
+            }
             // The menu without pointing at it: A races, B goes home, R1 is freestyle, L1 the stage, left and right the rivals.
             if (pad.buttonSouth.wasPressedThisFrame && !GazePointer.IsInteractive(m_Core.Gaze.Target))
                 Go();
@@ -640,7 +708,7 @@ namespace BombayBlues.Experiences
             else if (pad.rightShoulder.wasPressedThisFrame)
                 FreeOrEnd();
             else if (pad.buttonNorth.wasPressedThisFrame)
-                NextView();
+                ShowControls(true);
             else if (pad.buttonWest.wasPressedThisFrame)
                 NextStyle();
         }
@@ -651,7 +719,10 @@ namespace BombayBlues.Experiences
             if (m_Asked != DroneRace.Trick.None && m_Race.Start(m_Asked))
                 m_Sound.Play(DroneSound.Cue.Trick, 0.7f);
             m_Asked = DroneRace.Trick.None;
+            var before = m_Race.Velocity.magnitude;
             m_Race.Advance(dt, sticks);
+            // Gaining speed shows as a little of what boost shows in full.
+            m_Surge = Mathf.Lerp(m_Surge, Mathf.InverseLerp(3f, 14f, (m_Race.Velocity.magnitude - before) / Mathf.Max(dt, 1e-3f)) * 0.45f, 1f - Mathf.Exp(-5f * dt));
             foreach (var rival in m_Racing)
                 rival.Advance(dt, m_Race.Seconds);
             if (!m_Free && m_Race.Seconds >= m_NextSample && m_Trail.Count < k_MostSamples)
@@ -664,7 +735,7 @@ namespace BombayBlues.Experiences
             m_WasBoosting = m_Race.Boosting;
             var body = m_Race.Body;
             // The motors are heard straining when they are turning the drone hard.
-            m_Sound.Fly(body.Motors, body.Velocity.magnitude, m_Race.Crashed ? 0f : 0.62f, (m_Race.Boosting ? 0.5f : 0f) + body.Spin.magnitude / 12f, Course.Inside(body.Position) ? 1f : 0f);
+            m_Sound.Fly(body.Motors, body.Velocity.magnitude, m_Race.Crashed ? 0f : 0.62f, (m_Race.Boosting ? 0.5f : m_Surge) + body.Spin.magnitude / 12f, Course.Inside(body.Position) ? 1f : 0f);
         }
 
         // Whatever the pilot is using, as sticks.
@@ -676,7 +747,8 @@ namespace BombayBlues.Experiences
             {
                 var left = pad.leftStick.ReadValue();
                 var right = pad.rightStick.ReadValue();
-                var boost = pad.rightTrigger.ReadValue() > 0.4f || pad.buttonSouth.isPressed;
+                var gas = pad.rightTrigger.ReadValue();
+                var boost = pad.buttonSouth.isPressed || m_Style != DroneRace.Style.Easy && gas > 0.4f;
                 if (pad.buttonWest.wasPressedThisFrame)
                     m_Asked = Way(right.magnitude > 0.3f ? right : new Vector2(left.x < 0f ? -1f : 1f, 0f));
                 if (m_Style != DroneRace.Style.Easy)
@@ -686,6 +758,7 @@ namespace BombayBlues.Experiences
                 m_Flicked = right.magnitude > 0.4f;
                 // Gentle in the middle, all of it at the edge.
                 (easy.Turn, easy.Climb, easy.Brake, easy.Boost) = (left.x * Mathf.Abs(left.x), left.y * Mathf.Abs(left.y), pad.leftTrigger.ReadValue(), boost);
+                (easy.Throttled, easy.Gas) = (true, gas);
                 help = 0.35f;
             }
             else
@@ -697,7 +770,9 @@ namespace BombayBlues.Experiences
                 if (one || two)
                 {
                     var hand = two ? right : left;
-                    (easy.Turn, easy.Climb, easy.Boost) = (hand.x, hand.y, two ? pinchedToo : pinched);
+                    // A pinch is the accelerator, a fist the boost; an open hand still flies, at half pace.
+                    (easy.Turn, easy.Climb, easy.Boost) = (hand.x, hand.y, m_Fist[two ? 1 : 0]);
+                    (easy.Throttled, easy.Gas) = (true, easy.Boost || (two ? pinchedToo : pinched) ? 1f : 0.5f);
                     help = 0.5f;
                 }
                 else
@@ -755,8 +830,16 @@ namespace BombayBlues.Experiences
             return true;
         }
 
+        void OnGestureEnd(int hand, BBGestures.Gesture gesture)
+        {
+            if (gesture == BBGestures.Gesture.Fist)
+                m_Fist[hand] = false;
+        }
+
         void OnGesture(int hand, BBGestures.Gesture gesture)
         {
+            if (gesture == BBGestures.Gesture.Fist)
+                m_Fist[hand] = true;
             // Flying with both hands as sticks, a quick move is a stick movement, not a swipe.
             if (m_Mode != Mode.Racing || (m_Style != DroneRace.Style.Easy && m_HandSeen[0] && m_HandSeen[1]))
                 return;
@@ -773,10 +856,10 @@ namespace BombayBlues.Experiences
         {
             var race = m_Race;
             var body = race.Body;
-            var steady = BBFade.ReduceMotion || m_View == View.Steady;
+            var steady = BBFade.ReduceMotion;
             var flying = m_Mode == Mode.Racing && !race.Crashed;
             var pace = flying ? Mathf.InverseLerp(14f, 42f, race.Velocity.magnitude) : 0f;
-            m_Rush = Mathf.Lerp(m_Rush, race.Boosting && flying ? 1f : 0f, 1f - Mathf.Exp(-6f * dt));
+            m_Rush = Mathf.Lerp(m_Rush, !flying ? 0f : race.Boosting ? 1f : m_Surge, 1f - Mathf.Exp(-6f * dt));
             // Wind, wash and knocks already move the drone itself; this is only the motors' buzz in the mount.
             float Noise(float rate, float row) => Mathf.PerlinNoise(m_Clock * rate, row) * 2f - 1f;
             var buzz = Quaternion.Euler(new Vector3(Noise(17f, 1f), Noise(15f, 5f), Noise(13f, 9f)) * (0.22f * pace * pace * (1f + m_Rush)));

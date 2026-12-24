@@ -218,6 +218,42 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
+        public void TheAcceleratorBuildsSpeedAndLettingGoLosesIt()
+        {
+            var race = new DroneRace(m_Course, free: true);
+            void Hold(float gas, float seconds)
+            {
+                for (var i = 0; i < seconds * 60f; i++)
+                    race.Advance(1f / 60f, race.Guard(new DroneRace.Sticks { Throttled = true, Gas = gas }));
+            }
+            Hold(0f, 4f);
+            Assert.Less(race.Velocity.magnitude, 3f, "let go, it hovers");
+            Hold(1f, 0.6f);
+            var soon = race.Velocity.magnitude;
+            Hold(1f, 1f);
+            Assert.Greater(race.Velocity.magnitude, soon + 4f, "still gaining after the first moment");
+            Hold(0f, 4f);
+            Assert.Less(race.Velocity.magnitude, 5f, "let go, it slows again");
+        }
+
+        [Test]
+        public void FullThrottleAllTheWayRoundFinishesTheRace()
+        {
+            var race = new DroneRace(m_Course);
+            var crashes = 0;
+            race.Happened += e => crashes += e == DroneRace.Event.Crash ? 1 : 0;
+            while (!race.Finished && race.Seconds < 420f)
+            {
+                var sticks = race.Pilot();
+                (sticks.Throttled, sticks.Gas) = (true, 1f);
+                race.Advance(1f / 60f, sticks);
+            }
+            Debug.Log($"[DroneRace] {m_Course.Place}: full throttle {race.Time:F1} s, {crashes} crashes");
+            Assert.IsTrue(race.Finished);
+            Assert.LessOrEqual(crashes, 1);
+        }
+
+        [Test]
         public void FreestyleStopsAndHovers()
         {
             var race = new DroneRace(m_Course, free: true);
