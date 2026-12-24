@@ -136,7 +136,7 @@ SOFTWARE.
 ## Bombay Blues original and project-supplied sources
 
 - GFC's 283 body movements are from Gameplay Football, as published in Google Research Football commit 3d9e754, third_party/gfootball_engine. Unlicense, public domain. Packed by unity/Tools/pack_football_moves.py.
-- GFC's player body, skin, eyes, hair and hairstyle are from Quaternius, Universal Base Characters [Standard]. CC0 1.0. Reshaped by us. Kits, boots, ball, stadium and light are ours.
+- GFC's player body and eyes are from Quaternius, Universal Base Characters [Standard]. CC0 1.0. Reshaped by us. Suits, hair, boots, ball, stadium and light are ours.
 
 - sea_salt is the original dining set and six procedural textures made with Blender 5.2.1. Rebuild from tools/art/sea_salt/dining.py in an empty output directory with Blender in background factory-startup mode. Verify the exported FBX there with verify.py. No external model or texture is used.
 - HallSpec, the Auditorium mesh and finish generators and HallLights derive from the project-supplied prototypes/archives/cinema.zip (SHA-256 ac87c523b8c4b6ed4539c27a8f444f8595254f25ffb0b543be4ef85dcb9a6880). Geometry follows the supplied All-VR section 0.5. Confirm redistribution rights with the project owner before public distribution.

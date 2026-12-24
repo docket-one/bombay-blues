@@ -16,9 +16,7 @@ Shader "BombayBlues/Football Light"
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 3.5
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            float _PulseTime;
-            half _BBEnvDim;
+            #include "BBFootball.hlsl"
             struct Varyings { float4 positionCS : SV_POSITION; half4 color : COLOR; float4 uv : TEXCOORD0; };
             Varyings vert(float4 positionOS : POSITION, float3 along : NORMAL, half4 color : COLOR, float4 uv : TEXCOORD0)
             {
@@ -41,13 +39,6 @@ Shader "BombayBlues/Football Light"
                 o.uv = uv;
                 return o;
             }
-            half Noise(float2 p)
-            {
-                float2 i = floor(p), f = frac(p);
-                f = f * f * (3.0 - 2.0 * f);
-                float4 h = frac(sin(float4(dot(i, float2(12.7, 78.2)), dot(i + float2(1, 0), float2(12.7, 78.2)), dot(i + float2(0, 1), float2(12.7, 78.2)), dot(i + 1.0, float2(12.7, 78.2)))) * 4375.5);
-                return lerp(lerp(h.x, h.y, f.x), lerp(h.z, h.w, f.x), f.y);
-            }
             half4 frag(Varyings i) : SV_Target
             {
                 half3 total;
@@ -59,7 +50,7 @@ Shader "BombayBlues/Football Light"
                     half soft = saturate(1.0 - middle);
                     half core = saturate(1.0 - middle * 7.0);
                     half torn = smoothstep(0.25 + i.uv.y * 0.45, 0.85, flow + soft * 0.45);
-                    total = (i.color.rgb * soft * torn * 0.85 + lerp(i.color.rgb, 1.0, 0.6) * core * core * torn * 0.8) * i.color.a * fade;
+                    total = (i.color.rgb * soft * soft * 0.55 * (0.4 + torn) + lerp(i.color.rgb, 1.0, 0.85) * core * (0.35 + torn) * 1.2) * i.color.a * fade;
                 }
                 else
                 {
@@ -67,7 +58,8 @@ Shader "BombayBlues/Football Light"
                     half r = length(p);
                     half halo = saturate(1.0 - r);
                     half rays = 0.7 + 0.3 * sin(atan2(p.y, p.x) * 7.0 + _PulseTime * 2.0 + i.uv.w * 9.0);
-                    total = (i.color.rgb * halo * halo * halo * rays * 1.2 + saturate(1.0 - r * 4.5) * 0.9) * i.color.a;
+                    half cross_ = saturate(1.0 - abs(p.y) * 26.0) * halo * halo + saturate(1.0 - abs(p.x) * 34.0) * halo * halo * halo;
+                    total = (i.color.rgb * halo * halo * halo * rays * 1.5 + lerp(i.color.rgb, 1, 0.7) * cross_ + saturate(1.0 - r * 5.0) * 1.1) * i.color.a;
                 }
                 return half4(total * (1.0 - _BBEnvDim * 0.8), 1);
             }
