@@ -20,6 +20,13 @@ namespace BombayBlues.Platform.Android
         }
 
         public void Pick(bool live) => picker.CallStatic("open", activity, live);
+        public void Hall(byte[] packed)
+        {
+            if (packed == null) { picker.CallStatic("clearHall"); return; }
+            var bytes = new sbyte[packed.Length];
+            Buffer.BlockCopy(packed, 0, bytes, 0, bytes.Length);
+            picker.CallStatic("prepareHall", bytes);
+        }
         public string Status => picker.CallStatic<string>("status");
         public void Stop() => picker.CallStatic("stop", activity);
 

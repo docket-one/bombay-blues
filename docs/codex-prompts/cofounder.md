@@ -4,10 +4,10 @@ Effective 19 December 2026. Each product owner handles design, implementation, a
 
 | Owner | Products | Approved games |
 |---|---|---|
-| Founder | Universal controls and training, Home, Cinema, Mirror including Together, VR Store, ScreenSnap, shared runtime, accounts, build and release engineering, Android QA and iOS | Blackout, Night Circuit, Dead Frequency, Dead Signal, Clubhouse |
-| Co-founder | Immersive 3D engine and Escapes | Drone Racer, Abyss, Orbital, The Ruins, Wildwater |
+| Founder | Universal controls and training, Home, Cinema, Mirror including Together, VR Store, ScreenSnap, shared runtime, accounts, build and release engineering, Android QA and iOS | Blackout, Night Circuit, Dead Frequency, Dead Signal, GFC, Hunter Inbound |
+| Co-founder | Immersive 3D engine and Escapes | Drone Racer, Abyss, Orbital, The Ruins |
 
-Follow [Revision 6](../build-plan.md) for game scope and acceptance. The founder keeps all three launch games. Drone Racer counts once in the ten. The [founder tracker](../founder-tracker.md) records phone results. The [co-founder tracker](../cofounder-tracker.md) records feature work and test requests. Check the remote branches using [the session rules](../../AGENTS.md) to see work awaiting merge.
+Changed 24 December 2026: Clubhouse is on hold and Wildwater is dropped; see the [launch roadmap](../launch-roadmap.md). Follow [Revision 6](../build-plan.md) for game scope and acceptance. The founder keeps all three launch games. Drone Racer counts once in the ten. The [founder tracker](../founder-tracker.md) records phone results. The [co-founder tracker](../cofounder-tracker.md) records feature work and test requests. Check the remote branches using [the session rules](../../AGENTS.md) to see work awaiting merge.
 
 ## Copy into the co-founder's coding session
 
@@ -25,7 +25,7 @@ then implement and test the first improvement. Supply reproducible before/after
 evidence. Queue the commit for the founder's Android testing and continue locally.
 I have no Android phone. Never mark device tests passed based on desktop results.
 
-Own Escapes, Drone Racer, Abyss, Orbital, The Ruins and Wildwater as well.
+Own Escapes, Drone Racer, Abyss, Orbital and The Ruins as well.
 Develop one complete playable experience at a time. Preserve optional downloads.
 Update docs/cofounder-tracker.md and commit and push to lane/cofounder during
 every session before the context runs low. Verify the remote SHA. Close with both

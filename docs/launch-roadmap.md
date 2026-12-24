@@ -4,32 +4,32 @@ Written 24 December 2026 from the user's request that day. **Proposal for the fo
 
 What was asked for: thrill first (racing drones, stunts, race POV), standalone, long and high-quality play, strong multiplayer including a game like [GILLA](https://sidequestvr.com/app/64407/gilla), no balloon-pop fillers, and the phone's own features inside VR. Not everything at once: 20 in total, at least 10 games at launch.
 
-## The one conflict to settle
+## Decided by the founder, 24 December 2026
 
-Our record already holds exactly 20 numbered titles, 10 of them games. A GILLA-like game isn't among them, and Revision 6 says nothing joins the ten without the founder. **Recommendation:** let it take slot 08, Dead Signal. That game has not been started, covers the same survival ground, and would gain a multiplayer reason to exist. The alternative is an eleventh game, which means more work before launch.
+- The ten games are the table below. **Online: Drone Racer, Night Circuit and Hunter Inbound. Every other game is single player.**
+- GFC takes Clubhouse's slot and Hunter Inbound takes Wildwater's. Clubhouse is on hold and Wildwater is dropped from the launch; nothing already made is deleted.
+- Dead Signal is now a long zombie survival shooter with checkpoints. The founder asked for plots from fan fiction: we study what makes popular ones work, but the story, people and places are our own, since those stories belong to their writers.
 
 ## The games
 
 | # | Game | The thrill | Players | Owner | State | Order |
 | --- | --- | --- | --- | --- | --- | --- |
 | 06 | **Drone Racer** | Pilot's-eye racing in three places (night city, sunny old town, derelict works), stunts that pay in boost, and Freestyle with no rings | Solo with rivals and a ghost, then live races | Co-founder | In development | 1 |
-| 03 | **Night Circuit** | Cockpit racing | Solo, then live races | Founder | Planned | Flagship |
-| 01 | **Blackout** | One complete tactical mission | Solo, then co-op | Founder | Planned | Flagship |
-| 04 | **Dead Frequency** | Hunted through a dead metro | Co-op with nearby voices | Founder | Planned | Flagship |
-| 08 | **Arm-run horror** (proposed; working title) | Move by pushing off floors and walls; scavenge while something listens | 4 to 8, one may be the monster | To be decided | Proposed | 2 |
-| 05 | **Orbital** | Cockpit combat among wreckage | Solo, then wings of four | Co-founder | Planned | 3 |
-| 07 | **The Ruins** | Climbing, traps, sword and bow | Solo, then co-op | Co-founder | Planned | 4 |
-| 02 | **Abyss** | Air running out, something large below | Solo, then co-op | Co-founder | Planned | 5 |
-| 09 | **GFC: Galactic Football Center** (working title) | Football through the player's own eyes, with huge special moves | Solo first, then live matches | Founder | Research started | Founder's request, 24 December |
-| 10 | **Open**: suggested, the arm-run horror beside Dead Signal instead of replacing it | | | | Founder to decide | |
+| 03 | **Night Circuit** | Cockpit racing | Solo with rivals, and live races online | Founder | Research started | 3 |
+| 01 | **Blackout** | One complete tactical mission | Solo | Founder | Planned | Flagship |
+| 04 | **Dead Frequency** | Hunted through a dead metro | Solo | Founder | Planned | Flagship |
+| 08 | **Dead Signal** | Zombie shooter and survival through your own eyes: a long story with checkpoints | Solo | Founder | Planned; needs its record and an original plot | 4 |
+| 05 | **Orbital** | Cockpit combat among wreckage | Solo | Co-founder | Planned | |
+| 07 | **The Ruins** | Climbing, traps, sword and bow | Solo | Co-founder | Planned | |
+| 02 | **Abyss** | Air running out, something large below | Solo | Co-founder | Planned | |
+| 09 | **GFC: Galactic Football Center** | Football through the player's own eyes, with huge special moves | Solo | Founder | Research started | 2 |
+| 10 | **Hunter Inbound** | Move by pushing off floors and walls: one monster hunts ten survivors | Online for up to 11, or solo with bots | Founder | Planned; three tests come first, below | 5 |
 
-**On hold (founder, 24 December 2026):** Clubhouse and Wildwater. Nothing is deleted.
-
-**A GILLA-like game on our hardware.** GILLA is arm-driven movement, scavenging, sound-hunting monsters and a mode where a player is the monster; its page rates it Mature 17+ and its comfort as Intense. Three things have to be proven first, in this order:
+**Hunter Inbound on our hardware** (the GILLA-like game). GILLA is arm-driven movement, scavenging, sound-hunting monsters and a mode where a player is the monster; its page rates it Mature 17+ and its comfort as Intense. Three things have to be proven first, in this order:
 
 1. Pushing off surfaces with hands that only one rear camera can see. Test: cross a 20 m corridor ten times without a lost hand stopping you.
 2. Comfort when the arms move you but the phone tracks only head rotation. Test: ten minutes, five people, with the vignette on.
-3. Live rooms for eight. Today's relay is a test tool on one network. Public rooms also need accounts, reporting, blocking and an age gate.
+3. Live rooms for eleven. Today's relay is a test tool on one network. Public rooms also need accounts, reporting, blocking and an age gate.
 
 Art, characters, levels and name must be our own.
 
@@ -71,12 +71,12 @@ From general knowledge of these games, except where [a record exists](references
 | Medal of Honor VR, Bonelab | Weight and physical objects | Blackout |
 | The Climb 2, Spider-Man VR, AC Nexus, Batman: Arkham Shadow | Height, reach and moving through a city | The Ruins, later city tracks |
 | Dungeons of Eternity, Asgard's Wrath 2, Blade and Sorcery, Behemoth, In Death | Melee, bow, co-op dungeons | The Ruins |
-| Alien VR, Resident Evil 4, TWD, Ghost Town | Tension, scarce supplies, stealth | Dead Frequency, slot 08 |
-| GILLA, Gorilla Tag | Moving with your arms, playing with friends | Slot 08 |
+| Alien VR, Resident Evil 4, TWD, Ghost Town | Tension, scarce supplies, stealth | Dead Frequency, Dead Signal |
+| GILLA, Gorilla Tag | Moving with your arms, playing with friends | Hunter Inbound |
 | Red Matter 2, House of Da Vinci, Wanderer | Machines worth touching, rich surfaces | Orbital, The Ruins |
-| Real VR Fishing, Walkabout Mini Golf, Demeo | Relaxed company | Wildwater, Clubhouse |
+| Real VR Fishing, Walkabout Mini Golf, Demeo | Relaxed company | None now: both games are off the launch list |
 | Deadpool VR | Pace and humour | No direct match |
 
 ## What "ready for launch" means
 
-The Revision 6 list, unchanged: art direction, real levels, progression, save, sound, hands and controller, onboarding, pause and settings, and a steady 60 fps for 20 minutes on the Moto G57. **Ten games at that bar is a large amount of work and no launch date is implied here.** If a date matters more than the count, launching with fewer finished games is better than ten thin ones, as Revision 6 already says.
+The Revision 6 list, unchanged: art direction, real levels, progression, save, sound, hands and controller, onboarding, pause and settings, and a steady 60 fps for 20 minutes on the Moto G57. Every game also ships with the trailers, menu, settings, exits, saves, play time and soundtrack in [design.md 11.1](design.md), hosted online. **Ten games at that bar is a large amount of work and no launch date is implied here.** If a date matters more than the count, launching with fewer finished games is better than ten thin ones, as Revision 6 already says.

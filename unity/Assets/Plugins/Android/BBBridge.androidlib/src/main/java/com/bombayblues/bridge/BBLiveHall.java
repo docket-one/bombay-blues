@@ -10,6 +10,7 @@ import static android.opengl.GLES30.*;
 final class BBLiveHall {
     private static final int N=1024;
     final float[] screen=new float[4]; // distance, centre height, half width, half height
+    final BBLiveDome dome; // null in Cinema
     private final int program,target,room;
     private final Part[] parts;
     private static final String VERTEX="#version 300 es\n"+
@@ -87,13 +88,15 @@ final class BBLiveHall {
         if(data==null)throw new IllegalStateException("Open Mirror to load Cinema");
         ByteBuffer b=ByteBuffer.allocateDirect(data.length).order(ByteOrder.LITTLE_ENDIAN);
         b.put(data);b.rewind();
-        if(b.getInt()!=0x48414C31)throw new IllegalStateException("Unknown hall");
-        for(int i=0;i<4;i++)screen[i]=b.getFloat();
+        int kind=b.getInt();
+        if(kind!=0x48414C31 && kind!=0x444F4D31)throw new IllegalStateException("Unknown hall");
+        dome=kind==0x444F4D31?new BBLiveDome(b):null;
+        if(dome==null)for(int i=0;i<4;i++)screen[i]=b.getFloat();
         parts=new Part[b.getInt()];
         int triangles=0;
         for(int i=0;i<parts.length;i++){parts[i]=new Part(b);triangles+=parts[i].count/3;}
         if(b.hasRemaining()||parts.length==0)throw new IllegalStateException("Incomplete Cinema");
-        program=BBLiveView.link(VERTEX,FRAGMENT);
+        program=dome!=null?BBLiveView.link(BBLiveDome.VERTEX,BBLiveDome.FRAGMENT):BBLiveView.link(VERTEX,FRAGMENT);
         int[] id=new int[1];
         glGenFramebuffers(1,id,0);target=id[0];glBindFramebuffer(GL_FRAMEBUFFER,target);
         room=texture();
@@ -105,15 +108,18 @@ final class BBLiveHall {
         if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)
             throw new IllegalStateException("Incomplete stereo framebuffer");
         glBindFramebuffer(GL_FRAMEBUFFER,0);
-        android.util.Log.i("BBProjection","Cinema meshes="+parts.length+" triangles="+triangles);
+        android.util.Log.i("BBProjection",(dome!=null?"Dome":"Cinema")+" meshes="+parts.length+" triangles="+triangles);
     }
     private int u(String name){return glGetUniformLocation(program,name);}
     void draw(float[] pose){
         glBindFramebuffer(GL_FRAMEBUFFER,target);
         glEnable(GL_DEPTH_TEST);
+        // Empty where the Dome's screen shows through.
+        if(dome!=null)glClearColor(0,0,0,0);
         glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
         glUseProgram(program);
         glUniformMatrix3fv(u("pose"),1,false,pose,0);
+        if(dome!=null)dome.light(program);
         glUniform4fv(u("screen"),1,screen,0);
         glUniform1f(u("twinkle"),1.1f+.10f*(float)Math.sin(android.os.SystemClock.uptimeMillis()*.0006283));
         glActiveTexture(GL_TEXTURE1);

@@ -6,6 +6,9 @@
 Founder, verbatim intent: "Bombay Blues is a premium VR gaming and entertainment platform targeting teenagers and adults"; "Quality takes priority over catalogue size. Do not deliver twenty mediocre applications when five exceptional applications would make a stronger product"; "Do not confuse a working mechanic with a complete game. A working gun is not an FPS." This replaces Revisions 2 to 5 wherever they conflict: Revision 6 over 5, 5 over 4, 4 over 3, 3 over 2, and 2 over the original plan.
 
 **The approved catalogue: ten games, and only these.** Nothing joins it without the founder.
+Changed by the founder on 24 December 2026: GFC and Hunter Inbound replace Clubhouse (on hold) and Wildwater (dropped), and
+Dead Signal is now a zombie shooter. Only Drone Racer, Night Circuit and Hunter Inbound are played online. The
+[launch roadmap](launch-roadmap.md) holds the current detail.
 
 | # | Game | What it is |
 |---|---|---|
@@ -16,9 +19,9 @@ Founder, verbatim intent: "Bombay Blues is a premium VR gaming and entertainment
 | 05 | **ORBITAL** | Space exploration and combat |
 | 06 | **DRONE RACER** | FPV drone simulation |
 | 07 | **THE RUINS** | Fantasy action adventure |
-| 08 | **DEAD SIGNAL** | Survival and exploration |
-| 09 | **CLUBHOUSE** | Multiplayer sports simulation |
-| 10 | **WILDWATER** | Realistic fishing simulation |
+| 08 | **DEAD SIGNAL** | Zombie survival shooter: a long story with checkpoints |
+| 09 | **GFC: GALACTIC FOOTBALL CENTER** | First-person football with huge special moves |
+| 10 | **HUNTER INBOUND** | One monster hunts ten survivors, online or with bots |
 
 The catalogue is for teenagers and adults, and it holds games. Home, Cinema, the Escapes, the hand lessons and Memories
 are platform features and experiences: nothing in this revision removes them, and none of them counts as one of the ten.

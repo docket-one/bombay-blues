@@ -15,6 +15,10 @@ import java.nio.ByteBuffer;
 public final class BBVisual extends Activity {
     static volatile byte[] hall;
     static volatile boolean curved;
+    // Which hall Unity last handed over. The first four bytes say so (BBLiveHall).
+    static boolean dome(){byte[] h=hall;return h!=null && h.length>3 && h[0]==0x31 && h[1]==0x4D && h[2]==0x4F && h[3]==0x44;}
+    static String place(){return dome()?"The Dome":"Cinema";}
+    static String shapeKey(){return dome()?"domeWrap":"curve";}
     public static void prepareHall(byte[] data){
         hall=data;
         // A development launch can exercise the renderer without a projection grant.
@@ -147,7 +151,7 @@ public final class BBVisual extends Activity {
         title.setOrientation(android.widget.LinearLayout.VERTICAL);
         title.setPadding((int)(22*dp),(int)(14*dp),(int)(22*dp),0);
         android.widget.TextView heading=new android.widget.TextView(this);
-        heading.setText("My Phone  ·  Live Cinema");
+        heading.setText("My Phone  ·  "+(dome()?"The Dome":"Live Cinema"));
         heading.setTextColor(0xffeef5ff);
         heading.setTextSize(20);
         title.addView(heading);
@@ -157,8 +161,8 @@ public final class BBVisual extends Activity {
         curve=new android.widget.RadioButton(this);
         flat.setId(android.view.View.generateViewId());
         curve.setId(android.view.View.generateViewId());
-        flat.setText("Flat");
-        curve.setText("Curve · Larger");
+        flat.setText(dome()?"Fill · Film in front":"Flat");
+        curve.setText(dome()?"Wrap · All round":"Curve · Larger");
         for(android.widget.RadioButton option:new android.widget.RadioButton[]{flat,curve}){
             option.setMinHeight((int)(48*dp));
             option.setTextSize(17);
@@ -166,20 +170,23 @@ public final class BBVisual extends Activity {
             option.setButtonTintList(android.content.res.ColorStateList.valueOf(0xff72d8ff));
             shapes.addView(option,new android.widget.RadioGroup.LayoutParams(0,-2,1f));
         }
-        boolean saved=getSharedPreferences("cinema",MODE_PRIVATE).getBoolean("curve",false);
+        boolean saved=getSharedPreferences("cinema",MODE_PRIVATE).getBoolean(shapeKey(),false);
         shapes.check((state!=null?state.getBoolean("curve",saved):saved)?curve.getId():flat.getId());
         title.addView(shapes);
-        new AlertDialog.Builder(this).setCustomTitle(title)
-            .setMessage("Share ONE APP before mounting. Never select the whole display or Bombay Blues. Local only. No recording. Protected video may appear black.\n\nTap with two fingers to switch size. Double tap for phone controls. Tap ↩ Cinema to return. Hold to centre. Look down for 4 seconds or use Android’s stop control to exit.\n\nUnity view may pause the source app.")
-            .setPositiveButton("Live Cinema",(d,w)->{
-                if(hall==null){cancel("Reopen Mirror to load Cinema");return;}
+        AlertDialog.Builder ask=new AlertDialog.Builder(this).setCustomTitle(title)
+            .setMessage("Share ONE APP before mounting. Never select the whole display or Bombay Blues. Local only. No recording. Protected video may appear black.\n\nTap with two fingers to switch size. Double tap for phone controls. Tap ↩ "+place()+" to return. Hold to centre. Look down for 4 seconds or use Android’s stop control to exit."+
+                (dome()?"\n\nFor YouTube: choose YouTube, start the video, make it full screen, then mount the phone.":"\n\nUnity view may pause the source app."))
+            .setPositiveButton(dome()?"Choose app":"Live Cinema",(d,w)->{
+                if(hall==null){cancel("Reopen it to load the hall");return;}
                 curved=curve.isChecked();
-                getSharedPreferences("cinema",MODE_PRIVATE).edit().putBoolean("curve",curved).apply();
+                getSharedPreferences("cinema",MODE_PRIVATE).edit().putBoolean(shapeKey(),curved).apply();
                 headset=true;pick();
             })
-            .setNeutralButton("Unity view",(d,w)->{headset=false;pick();})
             .setNegativeButton("Cancel",(d,w)->cancel(""))
-            .setOnCancelListener(d->cancel("")).show();
+            .setOnCancelListener(d->cancel(""));
+        // The Dome only works with the shared app in front.
+        if(!dome())ask.setNeutralButton("Unity view",(d,w)->{headset=false;pick();});
+        ask.show();
     }
     @Override protected void onSaveInstanceState(Bundle state){
         state.putBoolean("headset",headset);

@@ -121,6 +121,9 @@ namespace ProjectBootstrap
             UnityEngine.Debug.Log($"[EscapeShots] {escape}: {watch.Elapsed.TotalMilliseconds / frames:F3} ms a view on this PC, {folder}");
             Object.DestroyImmediate(camera.gameObject);
             target.Release();
+            // What the phone draws round a shared app, for Tools/live_dome_preview.py.
+            if (Object.FindFirstObjectByType<BombayBlues.Experiences.DomeShow>() is { } dome)
+                File.WriteAllBytes(Path.Combine(folder, "hall.bin"), dome.Packed());
         }
 
         // What the scene asks of a phone, once per eye.

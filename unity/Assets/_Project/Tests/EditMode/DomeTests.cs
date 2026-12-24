@@ -171,5 +171,19 @@ namespace CardboardXR.Stereo.Tests
                 foreach (var sample in Heard(i => Tone(i, hertz, 5f, 5f), 1f))
                     Assert.LessOrEqual(Mathf.Abs(sample), 0.985f);
         }
+
+        // What the phone's own renderer is given for YouTube and other apps.
+        [Test]
+        public void HallPacksForTheSharedAppView()
+        {
+            var mesh = new UnityEngine.Mesh { vertices = new[] { Vector3.zero, Vector3.right, Vector3.up }, triangles = new[] { 0, 1, 2 } };
+            var packed = LiveHall.Pack(LiveHall.Dome, new float[7], 1, writer =>
+                LiveHall.Part(writer, mesh, Vector3.forward, 0, 0f, Color.white, null, new[] { new Vector2(3f, 0.5f) }));
+            // Kind, header and part count, then the part's own header, three corners of 36 bytes and three indices.
+            Assert.AreEqual(4 + 28 + 4 + 16 + 4 + 3 * 36 + 4 + 12, packed.Length);
+            Assert.AreEqual(new byte[] { 0x31, 0x4D, 0x4F, 0x44 }, new[] { packed[0], packed[1], packed[2], packed[3] });
+            Assert.AreEqual(1f, System.BitConverter.ToSingle(packed, 4 + 28 + 4 + 16 + 4 + 8));
+            UnityEngine.Object.DestroyImmediate(mesh);
+        }
     }
 }

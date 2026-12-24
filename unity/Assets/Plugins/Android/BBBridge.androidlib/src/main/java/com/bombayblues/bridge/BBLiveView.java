@@ -114,10 +114,10 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
                 curved=!curved;
                 if(!preview){
                     BBVisual.curved=curved;
-                    service.getSharedPreferences("cinema",Context.MODE_PRIVATE).edit().putBoolean("curve",curved).apply();
+                    service.getSharedPreferences("cinema",Context.MODE_PRIVATE).edit().putBoolean(BBVisual.shapeKey(),curved).apply();
                 }
                 Log.i("BBLiveHall",curved?"Curve XL":"Flat");
-                message.setText(curved?"CURVE   ·   Larger screen":"FLAT   ·   Original size");
+                message.setText(BBVisual.dome()?curved?"WRAP   ·   All round you":"FILL   ·   Film in front":curved?"CURVE   ·   Larger screen":"FLAT   ·   Original size");
                 message.setVisibility(View.VISIBLE);main.removeCallbacks(hide);main.postDelayed(hide,1600);
                 gl.requestRender();
             }
@@ -154,20 +154,20 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
         message.setLayoutParams(label);
         if(small){
             message.setBackgroundColor(0xff081323);
-            message.setText("↩  Cinema");
+            message.setText("↩  "+BBVisual.place());
             message.setVisibility(View.VISIBLE);
         }else{
             center.run();
         }
         try{
             wm.updateViewLayout(root,params);
-            Log.i("BBLiveHall",small?"Phone controls":"Cinema restored");
+            Log.i("BBLiveHall",small?"Phone controls":"Hall restored");
         }catch(IllegalArgumentException ex){failure(ex);}
     }
     void show(){
         WindowManager.LayoutParams params=new WindowManager.LayoutParams(-1,-1,TYPE_APPLICATION_OVERLAY,
             FLAG_NOT_FOCUSABLE|FLAG_SECURE|FLAG_KEEP_SCREEN_ON|FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
-        params.setTitle("Bombay Blues · Live Cinema");
+        params.setTitle("Bombay Blues · "+BBVisual.place());
         Log.i("BBLiveHall",curved?"Curve XL":"Flat");
         message.setText("Two fingers for size   ·   Double tap for phone controls   ·   Hold to centre");
         Sensor rotationSensor=sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
@@ -222,16 +222,18 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
         message.setVisibility(View.VISIBLE);
     }
 
-    private static final String VERTEX="#version 300 es\n"+
+    static final String VERTEX="#version 300 es\n"+
         "void main(){vec2 q=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));"+
         "gl_Position=vec4(q*2.-1.,0.,1.);}";
-    private static final String FRAGMENT="#version 300 es\n"+
+    // Everything both pictures need: the phone's picture, the hall, and the way through the lens.
+    private static final String HEAD="#version 300 es\n"+
         "#extension GL_OES_EGL_image_external_essl3 : require\n"+
         "precision highp float;uniform samplerExternalOES feed;uniform mat4 st;"+
         "uniform vec2 viewport;uniform float aspect;uniform float ipd;out vec4 color;"+
         "uniform sampler2D blank;uniform sampler2D notice;"+
-        "uniform bool curved;uniform int turn;uniform sampler2D room;uniform mat3 pose;uniform vec4 screen;"+
-        "void main(){vec2 p=gl_FragCoord.xy/viewport;vec2 size=viewport;"+
+        "uniform bool curved;uniform int turn;uniform sampler2D room;uniform mat3 pose;uniform vec4 screen;";
+    static final String LENS=
+        "vec2 p=gl_FragCoord.xy/viewport;vec2 size=viewport;"+
         "if(turn==1){p=vec2(1.-p.y,p.x);size=size.yx;}"+
         "else if(turn==2)p=1.-p;"+
         "else if(turn==3){p=vec2(p.y,1.-p.x);size=size.yx;}"+
@@ -241,7 +243,9 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
         "q*=1.+.441*rr+.156*rr*rr;"+
         "float fade=1.-smoothstep(1.38,1.59,max(abs(q.x),abs(q.y)));"+
         "if(fade<=0.){color=vec4(0.,0.,0.,1.);return;}"+
-        "vec3 ray=pose*vec3(q,1.),eye=pose[0]*(side*.03);"+
+        "vec3 ray=pose*vec3(q,1.),eye=pose[0]*(side*.03);";
+    private static final String FRAGMENT=HEAD+
+        "void main(){"+LENS+
         "vec2 hit=eye.xy+ray.xy*((screen.x-eye.z)/max(ray.z,.001))-vec2(0.,screen.y);"+
         "vec2 halfSize=min(screen.zw,screen.wz*vec2(aspect,1./aspect));"+
         // Ray against a vertical cylinder. Arc length matches the fitted picture width.
@@ -295,7 +299,7 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
             ready=false;dirty.set(false);
             hall=new BBLiveHall(BBVisual.hall);
             warning=new BBBlankNotice(VERTEX);
-            program=link(VERTEX,FRAGMENT);
+            program=link(VERTEX,hall.dome!=null?HEAD+BBLiveDome.PICTURE:FRAGMENT);
             int[] id=new int[1];
             glGenTextures(1,id,0);external=id[0];
             int target=GLES11Ext.GL_TEXTURE_EXTERNAL_OES;
@@ -344,6 +348,8 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
                 drawPose[3]=-s*v;drawPose[4]=u;drawPose[5]=-c*v;
                 drawPose[6]=s*u;drawPose[7]=v;drawPose[8]=c*u;
             }
+            // Keep the last film mix across frames without a new picture, so the hall's light stays put.
+            if(hall.dome!=null && ready)hall.dome.prepare(external,transform,sw,sh,fresh,curved,SystemClock.elapsedRealtime());
             hall.draw(drawPose);
             glViewport(0,0,width,height);
             glUseProgram(program);
@@ -351,6 +357,7 @@ final class BBLiveView implements GLSurfaceView.Renderer, SensorEventListener {
             glUniform1i(glGetUniformLocation(program,"turn"),turn);
             glUniform1i(glGetUniformLocation(program,"curved"),curved?1:0);
             glUniform1i(glGetUniformLocation(program,"room"),1);
+            if(hall.dome!=null)hall.dome.bind(program);
             glUniformMatrix3fv(glGetUniformLocation(program,"pose"),1,false,drawPose,0);
             glUniform4fv(glGetUniformLocation(program,"screen"),1,hall.screen,0);
             glActiveTexture(GL_TEXTURE0);

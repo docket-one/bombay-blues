@@ -153,12 +153,10 @@ namespace BombayBlues.Experiences
                 finish.SetColor("_Color", new Color(.12f,.37f,.78f));
                 wall.GetComponent<Renderer>().SetPropertyBlock(finish);
             }
-#if UNITY_ANDROID && !UNITY_EDITOR
-            if (Personal) PrepareLiveHall();
-#endif
             BuildScreen();
             try { m_Media = VisualMedia.Create?.Invoke(); }
             catch (System.Exception) { Debug.LogWarning("[Cinema] Phone sources unavailable"); }
+            if (Personal && m_Media != null) PrepareLiveHall();
             BuildLibrary();
             BuildControls();
             m_Brightness = m_BrightnessTarget = 0.12f;
@@ -228,13 +226,7 @@ namespace BombayBlues.Experiences
 
         public override void OnDemoExit(CoreServices core)
         {
-#if UNITY_ANDROID && !UNITY_EDITOR
-            if (Personal)
-            {
-                using var bridge = new AndroidJavaClass("com.bombayblues.bridge.BBVisual");
-                bridge.CallStatic("clearHall");
-            }
-#endif
+            if (Personal) m_Media?.Hall(null);
             StopAllCoroutines();
             m_Active = false;
             BBCanvas.InHall = false;
@@ -273,74 +265,36 @@ namespace BombayBlues.Experiences
             if (paused && m_External && m_Live) ShowLibrary("Sharing stopped");
         }
 
-#if UNITY_ANDROID && !UNITY_EDITOR
-        // Reuse only the installed hall. No camera image, user media or UI is exported.
-        // Little-endian, matching BBLiveHall. Positions are relative to the selected seat.
+        // Reuse only the installed hall. Positions are relative to the selected seat.
         void PrepareLiveHall()
         {
             try
             {
-                using var bridge = new AndroidJavaClass("com.bombayblues.bridge.BBVisual");
-                bridge.CallStatic("clearHall");
-                using var data = new MemoryStream(8 * 1024 * 1024);
-                using var writer = new BinaryWriter(data);
+                m_Media.Hall(null);
                 var hall = m_Room.transform.Find("SharedHall");
                 var parts = hall.GetComponentsInChildren<MeshFilter>(true);
                 var eye = new Vector3(0, HallSpec.ViewerEyeY(m_Seat), HallSpec.ViewerEyeZ(m_Seat));
-                writer.Write(0x48414C31);
-                writer.Write(HallSpec.ViewerDistanceFromScreen(m_Seat));
-                writer.Write(HallSpec.ScreenCentreY - HallSpec.EyeHeight);
-                writer.Write(HallSpec.ScreenWidth * .5f);
-                writer.Write(HallSpec.ScreenHeight * .5f);
-                writer.Write(parts.Length);
-                foreach (var part in parts)
+                var packed = LiveHall.Pack(LiveHall.Cinema, new[]
                 {
-                    var mesh = part.sharedMesh;
-                    var mat = part.GetComponent<Renderer>().sharedMaterial;
-                    var light = part.name == "Hall_Stars" ? 1 :
-                        part.name == "Hall_LiveLeds" || part.name == "Hall_Plinth" ? 2 : 0;
-                    writer.Write(light);
-                    writer.Write(light == 0 ? mat.GetFloat("_Smoothness") : 0f);
-                    var tint = light == 0 ? mat.GetColor("_Color") : Color.white;
-                    var tex = light == 0 ? mat.mainTexture as Texture2D : null;
-                    writer.Write(tex ? tex.width : 0);
-                    writer.Write(tex ? tex.height : 0);
-                    if (tex)
+                    HallSpec.ViewerDistanceFromScreen(m_Seat), HallSpec.ScreenCentreY - HallSpec.EyeHeight,
+                    HallSpec.ScreenWidth * .5f, HallSpec.ScreenHeight * .5f,
+                }, parts.Length, writer =>
+                {
+                    foreach (var part in parts)
                     {
-                        var pixels = tex.GetPixelData<byte>(0);
-                        if (tex.format != TextureFormat.RGBA32 || pixels.Length != tex.width * tex.height * 4)
-                            throw new System.InvalidOperationException("Unexpected hall texture format");
-                        writer.Write(pixels.ToArray());
+                        var mat = part.GetComponent<Renderer>().sharedMaterial;
+                        var light = part.name == "Hall_Stars" ? 1 :
+                            part.name == "Hall_LiveLeds" || part.name == "Hall_Plinth" ? 2 : 0;
+                        LiveHall.Part(writer, part.sharedMesh, part.transform.localPosition - eye, light,
+                            light == 0 ? mat.GetFloat("_Smoothness") : 0f, light == 0 ? mat.GetColor("_Color") : Color.white,
+                            light == 0 ? mat.mainTexture as Texture2D : null, part.sharedMesh.uv);
                     }
-                    var points = mesh.vertices;
-                    var normals = mesh.normals;
-                    var colors = mesh.colors32;
-                    var uv = mesh.uv;
-                    var offset = part.transform.localPosition - eye;
-                    writer.Write(points.Length);
-                    for (int i = 0; i < points.Length; ++i)
-                    {
-                        var v = points[i] + offset;
-                        var n = normals.Length > i ? normals[i] : Vector3.up;
-                        var u = uv.Length > i ? uv[i] : Vector2.zero;
-                        Color32 c = (colors.Length > i ? (Color)colors[i] : Color.white) * tint;
-                        writer.Write(v.x); writer.Write(v.y); writer.Write(v.z);
-                        writer.Write(n.x); writer.Write(n.y); writer.Write(n.z);
-                        writer.Write(u.x); writer.Write(u.y);
-                        writer.Write(c.r); writer.Write(c.g); writer.Write(c.b); writer.Write(c.a);
-                    }
-                    var indices = mesh.triangles;
-                    writer.Write(indices.Length);
-                    foreach (var index in indices) writer.Write(index);
-                }
-                var bytes = new sbyte[data.Length];
-                System.Buffer.BlockCopy(data.GetBuffer(), 0, bytes, 0, bytes.Length);
-                bridge.CallStatic("prepareHall", bytes);
-                Debug.Log($"[Mirror] Prepared {parts.Length} auditorium meshes, seat {m_Seat}, {bytes.Length} bytes");
+                });
+                m_Media.Hall(packed);
+                Debug.Log($"[Mirror] Prepared {parts.Length} auditorium meshes, seat {m_Seat}, {packed.Length} bytes");
             }
             catch (System.Exception ex) { Debug.LogError("[Mirror] Auditorium unavailable " + ex.Message); }
         }
-#endif
         void PickVisual(bool live)
         {
             if (m_Picking || m_Media == null) return;

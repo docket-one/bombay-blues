@@ -71,6 +71,7 @@ namespace ProjectBootstrap
             public void CloseDepth() { }
             public void Dispose() { java.StandardInput.Close(); if (!java.WaitForExit(2000)) java.Kill(); }
             public void Pick(bool live) { }
+            public void Hall(byte[] packed) { }
             public string Status => "";
             public bool Read(ref Texture2D texture) => false;
             public void Stop() { }

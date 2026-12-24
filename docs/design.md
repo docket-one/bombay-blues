@@ -104,6 +104,7 @@ A great hall whose inside is one screen. Record: [dome-show](references/dome-sho
 - **It is your own private show.** The seats are empty and properly made: padded, stitched, with armrests and number plates, and aisles with small warm lights. No people (co-founder: crude figures "ugly"; "keep the seats empty, just ensure proper seats").
 - **The show leaves the screen:** beams, lasers, sparks and lanterns cross the hall. A pinch throws sparks from where you point. *Calm* tones all of it down.
 - **Any video on the phone can fill it.** Flat films keep their full picture in front; only colour is spread beyond its edges. Black bars are cut. The file is never changed.
+- **YouTube and other apps can fill it too**, shared live through Android's own prompt while the app stays in front. Seats, stage and the light from the picture stay; the show's lasers and sparks don't, and the sound is the app's own. *Fill* keeps the film in front, *Wrap* takes it round you.
 - **Sound belongs to the hall:** it stays with the stage as you turn, with deep bass and a short tail.
 - **No flashing:** the whole screen never pulses faster than three times a second. *Calm* halves the speed and takes the pulse out.
 
@@ -459,6 +460,26 @@ and PlayStation VR, reached with modern mobile rendering.
 - **A working gun is not an FPS.** A moving car is not a racing simulator. A dark corridor is not a horror game. An
   underwater scene is not a survival game. Name what works as what works; never call it a game.
 - **Section 10 still wins.** A look that misses the frame-rate gate is cut until it holds, not shipped and explained.
+
+### 11.1 What every game ships with (founder, 24 Dec 2026)
+
+A game missing any of these isn't finished, and doesn't go in the catalogue.
+
+| Part | The bar |
+| --- | --- |
+| **Opening trailer** | 30 to 60 s, made from the game itself, with its own music. Plays the first time; any press skips it; the menu can play it again |
+| **Loading trailer** | A short moving piece in the game's own style with one useful tip, from the first second of downloading or loading. Never a still picture, a bare bar or an empty dark. The real progress shows |
+| **Menu** | Set inside the game's world and moving: Continue, New game or the modes, Progress, Settings, Trailer, Home. Continue is first and already aimed at |
+| **Settings** | Music, effects and voice levels; comfort; difficulty; controls and which hand; subtitles; clear progress, asked twice. Changes are heard and seen at once |
+| **Pause and exit** | Palm menu, B or Start pauses anywhere: Resume, Restart from checkpoint, Settings, Leave to menu, Home. Leaving always saves and says so. Two presses at most from play to Home |
+| **Saved progress** | Saved at every checkpoint and on leaving, survives a call, a flat battery or removing the download; a damaged save falls back to the one before |
+| **Play time** | Story games: at least 4 hours. Sports and racing: a season of at least 3 hours, then reasons to come back. No padding: a repeat must bring a new place, rival or twist |
+| **Soundtrack** | Its own: menu, calm, tense and victory pieces at least, that change with play. Free licences only, credited in the game |
+| **Hosted online** | Everything but the shared code is a download. The menu tile shows its size first, it resumes after a break, plays offline once there, and can be removed without losing progress |
+
+**Show the look first.** A proposal to build or rebuild comes with a rendered picture or film of our own version beside what it was measured against, and says plainly where ours is worse. The founder judges the look before the rest is built.
+
+The play times are our own targets, to be checked with real players. New behaviour still needs an app update, because stores don't allow downloaded code: only levels, art, sound and settings can arrive on their own.
 
 ## 12. Every new screen: checklist
 

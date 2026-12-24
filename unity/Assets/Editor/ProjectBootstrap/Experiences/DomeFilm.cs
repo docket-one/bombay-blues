@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using BombayBlues.Experiences;
+using BombayBlues.Platform;
 using BombayBlues.World;
 using CardboardXR.Demos;
 using CardboardXR.Interaction;
@@ -72,6 +73,7 @@ namespace ProjectBootstrap
 
         static T Get<T>(string name) => (T)typeof(DomeShow).GetField(name, k_Any).GetValue(s_Show);
         static void Put(string name, object value) => typeof(DomeShow).GetField(name, k_Any).SetValue(s_Show, value);
+        static void Call(string name, params object[] with) => typeof(DomeShow).GetMethod(name, k_Any).Invoke(s_Show, with);
         static string Now => Get<object>("m_Mode").ToString();
 
         static void Step()
@@ -157,9 +159,26 @@ namespace ProjectBootstrap
                         Snap("menu");
                         Debug.Log($"[DomeFilm] {Triangles(false)} triangles, {Triangles(true)} ahead of you");
                     }
-                    if (s_Tick is > 26 and < 30)
+                    // The list of videos, full, as it can't be on a PC.
+                    if (s_Tick == 26)
+                    {
+                        Call("OpenLibrary");
+                        for (var i = 1; i < 9; i++)
+                            Get<List<PhoneVideo>>("m_Videos").Add(new PhoneVideo { Title = $"Holiday film {i}" });
+                        Call("Turn", 0);
+                    }
+                    if (s_Tick == 60)
+                    {
+                        Snap("library");
+                        Get<List<PhoneVideo>>("m_Videos").Clear();
+                    }
+                    if (s_Tick is > 60 and < 64)
+                        state = state.WithButton(GamepadButton.East);
+                    if (s_Tick == 80)
+                        Check(Now == "Lobby", $"B on the videos led to {Now}");
+                    if (s_Tick is > 86 and < 90)
                         state = state.WithButton(GamepadButton.South);
-                    if (s_Tick > 60)
+                    if (s_Tick > 120)
                     {
                         Check(Now == "Show", $"A on the menu led to {Now}");
                         Next();

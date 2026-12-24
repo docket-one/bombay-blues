@@ -57,6 +57,9 @@ namespace BombayBlues.Experiences
         readonly BBButton[] m_Rows = new BBButton[k_Rows];
         readonly List<PhoneVideo> m_Videos = new();
 
+        IVisualMedia m_Phone;
+        bool m_Sharing;
+        BBButton m_Share;
         VideoPlayer m_Player;
         PhoneVideo m_Video;
         RenderTexture m_Picture, m_Small;
@@ -79,6 +82,8 @@ namespace BombayBlues.Experiences
             m_Volume = Mathf.Clamp(PlayerPrefs.GetInt(k_VolumeKey, 7), 0, 10);
             transform.SetPositionAndRotation(core.Head.position, Quaternion.Euler(0f, core.Head.eulerAngles.y, 0f));
             Sit();
+            try { m_Phone = VisualMedia.Create?.Invoke(); }
+            catch (System.Exception) { Debug.LogWarning("[Dome] Phone sources unavailable"); }
             BuildTarget();
             BuildMenu();
             BuildLibrary();
@@ -91,6 +96,10 @@ namespace BombayBlues.Experiences
             StopFilm();
             m_Sound.Source.Stop();
             Shader.DisableKeyword(k_Film);
+            m_Phone?.Hall(null);
+            m_Phone?.Dispose();
+            m_Phone = null;
+            m_Sharing = false;
             m_Core = null;
         }
 
@@ -253,6 +262,7 @@ namespace BombayBlues.Experiences
             Buttons(Gamepad.current);
             if (m_Core == null)
                 return;
+            PollShare();
             Point(dt);
             // Dark, change, light again.
             m_Dark = Mathf.MoveTowards(m_Dark, m_InDark != null ? 0f : 1f, dt * 2.6f);
@@ -418,6 +428,8 @@ namespace BombayBlues.Experiences
                 case Mode.Library:
                     if (pad.buttonEast.wasPressedThisFrame)
                         Show(Mode.Lobby);
+                    else if (pad.buttonNorth.wasPressedThisFrame)
+                        Share();
                     else if (pad.leftShoulder.wasPressedThisFrame)
                         Turn(-1);
                     else if (pad.rightShoulder.wasPressedThisFrame)
@@ -436,6 +448,57 @@ namespace BombayBlues.Experiences
                         Skip(1);
                     break;
             }
+        }
+
+        // ---- YouTube and other apps ----
+
+        // The phone shows one app you choose on the dome, using Android's own screen sharing. That app must stay in
+        // front to keep playing, so the phone draws the hall itself (BBLiveDome) and Unity waits behind.
+        void Share()
+        {
+            if (m_Phone == null || m_Sharing)
+                return;
+            try
+            {
+                m_Phone.Hall(Packed());
+                m_Phone.Pick(true);
+                m_Sharing = true;
+                m_LibraryNote.text = "Finish on the phone, before you put it in the headset.";
+            }
+            catch (System.Exception problem)
+            {
+                Debug.LogWarning("[Dome] " + problem.Message);
+                m_LibraryNote.text = "Couldn't open sharing on this phone.";
+            }
+        }
+
+        void PollShare()
+        {
+            if (!m_Sharing)
+                return;
+            var status = m_Phone.Status;
+            if (status is "waiting" or "active")
+                return;
+            m_Sharing = false;
+            m_Phone.Hall(null);
+            if (m_Mode == Mode.Library)
+                FillLibrary(string.IsNullOrEmpty(status) ? null : status + ".");
+        }
+
+        // The hall without its screen and floating lights, from your seat.
+        public byte[] Packed()
+        {
+            var eye = DomeHall.Eye(m_Seat);
+            var parts = new List<MeshFilter>();
+            foreach (var part in m_Hall.GetComponentsInChildren<MeshFilter>(true))
+                if (part.GetComponent<Renderer>().sharedMaterial.shader.name == "BombayBlues/Dome Hall")
+                    parts.Add(part);
+            Vector3 middle = DomeHall.Centre - eye, sweet = DomeHall.Sweet - eye;
+            return LiveHall.Pack(LiveHall.Dome, new[] { middle.x, middle.y, middle.z, sweet.x, sweet.y, sweet.z, DomeHall.Radius }, parts.Count, writer =>
+            {
+                foreach (var part in parts)
+                    LiveHall.Part(writer, part.sharedMesh, part.transform.localPosition - eye, 0, 0f, Color.white, null, part.sharedMesh.uv2);
+            });
         }
 
         // ---- Your videos ----
@@ -695,7 +758,10 @@ namespace BombayBlues.Experiences
 
         RectTransform Panel(string name, Vector2 size, float up, float distance)
         {
-            var panel = BB.Canvas(name, transform, size, distance, BBTheme.Surface);
+            // Solid: the show behind is bright and moving, and streaks through the glass spoil the words.
+            var solid = BBTheme.Surface;
+            solid.a = 1f;
+            var panel = BB.Canvas(name, transform, size, distance, solid);
             panel.gameObject.AddComponent<GazeCanvas>();
             panel.localPosition = Quaternion.Euler(-up, 0f, 0f) * Vector3.forward * distance;
             panel.localRotation = Quaternion.Euler(-up, 0f, 0f);
@@ -706,9 +772,9 @@ namespace BombayBlues.Experiences
         {
             m_Menu = Panel("Dome menu", new Vector2(640f, 330f), -2f, 2.1f);
             m_Title = BB.Text("Title", m_Menu, "The Dome", BBTheme.Type.Title1, new Vector2(0f, 122f), new Vector2(590f, 44f), BBTheme.OnSurface);
-            m_Detail = BB.Text("Detail", m_Menu, "A show drawn all round you, or your own videos.\nPoint at the screen and it answers.", BBTheme.Type.Body, new Vector2(0f, 70f), new Vector2(590f, 60f), BBTheme.OnSurfaceVariant);
+            m_Detail = BB.Text("Detail", m_Menu, "A show drawn all round you, your own videos, or YouTube.\nPoint at the show and it answers.", BBTheme.Type.Body, new Vector2(0f, 70f), new Vector2(590f, 60f), BBTheme.OnSurfaceVariant);
             BB.Button("Show", m_Menu, "Start the show", BBButton.Variant.Filled, new Vector2(-202f, 4f), StartShow, width: 186f);
-            BB.Button("Videos", m_Menu, "Your videos", BBButton.Variant.Outlined, new Vector2(0f, 4f), OpenLibrary, width: 186f);
+            BB.Button("Videos", m_Menu, "Videos, YouTube", BBButton.Variant.Outlined, new Vector2(0f, 4f), OpenLibrary, width: 186f);
             BB.Button("Home", m_Menu, "Home", BBButton.Variant.Outlined, new Vector2(202f, 4f), () => m_Core.Demos.ExitToLobby(), width: 186f);
             m_SeatButton = BB.Button("Seat", m_Menu, "", BBButton.Variant.Outlined, new Vector2(-202f, -64f), NextSeat, width: 186f);
             m_CalmButton = BB.Button("Calm", m_Menu, "", BBButton.Variant.Outlined, new Vector2(0f, -64f), ToggleCalm, width: 186f);
@@ -720,18 +786,20 @@ namespace BombayBlues.Experiences
 
         void BuildLibrary()
         {
-            m_Library = Panel("Dome videos", new Vector2(640f, 470f), -2f, 2.1f);
-            BB.Text("Title", m_Library, "Your videos", BBTheme.Type.Title1, new Vector2(0f, 196f), new Vector2(590f, 44f), BBTheme.OnSurface);
-            m_LibraryNote = BB.Text("Note", m_Library, "", BBTheme.Type.Body, new Vector2(0f, 154f), new Vector2(590f, 40f), BBTheme.OnSurfaceVariant);
+            m_Library = Panel("Dome videos", new Vector2(640f, 530f), -2f, 2.1f);
+            m_Share = BB.Button("Share", m_Library, "YouTube and other apps", BBButton.Variant.Filled, new Vector2(0f, -174f), Share, width: 590f);
+            m_Share.Interactable = m_Phone != null;
+            BB.Text("Title", m_Library, "Your videos", BBTheme.Type.Title1, new Vector2(0f, 226f), new Vector2(590f, 44f), BBTheme.OnSurface);
+            m_LibraryNote = BB.Text("Note", m_Library, "", BBTheme.Type.Body, new Vector2(0f, 184f), new Vector2(590f, 40f), BBTheme.OnSurfaceVariant);
             for (var i = 0; i < k_Rows; i++)
             {
                 var row = i;
-                m_Rows[i] = BB.Button($"Video {i + 1}", m_Library, "", BBButton.Variant.Tonal, new Vector2(0f, 104f - i * 56f), () => Watch(m_Videos[m_Page * k_Rows + row]), width: 590f);
+                m_Rows[i] = BB.Button($"Video {i + 1}", m_Library, "", BBButton.Variant.Tonal, new Vector2(0f, 134f - i * 56f), () => Watch(m_Videos[m_Page * k_Rows + row]), width: 590f);
             }
-            m_Allow = BB.Button("Allow", m_Library, "Allow access", BBButton.Variant.Filled, new Vector2(0f, 20f), Ask, width: 220f);
-            m_Earlier = BB.Button("Earlier", m_Library, "Back a page", BBButton.Variant.Outlined, new Vector2(-202f, -194f), () => Turn(-1), width: 186f);
-            BB.Button("Done", m_Library, "Close", BBButton.Variant.Outlined, new Vector2(0f, -194f), () => Show(Mode.Lobby), width: 186f);
-            m_Later = BB.Button("Later", m_Library, "Next page", BBButton.Variant.Outlined, new Vector2(202f, -194f), () => Turn(1), width: 186f);
+            m_Allow = BB.Button("Allow", m_Library, "Allow access", BBButton.Variant.Outlined, new Vector2(0f, 20f), Ask, width: 220f);
+            m_Earlier = BB.Button("Earlier", m_Library, "Back a page", BBButton.Variant.Outlined, new Vector2(-202f, -232f), () => Turn(-1), width: 186f);
+            BB.Button("Done", m_Library, "Close", BBButton.Variant.Outlined, new Vector2(0f, -232f), () => Show(Mode.Lobby), width: 186f);
+            m_Later = BB.Button("Later", m_Library, "Next page", BBButton.Variant.Outlined, new Vector2(202f, -232f), () => Turn(1), width: 186f);
         }
 
         // Low, over the row in front, so it doesn't cover the picture.
