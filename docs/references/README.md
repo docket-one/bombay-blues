@@ -13,7 +13,7 @@ Each record answers, with links and the date checked:
 
 | Reference | For | Record |
 | --- | --- | --- |
-| GILLA | Hunter Inbound | [gilla.md](gilla.md) |
+| GILLA, Lethal Ape, RIPPLE, Gorilla Tag | Hunter Inbound | [gilla.md](gilla.md) |
 | Liftoff, TRYP FPV and Quest drone games | Drone Racer | [drone-racing.md](drone-racing.md) |
 | Cockpit racing in a headset | Night Circuit | [night-circuit.md](night-circuit.md) (first research) |
 | The Las Vegas Sphere, VR concert apps | The Dome | [dome-show.md](dome-show.md) |
