@@ -63,4 +63,12 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Four commits on `lane/qa-device` up to c0e9191 are still only on this computer.
 - Next: GFC's record, its look for approval, then its first playable match.
 
+## 2026-12-24 | lane/founder | GFC design and first look, ScreenSnap for Reels
+
+- **ScreenSnap** (founder's rule: in every app and game): a tall 720 × 1280 Reel shape, now the default and remembered; the 20 December pacing fixes brought over from `lane/qa-device`; a test that every app and game can be recorded. Rule in design.md 11.1.
+- **GFC**: rules, 24 special moves, who has them, how they meet, the light and the phone budget written in [gfc.md](references/gfc.md). Working and tested on the computer: real ball flight, the meeting rules, ropes of light, 283 movements on our players. [First look](../reports/screens/gfc/first-look.jpg) waits for the founder's judgement. No match plays yet.
+- EditMode 394/394.
+- **New phone checks:** FD-003 ScreenSnap tall and wide, 30 s each, in Home, Cinema, the Dome and Drone Racer: shape, sound, upright picture, frame gaps.
+- Next: the founder judges the look, then the first playable match with six moves.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
