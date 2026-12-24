@@ -110,7 +110,7 @@ Read at source: [the ball](https://theifab.com/laws/latest/the-ball/) (68 to 70 
 | Pro camera and your own eyes, with soft, full or no running bounce | A season of three hours: today it is six matches |
 | The six bold moves, meeting each other by charge | The other eighteen |
 | Hands, controller, screen tap and, on a computer, keyboard | A lesson for the first match |
-| Menu, settings, pause, saved season and saved match, opening trailer, songs, crowd and stadium sounds | |
+| Menu, quick match, settings, controls, pause, results, saved season and saved match, opening trailer, songs, crowd and stadium sounds | |
 
 The keeper stands on the line between ball and goal and comes out as the ball nears. It sees a shot 0.19 to 0.34 s late and works out where it will cross from the ball's own flight. It isn't told where a shot was aimed, so dip and curl fool it.
 
@@ -271,6 +271,8 @@ Budget for each eye at 60 frames a second, to be measured on the phone and not y
 - **Arena:** nearly dark, rings of white light, a running screen, 30 rows of people standing.
 
 **The camera is closer than EA's.** Its measured distances make players tiny in a headset, so ours stays about 4 to 7 m behind you. The cost: you see less of the pitch, and the ball is out of view more often. An arrow then points to it.
+
+**The menus, 24 December.** The first ones were rejected ("the menus suck"): grey pills on a dark sheet with the match showing through. [The new ones](../../reports/screens/gfc/menus.jpg) put both teams on the ground of the next match, in its weather, your player on your left and theirs on your right. Seven club badges, a logo, picture tiles for the grounds, a results row for the season, and a score page with bars. One amber button on each page is the way on. All drawn by [make_menu.py](../../tools/art/gfc/make_menu.py). Every club still wears the same kit, so only the badge and the light tell rivals apart.
 
 **Still worse than the references:** all share one build and face; faces don't move; cloth doesn't flutter; the crowd is flat pictures. Unmeasured on a phone.
 

@@ -66,9 +66,20 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 ## 2026-12-24 | lane/founder | GFC design and first look, ScreenSnap for Reels
 
 - **ScreenSnap** (founder's rule: in every app and game): a tall 720 × 1280 Reel shape, now the default and remembered; the 20 December pacing fixes brought over from `lane/qa-device`; a test that every app and game can be recorded. Rule in design.md 11.1.
-- **GFC**: rules, 24 special moves, who has them, how they meet, the light and the phone budget written in [gfc.md](references/gfc.md). Working and tested on the computer: real ball flight, the meeting rules, ropes of light, 283 movements on our players. [First look](../reports/screens/gfc/first-look.jpg) waits for the founder's judgement. No match plays yet.
+- **GFC**: rules, 24 special moves, who has them, how they meet, the light and the phone budget written in [gfc.md](references/gfc.md). Working and tested on the computer: real ball flight, the meeting rules, ropes of light, 283 movements on our players. The founder rejected the first look; see the next entry. No match plays yet.
 - EditMode 394/394.
 - **New phone checks:** FD-003 ScreenSnap tall and wide, 30 s each, in Home, Cinema, the Dome and Drone Racer: shape, sound, upright picture, frame gaps.
 - Next: the founder judges the look, then the first playable match with six moves.
+
+## 2026-12-24 | lane/founder | GFC playable, new look and menus; Night Circuit brief
+
+- **GFC plays as a whole game on a computer**: seven a side, referee, set pieces, halves, a saved season of six clubs, quick matches, Pro camera and your own eyes, hands, controller or keyboard, opening trailer, music and crowd. Two grounds (grass and a neon city of glass), each clear, in rain or in snow. Weather is look and sound only, by the founder's decision. What is built and what is not: [gfc.md](references/gfc.md).
+- **Founder's verdicts acted on:** the first look, an early play-through with folded players and a far camera, and the first menus were all rejected and rebuilt. Now: [grounds and weather](../reports/screens/gfc/look-2.jpg), [play](../reports/screens/gfc/match.jpg), [menus](../reports/screens/gfc/menus.jpg).
+- **To try without a phone:** `unity/Builds/GFC-PC/GFC.exe`, made by `FootballDeskBuild`; not in the repository.
+- **Checks:** EditMode 408/408. A pretend controller played a season match, half-time, full time and the next match, in both cameras and with nothing in hand.
+- **Not done:** a loading trailer, download from our own servers, eighteen of the twenty-four moves, a first lesson, a season of three hours, different kits for each club.
+- **New phone check, FD-004 GFC:** 60 frames a second for 20 minutes in the neon city with rain, comfort of both cameras, playing by hand, reading the menus. About 126 draws an eye before merging, so expect work here.
+- **Night Circuit (founder):** cockpit view without the bar overhead, several circuits, day, night and rain, drifting on real car physics. Brief and first research in [night-circuit.md](references/night-circuit.md). Nothing is built.
+- Next: the founder plays GFC; finish Night Circuit's study and show its look.
 
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
