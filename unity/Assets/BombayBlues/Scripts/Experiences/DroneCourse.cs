@@ -543,6 +543,14 @@ namespace BombayBlues.Experiences
             return limit;
         }
 
+        // Under a roof, or down in the cooling tower: sound comes back off the walls.
+        public bool Inside(Vector3 p)
+        {
+            if (Stunts && p.y < 53f && new Vector2(p.x - Cooling.x, p.z - Cooling.z).magnitude < 26f)
+                return true;
+            return Clear(p + Vector3.up * 9f, 0.1f, out _) < 0f || Clear(p + Vector3.up * 5f, 0.1f, out _) < 0f;
+        }
+
         public float Far(Vector3 p)
         {
             var best = float.MaxValue;

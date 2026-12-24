@@ -323,8 +323,10 @@ If the motion doesn't answer a question — where did this come from, did my act
 ### 7.3 VR-specific motion rules
 
 - **Never move the camera.** Not for transitions, cutscenes, or "flying" to a menu. The only things that move your viewpoint are your head and, inside a game, a motion you start yourself (the roller coaster, which has its own comfort settings).
-- **Flying games move the world, not the head**, and only while you fly. How much of the craft's own motion the view shares is a choice called **Feel**: *Real* (default in Drone Racer) shares a third of each bank and dive, trembles with speed and smears near things as a camera does; *Steady* keeps the horizon level and still; *Full* rolls right over. The system's Reduce motion always means Steady. The vignette stays on in all three. Real is less comfortable than Steady: that is the price of the rush, so Steady is one press away in the same menu.
-- **Every flying game has Freestyle:** one player, no rings, rivals, laps or clock. You can stop and hover, and a crash puts you back where you were, not at a gate.
+- **Flying games move the world, not the head**, and only while you fly.
+- **A drone's camera is bolted to the drone.** By default the view takes every degree of its roll, pitch, yaw and knocks (*Camera: Fixed*). *Camera: Steady* is the same flight with the horizon held level. The system's Reduce motion always means Steady, and the vignette stays on in both. Fixed is much more likely to make a new player queasy: that is the price of the real thing, so Steady is one press away in the same menu.
+- **Craft obey physics.** Nothing moves a drone but its propellers, which push only along its own up axis, gravity, the air and what it hits. Level it can only rise or fall; it must tilt to travel, and tilted it sinks without more throttle. It keeps its momentum, its height is never held for you, and a clipped propeller spins it round. No scripted speed, no steering on rails. Helpers may move the sticks (*Flying: Easy*), never the drone.
+- **Every flying game has Freestyle:** one player, no rings, rivals, laps or clock. A crash puts you back where you were, not at a gate.
 - **Don't animate depth toward the face.** Panels approach no faster than 0.5 m/s and never come nearer than 0.6 m. Fast motion at the eyes triggers a flinch.
 - **Large things move slowly; small things move quickly.** A full window takes the long end of its range, and a chip takes the short end.
 - **Nothing loops in your reading area.** The only ambient motion in system UI is the environment itself (clouds, water, city lights) and the voice orb while listening.
@@ -398,6 +400,14 @@ Every UI sound is built from one sound: a **bubble**, a sine whose pitch rises a
 - Respect the phone's silent mode and a separate "UI sounds" switch in Quick settings. Sound never carries information alone: every sound has a visual twin.
 - **Haptics:** the phone is in the headset against your face, so no vibration for UI. The only exception is the countdown "Go" (one short, light pulse), and it can be turned off.
 - To change a sound, edit `design/sounds/synth_ui_sounds.py`, run it, listen on the phone in the headset, then commit both the script and the WAVs.
+
+### 9.3 Sound in games
+
+- **What moves the player makes its sound live** (motors, wind), so it follows the hand with no delay. Everything else is a file.
+- **Every place has three layers:** its own air (rain, birds, wind in steel), its song, and what happens to you. Effects always win: a crash or a big moment pushes the song down for about a second.
+- **Others are heard from where they are**, with their pitch falling as they pass.
+- **Music has its own On/Off in the game's menu**, and drops back behind a wall when you pause. No effect depends on the music being on.
+- **Songs must be free to ship in a game:** the licence says so in writing, the artist is named in the game's menu, and the record is in `unity/THIRD_PARTY_NOTICES.md`. "No copyright" channels usually cover videos only.
 
 ## 10. Comfort and accessibility (overrides everything above)
 

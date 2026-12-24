@@ -50,7 +50,9 @@ namespace ProjectBootstrap
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
             s_Most = 0;
-            AudioListener.pause = true;
+            // Sound is rendered in step with the pictures, not played: see Hear.
+            s_Sound.Clear();
+            AudioRenderer.Start();
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             InputSystem.settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
             s_Pad = InputSystem.AddDevice<Gamepad>();
@@ -76,6 +78,7 @@ namespace ProjectBootstrap
             s_LastFrame = Time.frameCount;
             try
             {
+                Hear();
                 Play();
             }
             catch (Exception exception)
@@ -89,6 +92,9 @@ namespace ProjectBootstrap
         {
             EditorApplication.update -= Step;
             Time.captureDeltaTime = 0f;
+            AudioRenderer.Stop();
+            foreach (var (name, samples) in s_Sound)
+                Wave(Path.Combine(s_Folder, name + ".wav"), samples);
             EditorApplication.Exit(code);
         }
 
@@ -98,7 +104,7 @@ namespace ProjectBootstrap
             if (!s_Asked)
             {
                 // Starts as a new player. These are this PC's Editor settings for the game, not a phone's.
-                foreach (var key in new[] { "bb.drone.stage", "bb.drone.best.0", "bb.drone.best.1", "bb.drone.best.2", "bb.drone.level", "bb.drone.feel", "bb.drone.points.2" })
+                foreach (var key in new[] { "bb.drone.stage", "bb.drone.best.0", "bb.drone.best.1", "bb.drone.best.2", "bb.drone.level", "bb.drone.view", "bb.drone.style", "bb.drone.music", "bb.drone.points.2" })
                     PlayerPrefs.DeleteKey(key);
                 EditorSceneManager.LoadSceneInPlayMode(path, new LoadSceneParameters(LoadSceneMode.Single));
                 s_Asked = true;
@@ -145,16 +151,21 @@ namespace ProjectBootstrap
                         race.Happened += Marked;
                     }
                     var line = race.Pilot(0.8f * Mathf.Sin(race.Seconds * 0.7f));
-                    // The game squares the stick for a gentle middle, and flight help is on: ask for the root.
-                    float Root(float x) => Mathf.Sign(x) * Mathf.Sqrt(Mathf.Abs(x));
-                    state.leftStick = new Vector2(Root(line.Turn), Root(line.Climb));
-                    state.leftTrigger = line.Brake;
-                    state.rightTrigger = race.Boost > 0.45f && line.Brake < 0.05f || race.Boosting && race.Boost > 0.1f ? 1f : 0f;
+                    line.Boost = race.Boost > 0.45f || race.Boosting && race.Boost > 0.1f;
+                    // Flown as a pilot would, on throttle, tilt and yaw: nothing in the game is helping.
+                    var hands = race.ByHand(line);
+                    state.leftStick = Pushed(hands.Yaw, hands.Throttle);
+                    state.rightStick = Pushed(hands.Roll, hands.Pitch);
+                    state.rightTrigger = hands.Boost ? 1f : 0f;
                     // A roll every six seconds, on a straight; on the stunt course, through the violet gates.
                     var gate = s_Racer.Course.Gates[race.NextGate];
                     if (s_Racer.Course.Stunts ? gate.Stunt && Vector3.Distance(race.Position, gate.Centre) < 16f :
                         race.Seconds % 6f > 4.6f && race.Seconds % 6f < 4.8f && Mathf.Abs(line.Turn) < 0.3f)
-                        state.rightStick = new Vector2(1f, 0f);
+                        state = state.WithButton(GamepadButton.West);
+                    // The camera is bolted on: the world must be turned exactly as the drone is.
+                    if (mode == "Racing" && race.Seconds > 0.2f)
+                        s_Off = Mathf.Max(s_Off, Quaternion.Angle(Quaternion.Inverse(Get<Transform>("m_World").rotation), race.Attitude * Quaternion.Euler(-30f, 0f, 0f)));
+                    s_Leaned = Mathf.Max(s_Leaned, Vector3.Angle(race.Attitude * Vector3.up, Vector3.up));
                     if (race.Seconds > 300f)
                         throw new Exception($"{s_Racer.Course.Place} never finished: lap {race.Lap}, gate {race.NextGate}");
                 }
@@ -168,6 +179,7 @@ namespace ProjectBootstrap
                     s_GateTimes.Sort();
                     var middle = s_GateTimes.Count > 0 ? s_GateTimes[s_GateTimes.Count / 2] : 0f;
                     Debug.Log($"[DroneFilm] {s_Racer.Course.Place}: finished in {race.Time:F1} s, best lap {race.BestLap:F1} s, {race.Tricks} stunts, {race.StuntGates} stunt gates, {race.Score} points, penalty {race.Penalty:F0} s, a gate every {middle:F2} s and something every {middle / 2f:F2} s, {Triangles(false)} triangles, at most {s_Most} in view");
+                    Debug.Log($"[DroneFilm] camera within {s_Off:F1} degrees of its mount, drone tilted up to {s_Leaned:F0}");
                     s_Most = 0;
                     s_Stage++;
                     s_Settled = 0f;
@@ -181,12 +193,64 @@ namespace ProjectBootstrap
             InputSystem.QueueStateEvent(s_Pad, state);
             if (mode == "Racing")
                 s_Most = Math.Max(s_Most, Triangles(true));
+            s_Heard = filming ? Shot : null;
             if (filming)
-                Snap($"{(s_Stage == 0 ? "night" : s_Stage == 1 ? "day" : s_Stage == 2 ? "works" : "free")}-{s_Shot++:0000}");
+                Snap($"{Shot}-{s_Shot++:0000}");
+        }
+
+        static string Shot => s_Stage == 0 ? "night" : s_Stage == 1 ? "day" : s_Stage == 2 ? "works" : "free";
+        static string s_Heard;
+        static float s_Off, s_Leaned;
+        static readonly Dictionary<string, List<float>> s_Sound = new();
+
+        // This frame's worth of sound; kept while filming, so the clip has the sound its pictures had.
+        static void Hear()
+        {
+            var channels = AudioSettings.speakerMode == AudioSpeakerMode.Mono ? 1 : 2;
+            var count = AudioRenderer.GetSampleCountForCaptureFrame() * channels;
+            if (count <= 0)
+                return;
+            using var buffer = new Unity.Collections.NativeArray<float>(count, Unity.Collections.Allocator.Temp);
+            AudioRenderer.Render(buffer);
+            if (s_Heard == null)
+                return;
+            if (!s_Sound.TryGetValue(s_Heard, out var kept))
+                s_Sound[s_Heard] = kept = new List<float>();
+            foreach (var sample in buffer)
+                kept.Add(sample);
+        }
+
+        static void Wave(string path, List<float> samples)
+        {
+            var rate = AudioSettings.outputSampleRate;
+            using var file = new BinaryWriter(File.Create(path));
+            // 32-bit float, stereo: anything over full scale shows up when measured.
+            file.Write(System.Text.Encoding.ASCII.GetBytes("RIFF"));
+            file.Write(36 + samples.Count * 4);
+            file.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt "));
+            file.Write(16);
+            file.Write((short)3);
+            file.Write((short)2);
+            file.Write(rate);
+            file.Write(rate * 8);
+            file.Write((short)8);
+            file.Write((short)32);
+            file.Write(System.Text.Encoding.ASCII.GetBytes("data"));
+            file.Write(samples.Count * 4);
+            foreach (var sample in samples)
+                file.Write(sample);
+        }
+
+        // Where a real stick would have to be for the game to read this: past the stick's dead middle.
+        static Vector2 Pushed(float x, float y)
+        {
+            var stick = Vector2.ClampMagnitude(new Vector2(x, y), 1f);
+            return stick.magnitude < 0.001f ? stick : stick.normalized * Mathf.Lerp(0.125f, 0.925f, stick.magnitude);
         }
 
         static bool s_WasFree;
         static int s_Crashes;
+        static float s_From, s_Fell;
 
         static void Check(bool good, string what)
         {
@@ -211,19 +275,30 @@ namespace ProjectBootstrap
                 filming = race.Seconds < 12f;
                 if (race.Seconds < 14f)
                 {
-                    state.leftStick = new Vector2(0.75f * Mathf.Sin(race.Seconds * 0.8f), 0.55f * Mathf.Sin(race.Seconds * 0.5f + 0.6f));
-                    state.rightTrigger = race.Seconds % 5f > 3.5f ? 1f : 0f;
-                    if (race.Seconds % 4f is > 2f and < 2.2f)
-                        state.rightStick = race.Seconds % 8f < 4f ? new Vector2(1f, 0f) : new Vector2(0f, 1f);
+                    // Up, away, over and round, on Level's own sticks.
+                    var t = race.Seconds;
+                    var easy = new DroneRace.Sticks { Turn = 0.75f * Mathf.Sin(t * 0.8f), Climb = t < 2f ? 0.8f : 0.45f * Mathf.Sin(t * 0.5f + 0.6f), Boost = t % 5f > 3.5f };
+                    var hands = race.ByHand(race.Guard(easy));
+                    state.leftStick = Pushed(hands.Yaw, hands.Throttle);
+                    state.rightStick = Pushed(hands.Roll, hands.Pitch);
+                    state.rightTrigger = hands.Boost ? 1f : 0f;
+                    if (t % 4f is > 2f and < 2.2f)
+                        state = state.WithButton(GamepadButton.West);
+                    s_From = race.Velocity.y;
+                    s_Fell = 0f;
                 }
-                else if (race.Seconds < 18f)
-                    state.leftTrigger = 1f;
+                else if (race.Seconds < 15.2f)
+                {
+                    // Throttle cut: it must fall.
+                    state.leftStick = new Vector2(0f, -1f);
+                    s_Fell = Mathf.Max(s_Fell, s_From - race.Velocity.y);
+                }
                 else
                 {
-                    Check(race.Crashed || race.Velocity.magnitude < 1f, $"still moving at {race.Velocity.magnitude:F1} m/s with the brake held");
+                    Check(s_Crashes > 0 || s_Fell > 4f, $"lost only {s_Fell:F1} m/s with the throttle cut");
                     Check(race.Lap == 0 && race.NextGate == 0 && race.Penalty == 0f, "gates were counted");
                     Check(race.Tricks > 0, "no stunts");
-                    Debug.Log($"[DroneFilm] Freestyle: {race.Tricks} stunts, {s_Crashes} crashes, hovered at {race.Velocity.magnitude:F2} m/s, {Triangles(false)} triangles");
+                    Debug.Log($"[DroneFilm] Freestyle: {race.Tricks} stunts, {s_Crashes} crashes, lost {s_Fell:F1} m/s of climb in 1.2 s with the throttle cut, {Triangles(false)} triangles");
                     if (s_Tick % 2 == 0)
                         state = state.WithButton(GamepadButton.Start);
                 }

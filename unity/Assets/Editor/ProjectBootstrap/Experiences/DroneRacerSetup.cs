@@ -136,9 +136,7 @@ namespace ProjectBootstrap
             NatureKit.Place("Sky", root.transform, dome.Mesh(), sky, folder);
             var rain = NatureKit.Place("Rain", root.transform, NatureKit.Drops(2400, 0f, 0f, 0), NatureKit.Material("Race rain", "BombayBlues/Race Rain", folder), folder);
             var vignette = NatureKit.Place("Vignette", root.transform, Ring(), NatureKit.Material("Vignette", "BombayBlues/Race Vignette", folder), folder);
-            var sound = new GameObject("Sound");
-            sound.transform.SetParent(root.transform, false);
-            sound.AddComponent<AudioSource>().playOnAwake = false;
+            var sound = Sound(root.transform);
 
             var serialized = new SerializedObject(m_Racer);
             void Set(string name, UnityEngine.Object value) => serialized.FindProperty(name).objectReferenceValue = value;
@@ -160,7 +158,7 @@ namespace ProjectBootstrap
             Set("m_Ghost", ghost);
             Set("m_Train", train.transform);
             Set("m_Vignette", vignette.GetComponent<MeshRenderer>());
-            Set("m_Sound", sound.AddComponent<DroneSound>());
+            Set("m_Sound", sound);
             SetAll("m_Props", props);
             SetAll("m_Rivals", rivals);
             serialized.ApplyModifiedPropertiesWithoutUndo();
@@ -199,6 +197,70 @@ namespace ProjectBootstrap
                 At("40-yard", course.At(11) - 30f), At("41-pipes", course.At(12) + 6f), At("42-chimneys", course.At(13) - 24f), At("43-block", course.At(15) - 40f), At("44-home", course.At(17) + 10f), At("45-side", course.At(16), 0f, 90f),
             });
             return list.ToArray();
+        }
+
+        const string k_Audio = "Assets/BombayBlues/Audio/DroneRacer/";
+
+        // Songs and places stay compressed in memory; short effects are unpacked, so they answer at once.
+        static AudioClip Clip(string file, bool big)
+        {
+            var importer = (AudioImporter)AssetImporter.GetAtPath(k_Audio + file) ?? throw new Exception($"{k_Audio}{file} is missing");
+            var want = importer.defaultSampleSettings;
+            var type = big ? AudioClipLoadType.CompressedInMemory : AudioClipLoadType.DecompressOnLoad;
+            if (want.loadType != type || !Mathf.Approximately(want.quality, 0.5f))
+            {
+                want.loadType = type;
+                want.compressionFormat = AudioCompressionFormat.Vorbis;
+                want.quality = 0.5f;
+                importer.defaultSampleSettings = want;
+                importer.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<AudioClip>(k_Audio + file);
+        }
+
+        static DroneSound Sound(Transform root)
+        {
+            AudioSource Source(string name, Transform parent, bool loop)
+            {
+                var source = new GameObject(name).AddComponent<AudioSource>();
+                source.transform.SetParent(parent, false);
+                source.playOnAwake = false;
+                source.loop = loop;
+                source.spatialBlend = 0f;
+                return source;
+            }
+            var motors = Source("Sound", root, true);
+            var song = Source("Song", motors.transform, true);
+            var place = Source("Place", motors.transform, true);
+            var effects = Source("Effects", motors.transform, false);
+            var sound = motors.gameObject.AddComponent<DroneSound>();
+            var fields = new SerializedObject(sound);
+            void All(string name, params AudioClip[] clips)
+            {
+                var list = fields.FindProperty(name);
+                list.arraySize = clips.Length;
+                for (var i = 0; i < clips.Length; i++)
+                    list.GetArrayElementAtIndex(i).objectReferenceValue = clips[i];
+            }
+            // In the order of DroneSound.Cue.
+            All("m_Cues", Array.ConvertAll(new[] { "gate", "stunt-gate", "hoop", "missed", "trick", "stunt", "near", "scrape", "crash", "back", "boost", "count", "go", "lap", "finish", "edge" }, n => Clip(n + ".wav", false)));
+            // The game plays without a song rather than failing if one is missing.
+            AudioClip Song(string file)
+            {
+                if (System.IO.File.Exists(k_Audio + file))
+                    return Clip(file, true);
+                Debug.LogWarning($"Drone Racer: {file} is missing, so that stage has no song");
+                return null;
+            }
+            All("m_Songs", Song("song-carbon-fiber.ogg"), Song("song-lets-just-go.ogg"), Song("song-kinetic.ogg"));
+            All("m_Places", Clip("place-monsoon.ogg", true), Clip("place-kites.ogg", true), Clip("place-works.ogg", true));
+            fields.FindProperty("m_RivalMotors").objectReferenceValue = Clip("rival.wav", false);
+            fields.FindProperty("m_Song").objectReferenceValue = song;
+            fields.FindProperty("m_Place").objectReferenceValue = place;
+            fields.FindProperty("m_Effects").objectReferenceValue = effects;
+            fields.FindProperty("m_Muffle").objectReferenceValue = song.gameObject.AddComponent<AudioLowPassFilter>();
+            fields.ApplyModifiedPropertiesWithoutUndo();
+            return sound;
         }
 
         static Material Lit(string name, string folder)
