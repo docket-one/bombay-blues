@@ -49,3 +49,6 @@ __pycache__/
 # Night Circuit's scene pieces, made again from code by CircuitFilm
 unity/Assets/_Project/Demos/NightCircuit/
 unity/Assets/_Project/Demos/NightCircuit.meta
+
+# NCS songs stay on this PC until NCS has approved each use
+design/music/ncs/
