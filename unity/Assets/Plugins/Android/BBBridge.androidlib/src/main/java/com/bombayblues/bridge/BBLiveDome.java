@@ -19,14 +19,14 @@ final class BBLiveDome {
         "beyond=length(max(abs(at)-1.,0.)*fit.xy);"+
         "vec2 back=1.-abs(1.-fract((at*.5+.5)*.5)*2.);"+
         "vec2 uv=clamp(back,.004,.996);"+
-        "float melt=clamp(beyond*3.4,0.,1.);"+
-        "float lod=mix(.4,5.6,sqrt(melt));"+
+        "float melt=clamp(beyond*1.9,0.,1.);"+
+        "float lod=mix(.2,4.6,pow(melt,.75));"+
         "vec2 wide=exp2(lod)*.002*vec2(1.,1.78);"+
         "vec3 c=textureLod(soft,uv,lod).rgb;vec3 sum=c*c;"+
         "c=textureLod(soft,uv+wide,lod).rgb;sum+=c*c;c=textureLod(soft,uv-wide,lod).rgb;sum+=c*c;"+
         "c=textureLod(soft,uv+vec2(wide.x,-wide.y),lod).rgb;sum+=c*c;"+
         "c=textureLod(soft,uv+vec2(-wide.x,wide.y),lod).rgb;sum+=c*c;"+
-        "return sum*.2*exp(-beyond*1.15)*clamp(fit.w-beyond*.12,0.,1.)*mix(1.,.8,melt);}";
+        "return sum*.2*exp(-beyond*.95)*clamp(fit.w-beyond*.12,0.,1.)*mix(1.,.8,melt);}";
     static final String COPY="#version 300 es\n"+
         "#extension GL_OES_EGL_image_external_essl3 : require\n"+
         "precision highp float;uniform samplerExternalOES feed;uniform mat4 st;uniform vec4 part;uniform vec2 size;"+

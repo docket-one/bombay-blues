@@ -341,17 +341,17 @@ Shader "BombayBlues/Dome Screen"
                 // Past its edge the film turns back on itself and melts, so its colours carry on without a seam.
                 float2 back = 1.0 - abs(1.0 - frac((q * 0.5 + 0.5) * 0.5) * 2.0);
                 float2 uv = _FilmPart.xy + clamp(back, 0.004, 0.996) * _FilmPart.zw;
-                float melt = saturate(beyond * 3.4);
+                float melt = saturate(beyond * 1.9);
                 half3 sharp = SAMPLE_TEXTURE2D_GRAD(_Film, sampler_Film, uv, float2(grain.x, 0), float2(0, grain.y)).rgb;
                 if (beyond <= 0.0)
                     return sharp;
-                float lod = lerp(1.0, _FilmTop, sqrt(melt));
+                float lod = lerp(0.6, _FilmTop - 1.0, pow(melt, 0.75));
                 half3 soft = SAMPLE_TEXTURE2D_LOD(_Film, sampler_Film, uv, lod).rgb;
                 // Four more looks round it, so the big soft pixels don't show.
                 float2 wide = exp2(lod) * 0.0008 * float2(1.0, 1.78);
                 soft += SAMPLE_TEXTURE2D_LOD(_Film, sampler_Film, uv + wide, lod).rgb + SAMPLE_TEXTURE2D_LOD(_Film, sampler_Film, uv - wide, lod).rgb;
                 soft += SAMPLE_TEXTURE2D_LOD(_Film, sampler_Film, uv + float2(wide.x, -wide.y), lod).rgb + SAMPLE_TEXTURE2D_LOD(_Film, sampler_Film, uv + float2(-wide.x, wide.y), lod).rgb;
-                return soft * 0.2 * exp(-beyond * 1.15) * saturate(_FilmFit.w - beyond * 0.12) * lerp(1.0, 0.8, melt);
+                return soft * 0.2 * exp(-beyond * 0.95) * saturate(_FilmFit.w - beyond * 0.12) * lerp(1.0, 0.8, melt);
             }
 
             half3 Picture(float3 d)

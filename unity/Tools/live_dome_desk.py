@@ -16,10 +16,23 @@ vec3 ray=pose*vec3(q,1.),eye=vec3(0.);"""
 PAGE = r"""<!doctype html><title>The Dome</title><style>body{margin:0;background:#000;overflow:hidden;font:500 15px system-ui;color:#F4EFE4}canvas{width:100vw;height:100vh;display:block;cursor:grab}
 #say{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);background:#0F1A2ECC;border-radius:14px;padding:12px 20px;transition:opacity .6s;pointer-events:none;white-space:nowrap}</style>
 <canvas id=c></canvas><div id=say>Taking your seat. The film starts in a few seconds.</div><video id=v muted playsinline style="display:none"></video><script>
-const S=__SHADERS__, HELP='Drag to look round   ·   Wheel to zoom   ·   F fill or wrap   ·   Space pause   ·   ← → 10 seconds   ·   M sound   ·   Enter full screen';
+const S=__SHADERS__, HELP='Drag to look round   ·   Wheel to zoom   ·   F fill or wrap   ·   Space pause   ·   ← → 10 seconds   ·   M sound   ·   H hall sound   ·   Enter full screen';
 let timer;const say=(m,stay)=>{const e=document.getElementById('say');e.textContent=m;e.style.opacity=1;clearTimeout(timer);if(!stay)timer=setTimeout(()=>e.style.opacity=0,6000)};
 let yaw=0,pitch=23,toYaw=0,toPitch=23,zoom=.72,wrap=false;window.frames_=0;
-async function share(){const s=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:60,width:1920,height:1080},audio:false});v.srcObject=s;await v.play();say(HELP);return v.videoWidth+'x'+v.videoHeight}
+// How the Dome sounds from your seat, for headphones, as DomeAcoustics does on the phone: two walls of speakers that stay on the stage as you turn, deep bass and a short hall.
+let ear;const hear=s=>{ear?.x.close();ear=null;if(!s.getAudioTracks().length)return;const x=new AudioContext(),from=x.createMediaStreamSource(new MediaStream(s.getAudioTracks())),out=x.createDynamicsCompressor(),hall=x.createGain(),plain=x.createGain(),two=x.createChannelSplitter(2);
+ out.threshold.value=-5;out.knee.value=5;out.ratio.value=12;out.attack.value=.003;out.release.value=.16;const meter=x.createAnalyser(),each=x.createChannelSplitter(2),L=x.createAnalyser(),R=x.createAnalyser();out.connect(x.destination);out.connect(each);each.connect(L,0);each.connect(R,1);from.connect(plain);from.connect(two);plain.connect(out);hall.connect(out);
+ const gain=(a,g)=>{const n=x.createGain();n.gain.value=g;a.connect(n);n.connect(hall);return n};
+ for(const side of [-1,1]){const p=x.createPanner();p.panningModel='HRTF';p.refDistance=1;p.rolloffFactor=0;p.positionX.value=side*Math.sin(.66)*3;p.positionZ.value=-Math.cos(.66)*3;two.connect(p,side<0?0:1);gain(p,1.05)}
+ gain(from,.28);const low=x.createBiquadFilter();low.type='lowpass';low.frequency.value=62;from.connect(low);gain(low,.7);
+ const room=x.createConvolver(),n=Math.floor(x.sampleRate*1.7),b=x.createBuffer(2,n,x.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);let soft=0;for(let i=0;i<n;i++){soft+=((Math.random()*2-1)-soft)*(.5-.35*i/n);d[i]=soft*Math.exp(-5.2*i/n)}}room.buffer=b;
+ const late=x.createDelay();late.delayTime.value=.031;from.connect(late);late.connect(room);gain(room,.20);ear={x,hall,plain,L,R,on:true};plain.gain.value=0;
+ ear.set=on=>{ear.on=on;hall.gain.setTargetAtTime(on?1:0,x.currentTime,.05);plain.gain.setTargetAtTime(on?0:1,x.currentTime,.05)};
+ ear.turn=y=>{const l=x.listener;l.forwardX.setTargetAtTime(Math.sin(y),x.currentTime,.03);l.forwardZ.setTargetAtTime(-Math.cos(y),x.currentTime,.03)};
+ ear.loud=()=>[L,R].map(a=>{const d=new Float32Array(2048);a.getFloatTimeDomainData(d);return Math.sqrt(d.reduce((q,w)=>q+w*w,0)/2048)})};
+async function share(){const s=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:60,width:1920,height:1080},audio:{suppressLocalAudioPlayback:true,echoCancellation:false,noiseSuppression:false,autoGainControl:false}});v.srcObject=s;await v.play();try{hear(s)}catch(e){window.quiet=''+e}say(HELP);return v.videoWidth+'x'+v.videoHeight}
+// If Windows takes the graphics away for a moment, take a seat again: the driver joins the film back on.
+c.addEventListener('webglcontextlost',e=>{e.preventDefault();window.ready=false;setTimeout(()=>location.reload(),1200)});
 (async()=>{try{
 const g=c.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'}),N=2048;
 const link=(v,f)=>{const p=g.createProgram();for(const [k,s] of [[g.VERTEX_SHADER,v],[g.FRAGMENT_SHADER,f]]){const h=g.createShader(k);g.shaderSource(h,s);g.compileShader(h);if(!g.getShaderParameter(h,g.COMPILE_STATUS))throw g.getShaderInfoLog(h);g.attachShader(p,h)}g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw g.getProgramInfoLog(p);const m={};return {p,u:n=>n in m?m[n]:m[n]=g.getUniformLocation(p,n)}};
@@ -47,7 +60,7 @@ const crop=(to,w,h,p)=>{g.useProgram(copy.p);g.bindFramebuffer(g.FRAMEBUFFER,to)
 let fit=[1,.6,.6,1],size='',last=-1;
 const frame=time=>{requestAnimationFrame(frame);
  const w=Math.round(innerWidth*devicePixelRatio),h=Math.round(innerHeight*devicePixelRatio);if(c.width!=w||c.height!=h){c.width=w;c.height=h}
- yaw+=(toYaw-yaw)*.25;pitch+=(toPitch-pitch)*.25;g.disable(g.DEPTH_TEST);
+ yaw+=(toYaw-yaw)*.25;ear?.turn(yaw*Math.PI/180);pitch+=(toPitch-pitch)*.25;g.disable(g.DEPTH_TEST);
  const live=v.readyState>=2;
  if(live){const key=v.videoWidth+'x'+v.videoHeight,A=v.videoWidth/v.videoHeight;if(key!=size){size=key;looks=0;older.fill(0);newer.fill(0);part=[0,0,1,1];now=[0,0,1,1]}
   if(v.currentTime!=last){last=v.currentTime;g.activeTexture(g.TEXTURE0);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,true);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,v);window.frames_++;
@@ -68,6 +81,7 @@ requestAnimationFrame(frame);window.ready=true;
 onpointerdown=e=>c.setPointerCapture(e.pointerId);onpointermove=e=>{if(e.buttons&1){toYaw-=e.movementX*.12*zoom;toPitch=Math.max(-50,Math.min(88,toPitch+e.movementY*.12*zoom))}};
 onwheel=e=>zoom=Math.max(.35,Math.min(.85,zoom*(e.deltaY>0?1.06:.94)));
 onkeydown=e=>{const k=e.key.toLowerCase();if(k=='f'){wrap=!wrap;say(wrap?'Wrap   ·   All round you':'Fill   ·   Film in front')}else if(k=='enter')document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+ else if(k=='h'&&ear){ear.set(!ear.on);say(ear.on?'Hall sound':'Plain stereo')}
  else if([' ','arrowleft','arrowright','m'].includes(k)){e.preventDefault();fetch('key?'+encodeURIComponent(k))}};
 </script>"""
 
@@ -85,7 +99,11 @@ const y=await until(()=>tab('youtube.com'));Y=await open(y.webSocketDebuggerUrl)
 await until(()=>Y.run("(document.querySelector('video')?.readyState||0)>=2"));const plays="(async()=>{const m=document.getElementById('movie_player'),q=()=>document.querySelector('video').currentTime,a=q();m?.playVideo?.();await new Promise(r=>setTimeout(r,1200));return q()>a})()";
 if(!await until(()=>Y.run(plays),12))console.log('The film has not started by itself: press Space');
 // Joins the film to the hall whenever the hall has none: at the start, and after a reload.
-let first=true,showing='';for(;;){const d=await tab('/dome.html').catch(()=>null);if(!d)break;let D;try{D=await open(d.webSocketDebuggerUrl);
+// Only a hall that is really closed ends the evening: Chrome being busy for a moment does not.
+let first=true,showing='',gone=0,lost=0;for(;;){let d;try{d=await tab('/dome.html');lost=0}catch{if(++lost>15)break;await wait(1000);continue}
+ if(!d){if(++gone>2)break;await wait(700);continue}gone=0;let D;try{
+ if(Y.w.readyState>1){const again=await tab('youtube.com');if(again)Y=await open(again.webSocketDebuggerUrl)}
+ D=await open(d.webSocketDebuggerUrl);
  if(await D.run('!!window.ready&&!(v.srcObject&&v.srcObject.active)')){console.log('shared',await D.run('share()'));
   if(first){first=false;console.log('film',await Y.run("document.title+' | '+document.querySelector('video').videoWidth+'x'+document.querySelector('video').videoHeight+' | fills its window '+!!document.fullscreenElement+' | ad '+!!document.querySelector('.ad-showing')"));console.log('READY')}}
  // A film newly chosen in YouTube's window fills it, and the hall comes back to the front. Once each, so you can still leave.
