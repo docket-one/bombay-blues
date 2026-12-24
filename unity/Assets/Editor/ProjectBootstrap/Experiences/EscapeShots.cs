@@ -96,6 +96,7 @@ namespace ProjectBootstrap
 
             if (poses != null)
             {
+                camera.fieldOfView = ((IPosedShots)setup).View;
                 foreach (var (name, yaw, pitch, pose) in poses)
                 {
                     pose();
@@ -105,6 +106,7 @@ namespace ProjectBootstrap
                 }
             }
 
+            camera.fieldOfView = 80f;
             camera.transform.SetPositionAndRotation(Vector3.zero, Quaternion.Euler(20f, 0f, 0f));
             const int frames = 120;
             var watch = new Stopwatch();
@@ -179,5 +181,7 @@ namespace ProjectBootstrap
     internal interface IPosedShots
     {
         (string name, float yaw, float pitch, Action pose)[] Poses();
+        // Degrees up and down in the posed pictures.
+        float View => 80f;
     }
 }

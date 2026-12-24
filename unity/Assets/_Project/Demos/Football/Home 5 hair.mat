@@ -24,15 +24,20 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: c42600d91faf4bd4ea28cf0f41402860, type: 3}
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Hair: 1
+    - _Ink: 0.003
+    - _Plain: 0
     - _Pulse: 0
-    - _Skin: 0
     m_Colors:
-    - _PulseColor: {r: 0.12, g: 0.62, b: 1, a: 1}
-    - _Tint: {r: 0.256, g: 0.176, b: 0.16000001, a: 1.6}
+    - _HeadAt: {r: 0, g: 0, b: 0, a: 0}
+    - _Middle: {r: 0, g: 0, b: 0, a: 0}
+    - _PulseColor: {r: 0.06, g: 0.42, b: 1, a: 1}
+    - _Tint: {r: 0.1, g: 0.05, b: 0.04, a: 1}
+    - _Tip: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

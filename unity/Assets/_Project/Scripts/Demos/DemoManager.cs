@@ -132,6 +132,11 @@ namespace CardboardXR.Demos
         // The app library's Lobby, and a demo's own way out.
         public void ExitToLobby()
         {
+#if UNITY_STANDALONE
+            // A single game to try on a PC has no Home to go back to.
+            if (m_Catalog == null)
+                Application.Quit();
+#endif
             if (m_Busy || m_Current == null)
                 return;
             StartCoroutine(Switch(null));

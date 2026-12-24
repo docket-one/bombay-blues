@@ -1066,7 +1066,7 @@ namespace ProjectBootstrap
             return shaper.Mesh();
         }
 
-        static Mesh Ring()
+        internal static Mesh Ring()
         {
             var shaper = new NatureKit.Shaper();
             const int around = 40;

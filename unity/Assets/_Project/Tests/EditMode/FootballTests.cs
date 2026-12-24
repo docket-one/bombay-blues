@@ -150,5 +150,148 @@ namespace CardboardXR.Stereo.Tests
             }
             Assert.Less(points[^1].z, light.Strands[0].Anchor.z - 0.3f, "it should trail behind a runner");
         }
+
+        // A runner at each speed: the feet that carry the weight stay put, and neither sinks into the grass.
+        [Test]
+        public void FeetStayWhereTheyLand([Values(3f, 5.5f, 7.5f)] float speed)
+        {
+            var player = new GameObject("Player").transform;
+            Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/BombayBlues/Art/Football/Footballer.fbx"), player);
+            var body = new FootballMoves.Body(player);
+            var motion = new FootballMotion(3) { Velocity = Vector3.forward * speed };
+            var before = new Vector3[2];
+            var held = new int[2];
+            float slid = 0f, lowest = 1f, highest = 0f, least = 2f, most = 0f;
+            var steps = 0;
+            for (var i = 0; i < 480; i++)
+            {
+                motion.Step(1f / 120f, Vector3.forward * speed, 0f);
+                body.Pose(motion, 1f / 120f);
+                for (var foot = 0; foot < 2; foot++)
+                {
+                    var at = (foot == 0 ? body.LeftFoot : body.RightFoot).position;
+                    held[foot] = motion.Down[foot] ? held[foot] + 1 : 0;
+                    if (i > 120 && held[foot] > 8 && held[foot] < 16)
+                    {
+                        slid += Vector3.Distance(at, before[foot]);
+                        steps++;
+                    }
+                    before[foot] = at;
+                    if (i > 120)
+                        (lowest, highest) = (Mathf.Min(lowest, at.y), Mathf.Max(highest, at.y));
+                }
+                if (i > 120)
+                    (least, most) = (Mathf.Min(least, body.Head.position.y), Mathf.Max(most, body.Head.position.y));
+            }
+            Object.DestroyImmediate(player.gameObject);
+            Assert.Greater(steps, 20);
+            Assert.Less(slid / steps * 120f, speed * 0.25f, "metres a second a planted foot slides");
+            Assert.Greater(lowest, -0.03f);
+            Assert.Greater(highest, 0.25f, "the heel comes up behind");
+            Assert.That(most - least, Is.InRange(0.02f, 0.20f), "the body rises and falls with each step");
+        }
+
+        // A slow phone must not throw the bodies about: at any frame rate a runner stays upright.
+        [Test]
+        public void RunnersStayUprightAtEveryFrameRate([Values(20f, 30f, 60f, 120f)] float rate)
+        {
+            var motion = new FootballMotion(3);
+            for (var i = 0; i < rate * 6f; i++)
+            {
+                var t = i / rate;
+                motion.Step(1f / rate, Quaternion.Euler(0f, t * 40f, 0f) * Vector3.forward * (t < 1f ? 0f : t < 5f ? 6.5f : 0f), t * 40f);
+                Assert.Less(Vector3.Angle(motion.World[0] * Vector3.up, Vector3.up), 45f, $"hips at {t:F2} s");
+                Assert.Less(Vector3.Angle(motion.World[1] * Vector3.up, Vector3.up), 60f, $"chest at {t:F2} s");
+            }
+        }
+
+        // A jump goes up and comes down as gravity says, whatever the move.
+        [Test]
+        public void TheMonsoonDiveFallsLikeAnythingElse()
+        {
+            var act = FootballMotion.Monsoon;
+            var top = act.Pose[System.Array.IndexOf(act.At, 0f)][(int)FootballMotion.Dof.Rise];
+            for (var k = 0; k < act.At.Length; k++)
+                if (Mathf.Abs(act.At[k]) < 0.4f)
+                    Assert.AreEqual(top - 4.905f * act.At[k] * act.At[k], act.Pose[k][(int)FootballMotion.Dof.Rise], 0.01f);
+        }
+
+        [Test]
+        public void HairFallsTowardsTheGroundAndTrailsTheHead()
+        {
+            var hair = new FootballHair(0.3f, 46f);
+            void Run(System.Func<float, Vector3> head, Quaternion turn, float seconds)
+            {
+                for (var t = 0f; t < seconds; t += 1f / 60f)
+                    hair.Step(head(t), turn, 0f, t, 1f / 60f);
+            }
+            Run(_ => Vector3.zero, Quaternion.identity, 2f);
+            Assert.Less(hair.Tip.magnitude, 0.01f, "upright and still, it hangs as it was made");
+            Run(_ => Vector3.zero, Quaternion.Euler(0f, 0f, 90f), 3f);
+            Assert.Less(hair.Tip.y, -0.05f, "lying down, it falls");
+            Run(t => Vector3.forward * (7f * t), Quaternion.identity, 1f);
+            Assert.Less(hair.Tip.z, -0.05f, "running, it streams behind");
+        }
+
+        // Pass, through ball, shot, skill, tackle, slide and Pulse shot can be told apart by the body alone.
+        [Test]
+        public void EveryActionLooksDifferent()
+        {
+            var acts = new[] { FootballMotion.Pass, FootballMotion.Through, FootballMotion.Strike, FootballMotion.StepOver, FootballMotion.Roulette, FootballMotion.Tackle, FootballMotion.Slide, FootballMotion.Monsoon, FootballMotion.Header, FootballMotion.Bicycle, FootballMotion.Fouled, FootballMotion.KneeSlide };
+            for (var a = 0; a < acts.Length; a++)
+                for (var b = a + 1; b < acts.Length; b++)
+                {
+                    var most = 0f;
+                    for (var part = 0f; part <= 1f; part += 0.1f)
+                    {
+                        var one = acts[a].Pose[Mathf.RoundToInt(part * (acts[a].Pose.Length - 1))];
+                        var two = acts[b].Pose[Mathf.RoundToInt(part * (acts[b].Pose.Length - 1))];
+                        var sum = 0f;
+                        for (var k = 0; k < one.Length; k++)
+                            sum += Mathf.Abs(one[k] - two[k]);
+                        most = Mathf.Max(most, sum);
+                    }
+                    Assert.Greater(most, 150f, $"{acts[a].Name} and {acts[b].Name}");
+                }
+        }
+
+        static KeeperMind.Save Shot(KeeperMind keeper, Vector3 from, Vector3 velocity, out float saidAfter)
+        {
+            var self = keeper.Place(from);
+            var ball = BallFlight.At(from, velocity);
+            for (var t = 0f; ball.Position.z < self.z; t += 1f / 120f)
+            {
+                ball.Advance(1f / 120f);
+                var save = keeper.Read(ball, self, 1f / 120f);
+                saidAfter = t;
+                if (save != KeeperMind.Save.None)
+                    return save;
+            }
+            saidAfter = -1f;
+            return KeeperMind.Save.None;
+        }
+
+        [Test]
+        public void KeeperReadsTheBallAndCanBeBeaten()
+        {
+            Assert.AreEqual(KeeperMind.Save.Catch, Shot(new KeeperMind(0.5f, 30f), new Vector3(0f, 0.11f, 12f), new Vector3(0f, 3.5f, 22f), out var after));
+            Assert.GreaterOrEqual(after, 0.19f, "nobody reacts at once");
+            // It faces the other way, so our left is its right.
+            Assert.AreEqual(KeeperMind.Save.DiveRight, Shot(new KeeperMind(0.5f, 30f), new Vector3(0f, 0.11f, 10f), new Vector3(-2.3f, 4f, 22f), out _));
+            Assert.AreEqual(KeeperMind.Save.DiveLeft, Shot(new KeeperMind(0.5f, 30f), new Vector3(0f, 0.11f, 10f), new Vector3(2.3f, 4f, 22f), out _));
+            Assert.AreEqual(KeeperMind.Save.None, Shot(new KeeperMind(0.5f, 30f), new Vector3(0f, 0.11f, 10f), new Vector3(8f, 4f, 22f), out _), "wide: leave it");
+            var close = Shot(new KeeperMind(0f, 30f), new Vector3(-5f, 0.11f, 23f), new Vector3(20f, 4f, 20f), out _);
+            Assert.That(close, Is.EqualTo(KeeperMind.Save.Beaten).Or.EqualTo(KeeperMind.Save.None), "hard and close beats a slow keeper");
+        }
+
+        [Test]
+        public void KeeperNarrowsTheAngle()
+        {
+            var keeper = new KeeperMind(0.5f, 30f);
+            Vector3 far = keeper.Place(new Vector3(0f, 0f, 0f)), near = keeper.Place(new Vector3(0f, 0f, 21f)), wide = keeper.Place(new Vector3(10f, 0f, 20f));
+            Assert.Less(near.z, far.z, "out towards a close ball");
+            Assert.Greater(wide.x, 0.5f, "across towards a wide one");
+            Assert.LessOrEqual(wide.z, 29.61f);
+        }
     }
 }

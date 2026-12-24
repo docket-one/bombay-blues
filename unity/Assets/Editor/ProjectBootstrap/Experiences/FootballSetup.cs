@@ -7,9 +7,9 @@ using UnityEngine;
 
 namespace ProjectBootstrap
 {
-    // GFC, Galactic Football Center: the first look. The stadium, two teams, the ball and the Pulse, posed at the
-    // Pro camera's three measured positions and at the moments of a special move. Nothing is played yet.
-    sealed class FootballSetup : DemoSetup, IPosedShots
+    // GFC, Galactic Football Center: the look, in motion. The arena, two teams, the ball and the Pulse, played
+    // by FootballGame. FootballStage films written scenes in it; FootballFilm plays a real match.
+    sealed partial class FootballSetup : DemoSetup, IPosedShots
     {
         public override string Name => "Football";
         public override int Order => 33;
@@ -24,100 +24,275 @@ namespace ProjectBootstrap
 
         const string k_Art = "Assets/BombayBlues/Art/Football/";
         const float k_HalfWide = 20f, k_HalfLong = 30f, k_GoalWide = 2.5f, k_GoalHigh = 2.2f;
-        static readonly Color k_Home = new(1f, 0.42f, 0.10f), k_Away = new(0.10f, 0.66f, 0.60f);
-        static readonly Color k_HomePulse = new(0.12f, 0.62f, 1f), k_AwayPulse = new(1f, 0.16f, 0.52f);
+        static readonly Color k_Home = new(1f, 0.36f, 0.06f), k_Away = new(0.80f, 0.05f, 0.22f);
+        static readonly Color k_AwayPulse = new(1f, 0.08f, 0.38f);
 
-        sealed class Player
-        {
-            public Transform Root;
-            public FootballMoves.Body Body;
-            public SkinnedMeshRenderer[] Details;
-            public MeshFilter Seen;
-            public Material[] Materials;
-            public bool Home;
-        }
+        FootballView m_View;
 
-        Transform m_Root, m_Ball, m_Glow;
-        readonly List<Player> m_Players = new();
-        FootballMoves m_Moves;
-        Material m_Grass, m_Light;
-        Mesh m_Shadows;
-        PulseLight m_Strands;
-        MeshFilter m_GlowMesh;
+        static T Art<T>(string file) where T : UnityEngine.Object => AssetDatabase.LoadAssetAtPath<T>(k_Art + file);
 
         public override void BuildScene(string folder)
         {
-            m_Players.Clear();
-            m_Root = new GameObject("GFC").transform;
-            m_Moves = new FootballMoves(AssetDatabase.LoadAssetAtPath<TextAsset>(k_Art + "football-moves.bytes").bytes);
+            var root = new GameObject("GFC");
+            var game = root.AddComponent<FootballGame>();
+            var world = new GameObject("Pitch").transform;
+            world.SetParent(root.transform, false);
+            m_View = world.gameObject.AddComponent<FootballView>();
+            var data = (TextureImporter)AssetImporter.GetAtPath(k_Art + "silk.png");
+            if (data.sRGBTexture)
+            {
+                data.sRGBTexture = false;
+                data.SaveAndReimport();
+            }
 
-            m_Grass = NatureKit.Material("Grass", "BombayBlues/Football Pitch", folder);
-            m_Grass.SetVector("_Half", new Vector4(k_HalfWide, k_HalfLong));
-            m_Grass.SetColor("_PulseColor", k_HomePulse);
-            NatureKit.Place("Grass", m_Root, Flat(k_HalfWide + 5f, k_HalfLong + 6f), m_Grass, folder);
+            // The menu's pictures keep their own shape and clean edges.
+            foreach (var file in new[] { "badges.png", "logo.png", "menu.png", "grounds.png" })
+            {
+                var picture = (TextureImporter)AssetImporter.GetAtPath(k_Art + file);
+                if (picture.npotScale == TextureImporterNPOTScale.None && picture.alphaIsTransparency)
+                    continue;
+                (picture.npotScale, picture.alphaIsTransparency, picture.wrapMode) = (TextureImporterNPOTScale.None, true, TextureWrapMode.Clamp);
+                picture.textureCompression = TextureImporterCompression.CompressedHQ;
+                picture.SaveAndReimport();
+            }
+
+            var grass = NatureKit.Material("Grass", "BombayBlues/Football Pitch", folder);
+            grass.SetVector("_Half", new Vector4(k_HalfWide, k_HalfLong));
+            grass.SetColor("_PulseColor", FootballView.HomePulse);
+            var lawn = NatureKit.Place("Grass", world, Flat(k_HalfWide + 5f, k_HalfLong + 6f), grass, folder);
+            var glass = NatureKit.Material("Glass", "BombayBlues/Football Glass", folder);
+            glass.SetVector("_Half", new Vector4(k_HalfWide, k_HalfLong));
+            glass.SetColor("_PulseColor", FootballView.HomePulse);
+            glass.SetTexture("_Screens", Art<Texture2D>("screens.png"));
+            var floor = NatureKit.Place("Glass", world, Flat(k_HalfWide + 5f, k_HalfLong + 6f), glass, folder);
             var bowl = NatureKit.Material("Bowl", "BombayBlues/Football Bowl", folder);
             bowl.SetColor("_Home", k_Home);
             bowl.SetColor("_Away", k_Away);
-            NatureKit.Place("Bowl", m_Root, Bowl(), bowl, folder);
-            NatureKit.Place("Goals", m_Root, Goals(), bowl, folder);
-            NatureKit.Place("Sky", m_Root, Sky(), bowl, folder);
+            bowl.SetTexture("_Crowd", Art<Texture2D>("crowd.png"));
+            bowl.SetTexture("_Screens", Art<Texture2D>("screens.png"));
+            // The stands turn round at half-time: the same as changing ends.
+            var stands = new GameObject("Stands").transform;
+            stands.SetParent(world, false);
+            Transform Stand(string name)
+            {
+                var part = new GameObject(name).transform;
+                part.SetParent(stands, false);
+                return part;
+            }
+            Transform under = Stand("Under the stars"), city = Stand("In the city");
+            NatureKit.Place("Bowl", under, Bowl(false), bowl, folder);
+            NatureKit.Place("City bowl", city, Bowl(true), bowl, folder);
+            NatureKit.Place("City", city, City(), bowl, folder);
+            NatureKit.Place("Sky", stands, Sky(), bowl, folder);
+            NatureKit.Place("Goals", world, Goals(), bowl, folder);
 
+            var energy = NatureKit.Material("Energy", "BombayBlues/Football Energy", folder);
+            NatureKit.Place("Lamps", under, Lamps(false), energy, folder);
+            NatureKit.Place("City lamps", city, Lamps(true), energy, folder);
+            var falling = NatureKit.Place("Weather", world, Falling(), NatureKit.Material("Weather", "BombayBlues/Football Weather", folder), folder);
+            MeshFilter Live(string name, Material material)
+            {
+                var part = new GameObject(name).AddComponent<MeshFilter>();
+                part.transform.SetParent(world, false);
+                var seen = part.gameObject.AddComponent<MeshRenderer>();
+                seen.sharedMaterial = material;
+                seen.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                seen.receiveShadows = false;
+                return part;
+            }
+            var light = NatureKit.Material("Pulse", "BombayBlues/Football Light", folder);
+            var ribbons = Live("Energy", energy);
+            var strands = Live("Pulse", light);
+            var glow = Live("Glow", light);
+            var spot = Live("Ball shadow", NatureKit.Material("Spot", "BombayBlues/Football Shadow", folder));
             var shadow = NatureKit.Material("Shadow", "BombayBlues/Football Shadow", folder);
-            m_Shadows = Shadows(15);
-            NatureKit.Place("Shadows", m_Root, m_Shadows, shadow, folder);
-            m_Light = NatureKit.Material("Pulse", "BombayBlues/Football Light", folder);
-            m_Strands = new PulseLight(80);
-            NatureKit.Place("Pulse", m_Root, m_Strands.Mesh, m_Light, folder);
-            m_GlowMesh = NatureKit.Place("Glow", m_Root, Glow(), m_Light, folder).GetComponent<MeshFilter>();
-            m_Glow = m_GlowMesh.transform;
+            shadow.SetFloat("_Flat", 1f);
 
-            var ball = new NatureKit.Shaper();
-            NatureKit.Ball(ball, 28, 18, d => (d * BallFlight.Radius, Color.white, new Vector2(Mathf.Atan2(d.x, d.z) / (2f * Mathf.PI) + 0.5f, d.y * 0.5f + 0.5f)));
-            m_Ball = NatureKit.Place("Ball", m_Root, ball.Mesh(), Cloth("Ball", "ball", folder), folder).transform;
+            var round = new NatureKit.Shaper();
+            NatureKit.Ball(round, 28, 18, d => (d * BallFlight.Radius, new Color(0f, 0f, 0f), new Vector2(Mathf.Atan2(d.x, d.z) / (2f * Mathf.PI) + 0.5f, d.y * 0.5f + 0.5f)));
+            var leather = Cloth("Ball", "ball", folder);
+            leather.SetFloat("_Plain", 1f);
+            var ball = NatureKit.Place("Ball", world, round.Mesh(), leather, folder).transform;
 
-            var model = AssetDatabase.LoadAssetAtPath<GameObject>(k_Art + "Footballer.fbx");
-            for (var team = 0; team < 2; team++)
-                for (var number = 0; number < 7; number++)
-                    m_Players.Add(Dress(model, team == 0, number, folder));
+            var model = Art<GameObject>("Footballer.fbx");
+            m_View.Figures = new FootballView.Figure[14];
+            for (var i = 0; i < 14; i++)
+                m_View.Figures[i] = Dress(model, i < 7, i % 7, world, shadow, folder);
+
+            // Over your own head, and over whoever a pass would go to.
+            GameObject Mark(string name, Color color)
+            {
+                var material = Cloth(name, null, folder);
+                material.SetFloat("_Plain", 1f);
+                material.SetFloat("_Ink", 0.006f);
+                material.SetColor("_Tint", color);
+                var mark = NatureKit.Place(name, world, Arrow(), material, folder);
+                mark.SetActive(false);
+                return mark;
+            }
+            var vignette = NatureKit.Place("Vignette", root.transform, DroneRacerSetup.Ring(), NatureKit.Material("Vignette", "BombayBlues/Race Vignette", folder), folder);
+
+            Fill(m_View, ("m_Glass", glass), ("m_GrassPlace", lawn), ("m_GrassStands", under.gameObject), ("m_CityPlace", floor), ("m_CityStands", city.gameObject), ("m_Falling", falling), ("m_BallBody", ball), ("m_Grass", grass), ("m_StrandsAt", strands), ("m_EnergyAt", ribbons), ("m_Glow", glow), ("m_Spot", spot), ("m_Silk", Art<Texture2D>("silk.png")));
+            Fill(game, ("m_View", m_View), ("m_Stands", stands), ("m_Vignette", vignette.GetComponent<MeshRenderer>()), ("m_Bowl", bowl),
+                ("m_YouMark", Mark("You mark", new Color(1f, 1f, 1f))), ("m_PassMark", Mark("Pass mark", new Color(1f, 0.82f, 0.15f))),
+                ("m_BadgeArt", Art<Texture2D>("badges.png")), ("m_LogoArt", Art<Texture2D>("logo.png")), ("m_BackArt", Art<Texture2D>("menu.png")), ("m_GroundArt", Art<Texture2D>("grounds.png")),
+                ("m_Sound", Sound(root.transform)), ("m_Trailer", AssetDatabase.LoadAssetAtPath<UnityEngine.Video.VideoClip>("Assets/BombayBlues/Video/gfc-trailer.mp4")));
+        }
+
+        internal static void Fill(UnityEngine.Object target, params (string name, UnityEngine.Object value)[] parts)
+        {
+            var fields = new SerializedObject(target);
+            foreach (var (name, value) in parts)
+                fields.FindProperty(name).objectReferenceValue = value;
+            fields.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static FootballSound Sound(Transform root)
+        {
+            const string folder = "Assets/BombayBlues/Audio/Football/";
+            AudioSource Source(string name, bool loop)
+            {
+                var source = new GameObject(name).AddComponent<AudioSource>();
+                source.transform.SetParent(root, false);
+                source.playOnAwake = false;
+                source.loop = loop;
+                source.spatialBlend = 0f;
+                return source;
+            }
+            var song = Source("Song", true);
+            var sound = song.gameObject.AddComponent<FootballSound>();
+            AudioSource calm = Source("Crowd", true), loud = Source("Crowd loud", true);
+            var (menu, menuCredit) = MusicLibrary.For("gfc-menu");
+            var (match, matchCredit) = MusicLibrary.For("gfc-match");
+            Fill(sound, ("m_Song", song), ("m_Calm", calm), ("m_Loud", loud), ("m_MenuSong", menu), ("m_MatchSong", match), ("m_Muffle", song.gameObject.AddComponent<AudioLowPassFilter>()));
+            var weather = Source("Weather", true);
+            Fill(sound, ("m_Weather", weather), ("m_RainFall", AssetDatabase.LoadAssetAtPath<AudioClip>(folder + "rain.ogg")), ("m_SnowWind", AssetDatabase.LoadAssetAtPath<AudioClip>(folder + "snow.ogg")));
+            calm.clip = AssetDatabase.LoadAssetAtPath<AudioClip>(folder + "crowd.ogg");
+            loud.clip = AssetDatabase.LoadAssetAtPath<AudioClip>(folder + "crowd-loud.ogg");
+            var fields = new SerializedObject(sound);
+            var cues = fields.FindProperty("m_Cues");
+            var names = Enum.GetNames(typeof(FootballSound.Cue));
+            cues.arraySize = names.Length;
+            for (var i = 0; i < names.Length; i++)
+                cues.GetArrayElementAtIndex(i).objectReferenceValue = AssetDatabase.LoadAssetAtPath<AudioClip>(folder + (names[i] == "LongWhistle" ? "whistle-long" : names[i].ToLowerInvariant()) + ".wav")
+                    ?? throw new Exception("No sound for " + names[i]);
+            fields.FindProperty("m_Credit").stringValue = $"{matchCredit}; {menuCredit}";
+            fields.ApplyModifiedPropertiesWithoutUndo();
+            return sound;
+        }
+
+        // A small solid arrowhead pointing down.
+        static Mesh Arrow()
+        {
+            var shaper = new NatureKit.Shaper();
+            Vector3 tip = Vector3.down * 0.13f, top = Vector3.up * 0.05f;
+            for (var i = 0; i < 4; i++)
+            {
+                Vector3 a = Quaternion.Euler(0f, i * 90f, 0f) * new Vector3(0.10f, 0.03f, 0f), b = Quaternion.Euler(0f, i * 90f + 90f, 0f) * new Vector3(0.10f, 0.03f, 0f);
+                foreach (var (p, q, r) in new[] { (b, a, tip), (a, b, top) })
+                {
+                    var first = shaper.Points.Count;
+                    var normal = Vector3.Cross(q - p, r - p).normalized;
+                    foreach (var at in new[] { p, q, r })
+                        shaper.Add(at, normal, Color.black);
+                    shaper.Triangle(first, first + 1, first + 2);
+                }
+            }
+            return shaper.Mesh();
         }
 
         static Material Cloth(string name, string picture, string folder)
         {
             var material = NatureKit.Material(name, "BombayBlues/Football Player", folder);
-            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{k_Art}{picture}.png"));
+            if (picture != null)
+                material.SetTexture("_BaseMap", Art<Texture2D>(picture + ".png"));
             return material;
         }
 
-        Player Dress(GameObject model, bool home, int number, string folder)
+        // Seven looks in each team: a hairstyle and its colour.
+        static readonly (int style, Color color)[] k_HomeHair =
+        {
+            (0, new(0.86f, 0.10f, 0.03f)), (2, new(0.06f, 0.10f, 0.42f)), (4, new(0.05f, 0.04f, 0.06f)), (1, new(0.95f, 0.72f, 0.16f)), (3, new(0.10f, 0.05f, 0.04f)), (0, new(0.10f, 0.42f, 0.44f)), (4, new(0.62f, 0.20f, 0.05f)),
+        };
+        static readonly (int style, Color color)[] k_AwayHair =
+        {
+            (1, new(0.88f, 0.90f, 1f)), (3, new(0.24f, 0.07f, 0.05f)), (2, new(0.70f, 0.06f, 0.20f)), (0, new(0.06f, 0.06f, 0.10f)), (4, new(0.80f, 0.80f, 0.90f)), (3, new(0.04f, 0.04f, 0.06f)), (1, new(0.10f, 0.62f, 0.46f)),
+        };
+
+        static FootballView.Figure Dress(GameObject model, bool home, int number, Transform world, Material shadow, string folder)
         {
             var name = (home ? "Home " : "Away ") + (number + 1);
             var root = new GameObject(name).transform;
-            root.SetParent(m_Root, false);
-            var figure = UnityEngine.Object.Instantiate(model, root).transform;
+            root.SetParent(world, false);
+            var body = UnityEngine.Object.Instantiate(model, root).transform;
             // The model looks along its own -z.
-            figure.localRotation = Quaternion.Euler(0f, 180f, 0f) * figure.localRotation;
-            var player = new Player { Root = root, Home = home, Body = new FootballMoves.Body(root), Details = new SkinnedMeshRenderer[3] };
-            foreach (var skin in figure.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-                player.Details[skin.name[^1] - '0'] = skin;
-            var pulse = home ? k_HomePulse : k_AwayPulse;
-            var pale = (number + (home ? 0 : 1)) % 3 == 1;
-            var body = Cloth(name + " skin", pale ? "skin-b" : "skin-a", folder);
-            body.SetFloat("_Skin", 1f);
-            var kit = Cloth(name + " kit", (home ? "kit-" : "rival-") + number, folder);
+            body.localRotation = Quaternion.Euler(0f, 180f, 0f) * body.localRotation;
+            var pulse = home ? FootballView.HomePulse : k_AwayPulse;
+            var (style, color) = (home ? k_HomeHair : k_AwayHair)[number];
+            var figure = new FootballView.Figure { Root = root, Home = home, Style = style, Shadow = shadow, Details = new SkinnedMeshRenderer[3] };
+            var suit = Cloth(name + " suit", (home ? "kit-" : "rival-") + number, folder);
             var eyes = Cloth(name + " eyes", "eyes", folder);
-            var hair = Cloth(name + " hair", "hair", folder);
-            var tones = new[] { new Color(0.16f, 0.11f, 0.10f), new Color(0.50f, 0.26f, 0.10f), new Color(0.55f, 0.36f, 0.16f), new Color(0.10f, 0.10f, 0.16f) };
-            hair.SetColor("_Tint", tones[(number * 2 + (home ? 0 : 1)) % tones.Length] * 1.6f);
-            player.Materials = new[] { body, kit, eyes, hair, hair };
-            foreach (var material in player.Materials)
+            var brows = Cloth(name + " brows", null, folder);
+            foreach (var material in new[] { eyes, brows })
+            {
+                material.SetFloat("_Plain", 1f);
+                material.SetFloat("_Ink", 0f);
+            }
+            brows.SetColor("_Tint", color * 0.45f);
+            figure.Suit = new[] { suit, eyes, brows };
+            foreach (var material in figure.Suit)
                 material.SetColor("_PulseColor", pulse);
-            var seen = new GameObject("Seen");
-            seen.transform.SetParent(root, false);
-            player.Seen = seen.AddComponent<MeshFilter>();
-            seen.AddComponent<MeshRenderer>();
-            foreach (var detail in player.Details)
-                detail.gameObject.SetActive(false);
-            return player;
+            foreach (var part in body.GetComponentsInChildren<Renderer>(true))
+            {
+                part.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                part.receiveShadows = false;
+                if (part is SkinnedMeshRenderer skin)
+                {
+                    // Arms, leaps and swollen light reach past the body as it was made.
+                    skin.localBounds = new Bounds(skin.localBounds.center, skin.localBounds.size * 2.4f);
+                    if (part.name.StartsWith("Player"))
+                    {
+                        figure.Details[part.name[^1] - '0'] = skin;
+                        skin.sharedMaterials = Array.ConvertAll(skin.sharedMaterials, m => figure.Suit[m.name switch { "Suit" => 0, "Eyes" => 1, _ => 2 }]);
+                    }
+                    else
+                    {
+                        figure.Simple = skin;
+                        skin.sharedMaterial = shadow;
+                    }
+                }
+                else if (part.name == "Hair_" + style)
+                {
+                    var locks = Cloth(name + " hair", null, folder);
+                    locks.SetFloat("_Hair", 1f);
+                    locks.SetFloat("_Ink", 0.003f);
+                    locks.SetColor("_Tint", color);
+                    locks.SetColor("_PulseColor", pulse);
+                    part.sharedMaterial = locks;
+                    figure.Hair = (MeshRenderer)part;
+                    foreach (var bone in body.GetComponentsInChildren<Transform>(true))
+                        if (bone.name == "Head")
+                            part.transform.SetParent(bone, true);
+                }
+                else
+                    UnityEngine.Object.DestroyImmediate(part.gameObject);
+            }
+            figure.Mirror = NatureKit.Material(name + " mirror", "BombayBlues/Football Mirror", folder);
+            figure.Mirror.SetTexture("_BaseMap", Art<Texture2D>((home ? "kit-" : "rival-") + number + ".png"));
+            figure.Mirror.SetColor("_PulseColor", pulse);
+            // Three skins of flame: hot and close, wide, and the last wisps.
+            var layers = new[] { (0.07f, 0.22f, 0.85f), (0.17f, 0.62f, 0.52f), (0.32f, 1.15f, 0.36f) };
+            figure.Flames = new Material[layers.Length];
+            for (var i = 0; i < layers.Length; i++)
+            {
+                var flame = figure.Flames[i] = NatureKit.Material($"{name} aura {i}", "BombayBlues/Football Aura", folder);
+                flame.SetColor("_PulseColor", pulse);
+                flame.SetFloat("_Swell", layers[i].Item1);
+                flame.SetFloat("_Rise", layers[i].Item2);
+                flame.SetFloat("_Scale", layers[i].Item3);
+                flame.renderQueue = 3012 - i;
+            }
+            return figure;
         }
 
         // ---- The place ----
@@ -166,30 +341,60 @@ namespace ProjectBootstrap
             }
         }
 
-        static Mesh Bowl()
+        // city: the lower stand alone, open to the towers, under one hanging ring of light.
+        static Mesh Bowl(bool city)
         {
             var bowl = new NatureKit.Shaper();
-            Color steel = new(0.07f, 0.09f, 0.17f), dark = new(0.03f, 0.04f, 0.085f), white = new(1.25f, 1.35f, 1.5f), cyan = new(0.25f, 0.95f, 1.25f);
-            Band(bowl, 4.4f, 0f, 4.4f, 0.95f, Color.white, 3f, 0.5f, 1f);
-            Band(bowl, 4.4f, 0.95f, 4.9f, 1.05f, steel, 0f, 1f, 1f);
-            // Two tiers of people with a ring of light between them, and the roof's bands above.
-            Band(bowl, 4.9f, 1.05f, 15f, 6.6f, Color.white * 0.95f, 1f, 1.75f, 13f);
-            Band(bowl, 15f, 6.6f, 15f, 7.0f, steel, 0f, 1f, 1f);
-            Band(bowl, 15f, 7.0f, 15f, 7.35f, cyan, 2f, 1f, 1f);
-            Band(bowl, 15f, 7.35f, 15f, 9.2f, dark, 0f, 1f, 1f);
-            Band(bowl, 14.4f, 9.2f, 27f, 18f, Color.white * 0.75f, 1f, 1.75f, 17f);
+            Color steel = new(0.030f, 0.038f, 0.080f), dark = new(0.012f, 0.016f, 0.040f), white = new(1.5f, 1.7f, 2.0f);
+            Band(bowl, 5.4f, 0f, 5.4f, 0.95f, Color.white, 3f, 0.5f, 1f);
+            Band(bowl, 5.4f, 0.95f, 5.9f, 1.05f, steel, 0f, 1f, 1f);
+            Rows(bowl, 13, 6.1f, 1.0f, 0.72f, 0.43f, 0, 1.15f, 0.70f);
+            Band(bowl, 15.4f, 6.4f, 15.4f, 6.8f, steel, 0f, 1f, 1f);
+            Band(bowl, 15.3f, 6.85f, 15.3f, 7.25f, white, 2f, 1f, 1f);
+            // A screen runs all the way round between the tiers.
+            var screens = bowl.Points.Count;
+            Band(bowl, 15.2f, 7.4f, 15.0f, 9.1f, Color.white, 6f, 1f, 1f);
+            // Whole pictures only, so the join doesn't show.
+            var round = bowl.Uv0[^1].x;
+            for (var v = screens; v < bowl.Points.Count; v++)
+                bowl.Uv0[v] = new Vector2(bowl.Uv0[v].x * (Mathf.Round(round / 44f) * 44f / round), bowl.Uv0[v].y);
+            Band(bowl, 15.0f, 9.1f, 15.4f, 9.4f, steel, 0f, 1f, 1f);
+            if (city)
+            {
+                Band(bowl, 15.4f, 9.4f, 16.6f, 9.4f, steel, 0f, 1f, 1f);
+                Band(bowl, 16.6f, 9.4f, 16.6f, 9.75f, white, 2f, 1f, 1f);
+                Band(bowl, 9.5f, 19.0f, 9.5f, 19.7f, white, 2f, 1f, 1f);
+                Band(bowl, 9.5f, 19.7f, 10.6f, 19.9f, dark, 0f, 1f, 1f);
+                return bowl.Mesh();
+            }
+            Rows(bowl, 17, 15.6f, 9.0f, 0.68f, 0.53f, 40, 0.75f, 0.42f);
             Band(bowl, 27f, 18f, 27f, 21f, dark, 0f, 1f, 1f);
-            Band(bowl, 27f, 21f, 17f, 24.5f, steel, 0f, 1f, 1f);
+            Band(bowl, 27f, 21f, 17f, 24.5f, dark, 0f, 1f, 1f);
             Band(bowl, 17f, 24.5f, 10f, 25.6f, dark, 0f, 1f, 1f);
+            // Rings of light, one over another up to the open roof.
+            Band(bowl, 26.8f, 18.6f, 26.8f, 19.3f, white, 2f, 1f, 1f);
+            Band(bowl, 22.6f, 22.4f, 21.6f, 22.8f, white, 2f, 1f, 1f);
             Band(bowl, 16.8f, 24.2f, 15.6f, 24.45f, white, 2f, 1f, 1f);
             Band(bowl, 12.6f, 24.9f, 11.6f, 25.05f, white, 2f, 1f, 1f);
-            Band(bowl, 10f, 25.2f, 10f, 25.9f, cyan, 2f, 1f, 1f);
+            Band(bowl, 10f, 25.2f, 10f, 25.9f, white, 2f, 1f, 1f);
             for (var i = 0; i < 20; i++)
-            {
-                var turn = (i + 0.5f) / 20f;
-                Band20(bowl, turn, white);
-            }
+                Band20(bowl, (i + 0.5f) / 20f, new Color(0.05f, 0.07f, 0.14f));
             return bowl.Mesh();
+        }
+
+        // People stand upright in rows, each a step up and back, with dark terrace between.
+        static void Rows(NatureKit.Shaper bowl, int rows, float out_, float y, float back, float up, int first, float near, float far)
+        {
+            for (var row = 0; row < rows; row++)
+            {
+                var start = bowl.Points.Count;
+                float o = out_ + row * back, h = y + row * up, bright = Mathf.Lerp(near, far, row / (rows - 1f));
+                Band(bowl, o, h, o + 0.02f, h + 1.22f, new Color(bright, (first + row) / 255f, 0f), 1f, 1.42f, 1f);
+                for (var v = start; v < bowl.Points.Count; v++)
+                    bowl.Uv0[v] += new Vector2(row * 0.37f, 0f);
+                Band(bowl, o, h - 0.05f, o + back, h - 0.05f, new Color(0.010f, 0.013f, 0.030f), 0f, 1f, 1f);
+                Band(bowl, o + back, h - 0.05f, o + back, h + up, new Color(0.014f, 0.018f, 0.042f), 0f, 1f, 1f);
+            }
         }
 
         // Ribs of the roof with a lamp at each foot.
@@ -199,7 +404,7 @@ namespace ProjectBootstrap
             var first = bowl.Points.Count;
             foreach (var (out_, y) in new[] { (26.9f, 18f), (26.6f, 21f), (17f, 24.2f), (10f, 25.3f) })
                 for (var side = -1; side <= 1; side += 2)
-                    bowl.Add(Ring(turn + side * half, out_, y), Vector3.down, white * 0.55f, default, new Vector2(2f, 0f));
+                    bowl.Add(Ring(turn + side * half, out_, y), Vector3.down, white, default, new Vector2(0f, 0f));
             for (var i = 0; i < 3; i++)
             {
                 var v = first + i * 2;
@@ -208,10 +413,77 @@ namespace ProjectBootstrap
             }
         }
 
+        // Towers all round the roof the pitch is on, near ones low and far ones tall, with signs on the sides that face you.
+        static Mesh City()
+        {
+            var city = new NatureKit.Shaper();
+            var random = new System.Random(26);
+            float Any(float from, float to) => Mathf.Lerp(from, to, (float)random.NextDouble());
+            Color[] lights = { new(0.05f, 0.75f, 1f), new(1f, 0.08f, 0.60f), new(1f, 0.55f, 0.10f), new(0.45f, 0.20f, 1f), new(0.15f, 1f, 0.65f) };
+            void Wall(Vector3 a, Vector3 b, float low, float high, Color color, float kind, Vector2 uv0, Vector2 uv1)
+            {
+                var first = city.Points.Count;
+                var normal = Vector3.Cross(Vector3.up, b - a).normalized;
+                city.Add(a + Vector3.up * low, normal, color, uv0, new Vector2(kind, 0f));
+                city.Add(b + Vector3.up * low, normal, color, new Vector2(uv1.x, uv0.y), new Vector2(kind, 0f));
+                city.Add(a + Vector3.up * high, normal, color, new Vector2(uv0.x, uv1.y), new Vector2(kind, 0f));
+                city.Add(b + Vector3.up * high, normal, color, uv1, new Vector2(kind, 0f));
+                city.Triangle(first, first + 2, first + 1);
+                city.Triangle(first + 1, first + 2, first + 3);
+            }
+            foreach (var (count, far, short_, tall) in new[] { (20, 62f, 20f, 46f), (26, 100f, 40f, 88f), (30, 165f, 70f, 150f) })
+                for (var i = 0; i < count; i++)
+                {
+                    var turn = (i + Any(-0.3f, 0.3f)) / count * 360f;
+                    var face = Quaternion.Euler(0f, turn, 0f);
+                    var middle = face * new Vector3(0f, 0f, far * Any(0.92f, 1.2f));
+                    float wide = Any(5.5f, 10f) * Mathf.Sqrt(far / 62f), high = Any(short_, tall);
+                    var light = lights[random.Next(lights.Length)];
+                    var tint = Color.Lerp(light, light * Any(0.6f, 1f), 0.5f);
+                    // Three sides: the one turned to you and its neighbours; no one sees the back.
+                    Vector3 Corner(float x, float z) => middle + face * new Vector3(x * wide, 0f, z * wide);
+                    foreach (var (from, to) in new[] { (Corner(-1f, -1f), Corner(1f, -1f)), (Corner(1f, -1f), Corner(1f, 1f)), (Corner(-1f, 1f), Corner(-1f, -1f)) })
+                        Wall(from, to, -20f, high, tint, 7f, new Vector2(0f, 0f), new Vector2(wide * 2f, high + 20f));
+                    // A cap of light along the top.
+                    Wall(Corner(-1.01f, -1.02f), Corner(1.01f, -1.02f), high - 0.5f, high, light * 1.3f, 0f, default, default);
+                    if (random.NextDouble() > 0.62 && far > 120f)
+                        continue;
+                    var sign = lights[random.Next(lights.Length)];
+                    float half = wide * Any(0.16f, 0.30f), at = Any(-0.6f, 0.6f) * wide, letter = half * 2.3f;
+                    var letters = Mathf.Clamp(random.Next(3, 7), 1, Mathf.FloorToInt((high - 12f) / letter));
+                    if (letters < 1)
+                        continue;
+                    var top = high - Any(1f, 4f);
+                    Vector3 Out(float x) => middle + face * new Vector3(at + x, 0f, -wide - 0.5f);
+                    Wall(Out(-half), Out(half), top - letters * letter, top, sign, 8f, new Vector2(0f, 0f), new Vector2(1f, letters));
+                }
+            return city.Mesh();
+        }
+
+        // 1,100 loose flakes; the shader makes rain or snow of them.
+        static Mesh Falling()
+        {
+            var flakes = new NatureKit.Shaper();
+            var random = new System.Random(7);
+            for (var i = 0; i < 1100; i++)
+            {
+                var seed = new Vector3((float)random.NextDouble(), (float)random.NextDouble(), (float)random.NextDouble());
+                var first = flakes.Points.Count;
+                for (var c = 0; c < 4; c++)
+                    flakes.Add(seed, Vector3.up, Color.white, new Vector2(c % 2 * 2 - 1, c / 2 * 2 - 1));
+                flakes.Triangle(first, first + 2, first + 1);
+                flakes.Triangle(first + 1, first + 2, first + 3);
+            }
+            var mesh = flakes.Mesh();
+            // They are wherever you are: never left out for being out of view.
+            mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 200f);
+            return mesh;
+        }
+
         static Mesh Goals()
         {
             var goals = new NatureKit.Shaper();
-            Color post = new(1.2f, 1.3f, 1.45f);
+            Color post = new(1.1f, 1.2f, 1.35f);
             foreach (var end in new[] { -1f, 1f })
             {
                 var z = end * k_HalfLong;
@@ -267,211 +539,32 @@ namespace ProjectBootstrap
             return sky.Mesh();
         }
 
-        static Mesh Shadows(int count)
+        // The glow round every ring of light, and shafts of it falling to the grass.
+        static Mesh Lamps(bool city)
         {
-            var shadows = new NatureKit.Shaper();
-            for (var i = 0; i < count; i++)
+            var lamps = new FootballView.Ribbons();
+            var rings = city ? new[] { (15.2f, 7.05f, 1.5f, 0.40f), (16.5f, 9.6f, 1.2f, 0.30f), (9.4f, 19.35f, 1.9f, 0.34f) } : new[] { (15.2f, 7.05f, 1.5f, 0.34f), (26.6f, 18.95f, 2.6f, 0.34f), (22f, 22.5f, 2.2f, 0.26f), (16f, 24.2f, 1.7f, 0.26f), (12f, 24.8f, 1.4f, 0.22f), (9.9f, 25.5f, 1.6f, 0.28f) };
+            foreach (var (out_, y, high, power) in rings)
             {
-                for (var c = 0; c < 4; c++)
-                    shadows.Add(new Vector3(0f, -1f, 0f), Vector3.up, Color.white, new Vector2(c % 2, c / 2));
-                shadows.Triangle(i * 4, i * 4 + 2, i * 4 + 1);
-                shadows.Triangle(i * 4 + 1, i * 4 + 2, i * 4 + 3);
-            }
-            return shadows.Mesh();
-        }
-
-        static Mesh Glow()
-        {
-            var mesh = new Mesh();
-            mesh.SetVertices(new Vector3[4]);
-            mesh.SetNormals(new Vector3[4]);
-            mesh.SetColors(new Color[4]);
-            mesh.SetUVs(0, new Vector4[4]);
-            mesh.SetTriangles(new[] { 0, 2, 1, 1, 2, 3 }, 0);
-            mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 200f);
-            return mesh;
-        }
-
-        // ---- The moments ----
-
-        struct Spot
-        {
-            public Vector2 At;
-            public float Yaw, Time, Speed, Pulse;
-            public string Move;
-            public Spot(float x, float z, float yaw, string move, float time, float speed = 0f, float pulse = 0f) =>
-                (At, Yaw, Move, Time, Speed, Pulse) = (new Vector2(x, z), yaw, move, time, speed, pulse);
-        }
-
-        const string k_Stand = "movement/idle/000_idlelevel1", k_Run = "movement/sprint/000_idlelevel1", k_Jog = "movement/walk/000_accel", k_Shoot = "shot/sprint/010_close";
-
-        void Show(Vector3 eye, Spot[] spots, Vector3 ball, Vector3 ballSpeed, float charge, Color ballColor, Vector4 ring = default, float pillar = 0f)
-        {
-            // The picture is taken from the middle of the world, so the world moves.
-            m_Root.position = -eye;
-            Shader.SetGlobalFloat("_PulseTime", 3.7f);
-            Shader.SetGlobalFloat("_Cheer", charge > 0f ? 1f : 0.35f);
-            Shader.SetGlobalVectorArray("_PulseRings", new[] { ring, Vector4.zero, Vector4.zero });
-            m_Grass.SetColor("_PulseColor", ballColor);
-            var strand = 0;
-            for (var s = 0; s < m_Strands.Strands.Length; s++)
-                m_Strands.Strands[s] = default;
-            var shadows = new Vector3[m_Shadows.vertexCount];
-            var shades = new Color[shadows.Length];
-            for (var i = 0; i < m_Players.Count; i++)
-            {
-                var player = m_Players[i];
-                var spot = spots[i];
-                var move = m_Moves[spot.Move];
-                var turn = Quaternion.Euler(0f, spot.Yaw, 0f);
-                var home = new Vector3(spot.At.x, 0f, spot.At.y);
-                player.Root.localRotation = turn;
-                player.Root.localPosition = home;
-                if (spot.Pulse > 0f)
-                    strand = Flow(player, spot, move, turn, home, strand);
-                player.Body.Pose(move, spot.Time);
-                var far = Vector3.Distance(home, eye);
-                var skin = player.Details[far < 7f ? 0 : far < 16f ? 1 : 2];
-                var baked = new Mesh();
-                skin.BakeMesh(baked, true);
-                player.Seen.sharedMesh = baked;
-                player.Seen.transform.SetPositionAndRotation(skin.transform.position, skin.transform.rotation);
-                player.Seen.transform.localScale = Vector3.one;
-                var scale = skin.transform.lossyScale;
-                player.Seen.transform.localScale = scale;
-                player.Seen.GetComponent<MeshRenderer>().sharedMaterials = Array.ConvertAll(skin.sharedMaterials, m => player.Materials[m.name switch
-                { "Skin" => 0, "Kit" => 1, "MI_Eyes" => 2, "MI_Hair_1" => 3, _ => 4 }]);
-                foreach (var material in player.Materials)
-                    material.SetFloat("_Pulse", spot.Pulse);
-                Shade(shadows, shades, i, home, 0.62f, 0.62f);
-            }
-            m_Ball.localPosition = ball;
-            m_Ball.localRotation = Quaternion.Euler(35f, 60f, 20f);
-            Shade(shadows, shades, 14, new Vector3(ball.x, 0f, ball.z), 0.2f, Mathf.Clamp01(0.7f - ball.y * 0.4f));
-            m_Shadows.SetVertices(shadows);
-            m_Shadows.SetColors(shades);
-            m_Shadows.bounds = new Bounds(Vector3.zero, Vector3.one * 200f);
-            if (charge > 0f)
-                Comet(ball, ballSpeed, charge, ballColor, strand);
-            if (pillar > 0f)
-                Pillar(m_Players[0].Root.localPosition, ballColor, pillar);
-            m_Strands.Draw();
-            var c = ballColor;
-            c.a = charge;
-            m_GlowMesh.sharedMesh.SetVertices(new[] { ball, ball, ball, ball });
-            m_GlowMesh.sharedMesh.SetColors(new[] { c, c, c, c });
-            m_GlowMesh.sharedMesh.SetUVs(0, new[] { new Vector4(-1, 0, -0.95f, 0), new Vector4(1, 0, -0.95f, 0), new Vector4(-1, 1, -0.95f, 0), new Vector4(1, 1, -0.95f, 0) });
-        }
-
-        static void Shade(Vector3[] at, Color[] shade, int i, Vector3 where, float size, float dark)
-        {
-            for (var c = 0; c < 4; c++)
-            {
-                at[i * 4 + c] = where + new Vector3((c % 2 * 2 - 1) * size, 0.012f, (c / 2 * 2 - 1) * size);
-                shade[i * 4 + c] = new Color(1f, 1f, 1f, dark);
-            }
-        }
-
-        // The second and a half before the picture, so the light has been shaped by the run that led here.
-        int Flow(Player player, Spot spot, FootballMoves.Move move, Quaternion turn, Vector3 home, int first)
-        {
-            const float before = 1.5f, step = 1f / 60f;
-            const int each = 18;
-            var color = player.Home ? k_HomePulse : k_AwayPulse;
-            var forward = turn * Vector3.forward;
-            for (var t = -before; t <= 1e-4f; t += step)
-            {
-                player.Root.localPosition = home + forward * (spot.Speed * t);
-                player.Body.Pose(move, Mathf.Max(0f, spot.Time + t) + (spot.Time + t < 0f ? Mathf.Repeat(spot.Time + t, move.Seconds) : 0f));
-                for (var s = 0; s < each; s++)
+                const int steps = 96;
+                var first = lamps.Count;
+                for (var i = 0; i <= steps; i++)
                 {
-                    var bone = s switch { 0 or 1 => player.Body.LeftHand, 2 or 3 => player.Body.RightHand, 4 => player.Body.LeftFoot, 5 => player.Body.RightFoot, < 10 => player.Body.Head, _ => player.Body.Back };
-                    var out_ = turn * (Quaternion.Euler(0f, s * 137f, 0f) * new Vector3(0f, 0.25f, 1f)).normalized;
-                    var at = m_Root.InverseTransformPoint(bone.position) + out_ * (s < 6 ? 0.03f : 0.16f);
-                    ref var strand = ref m_Strands.Strands[first + s];
-                    strand = new PulseLight.Strand
-                    {
-                        Anchor = at, Drift = out_, Color = color, Power = spot.Pulse * (s % 2 == 0 ? 1f : 0.7f),
-                        Length = (s < 6 ? 0.55f : 0.95f) + s * 137 % 5 * 0.09f, Width = s < 6 ? 0.10f : 0.21f, Lift = 34f, Lash = 2.6f,
-                    };
-                    if (t <= -before)
-                        m_Strands.Place(first + s, at);
+                    var at = Ring(i / (float)steps, out_ - 0.12f, y);
+                    foreach (var side in new[] { -1f, 1f })
+                        lamps.Point(at + Vector3.up * (side * high), Vector3.zero, new Vector4(side, 0.5f, 0f, 3f), city ? (at.z > 0f ? new Color(1f, 0.10f, 0.65f, power) : new Color(0.05f, 0.70f, 1f, power)) : new Color(0.20f, 0.42f, 1f, power));
+                    if (i > 0)
+                        lamps.Join(first + i * 2 - 2);
                 }
-                m_Strands.Advance(step);
             }
-            return first + each;
-        }
-
-        void Comet(Vector3 ball, Vector3 speed, float charge, Color color, int first)
-        {
-            const int each = 9;
-            const float before = 0.7f, step = 1f / 60f;
-            var ahead = speed.normalized;
-            for (var t = -before; t <= 1e-4f; t += step)
+            for (var i = 0; i < (city ? 0 : 10); i++)
             {
-                for (var s = 0; s < each; s++)
-                {
-                    var side = Quaternion.AngleAxis(s * 360f / each + t * 900f, ahead) * Vector3.Cross(ahead, Vector3.up).normalized;
-                    var at = ball + speed * t + side * 0.1f;
-                    m_Strands.Strands[first + s] = new PulseLight.Strand
-                    {
-                        Anchor = at, Drift = side * 1.2f - ahead * 2f, Color = color, Power = charge, Length = 3.2f + s % 3 * 1.6f,
-                        Width = s % 3 == 0 ? 0.26f : 0.13f, Lift = 2f, Lash = 3f,
-                    };
-                    if (t <= -before)
-                        m_Strands.Place(first + s, at);
-                }
-                m_Strands.Advance(step);
+                var from = Ring((i + 0.5f) / 10f, 13f, 24f);
+                var to = new Vector3(from.x * 0.12f, 0f, from.z * 0.25f);
+                lamps.Add(new[] { from, Vector3.Lerp(from, to, 0.5f), to }, t => Mathf.Lerp(0.7f, 5.5f, t), new Color(0.45f, 0.65f, 1f, 0.16f), 2f);
             }
+            return lamps.Draw();
         }
 
-        void Pillar(Vector3 at, Color color, float power)
-        {
-            const int each = 14;
-            var first = m_Strands.Strands.Length - each;
-            for (var s = 0; s < each; s++)
-            {
-                var side = Quaternion.Euler(0f, s * 360f / each, 0f) * Vector3.forward;
-                m_Strands.Strands[first + s] = new PulseLight.Strand
-                {
-                    Anchor = at + side * (0.45f + s % 3 * 0.2f), Drift = side + Vector3.up, Color = color, Power = power * (s % 3 == 0 ? 1f : 0.6f),
-                    Length = 9f + s % 4 * 3f, Width = s % 3 == 0 ? 0.26f : 0.12f, Lift = 160f, Lash = 9f,
-                };
-                m_Strands.Place(first + s, at + side * 0.5f);
-            }
-            m_Strands.Advance(1.4f);
-        }
-
-        // Where everyone is in ordinary play, told from the player's own place.
-        static Spot[] Play(Spot you, float push = 0f) => new[]
-        {
-            you,
-            new Spot(-11f, push + 2f, 8f, k_Run, 0.12f, 6f), new Spot(10f, push + 5f, -6f, k_Run, 0.30f, 6f), new Spot(4.5f, push + 13f, 10f, k_Jog, 0.1f, 3f),
-            new Spot(-5f, push - 6f, 0f, k_Jog, 0.2f, 3f), new Spot(7f, push - 8f, 0f, k_Stand, 0.1f), new Spot(0f, -28.5f, 0f, k_Stand, 0.2f),
-            new Spot(-1.6f, push + 9f, 186f, k_Jog, 0.05f, 3f), new Spot(-8.6f, push + 8f, 170f, k_Run, 0.2f, 6f), new Spot(7.6f, push + 10f, 200f, k_Jog, 0.15f, 3f),
-            new Spot(3f, push + 17f, 180f, k_Stand, 0.3f), new Spot(-4.4f, push + 17.5f, 172f, k_Stand, 0.05f), new Spot(12f, push + 14f, 200f, k_Run, 0.08f, 6f),
-            new Spot(0.2f, 28.8f, 180f, k_Stand, 0.12f),
-        };
-
-        public (string name, float yaw, float pitch, Action pose)[] Poses()
-        {
-            var tide = k_HomePulse;
-            var none = Vector3.zero;
-            return new (string, float, float, Action)[]
-            {
-                ("8-own-half", 0f, 8f, () => Show(new Vector3(0f, 5.6f, -29f), Play(new Spot(0f, -9f, 0f, k_Run, 0.1f, 6f), -9f), new Vector3(0.25f, 0.11f, -8.1f), none, 0f, tide)),
-                ("9-midfield", 0f, 7f, () => Show(new Vector3(0f, 2.6f, -13f), Play(new Spot(0f, 1f, 0f, k_Run, 0.1f, 6f), 1f), new Vector3(0.25f, 0.11f, 1.9f), none, 0f, tide)),
-                ("10-sprint", 0f, 8f, () => Show(new Vector3(0.5f, 2.4f, 4f), Play(new Spot(0f, 8f, 0f, k_Run, 0.1f, 8f, 0.55f), 5f), new Vector3(0.3f, 0.11f, 9.2f), none, 0f, tide)),
-                ("11-charge", 12f, 2f, () => Show(new Vector3(-1.2f, 1.25f, 6.0f), Play(new Spot(0f, 9.6f, 12f, k_Stand, 0.1f, 0f, 1f), 6f), new Vector3(0.4f, 0.11f, 10.4f), none, 0f, tide, new Vector4(0f, 9.6f, 3.4f, 0.8f), 0.9f)),
-                ("12-strike", 24f, 3f, () => Show(new Vector3(-2.8f, 1.35f, 8.6f), Play(new Spot(0f, 12f, 0f, k_Shoot, 0.17f, 4f, 1f), 6f), new Vector3(-0.7f, 1.5f, 16.2f), new Vector3(-3f, 5f, 26f), 1f, tide, new Vector4(0f, 12f, 2.2f, 1f))),
-                ("14-roof", 0f, -42f, () => Show(new Vector3(0f, 1.7f, -8f), Play(new Spot(0f, 1f, 0f, k_Run, 0.1f, 6f), 1f), new Vector3(0.25f, 0.11f, 1.9f), none, 0f, tide)),
-                ("13-keeper", -56f, 2f, () =>
-                {
-                    var spots = Play(new Spot(0.5f, 14f, 0f, k_Jog, 0.1f, 2f, 0.4f), 8f);
-                    spots[13] = new Spot(0.4f, 28.4f, 180f, "deflect/idle/000_trunk_holdball", 0.10f, 0f, 1f);
-                    Show(new Vector3(4.9f, 1.4f, 24.6f), spots, new Vector3(0.35f, 1.42f, 27.3f), new Vector3(1f, 1f, 27f), 1f, tide, new Vector4(0.4f, 28f, 2.6f, 0.8f));
-                }),
-            };
-        }
     }
 }

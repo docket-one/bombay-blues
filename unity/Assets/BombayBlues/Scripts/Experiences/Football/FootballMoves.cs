@@ -108,6 +108,12 @@ namespace BombayBlues.Experiences
             readonly Transform[] m_Soles;
             readonly float[] m_SoleHeights;
             readonly Quaternion[] m_World = new Quaternion[k_Joints];
+            // Each leg: hip, knee, ankle, ball of the foot; where it is planted, and how firmly.
+            readonly Transform[][] m_Legs;
+            readonly Vector3[] m_Planted = new Vector3[2];
+            readonly float[] m_Hold = new float[2];
+            readonly bool[] m_Was = new bool[2];
+            float m_Height = k_Hips;
             public readonly Transform Head, Back, LeftHand, RightHand, LeftFoot, RightFoot;
 
             public Body(Transform player)
@@ -136,6 +142,7 @@ namespace BombayBlues.Experiences
                     Make("thigh_r", Joint.RightThigh, Joint.RightThigh, 0f, "calf_r"), Make("calf_r", Joint.RightKnee, Joint.RightKnee, 0f, "foot_r"), Make("foot_r", Joint.RightAnkle, Joint.RightAnkle, 0f),
                 };
                 m_Soles = new[] { named["foot_l"], named["ball_l"], named["foot_r"], named["ball_r"] };
+                m_Legs = new[] { new[] { named["thigh_l"], named["calf_l"], named["foot_l"], named["ball_l"] }, new[] { named["thigh_r"], named["calf_r"], named["foot_r"], named["ball_r"] } };
                 m_SoleHeights = Array.ConvertAll(m_Soles, sole => player.InverseTransformPoint(sole.position).y);
                 (Head, Back, LeftHand, RightHand, LeftFoot, RightFoot) = (named["Head"], named["spine_03"], named["hand_l"], named["hand_r"], named["ball_l"], named["ball_r"]);
                 // A relaxed hand, not a flat one.
@@ -146,6 +153,131 @@ namespace BombayBlues.Experiences
                             var along = (part.GetChild(0).position - part.position).normalized;
                             part.rotation = Quaternion.AngleAxis(24f, Vector3.Cross(along, -player.up)) * part.rotation;
                         }
+            }
+
+            // Put somewhere new: the feet forget where they stood.
+            public void Place()
+            {
+                m_Was[0] = m_Was[1] = false;
+                m_Hold[0] = m_Hold[1] = 0f;
+            }
+
+            // A player in motion. Feet that are down stay where they landed, in the world, while the body travels on.
+            public void Pose(FootballMotion motion, float dt)
+            {
+                m_Player.localRotation = Quaternion.Euler(0f, motion.Heading, 0f);
+                m_Player.localPosition = motion.Position;
+                foreach (var bone in m_Bones)
+                    bone.Transform.rotation = m_Player.rotation * (bone.Part > 0f ? Quaternion.Slerp(motion.World[bone.From], motion.World[bone.To], bone.Part) : motion.World[bone.From]) * bone.Rest;
+                // The hips ride on whichever foot is down and sail between steps.
+                m_Hips.position = m_Player.TransformPoint(new Vector3(0f, k_Hips, 0f));
+                var low = Lowest();
+                var down = motion.Down[0] || motion.Down[1] || motion.Doing != null;
+                var tilt = Vector3.Dot(motion.Whole * Vector3.up, Vector3.up);
+                // On a foot the legs decide; in the air or on the ground the movement itself does.
+                var free = Mathf.Max(Mathf.InverseLerp(0.75f, 0.45f, tilt), Mathf.InverseLerp(0.06f, 0.30f, Mathf.Abs(motion.Hips)));
+                var height = Mathf.Lerp(k_Hips - low, k_Hips, free) + motion.Hips;
+                m_Height = Mathf.Lerp(m_Height, height, dt <= 0f ? 1f : 1f - Mathf.Exp(-(down ? 26f : 9f) * dt));
+                // Leaning turns the body about its feet, so the hips swing out over them.
+                var over = motion.Whole * new Vector3(0f, m_Height, 0f);
+                m_Hips.position = m_Player.TransformPoint(new Vector3(over.x * 0.9f, m_Height, over.z * 0.9f));
+                // A long stride sinks the hips until the planted foot is within reach, as a runner's do.
+                if (motion.Doing == null)
+                    m_Hips.position -= m_Player.up * Mathf.Min(0.14f, Mathf.Max(Short(0, motion.Down[0]), Short(1, motion.Down[1])));
+                for (var leg = 0; leg < 2; leg++)
+                    Plant(leg, motion.Down[leg], dt);
+            }
+
+            float Lowest()
+            {
+                var low = float.MaxValue;
+                for (var s = 0; s < m_Soles.Length; s++)
+                    low = Mathf.Min(low, m_Player.InverseTransformPoint(m_Soles[s].position).y - m_SoleHeights[s]);
+                return low;
+            }
+
+            // How much too high the hips are for a foot that is held.
+            float Short(int leg, bool down)
+            {
+                if (!down || !m_Was[leg])
+                    return 0f;
+                var bones = m_Legs[leg];
+                var planted = m_Player.parent ? m_Player.parent.TransformPoint(m_Planted[leg]) : m_Planted[leg];
+                var way = bones[2].position + planted - bones[3].position - bones[0].position;
+                var reach = (Vector3.Distance(bones[0].position, bones[1].position) + Vector3.Distance(bones[1].position, bones[2].position)) * 0.99f;
+                var down_ = -Vector3.Dot(way, m_Player.up);
+                var flat = Mathf.Sqrt(Mathf.Max(0f, way.sqrMagnitude - down_ * down_));
+                return Mathf.Max(0f, down_ - Mathf.Sqrt(Mathf.Max(0f, reach * reach - flat * flat))) * Mathf.SmoothStep(0f, 1f, m_Hold[leg]);
+            }
+
+            void Plant(int leg, bool down, float dt)
+            {
+                var bones = m_Legs[leg];
+                var space = m_Player.parent;
+                Vector3 In(Vector3 p) => space ? space.InverseTransformPoint(p) : p;
+                Vector3 Out(Vector3 p) => space ? space.TransformPoint(p) : p;
+                var ball = In(bones[3].position);
+                if (down && !m_Was[leg])
+                    m_Planted[leg] = new Vector3(ball.x, m_SoleHeights[leg * 2 + 1], ball.z);
+                m_Was[leg] = down;
+                m_Hold[leg] = Mathf.MoveTowards(m_Hold[leg], down ? 1f : 0f, dt * (down ? 26f : 11f));
+                var turn = bones[2].rotation;
+                var ankle = In(bones[2].position);
+                var hold = Mathf.SmoothStep(0f, 1f, m_Hold[leg]);
+                var to = ankle + (m_Planted[leg] - ball) * hold;
+                // A flexed foot that is down lies flat: turned about its ball, not lifted off it.
+                var foot = bones[2].position - bones[3].position;
+                float least = m_SoleHeights[leg * 2] - m_SoleHeights[leg * 2 + 1], length = foot.magnitude;
+                var under = Mathf.Asin(Mathf.Clamp(least / length, -1f, 1f)) - Mathf.Asin(Mathf.Clamp(Vector3.Dot(foot, m_Player.up) / length, -1f, 1f));
+                if (under > 0f && hold > 0f)
+                {
+                    var flatten = Quaternion.AngleAxis(under * Mathf.Rad2Deg * hold, Vector3.Cross(foot, m_Player.up).normalized);
+                    turn = flatten * turn;
+                    var turned = In(bones[3].position + flatten * foot);
+                    to += turned - ankle;
+                    ankle = turned;
+                }
+                // Nobody's foot goes into the ground.
+                var toe = to.y + (ball.y - ankle.y);
+                to.y += Mathf.Max(0f, Mathf.Max(m_SoleHeights[leg * 2 + 1] - toe, m_SoleHeights[leg * 2] - to.y));
+                if ((to - ankle).sqrMagnitude < 1e-8f && under <= 0f)
+                    return;
+                var at = Out(to);
+                var hip = bones[0].position;
+                var far = (Vector3.Distance(hip, bones[1].position) + Vector3.Distance(bones[1].position, bones[2].position)) * 0.995f;
+                // Past the end of the leg the heel comes up and the foot rolls over its ball, which stays where it is.
+                if (Vector3.Distance(hip, at) > far)
+                {
+                    var toes = at + Out(ball) - Out(ankle);
+                    var axis = Vector3.Cross(at - toes, hip - toes).normalized;
+                    for (var step = 1; step <= 14; step++)
+                    {
+                        var roll = Quaternion.AngleAxis(step * 5f, axis);
+                        if (step < 14 && Vector3.Distance(hip, toes + roll * (at - toes)) > far)
+                            continue;
+                        at = toes + roll * (at - toes);
+                        turn = roll * turn;
+                        break;
+                    }
+                }
+                Reach(bones[0], bones[1], bones[2], at);
+                bones[2].rotation = turn;
+            }
+
+            // Bends hip and knee so the ankle gets to a place, keeping the way the knee points.
+            static void Reach(Transform hip, Transform knee, Transform ankle, Vector3 to)
+            {
+                Vector3 a = hip.position, b = knee.position, c = ankle.position;
+                float upper = Vector3.Distance(a, b), lower = Vector3.Distance(b, c);
+                var way = to - a;
+                var far = Mathf.Clamp(way.magnitude, 0.25f, (upper + lower) * 0.998f);
+                var axis = Vector3.Cross(b - a, c - b);
+                if (axis.sqrMagnitude < 1e-7f)
+                    axis = Vector3.Cross(b - a, hip.root.forward);
+                axis.Normalize();
+                float Bend(float x) => Mathf.Acos(Mathf.Clamp((upper * upper + lower * lower - x * x) / (2f * upper * lower), -1f, 1f)) * Mathf.Rad2Deg;
+                knee.rotation = Quaternion.AngleAxis(Bend(Vector3.Distance(a, c)) - Bend(far), axis) * knee.rotation;
+                hip.rotation = Quaternion.FromToRotation(ankle.position - a, way) * hip.rotation;
             }
 
             // grounded: keep the soles on the grass, whatever their leg length was.

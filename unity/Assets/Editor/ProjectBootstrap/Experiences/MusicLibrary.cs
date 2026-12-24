@@ -18,6 +18,8 @@ namespace ProjectBootstrap
             ["drone-monsoon"] = "drive-drive.ogg",
             ["drone-kites"] = "drive-spinnin.ogg",
             ["drone-works"] = "drive-reusenoise-dnb-mix.ogg",
+            ["gfc-menu"] = "epic-tendency.ogg",
+            ["gfc-match"] = "drive-dawns-battle.ogg",
             ["dome"] = "epic-toward-isolation.ogg",
         };
 
