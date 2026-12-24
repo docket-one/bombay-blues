@@ -32,7 +32,7 @@ namespace BombayBlues.Experiences
 
         public const float Radius = 0.45f;
         public const int Laps = 3;
-        public const float MissedPenalty = 1f;
+        public const float MissedPenalty = 5f;
         const float k_Step = 1f / 240f;
         const float k_Cruise = 31f, k_BoostExtra = 15f, k_Slowest = 9f;
         const float k_TurnRate = 110f, k_ClimbAngle = 62f, k_TurnPull = 40f;
@@ -83,6 +83,8 @@ namespace BombayBlues.Experiences
         public int NextGate { get; private set; }
         public float Seconds { get; private set; }
         public float Penalty { get; private set; }
+        // What the last missed checkpoint or short cut cost (s).
+        public float LastPenalty { get; private set; }
         public float LapStarted { get; private set; }
         public float BestLap { get; private set; }
         public bool Finished { get; private set; }
@@ -315,7 +317,8 @@ namespace BombayBlues.Experiences
                     if (Free)
                         PlaceSafe();
                     else
-                        Place(NextGate == 0 ? 2f : m_Course.Gates[NextGate - 1].At + 2f);
+                        // On the line, just short of where it went wrong.
+                        Place(Mathf.Max(At - 6f, NextGate == 0 ? 0f : m_Course.Gates[NextGate - 1].At + 2f));
                     Happened?.Invoke(Event.Back);
                 }
                 return;
@@ -325,8 +328,8 @@ namespace BombayBlues.Experiences
             sticks.Boost = Boosting;
             if (Boosting)
                 Boost = Mathf.Max(0f, Boost - dt * 0.42f);
-            else if (Free)
-                Boost = Mathf.Min(1f, Boost + dt * 0.12f);
+            else
+                Boost = Mathf.Min(1f, Boost + dt * (Free ? 0.12f : 0.03f));
 
             var edge = Free ? Edge() : Vector3.zero;
             // Thin air: nothing flies above the clouds.
@@ -549,6 +552,10 @@ namespace BombayBlues.Experiences
             m_SinceKnock = 0f;
         }
 
+        // How far along the route the next checkpoint is. The lap's distance starts again at the finish line, so
+        // just over it reads as a little behind, not a whole lap ahead.
+        public float ToGate => Mathf.Repeat(m_Course.Gates[NextGate].At - At + 40f, m_Course.Length) - 40f;
+
         void Gates(Vector3 before)
         {
             var gate = m_Course.Gates[NextGate];
@@ -559,16 +566,21 @@ namespace BombayBlues.Experiences
             // Some other street that happens to cross this gate's plane.
             if (through.magnitude > 45f)
                 return;
-            var made = through.magnitude <= DroneCourse.GateRadius;
+            // Round the outside costs five seconds; across the city costs what it saved.
+            var skipped = ToGate;
+            var made = through.magnitude <= DroneCourse.GateRadius && skipped < 80f;
             var stunt = made && gate.Stunt && m_SinceTrick <= k_StuntGrace;
             if (made)
-                Boost = Mathf.Min(1f, Boost + (stunt ? 0.12f : 0.018f));
+                Boost = Mathf.Min(1f, Boost + (stunt ? 0.5f : 0.3f));
             else
             {
-                Penalty += MissedPenalty;
+                LastPenalty = Mathf.Max(MissedPenalty, skipped < 80f ? 0f : Mathf.Ceil(skipped / 25f));
+                Penalty += LastPenalty;
                 Chain = 0;
             }
             NextGate++;
+            if (skipped > 0f)
+                At = Mathf.Repeat(gate.At, m_Course.Length);
             m_Room = 0f;
             var lapped = NextGate == m_Course.Gates.Count;
             if (lapped)

@@ -35,21 +35,30 @@ namespace CardboardXR.Stereo.Tests
                 Assert.Greater(m_Course.Clear(m_Course.Point(at), DroneRace.Radius, out _), 3f, $"{at:F0} m round, at {m_Course.Point(at)}");
         }
 
-        // Real races pass a gate or flag every half to one second (docs/references/drone-racing.md).
         [Test]
-        public void SomethingToFlyThroughComesEverySecond()
+        public void ALapHasTwoCheckpointsWellApartAndAFinishLine()
         {
-            var marks = new List<float>();
-            marks.AddRange(m_Course.Gates.ConvertAll(g => g.At));
-            marks.AddRange(m_Course.Hoops.ConvertAll(g => g.At));
-            marks.Sort();
-            float most = 0f;
-            for (var i = 1; i < marks.Count; i++)
-                most = Mathf.Max(most, marks[i] - marks[i - 1]);
-            var typical = m_Course.Length / marks.Count / 30f;
-            Debug.Log($"[DroneRace] {m_Course.Place}: {m_Course.Gates.Count} gates, {m_Course.Hoops.Count} hoops, one every {typical:F2} s at 30 m/s, longest wait {most / 30f:F2} s");
-            Assert.Less(typical, 0.85f);
-            Assert.Less(most / 30f, 1.4f);
+            Assert.AreEqual(3, m_Course.Gates.Count);
+            var last = 0f;
+            foreach (var gate in m_Course.Gates)
+            {
+                Assert.Greater(gate.At - last, 200f, $"checkpoint at {gate.At:F0} m");
+                last = gate.At;
+            }
+            Assert.AreEqual(m_Course.Length, last, 0.1f);
+        }
+
+        [Test]
+        public void ACrashPutsYouBackNearWhereItHappened()
+        {
+            var race = new DroneRace(m_Course);
+            while (race.At < 180f && race.Seconds < 30f)
+                race.Advance(1f / 60f, race.Pilot());
+            var at = race.At;
+            race.GiveUp();
+            while (race.Crashed)
+                race.Advance(1f / 60f, default);
+            Assert.That(race.At, Is.InRange(at - 12f, at + 2f));
         }
 
         [Test]
@@ -150,7 +159,7 @@ namespace CardboardXR.Stereo.Tests
                 {
                     var next = m_Course.Gates[race.NextGate];
                     var far = Vector3.Distance(race.Position, next.Centre);
-                    if (roll && next.Stunt && far < 14f)
+                    if (roll && next.Stunt && far < 11f)
                         race.Start(DroneRace.Trick.RollRight);
                     race.Advance(1f / 60f, race.Pilot());
                     gates = race.StuntGates;
@@ -158,7 +167,7 @@ namespace CardboardXR.Stereo.Tests
                 return gates;
             }
             Assert.AreEqual(0, Points(false));
-            Assert.Greater(Points(true), m_Course.Gates.FindAll(g => g.Stunt).Count / 2);
+            Assert.AreEqual(2, Points(true));
         }
 
         [Test]

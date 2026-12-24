@@ -70,7 +70,6 @@ def effects():
     t = T(1.1)
     save("stunt-gate", 0.8 * sweep(t, [400, 1500, 3200, 2000, 900], 1.0) + 0.26 * sum(chime(f, t, 0.28, 0.05 + 0.055 * i) for i, f in enumerate([659.3, 880, 1108.7, 1318.5, 1760])) + 0.5 * glide(120, 45, t, 0.08) * np.exp(-t / 0.18))
     t = T(0.30)
-    save("hoop", sweep(t, [700, 2200, 1100], 1.0))
     t = T(0.45)
     save("missed", (glide(196, 185, t) + 0.4 * np.sign(glide(98, 92, t))) * np.where(t < 0.18, 1, 0.8) * np.exp(-t / 0.22) * np.clip(t * 200, 0, 1))
     # One full turn: the rush comes round twice.

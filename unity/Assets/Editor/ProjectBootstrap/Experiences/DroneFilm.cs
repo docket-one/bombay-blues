@@ -159,7 +159,7 @@ namespace ProjectBootstrap
                     state.rightTrigger = hands.Boost ? 1f : 0f;
                     // A roll every six seconds, on a straight; on the stunt course, through the violet gates.
                     var gate = s_Racer.Course.Gates[race.NextGate];
-                    if (s_Racer.Course.Stunts ? gate.Stunt && Vector3.Distance(race.Position, gate.Centre) < 16f :
+                    if (s_Racer.Course.Stunts && gate.Stunt && Vector3.Distance(race.Position, gate.Centre) < 13f ||
                         race.Seconds % 6f > 4.6f && race.Seconds % 6f < 4.8f && Mathf.Abs(line.Turn) < 0.3f)
                         state = state.WithButton(GamepadButton.West);
                     // The camera is bolted on: the world must be turned exactly as the drone is.
@@ -178,14 +178,14 @@ namespace ProjectBootstrap
                     Snap($"results-{s_Stage}");
                     s_GateTimes.Sort();
                     var middle = s_GateTimes.Count > 0 ? s_GateTimes[s_GateTimes.Count / 2] : 0f;
-                    Debug.Log($"[DroneFilm] {s_Racer.Course.Place}: finished in {race.Time:F1} s, best lap {race.BestLap:F1} s, {race.Tricks} stunts, {race.StuntGates} stunt gates, {race.Score} points, penalty {race.Penalty:F0} s, a gate every {middle:F2} s and something every {middle / 2f:F2} s, {Triangles(false)} triangles, at most {s_Most} in view");
+                    Debug.Log($"[DroneFilm] {s_Racer.Course.Place}: finished in {race.Time:F1} s, best lap {race.BestLap:F1} s, {race.Tricks} stunts, {race.StuntGates} stunt gates, {race.Score} points, penalty {race.Penalty:F0} s, a gate every {middle:F2} s, {Triangles(false)} triangles, at most {s_Most} in view");
                     Debug.Log($"[DroneFilm] camera within {s_Off:F1} degrees of its mount, drone tilted up to {s_Leaned:F0}");
                     s_Most = 0;
                     s_Stage++;
                     s_Settled = 0f;
                     s_Tick = 0;
                     // After the last stage, freestyle in the same place.
-                    state = state.WithButton(s_Stage == 3 ? GamepadButton.RightShoulder : GamepadButton.DpadDown);
+                    state = state.WithButton(s_Stage == 3 ? GamepadButton.RightShoulder : GamepadButton.LeftShoulder);
                 }
             }
             // Filmed at 30 a second; the rest of the race runs in bigger steps, which the game must cope with too.

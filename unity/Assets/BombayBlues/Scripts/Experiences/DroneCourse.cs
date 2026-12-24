@@ -6,8 +6,7 @@ namespace BombayBlues.Experiences
     // A Drone Racer stage, in metres (street and sea at y = 0): the racing line, the gates on it, and every
     // solid thing. The scene's builder draws exactly these walls and the race collides
     // with them, so what you see is what you hit. Made from numbers alone: the same place every time.
-    // Gates come at the pace of real races (docs/references/drone-racing.md): one about every 1.2 s, with a
-    // light hoop, which isn't scored, halfway to each.
+    // Two checkpoints and the finish line are all the rings there are: the arrow in the display shows the way between.
     public sealed class DroneCourse
     {
         // Midnight Monsoon: towers, a tunnel and a sea bridge in the rain. Kite Day: a sunny old town flown
@@ -84,7 +83,6 @@ namespace BombayBlues.Experiences
         readonly List<Vector3> m_Path = new();
         readonly List<Vector3> m_Tangent = new();
         public readonly List<Gate> Gates = new();
-        public readonly List<Gate> Hoops = new();
         public readonly List<Wall> Walls = new();
         public float Length { get; }
 
@@ -124,38 +122,17 @@ namespace BombayBlues.Experiences
                 m_Tangent.Add((m_Path[(i + 1) % m_Path.Count] - m_Path[(i + m_Path.Count - 1) % m_Path.Count]).normalized);
 
             Measure();
-            var gates = Mathf.RoundToInt(Length / 36f);
-            for (var i = 0; i < gates; i++)
-            {
-                // The last is the finish line, at the start of the boulevard.
-                var at = (i + 1f) / gates * Length;
-                Gates.Add(new Gate { Centre = Point(at), Forward = Along(at), At = at, Stunt = stage == Stage.OldWorks && i % 3 == 1 });
-            }
+            // Checkpoints at the places worth remembering: tunnel and holed tower; half-built block and crane;
+            // silos and chimneys. The last is the finish line.
+            var (one, two) = stage switch { Stage.MidnightMonsoon => (At(10) + 24f, At(17) - 42f), Stage.KiteDay => (At(7) - 30f, At(13) - 32f), _ => (At(4) - 34f, At(13) - 24f) };
+            foreach (var at in new[] { one, two, Length })
+                Gates.Add(new Gate { Centre = Point(at), Forward = Along(at), At = at, Stunt = stage == Stage.OldWorks && at < Length });
             if (stage == Stage.KiteDay)
                 Town();
             else if (stage == Stage.OldWorks)
                 Works();
             else
                 City();
-            for (var i = 0; i < gates; i++)
-            {
-                var at = (i + 0.5f) / gates * Length;
-                var hoop = new Gate { Centre = Point(at), Forward = Along(at), At = at };
-                if (Fits(hoop, HoopRadius + 0.2f))
-                    Hoops.Add(hoop);
-            }
-        }
-
-        public const float HoopRadius = 5f;
-
-        bool Fits(Gate gate, float radius)
-        {
-            var across = Vector3.Cross(Vector3.up, gate.Forward).normalized;
-            var up = Vector3.Cross(gate.Forward, across);
-            for (var a = 0; a < 12; a++)
-                if (Clear(gate.Centre + (across * Mathf.Cos(a * Mathf.PI / 6f) + up * Mathf.Sin(a * Mathf.PI / 6f)) * radius, 0.05f, out _) < 0f)
-                    return false;
-            return true;
         }
 
         Vector3 Curve(int i, float t)

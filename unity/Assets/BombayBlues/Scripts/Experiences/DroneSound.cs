@@ -9,7 +9,7 @@ namespace BombayBlues.Experiences
     public sealed class DroneSound : MonoBehaviour
     {
         // In the order of m_Cues.
-        public enum Cue { Gate, StuntGate, Hoop, Missed, Trick, Stunt, Near, Scrape, Crash, Back, Boost, Count, Go, Lap, Finish, Edge }
+        public enum Cue { Gate, StuntGate, Missed, Trick, Stunt, Near, Scrape, Crash, Back, Boost, Count, Go, Lap, Finish, Edge }
 
         [SerializeField] AudioClip[] m_Cues;
         [Tooltip("One of each for every DroneCourse.Stage, in order.")]
@@ -19,7 +19,7 @@ namespace BombayBlues.Experiences
         [SerializeField] AudioSource m_Song, m_Place, m_Effects;
         [SerializeField] AudioLowPassFilter m_Muffle;
 
-        const float k_SongLevel = 0.40f, k_PlaceLevel = 0.75f;
+        const float k_PlaceLevel = 0.75f;
 
         readonly AudioSource[] m_Rivals = new AudioSource[3];
         readonly float[] m_RivalFar = new float[3];
@@ -31,7 +31,6 @@ namespace BombayBlues.Experiences
         float m_Dip, m_SongNow, m_Cut = 22000f;
         uint m_Seed = 77123u;
 
-        public bool Music { get; set; } = true;
         public bool HasSong => m_Song.clip != null;
 
         void Awake()
@@ -120,9 +119,9 @@ namespace BombayBlues.Experiences
         public void Mix(float song, bool muffled, bool hush, float dt)
         {
             m_Dip = Mathf.MoveTowards(m_Dip, 0f, dt * 0.8f);
-            var level = (Music ? song : 0f) * (hush ? 0.2f : 1f) * (1f - 0.7f * m_Dip);
+            var level = song * (hush ? 0.2f : 1f) * (1f - 0.7f * m_Dip);
             m_SongNow = Mathf.MoveTowards(m_SongNow, level, dt * 1.6f);
-            m_Song.volume = m_SongNow * k_SongLevel;
+            m_Song.volume = m_SongNow * BBMusic.Volume;
             m_Place.volume = Mathf.MoveTowards(m_Place.volume, k_PlaceLevel * (hush ? 0.2f : 1f), dt * 0.8f);
             var cut = muffled ? 700f : Mathf.Lerp(22000f, 900f, Mathf.Clamp01(m_Dip * 1.3f - 0.3f));
             m_Cut *= Mathf.Pow(cut / m_Cut, 1f - Mathf.Exp(-6f * dt));

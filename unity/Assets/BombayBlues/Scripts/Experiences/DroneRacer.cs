@@ -38,7 +38,7 @@ namespace BombayBlues.Experiences
         const float k_Shutter = 1f / 60f;
         const float k_Sample = 0.2f;
         const int k_MostSamples = 1500;
-        const string k_BestKey = "bb.drone.best.", k_StageKey = "bb.drone.stage", k_LevelKey = "bb.drone.level", k_ViewKey = "bb.drone.view", k_StyleKey = "bb.drone.style", k_MusicKey = "bb.drone.music", k_WonKey = "bb.drone.won.";
+        const string k_BestKey = "bb.drone.best.", k_StageKey = "bb.drone.stage", k_LevelKey = "bb.drone.level", k_ViewKey = "bb.drone.view", k_StyleKey = "bb.drone.style", k_WonKey = "bb.drone.won.";
         // How far the hand moves from where it appeared for full stick, in degrees seen from the head.
         const float k_HandReach = 11f, k_HeadReach = 26f;
         // Racers point the camera up, so that leaning into full speed looks ahead and not at the ground.
@@ -49,7 +49,7 @@ namespace BombayBlues.Experiences
         [SerializeField] Transform m_World;
         [Tooltip("One root for each DroneCourse.Stage, in order.")]
         [SerializeField] GameObject[] m_Stages;
-        [Tooltip("Each stage's gates, hoops and their glow, in the same order: hidden in freestyle.")]
+        [Tooltip("Each stage's gates and their glow, in the same order: hidden in freestyle.")]
         [SerializeField] GameObject[] m_Rings;
         [Tooltip("What casts the daylight stage's shadows, and the material that draws them.")]
         [SerializeField] Mesh[] m_Sunlit;
@@ -59,6 +59,8 @@ namespace BombayBlues.Experiences
         [Tooltip("The drone's own frame round the pilot; its four propellers.")]
         [SerializeField] Transform m_Frame;
         [SerializeField] Transform[] m_Props;
+        [Tooltip("Points the way round; ahead reads as up.")]
+        [SerializeField] Transform m_Arrow;
         [SerializeField] Transform[] m_Rivals;
         [SerializeField] Transform m_Ghost;
         [SerializeField] Transform m_Train;
@@ -78,7 +80,7 @@ namespace BombayBlues.Experiences
         int m_Level;
         View m_View;
         DroneRace.Style m_Style;
-        float m_Rush, m_LastAt;
+        float m_Rush;
         Vector3 m_Swing;
         Quaternion m_LastView = Quaternion.identity;
         bool m_WasBoosting;
@@ -89,8 +91,9 @@ namespace BombayBlues.Experiences
         readonly bool[] m_HandSeen = new bool[2];
         DroneRace.Trick m_Asked;
         RectTransform m_Menu, m_Hud, m_Boost, m_Throttle;
-        TMP_Text m_Title, m_Detail, m_Hint, m_Credit, m_Place, m_Speed, m_Laps, m_Said;
-        BBButton m_Go, m_FreeButton, m_MusicButton, m_StageButton, m_LevelButton, m_ViewButton, m_StyleButton;
+        TMP_Text m_Title, m_Detail, m_Hint, m_Credit, m_Place, m_Speed, m_Laps, m_Said, m_Far, m_Music;
+        GameObject m_FarBack;
+        BBButton m_Go, m_FreeButton, m_Quieter, m_Louder, m_StageButton, m_LevelButton, m_ViewButton, m_StyleButton;
         RoomTransport m_Room;
         RaceVoice m_Voice;
         string m_Invite;
@@ -195,6 +198,7 @@ namespace BombayBlues.Experiences
                 m_Rivals[i].localRotation = rival.Facing;
             }
             m_Ghost.gameObject.SetActive(false);
+            m_Arrow.localRotation = Quaternion.Euler(-38f, 0f, 0f) * Quaternion.LookRotation(Quaternion.Inverse(camera) * (Course.Point(at + 37f) - Course.Point(at)));
         }
 
         // ---- Arriving and leaving ----
@@ -208,7 +212,6 @@ namespace BombayBlues.Experiences
             m_Style = (DroneRace.Style)Mathf.Clamp(PlayerPrefs.GetInt(k_StyleKey, (int)DroneRace.Style.Level), 0, 2);
             Choose((DroneCourse.Stage)Mathf.Clamp(PlayerPrefs.GetInt(k_StageKey, 0), 0, m_Stages.Length - 1));
             m_Best = Read();
-            m_Sound.Music = PlayerPrefs.GetInt(k_MusicKey, 1) == 1;
             m_Sound.Follow(m_Rivals);
             m_Sound.Enter(m_Stage);
             BBGestures.Started += OnGesture;
@@ -248,7 +251,6 @@ namespace BombayBlues.Experiences
             m_Trail.Clear();
             m_NextSample = m_After = 0f;
             m_Asked = DroneRace.Trick.None;
-            m_LastAt = 0f;
             m_WasBoosting = false;
         }
 
@@ -312,7 +314,9 @@ namespace BombayBlues.Experiences
             m_FreeButton = BB.Button("Freestyle", m_Menu, "", BBButton.Variant.Outlined, new Vector2(0f, 36f), FreeOrEnd, width: 186f);
             BB.Button("Home", m_Menu, "Home", BBButton.Variant.Outlined, new Vector2(202f, 36f), () => m_Core.Demos.ExitToLobby(), width: 186f);
             m_StageButton = BB.Button("Stage", m_Menu, "", BBButton.Variant.Outlined, new Vector2(-101f, -32f), NextStage, width: 388f);
-            m_MusicButton = BB.Button("Music", m_Menu, "", BBButton.Variant.Outlined, new Vector2(202f, -32f), FlipMusic, width: 186f);
+            m_Quieter = BB.Button("Music quieter", m_Menu, "-", BBButton.Variant.Outlined, new Vector2(137f, -32f), () => TurnMusic(-1), width: 56f);
+            m_Music = BB.Text("Music", m_Menu, "", BBTheme.Type.Callout, new Vector2(202f, -32f), new Vector2(74f, 30f), BBTheme.OnSurface);
+            m_Louder = BB.Button("Music louder", m_Menu, "+", BBButton.Variant.Outlined, new Vector2(267f, -32f), () => TurnMusic(1), width: 56f);
             m_LevelButton = BB.Button("Rivals", m_Menu, "", BBButton.Variant.Outlined, new Vector2(-202f, -100f), NextLevel, width: 186f);
             m_StyleButton = BB.Button("Flying", m_Menu, "", BBButton.Variant.Outlined, new Vector2(0f, -100f), NextStyle, width: 186f);
             m_ViewButton = BB.Button("Camera", m_Menu, "", BBButton.Variant.Outlined, new Vector2(202f, -100f), NextView, width: 186f);
@@ -320,11 +324,15 @@ namespace BombayBlues.Experiences
             m_Credit = BB.Text("Song", m_Menu, "", BBTheme.Type.Callout, new Vector2(0f, -186f), new Vector2(600f, 20f), BBTheme.OnSurfaceVariant);
         }
 
-        void FlipMusic()
+        void TurnMusic(int by)
         {
-            m_Sound.Music = !m_Sound.Music;
-            PlayerPrefs.SetInt(k_MusicKey, m_Sound.Music ? 1 : 0);
-            Describe();
+            if (!m_Sound.HasSong)
+                return;
+            BBMusic.Level += by;
+            if (m_Mode is Mode.Racing or Mode.Countdown)
+                Say(BBMusic.Name);
+            else
+                Describe();
         }
 
         void NextView()
@@ -369,8 +377,9 @@ namespace BombayBlues.Experiences
             m_Go.Text = m_Mode == Mode.Paused ? "Resume" : m_Mode == Mode.Done ? "Race again" : "Race";
             m_FreeButton.Text = m_Mode == Mode.Paused ? "End run" : "Freestyle";
             m_StageButton.Text = "Stage: " + s_StageNames[(int)m_Stage];
-            m_MusicButton.gameObject.SetActive(m_Sound.HasSong);
-            m_MusicButton.Text = m_Sound.Music ? "Music: On" : "Music: Off";
+            m_Quieter.gameObject.SetActive(m_Sound.HasSong);
+            m_Louder.gameObject.SetActive(m_Sound.HasSong);
+            m_Music.text = m_Sound.HasSong ? BBMusic.Name : "";
             m_LevelButton.Text = "Rivals: " + s_Levels[m_Level];
             m_StyleButton.Text = "Flying: " + m_Style;
             m_ViewButton.Text = m_View == View.OnDrone ? "Camera: Fixed" : "Camera: Steady";
@@ -388,12 +397,12 @@ namespace BombayBlues.Experiences
                 m_Detail.text = m_Free
                     ? $"Freestyle: fly anywhere, no rings and no clock.\n{m_Race.Tricks} stunts so far"
                     : Course.Stunts
-                    ? $"3 laps for points. Roll or flip through the violet gates.\n{Best()}"
-                    : $"3 laps, {Course.Gates.Count} gates, 3 rivals.  {s_Levels[m_Level]}: {won}\n{best}";
+                    ? $"3 laps for points. Stunts anywhere, more through violet rings.\n{Best()}"
+                    : $"3 laps, {Course.Gates.Count - 1} checkpoints, 3 rivals.  {s_Levels[m_Level]}: {won}\n{best}";
             }
             var easy = m_Style == DroneRace.Style.Easy;
             m_Hint.text = Gamepad.current != null
-                ? easy ? "Left stick: steer   LT: brake   RT: boost\nX: stunt   Y: reset   Menu: pause"
+                ? easy ? "Left stick: steer   LT: brake   RT: boost\nX: stunt   Y: reset   D-pad up, down: music"
                     : "Left stick: throttle, turn   Right stick: tilt   RT: boost\nTilting makes you sink: add throttle   X: stunt   Y: reset"
                 : easy ? "Move a raised hand to steer   Pinch: boost   Swipe: roll\nNo hand? Look where you want to go, tap to boost"
                     : "Left hand: throttle, turn   Right hand: tilt   Pinch: boost\nTilting makes you sink: raise your left hand";
@@ -418,11 +427,13 @@ namespace BombayBlues.Experiences
             BB.Surface("Throttle well", m_Hud, new Vector2(-10f, -204f), new Vector2(200f, 6f), new Color(1f, 1f, 1f, 0.18f), 3f);
             m_Throttle = (RectTransform)BB.Surface("Throttle", m_Hud, new Vector2(-10f, -204f), new Vector2(200f, 6f), new Color(0.35f, 0.85f, 0.95f), 3f).transform;
             BB.Surface("Hover mark", m_Hud, new Vector2(-110f + 200f * Mathf.Sqrt(DroneBody.Hover), -204f), new Vector2(3f, 12f), Color.white, 1f);
+            m_FarBack = BB.Surface("Checkpoint back", m_Hud, new Vector2(0f, 190f), new Vector2(112f, 38f), new Color(0.02f, 0.03f, 0.06f, 0.55f), 19f).gameObject;
+            m_Far = BB.Text("Checkpoint", m_Hud, "", BBTheme.Type.Title1, new Vector2(0f, 190f), new Vector2(150f, 38f), BBTheme.OnSurface);
             m_Said = BB.Text("Call", m_Hud, "", BBTheme.Type.LargeTitle, new Vector2(0f, 420f), new Vector2(600f, 60f), BBTheme.OnSurface);
         }
 
         // Points for a medal on a stunt stage.
-        static readonly int[] s_Medals = { 6000, 14000, 26000 };
+        static readonly int[] s_Medals = { 3000, 7000, 11000 };
 
         static string Medal(int score) => score >= s_Medals[2] ? "Gold" : score >= s_Medals[1] ? "Silver" : score >= s_Medals[0] ? "Bronze" : "Course flown";
 
@@ -481,11 +492,11 @@ namespace BombayBlues.Experiences
                 case DroneRace.Event.StuntGate:
                     m_Sound.Play(DroneSound.Cue.StuntGate, 0.8f);
                     Haptics.Tick();
-                    Say($"Stunt gate  +{250 * Mathf.Max(1, m_Race.Chain)}");
+                    Say($"Stunt checkpoint  +{250 * Mathf.Max(1, m_Race.Chain)}");
                     break;
                 case DroneRace.Event.Missed:
                     m_Sound.Play(DroneSound.Cue.Missed, 0.5f);
-                    Say($"Missed gate  +{DroneRace.MissedPenalty:0} s");
+                    Say($"Missed checkpoint  +{m_Race.LastPenalty:0} s");
                     break;
                 case DroneRace.Event.Lap:
                     m_Sound.Play(DroneSound.Cue.Lap, 0.55f);
@@ -607,23 +618,26 @@ namespace BombayBlues.Experiences
                     Go();
                 return;
             }
+            // The music, quieter or louder, in flight as well.
+            if (pad.dpad.up.wasPressedThisFrame)
+                TurnMusic(1);
+            else if (pad.dpad.down.wasPressedThisFrame)
+                TurnMusic(-1);
             if (racing)
             {
                 if (pad.buttonNorth.wasPressedThisFrame && m_Mode == Mode.Racing)
                     m_Race.GiveUp();
                 return;
             }
-            // The menu without pointing at it: A races, B goes home, R1 is freestyle, the D-pad sets the choices.
+            // The menu without pointing at it: A races, B goes home, R1 is freestyle, L1 the stage, left and right the rivals.
             if (pad.buttonSouth.wasPressedThisFrame && !GazePointer.IsInteractive(m_Core.Gaze.Target))
                 Go();
             else if (pad.buttonEast.wasPressedThisFrame)
                 m_Core.Demos.ExitToLobby();
             else if (pad.dpad.right.wasPressedThisFrame || pad.dpad.left.wasPressedThisFrame)
                 NextLevel();
-            else if (pad.dpad.down.wasPressedThisFrame)
-                NextStage();
             else if (pad.leftShoulder.wasPressedThisFrame)
-                FlipMusic();
+                NextStage();
             else if (pad.rightShoulder.wasPressedThisFrame)
                 FreeOrEnd();
             else if (pad.buttonNorth.wasPressedThisFrame)
@@ -649,13 +663,6 @@ namespace BombayBlues.Experiences
             if (m_Race.Boosting && !m_WasBoosting)
                 m_Sound.Play(DroneSound.Cue.Boost, 0.7f);
             m_WasBoosting = m_Race.Boosting;
-            if (!m_Free)
-            {
-                foreach (var hoop in Course.Hoops)
-                    if (m_LastAt < hoop.At && m_Race.At >= hoop.At && m_Race.At - m_LastAt < 20f && Vector3.Distance(hoop.Centre, m_Race.Position) < DroneCourse.HoopRadius + 1.5f)
-                        m_Sound.Play(DroneSound.Cue.Hoop, 0.35f);
-                m_LastAt = m_Race.At;
-            }
             var body = m_Race.Body;
             // The motors are heard straining when they are turning the drone hard.
             m_Sound.Fly(body.Motors, body.Velocity.magnitude, m_Race.Crashed ? 0f : 0.62f, (m_Race.Boosting ? 0.5f : 0f) + body.Spin.magnitude / 12f, Course.Inside(body.Position) ? 1f : 0f);
@@ -795,6 +802,8 @@ namespace BombayBlues.Experiences
             m_Block.SetFloat(s_Strength, m_Dark);
             m_Vignette.SetPropertyBlock(m_Block);
 
+            Guide(race, view, dt);
+
             var alone = m_Peers.Count == 0 && !Course.Stunts && !m_Free;
             for (var i = 0; i < m_Rivals.Length; i++)
             {
@@ -837,6 +846,24 @@ namespace BombayBlues.Experiences
                 m_Sound.Rival(i, alone && (m_Mode is Mode.Racing or Mode.Countdown) && !GazePointer.SystemInputActive, dt);
             // The music comes forward with the speed.
             m_Sound.Mix(m_Mode == Mode.Racing ? Mathf.Lerp(0.8f, 1f, Mathf.Max(pace, m_Rush)) : m_Mode == Mode.Countdown ? 0.7f : 0.45f, m_Mode == Mode.Paused, GazePointer.SystemInputActive, dt);
+        }
+
+        // The arrow points along the route a little way ahead, round corners and not through walls, and back to
+        // the route when you have left it. Under it, how far the next checkpoint is.
+        void Guide(DroneRace race, Quaternion view, float dt)
+        {
+            m_Arrow.gameObject.SetActive(!m_Free && (m_Mode is Mode.Racing or Mode.Countdown) && !race.Crashed);
+            if (!m_Arrow.gameObject.activeSelf)
+            {
+                Set(m_Far, "");
+                m_FarBack.SetActive(false);
+                return;
+            }
+            var way = Quaternion.Inverse(view) * (Course.Point(race.At + 16f + race.Velocity.magnitude * 0.7f) - race.Position);
+            if (way.sqrMagnitude > 0.01f)
+                m_Arrow.localRotation = Quaternion.Slerp(m_Arrow.localRotation, Quaternion.Euler(-38f, 0f, 0f) * Quaternion.LookRotation(way), 1f - Mathf.Exp(-9f * dt));
+            m_FarBack.SetActive(true);
+            Set(m_Far, $"{Mathf.Max(0, Mathf.RoundToInt(race.ToGate / 10f) * 10)} m");
         }
 
         // A rival never fills your face: close to you, they are drawn moving out to one side.

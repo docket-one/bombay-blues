@@ -154,6 +154,9 @@ namespace ProjectBootstrap
             SetAll("m_SunlitWorks", sunlitWorks.ToArray());
             Set("m_Shadow", NatureKit.Material("Race shadow", "BombayBlues/Race Shadow", folder));
             Set("m_Rain", rain.GetComponent<MeshRenderer>());
+            var arrow = NatureKit.Place("Guide arrow", root.transform, Arrow(), city, folder).transform;
+            arrow.localPosition = new Vector3(0f, 0.36f, 1.6f);
+            Set("m_Arrow", arrow);
             Set("m_Frame", frame);
             Set("m_Ghost", ghost);
             Set("m_Train", train.transform);
@@ -243,7 +246,7 @@ namespace ProjectBootstrap
                     list.GetArrayElementAtIndex(i).objectReferenceValue = clips[i];
             }
             // In the order of DroneSound.Cue.
-            All("m_Cues", Array.ConvertAll(new[] { "gate", "stunt-gate", "hoop", "missed", "trick", "stunt", "near", "scrape", "crash", "back", "boost", "count", "go", "lap", "finish", "edge" }, n => Clip(n + ".wav", false)));
+            All("m_Cues", Array.ConvertAll(new[] { "gate", "stunt-gate", "missed", "trick", "stunt", "near", "scrape", "crash", "back", "boost", "count", "go", "lap", "finish", "edge" }, n => Clip(n + ".wav", false)));
             // The game plays without a song rather than failing if one is missing.
             AudioClip Song(string file)
             {
@@ -889,22 +892,6 @@ namespace ProjectBootstrap
 
         static void Gates(DroneCourse course, NatureKit.Shaper solid, NatureKit.Shaper halo)
         {
-            // The light hoops between gates: slim, wider, and lit along with the gate they lead to.
-            foreach (var hoop in course.Hoops)
-            {
-                var turn = Quaternion.LookRotation(hoop.Forward);
-                const int sides = 24;
-                var first = solid.Points.Count;
-                var next = course.Gates.FindIndex(g => g.At > hoop.At);
-                for (var a = 0; a <= sides; a++)
-                {
-                    var angle = a % sides * Mathf.PI * 2f / sides;
-                    var out3 = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
-                    foreach (var (r, z) in new[] { (DroneCourse.HoopRadius, -0.12f), (DroneCourse.HoopRadius, 0.12f), (DroneCourse.HoopRadius + 0.14f, 0f), (DroneCourse.HoopRadius, -0.12f) })
-                        solid.Add(hoop.Centre + turn * (out3 * r + Vector3.forward * z), turn * -out3, new Color(1f, 1f, 1f, 0.6f), new Vector2(0.018f, 0f), new Vector2(k_Gate, next));
-                }
-                NatureKit.Weave(solid, first, sides, 4);
-            }
             for (var i = 0; i < course.Gates.Count; i++)
             {
                 var gate = course.Gates[i];
@@ -1039,6 +1026,34 @@ namespace ProjectBootstrap
             Block(shaper, new Vector3(0f, -0.3275f, 0.34f), new Vector3(0.052f, 0.0135f, 0.011f), Quaternion.identity, new Color(1f, 0.42f, 0.20f), k_Plain);
             foreach (var x in new[] { -0.085f, 0.085f })
                 Block(shaper, new Vector3(x, -0.332f, 0.42f), new Vector3(0.004f, 0.010f, 0.07f), Quaternion.identity, s_Neon[1] * 0.6f, k_Light);
+            return shaper.Mesh();
+        }
+
+        // A dart with a notched tail, lying flat, pointing forward; small enough not to hide the way.
+        static Mesh Arrow()
+        {
+            var shaper = new NatureKit.Shaper();
+            var bright = new Color(1f, 0.62f, 0.16f);
+            var outline = new[] { new Vector3(0f, 0f, 0.085f), new Vector3(0.055f, 0f, -0.055f), new Vector3(0f, 0f, -0.022f), new Vector3(-0.055f, 0f, -0.055f) };
+            const float thick = 0.007f;
+            foreach (var side in new[] { 1f, -1f })
+            {
+                var first = shaper.Points.Count;
+                foreach (var p in outline)
+                    shaper.Add(p + Vector3.up * (thick * side), Vector3.up * side, bright, default, new Vector2(k_Light, 0f));
+                foreach (var (a, b, c) in side > 0f ? new[] { (0, 1, 2), (0, 2, 3) } : new[] { (0, 2, 1), (0, 3, 2) })
+                    shaper.Triangle(first + a, first + b, first + c);
+            }
+            for (var i = 0; i < 4; i++)
+            {
+                Vector3 a = outline[i], b = outline[(i + 1) % 4];
+                var first = shaper.Points.Count;
+                var out3 = Vector3.Cross(b - a, Vector3.up).normalized * -1f;
+                foreach (var p in new[] { a + Vector3.up * thick, b + Vector3.up * thick, b - Vector3.up * thick, a - Vector3.up * thick })
+                    shaper.Add(p, out3, bright * 0.45f, default, new Vector2(k_Light, 0f));
+                foreach (var (p, q, r) in new[] { (0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2) })
+                    shaper.Triangle(first + p, first + q, first + r);
+            }
             return shaper.Mesh();
         }
 

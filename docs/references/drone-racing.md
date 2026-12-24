@@ -49,7 +49,7 @@ Watched frame by frame, 24 December 2026.
 
 | Footage | What it shows | What we did |
 | --- | --- | --- |
-| [GoPro night race](https://www.youtube.com/watch?v=lMyCMinOBYw), [2016 DRL pilot feeds](https://www.youtube.com/watch?v=QSZmSNL_0r8), [2026 MultiGP final](https://www.youtube.com/watch?v=_LDYBkr9M0M) | A gate or flag every 0.5 to 1 s; 4 to 8 visible ahead as a curving trail; almost always banking | Ours came every 2.4 s. Now a gate or hoop every 0.6 to 0.8 s, with the next ones lit as a trail |
+| [GoPro night race](https://www.youtube.com/watch?v=lMyCMinOBYw), [2016 DRL pilot feeds](https://www.youtube.com/watch?v=QSZmSNL_0r8), [2026 MultiGP final](https://www.youtube.com/watch?v=_LDYBkr9M0M) | A gate or flag every 0.5 to 1 s; 4 to 8 visible ahead as a curving trail; almost always banking | Ours came every 2.4 s. We matched it, and the co-founder found it "way too many rings". Now two checkpoints a lap and a guide arrow; the buildings give the sense of speed |
 | [DRL fastest lap, Miami](https://www.youtube.com/watch?v=GTifvVZBNWs) (user's link) | Night stadium, neon corridors, LED gates, heavy blur, lap of about 53 s | Best laps of 38 to 49 s in our test flights |
 | [Mountain run](https://www.youtube.com/watch?v=YPNtouPtkJY) (user's link) | Ground streaks outward from a sharp centre and horizon; the frame rolls and trembles | Blur worked out per surface from the drone's own speed, turning and motor buzz |
 | [Coal factory](https://www.youtube.com/watch?v=_CpXa8K1BhI) (user's link; first 40 of 60 s seen) | Dive past a derelict plant, through a window, dark beams, a drop, silos, cooling towers with rolls, autumn woods | The Old Works stage, scored on stunts |
