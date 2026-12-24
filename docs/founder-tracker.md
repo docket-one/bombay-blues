@@ -51,4 +51,16 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Compared five supplied frames with CardboardXR documentation, our imported source at 09340d6 and the current Your Room path. See [reference review](your-room-reference.md). Direct video playback unavailable. No runtime changes or additional phone tests.
 - Found the removed app library, palm settings and anchor placement paths. The existing RoomBoundary scan has no dock action. Next, verify real fingertip alignment and palm pinch before accepting the new rendering. Treat world anchoring as a separate test. No co-founder QA requests.
 
+## 2026-12-24 | lane/founder | 134b824 and 9cba1eb
+
+- This account is the founder from today; the 24 December sessions in the co-founder tracker were done here before that was corrected.
+- **Immersive 3D (134b824).** Depth now follows motion, goes flat at cuts and leaves subtitles flat. A new moving-edge test measures it: wrong outline pixels 40% to 17%, background shimmer 0.30 to 0.02 px, near and far swapped after a cut 3.4% to 0. Details and downsides in [immersive.md](immersive.md).
+- **YouTube and other apps on the Dome (9cba1eb).** Uses Cinema's sharing route: the app stays in front and the phone draws the hall round it. Fill or Wrap, black bars found and cut, seats lit by the picture. On the PC the shipping shaders were drawn from seven views in Chrome's WebGL, the bar finder passed its own test, the Java compiled and the Dome was played through with a pretend controller. **Nothing of this has run on a phone.**
+- **Costs.** The video is started before mounting the phone, sharing ends after 30 minutes, the app's sound comes without the hall's acoustics, lasers and sparks are off, and protected apps show black. The Dome's hall is 130,000 triangles an eye, drawn in the phone's own renderer, not yet timed.
+- **Catalogue (founder).** GFC and Hunter Inbound replace Clubhouse (on hold) and Wildwater (dropped); Dead Signal becomes a zombie survival shooter. Online: Drone Racer, Night Circuit and Hunter Inbound only. Every game must meet [design.md 11.1](design.md).
+- EditMode 378/378.
+- **Phone checks waiting, all ours now:** CF-001 Escapes, CF-002 to CF-003 Drone Racer, CF-004 the Dome, FD-001 Immersive 3D comfort and frame time, FD-002 YouTube on the Dome (start, orientation, head tracking, bars, Fill and Wrap by two-finger tap, return, 60 draws a second for 20 minutes).
+- Four commits on `lane/qa-device` up to c0e9191 are still only on this computer.
+- Next: GFC's record, its look for approval, then its first playable match.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
