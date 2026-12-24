@@ -36,3 +36,21 @@ Still to search: Ludo with a licence, onboarding/tutorial kits, Hindi/Arabic Tex
 | Phone camera at 30 fps | Android Camera2 (platform API) | ✅ platform | — | BBCamera.java, AndroidHandCamera.cs |
 | UI fonts | Fraunces (display), Instrument Sans (UI) | ✅ OFL-1.1 | 2026 | Instanced with fontTools; OFL texts in Art/Fonts |
 | Artwork: panoramas, tiles, icons | Codex image generation, to our brief (docs/codex-prompts/v3-art-brief.md) | ✅ ours | 2026-12 | design/art, design/icons; export_art.py |
+
+## Visuals and hand controls: libraries reviewed 24 December 2026
+
+Licences read through the GitHub API. **None of these has been added to the app.** The Escapes are our own code.
+
+| Repo | Licence | Use |
+|---|---|---|
+| brenpoly/CardboardXR | ✅ Apache-2.0 | Already our base |
+| homuler/MediaPipeUnityPlugin | ✅ MIT | Alternative hand and pose tracking |
+| MixedRealityToolkit-Unity | ✅ BSD-3 | Near-touch buttons, sliders, hand constraints |
+| ultraleap/UnityPlugin, ultraleap/Unity-Hand-Interaction-Experiments | ✅ Apache-2.0, BSD-3 | Hands that push and grasp physical objects |
+| oculus-samples/Unity-FirstHand, Unity-NorthStar, Unity-MoveFast | ⚠ MIT code, but may need Meta's SDK, which has its own licence | Study the techniques only |
+| Depth-Anything-V2 (Small), Video-Depth-Anything | ✅ Apache-2.0 (Small only) | Candidates for Immersive 3D |
+| sinnwrig/URP-Fog-Volumes, BasisVR/URPVolumetricFog | ✅ MIT | Fog, if the phone proves to have the headroom |
+| ZloyKorovanovich/Oceana-URP, EggyStudio/Unity.Environment.Ocean | ✅ Apache-2.0, MPL-2.0 | Open sea for Wildwater |
+| yessGlory17/android-vision | ⛔ GPL-3.0 | Can't ship in the app. Ideas and internal comparison only |
+| blaineam/Afterglow | ⛔ AGPL | Avoid |
+| Unity XR-Interaction-Toolkit-Examples, BoatAttack, googlevr/cardboard, keijiro/KinoGlitch | ❓ Licence not clear from the API | Don't use until read |

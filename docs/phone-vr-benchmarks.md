@@ -12,6 +12,41 @@ The reference setup is a passive viewer, phone gyroscope and Bluetooth gamepad. 
 | NIGHT CIRCUIT · [Polyphony Digital PS VR interview](https://blog.playstation.com/2016/11/15/how-gran-turismo-sport-makes-the-most-of-ps4-pro-and-ps-vr/) and [VR Tour player screenshots](https://ameblo.jp/psvr-kannrininn0/entry-12320837417.html) | The seated cockpit provides a consistent local reference while the course moves past. | Anchor instruments and mirrors to the vehicle. Preserve independent head movement. Compare wet road highlights and tunnel lighting at two reflection update rates. | Drive the same lap against AI. Check wheel angle, speed and gear against simulation data. Look toward an apex and back. Compare frame time entering a wet tunnel and verify a complete lap, finish and restart. |
 | DEAD FREQUENCY · [Creative Assembly interview](https://blog.playstation.com/archive/2014/03/26/behind-terror-alien-isolation-exclusive-interview/) | Behaviour, animation and layered audio work together to establish a responsive threat. | Connect railway relay clicks, emergency lights and a directional threat cue to actual power and patrol states. Preserve a readable route through maintenance corridors. | With headphones, localize a patrol before seeing it, close a door and compare attenuation. Restore power, fail and resume the chapter. Verify the electrical puzzle and inventory survive the checkpoint. |
 
+## Meta Quest 3S benchmark: visual quality and immersive controls · 24 December 2026
+
+Drawn from published specifications, design guides and reviews. No Quest app was run or compared side by side, so nothing here claims parity.
+
+### The hardware gap
+
+| | Quest 3S | Moto G57 Power in a Shinecon | What it means for us |
+| --- | --- | --- | --- |
+| Pixels per eye | [1832 × 1920](https://developers.meta.com/horizon/resources/compare-devices/) | At most about 1200 × 1080, before the lenses crop it ([1080 × 2400 panel](https://m.gsmarena.com/_moto_g57_power_5g-14282.php)) | We can't match its sharpness. Large type, bold shapes, and nothing thinner than about 2 pixels. |
+| Refresh | 72, 90 or 120 Hz | 120 Hz panel; 60 Hz while the camera is on | Steady 60 fps is the gate. |
+| Head tracking | 6DoF | 3DoF | Everything is laid out around a fixed seat. |
+| Hands | Dedicated tracking cameras | One rear camera, hands only where it can see them | Things to touch go in front, between hip and eye height. |
+| Lens spacing | [3 settings](https://www.uploadvr.com/quest-3s-specs/) | Depends on the Shinecon model | The user's model and fit are **not known**. Some models [only take phones up to 6.5"](https://e-catalog.com/VR-SHINECON-SC-G04BS.htm); the G57 is 6.72". |
+
+### Visual quality targets
+
+| Quest reference | Our target | Escapes today (desktop evidence) |
+| --- | --- | --- |
+| Real depth at every distance | No backdrop pictures; both eyes see geometry | Met: all three places are geometry (design.md 3.2b) |
+| [Red Matter 2](https://roadtovr.com/red-matter-2-quest-2-graphics-technical-showcase/): reflections, dynamic light | Water, brass and wet stone respond to the light that is there | Moon and lighthouse on the sea, sky in the bell, firelight on nearby surfaces. No cast shadows. |
+| Air and weather | Distance haze, mist, moving weather in every quarter | Met on desktop |
+| Steady frame rate | 60 fps for 20 minutes on the G57 | **Not measured.** Needs the founder's phone. |
+
+### Immersive control targets
+
+| Quest guidance | Number | Our rule |
+| --- | --- | --- |
+| [Target size](https://developers.meta.com/vr/design/styles_inputs_hit_targets/) | 22 mm at least, 12 mm apart | Grabbable things are 60 mm or more, as phone hand tracking is noisier |
+| [Pinch](https://developers.meta.com/vr/design/hands-ui-best-practices/) | Starts under 1.6 cm, lets go over 3 cm | Starts at 5 cm and lets go at 7 cm between the tracked joints (`HandSubsystemFeed`). Wider than Meta's because one phone camera is noisier; the gap stops flicker |
+| Touch or ray | Touch to about 46 cm, ray from about 1 m | Touch what is in reach; head-aim beyond it |
+| Feedback | Something seen and heard on every contact | Every contact moves the object, sounds, and ticks the phone |
+| [Tracking loss](https://developers.meta.com/vr/design/hands-limitations-mitigations/) | Let go of what is held | Same, and a returning hand never triggers a touch on its first frame |
+| [Direct touch and grab](https://developers.meta.com/horizon/blog/introducing-first-hand/) | Push, grab, throw | Beach: stir the water, grab and skip stones. Monsoon and Himalaya: strike a bell |
+| [Real-world occlusion](https://developers.meta.com/vr/documentation/unity/unity-depthapi-overview/) | Depth sensing hides objects behind real ones | Not in Escapes. Belongs to Your Room; the phone has no depth sensor |
+
 ## Shared runtime reference matrix
 
 | Area and source | Engineering application | Verification |

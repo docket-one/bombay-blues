@@ -86,6 +86,14 @@ Every environment, Home and each experience, is furnished all the way around, no
 - **Sources:** real-looking pieces come from CC0 libraries (Poly Haven) or our own art, restyled to our palette (4.2) and lit by our warm lamps; credited in THIRD_PARTY_NOTICES. No mismatched stock styles in one room.
 - **Each build report** says what is in every direction, with screenshots ahead, left, right, behind, up and down in `reports/screens/`.
 
+### 3.2b Escapes are real places, never pictures (founder rule, 24 Dec 2026: "for escape i dont want still images but real content")
+
+- **No photograph, panorama or painted backdrop**, near or far. Land, sea, cloud, sky, plants and weather are geometry and shaders, so each has its own depth in each eye.
+- **The place moves by itself:** at least one large thing (sea, waterfalls, cloud) and one small thing (embers, grass, flags) move in every quarter. Pausing holds them where they are.
+- **Something within reach answers a hand.** Contact, not only a pinch from afar; it moves as hard as it was struck and makes its own sound. Head-aim with a tap, and the gamepad's right trigger, do the same.
+- **Budget:** at most 150,000 triangles and 20 draw calls an eye before the interface, reported by `EscapeShots` until the phone gives a measured ceiling.
+- **Downside we accept:** generated land and plants are less detailed close up than scanned models or a photograph.
+
 ### 3.3 The home layout
 
 **Version 2 (Bible V3 BB-01/BB-02), replacing the two-window layout below:**
