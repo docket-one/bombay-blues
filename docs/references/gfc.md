@@ -27,7 +27,7 @@ The founder's video sets **Pro Camera Zoom 20, Speed 7, Swing 5, Power Shot Zoom
 
 - **It moves in smoothly.** In the match video it goes from the far view at 147 s to right behind the player by 150 s: about 3 s.
 - It always faces the goal being attacked, and turns with the player near the corners.
-- **What changes in a headset.** The lenses fix the width of view, so it can't widen to 104° in a sprint: the edges are there when you turn your head instead. Speed is shown by closeness, streaks at the edges and sound. The camera never turns or tilts your head for you; it slides, with a soft vignette while it moves in.
+- **What changes in a headset.** The lenses fix the width of view, so it can't widen to 104° in a sprint: the edges are there when you turn your head instead. Speed is shown by closeness, streaks at the edges and sound. The camera never tips the horizon; it slides, with a soft vignette while it moves in.
 
 **Eyes, the second camera** (switch at any time). Eye height, own arms and boots in view, ball at your feet. The founder asked for its running bounce. We tried to measure it frame by frame, but head turns and cuts hid the rhythm, so ours will be tuned side by side with the video. Because a bouncing view is a common cause of sickness in a headset, it gets its own setting: Full, Soft or Off. The bounce moves the view a little and swings the arms, and never tilts the horizon.
 
@@ -270,7 +270,11 @@ Budget for each eye at 60 frames a second, to be measured on the phone and not y
 - **Energy:** the body's own shape swollen into flame, white threads, silk through the grass, and light thrown on players, grass and crowd.
 - **Arena:** nearly dark, rings of white light, a running screen, 30 rows of people standing.
 
-**The camera is closer than EA's.** Its measured distances make players tiny in a headset, so ours stays about 4 to 7 m behind you. The cost: you see less of the pitch, and the ball is out of view more often. An arrow then points to it.
+**The camera is closer than EA's.** Its measured distances make players tiny in a headset, so ours stays about 4 to 7 m behind you. The cost: you see less of the pitch.
+
+**Both cameras face from your player to the ball** (founder, 24 December, after playing). With the ball at your own feet that line swings with every touch, so the camera then faces the goal you attack. Up on the stick is always away from the camera. This replaces the camera that always faced the goal, and the right stick's turns in Eyes. The cost: the view turns without your head turning, which can make people ill, more so in Eyes. Turns are eased, capped at 120° a second, and darken the edges. Comfort on a phone is still to be judged (FD-004).
+
+**The founder's verdict after playing: "ok in first cut but needs work, will do later."**
 
 **The menus, 24 December.** The first ones were rejected ("the menus suck"): grey pills on a dark sheet with the match showing through. [The new ones](../../reports/screens/gfc/menus.jpg) put both teams on the ground of the next match, in its weather, your player on your left and theirs on your right. Seven club badges, a logo, picture tiles for the grounds, a results row for the season, and a score page with bars. One amber button on each page is the way on. All drawn by [make_menu.py](../../tools/art/gfc/make_menu.py). Every club still wears the same kit, so only the badge and the light tell rivals apart.
 

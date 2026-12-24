@@ -75,11 +75,21 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 
 - **GFC plays as a whole game on a computer**: seven a side, referee, set pieces, halves, a saved season of six clubs, quick matches, Pro camera and your own eyes, hands, controller or keyboard, opening trailer, music and crowd. Two grounds (grass and a neon city of glass), each clear, in rain or in snow. Weather is look and sound only, by the founder's decision. What is built and what is not: [gfc.md](references/gfc.md).
 - **Founder's verdicts acted on:** the first look, an early play-through with folded players and a far camera, and the first menus were all rejected and rebuilt. Now: [grounds and weather](../reports/screens/gfc/look-2.jpg), [play](../reports/screens/gfc/match.jpg), [menus](../reports/screens/gfc/menus.jpg).
-- **To try without a phone:** `unity/Builds/GFC-PC/GFC.exe`, made by `FootballDeskBuild`; not in the repository.
+- **To try without a phone:** `unity/Builds/GFC-PC/GFC.exe`, made by `DeskBuild`; not in the repository.
 - **Checks:** EditMode 408/408. A pretend controller played a season match, half-time, full time and the next match, in both cameras and with nothing in hand.
 - **Not done:** a loading trailer, download from our own servers, eighteen of the twenty-four moves, a first lesson, a season of three hours, different kits for each club.
 - **New phone check, FD-004 GFC:** 60 frames a second for 20 minutes in the neon city with rain, comfort of both cameras, playing by hand, reading the menus. About 126 draws an eye before merging, so expect work here.
 - **Night Circuit (founder):** cockpit view without the bar overhead, several circuits, day, night and rain, drifting on real car physics. Brief and first research in [night-circuit.md](references/night-circuit.md). Nothing is built.
 - Next: the founder plays GFC; finish Night Circuit's study and show its look.
+
+## 2026-12-25 | lane/founder | Founder's changes after playing GFC and Drone Racer; Night Circuit's car
+
+- **GFC (founder: "only the character and their physics need to do better, rest is great", later):** both cameras now face from your player to the ball, or the goal when the ball is at your own feet. Measured over a match: 17 degrees off the line on average, turns up to 115 degrees a second.
+- **Drone Racer (founder: "epic"):** Easy has an accelerator, there is a Controls page, and the Steady camera is gone. This is the co-founder's product, changed at the founder's request; please merge before working on it.
+- **PC versions of any game** to try without a phone: `DeskBuild -game gfc|drone`. Games that don't read keys get the keyboard as a controller.
+- **Night Circuit:** study finished, our own car modelled and painted with our brand ([picture](../reports/screens/night-circuit/car.jpg)). No circuit or driving yet.
+- **Checks:** EditMode 414/414 before the Steady camera came out, Drone Racer's 60/60 after. GFC's match and Drone Racer's three stages and freestyle played through by a pretend controller. Pinch to accelerate and fist to boost have not been tried by hand.
+- **For the phone (FD-004, and Drone Racer's checks):** comfort of a camera that turns by itself in GFC, and of the fixed drone camera now that Steady is gone.
+- Next: a stretch of Night Circuit's Royal Park by day, at night and in rain, to judge the look.
 
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.

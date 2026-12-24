@@ -1,6 +1,6 @@
 # Night Circuit: cockpit racing
 
-**Status, 24 December 2026: brief and first research.** Nothing is built. The open points at the end come first (founder rule 7).
+**Status, 24 December 2026: studied; our own car is modelled and painted.** No circuit or driving is built yet.
 
 ## What the founder asked for, 24 December
 
@@ -35,6 +35,9 @@ Read from the video at 1:15, 2:03, 4:20, 7:10 and 10:20 (five moments, not the w
 | Source | Liked | Disliked |
 |---|---|---|
 | [Gran Turismo 7, UploadVR](https://www.uploadvr.com/gran-turismo-7-psvr2-review/) | working dials, real interiors, raindrops, sun in the mirrors, tight passes against rivals who shut the door, varied circuits, driving line and braking help | no way to reach out and touch things, few comfort options, drops to a flat screen for pit stops, needs the internet even alone |
+| [Raceclub on Quest, UploadVR](https://www.uploadvr.com/raceclub-impressions-just-one-more-lap/) and [XR Source](https://xrsource.net/11569/raceclub-review-a-great-start-but-lacks-momentum/), the nearest to ours: a formula racer made for a standalone headset | chasing your own ghost and the next car on the board for two hours, the racing line drawn on the road, holding the wheel in the cockpit | cars pass through each other, too few circuits, no racing against people, scenery nobody remembers |
+| [GRID Legends on Quest, UploadVR](https://www.uploadvr.com/grid-legends-meta-quest-2-review/) | drifting feels tight, triggers for pedals | blurred, jagged picture, mirrors that show nothing, no comfort settings |
+| [Players' comments on the founder's video](https://www.youtube.com/watch?v=7_Q6Qau5zs0), first 40 read | side by side racing, "unique" every time; many ask for rain, night, Monaco and hills like Spa | "motion sickness summarised in 1 video", and that you see less far than on a screen |
 | [F1 24, UploadVR](https://www.uploadvr.com/f1-24-vr-review/) | the run to the first corner, race facts on the wheel instead of floating, wet races, help settings for every skill | worse picture than on a flat screen, a slight camera shake when standing still, crashes, rivals too timid at launch |
 
 Search summaries, not read at the source, also mention head movement lagging behind and making people ill, and advice to turn the halo's pillar off.
@@ -43,15 +46,18 @@ Search summaries, not read at the source, also mention head movement lagging beh
 
 ## Pace
 
-Figures for the real Monza, from search summaries of previews of different years. Check them at the source before using them.
+Measured by a team supplier for the 2016 race, read at the [source](https://www.motorsport.com/f1/news/italian-grand-prix-technical-preview-813671/813671/). It says a lap took about 1 min 23 s round 5.793 km, 244 km/h on average, flat out for 69 percent of it.
 
-| Place | Speed |
-|---|---|
-| End of the main straight | about 350 km/h |
-| First chicane | 70 to 100 km/h |
-| Second chicane | 110 to 120 km/h |
-| Lesmo corners | about 175 km/h |
-| Last long corner | 176 to 215 km/h |
+| Place | Arrive | Slowest | Leave |
+|---|---|---|---|
+| Main straight, first chicane | 355 | 80, first gear, 3.3 s of braking | 90 |
+| Long right-hander | | flat out, 314 | |
+| Second chicane | 340 | 101, third gear, braking over 110 m | 130 |
+| Two right-handers in the trees | 265 and 262 | | 178 and 166 |
+| Third chicane | 342 to 351 | 156, fourth gear, 5.3 g | 234 |
+| Last long corner | 341 | 176, fifth gear, 5.4 g | |
+
+All in km/h. Ours is checked against these numbers.
 
 ## The tyre
 
@@ -69,10 +75,27 @@ The usual published shape for grip against slip angle, [Pacejka's formula](https
 
 Every circuit can be driven by day, at night and in rain. The light shown is the one it is known for.
 
+## The car and its wheel
+
+No free car model may be shared in a public repository: the good ones carry marketplace licences. So [make_car.py](../../tools/art/circuit/make_car.py) and [paint_car.py](../../tools/art/circuit/paint_car.py) make [our own](../../reports/screens/night-circuit/car.jpg), with Bombay Blues as its sponsor (founder). Real drivers change the car's settings from the wheel, so each button has a job, and none is needed to race:
+
+- **Buttons:** Boost, Pause, look Back, Light, Radio, racing Line; Pit, Reset, View, Snap (ScreenSnap), Help, Music.
+- **Dials:** Slide (how much it catches a drift for you), Brakes, Power, Tyres, Diff.
+
+## Driving it
+
+| | Hands | Controller | Keyboard |
+|---|---|---|---|
+| Steer | hold the wheel with both hands and turn it | left stick | A, D |
+| Accelerate | right pinch, further forward is more | right trigger | W |
+| Brake | left pinch | left trigger | S |
+| Slide | brake into the turn, then accelerate; or a flick | the same, or X for the handbrake | Space |
+
+Reviews say a held wheel is the best part of Raceclub and also that losing the grip ruins it. Hands out of sight therefore hold the last angle for a moment and ease straight; they never snap.
+
+**Car physics worth reading, all MIT:** [TLab Vehicle Physics](https://github.com/TLabAltoh/TLabVehiclePhysics) (this tyre formula in Unity) and [Tork](https://github.com/adrenak/tork). Ours is written for one light body and four wheels, with weight moving between them, downforce with speed, and less grip in the wet.
+
 ## Still to find out
 
-- The whole video at full size, and players' comments.
-- Real onboard laps for pace, with speeds read at the source.
-- How a phone draws mirrors, rain and a full field of cars. Mirrors draw the scene again, so they are the largest cost.
-- How to steer without a wheel: hands on a held wheel, a controller stick, or your head.
-- The car: model our own, or a free one whose licence we have read.
+- What mirrors, rain and a full field cost on the phone. Nothing found gives figures for mirrors; Meta says [each extra picture drawn costs about half a millisecond on a Quest](https://developers.meta.com/horizon/blog/pc-rendering-techniques-to-avoid-when-developing-for-mobile-vr/) before anything is in it. Plan: one small shared picture for both mirrors, redrawn every second frame, or simple cars drawn on the glass if that is still too dear.
+- How it feels in the headset: comfort at speed, and the wheel by hand.

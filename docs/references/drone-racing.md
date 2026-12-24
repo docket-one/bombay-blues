@@ -24,7 +24,7 @@ Checked 24 December 2026. For Drone Racer.
 | [Floaty, drifting or sluggish drones](https://steamcommunity.com/app/1881200/negativereviews/?browsefilter=toprated) | Quick, heavy feel: real weight and momentum |
 | Chased things speed up unfairly | Rivals fly their own pace and never adjust to yours |
 
-**Comfort.** A [reviewer of a Quest drone game](https://duuro.net/blog/drone-simulator-vr-review-meta-quest-3) felt sharp turns at first and then adapted. We ship with the camera fixed to the drone, as asked for by the co-founder on 24 December 2026 after trying a level-horizon version; a steady horizon and the vignette are there for comfort. Not yet tried in a headset.
+**Comfort.** A [reviewer of a Quest drone game](https://duuro.net/blog/drone-simulator-vr-review-meta-quest-3) felt sharp turns at first and then adapted. We ship with the camera fixed to the drone, as asked for by the co-founder on 24 December 2026 after trying a level-horizon version; the vignette is there for comfort. The *Steady* camera was removed at the founder's wish on 25 December; only the system's Reduce motion still levels the horizon. Not yet tried in a headset.
 
 ## Flight physics (rebuilt 24 December 2026)
 
@@ -38,6 +38,8 @@ The first version steered a speed along the drone's nose: no thrust, gravity or 
 | Turns by driving motors unequally | Four motors with their own lag; thrust first gives way to turning |
 | Shudders when dropped into its own wash | The same, only when falling straight |
 | Self-levelling or full manual ("acro") | *Level* (default) and *Acro*; *Easy* moves the same sticks for you |
+
+**An accelerator for Easy** (founder, 24 December, after playing on a PC: "epic", but "I could not find myself accelerating"). Easy held one speed, reached in under a second. Now you press to go: a crawl of 25 km/h with nothing pressed (a hover in freestyle), building to 145 km/h in about three seconds, and boost on top. The motors strain and the air streaks while you gain speed. By hand a pinch accelerates and a fist boosts; an open hand flies at half pace. With no hand in sight it still holds a steady pace by itself. *Level* and *Acro* keep the real throttle on the left stick. A **Controls** page lists it all for the way you fly.
 
 **Simpler than real:** the body is round for turning purposes (no gyroscopic effects), wind blows evenly everywhere, propellers never break one at a time, and there is no motor tuning. Motor lag, weight distribution and rotor drag are typical values we chose, not measured from one drone.
 
