@@ -28,7 +28,7 @@ Shader "BombayBlues/Circuit Tree"
                 o.p = foot + right * ((corner.x - 0.5) * size + sway) + float3(0, (corner.y - 0.012) * size, 0);
                 o.positionCS = TransformWorldToHClip(mul(_CircuitTo, float4(o.p, 1)).xyz);
                 float mirrored = frac(foot.x * 3.7) > 0.5 ? 1.0 - corner.x : corner.x;
-                o.uv = float4((floor(what.x) + lerp(0.004, 0.996, mirrored)) * 0.25, corner.y, what.y, mirrored == corner.x ? 1.0 : -1.0);
+                o.uv = float4((floor(what.x) + lerp(0.004, 0.996, mirrored)) * 0.25, (step(0.5, frac(foot.x * 1.31 + foot.z * 2.17)) + lerp(0.002, 0.998, corner.y)) * 0.5, what.y, mirrored == corner.x ? 1.0 : -1.0);
                 o.right = right;
                 o.color = color;
                 return o;
@@ -43,9 +43,9 @@ Shader "BombayBlues/Circuit Tree"
                 toward *= dot(toward, CircuitEye() - i.p) < 0.0 ? -1.0 : 1.0;
                 float3 n = normalize(i.right * t.x * i.uv.w + float3(0, 1, 0) * t.z + toward * t.y);
                 float3 view = normalize(CircuitEye() - i.p);
-                half3 lit = leaf.rgb * i.color.rgb * 1.25 * CircuitLight(n, i.color.a, i.uv.z * saturate(1.25 - i.uv.y * 0.7));
+                half3 lit = leaf.rgb * i.color.rgb * 1.45 * CircuitLight(n, i.color.a, i.uv.z * saturate(1.25 - frac(i.uv.y * 2.0) * 0.7));
                 // Sun coming through the leaves towards you.
-                lit += leaf.rgb * half3(1.5, 1.5, 0.5) * pow(saturate(dot(-view, k_Sun) * 0.5 + 0.5), 3.0) * 0.55 * i.color.a * CircuitDay();
+                lit += leaf.rgb * half3(1.35, 1.45, 0.75) * pow(saturate(dot(-view, k_Sun) * 0.5 + 0.5), 3.0) * 0.45 * i.color.a * CircuitDay();
                 return half4(CircuitFinish(lit, i.p, CircuitEye()), cover);
             }
             ENDHLSL

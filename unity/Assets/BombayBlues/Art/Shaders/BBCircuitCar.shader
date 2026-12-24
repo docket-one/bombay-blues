@@ -1,8 +1,9 @@
 // A car, yours and theirs. uv1.x = what (make_car.py): 0 paint, 1 carbon, 2 rubber, 3 metal, 4 cloth, 5 the wheel's face,
-// 6 a light, 7 mirror glass, 8 rim cover, 9 the dash. Colour a = how open to the sky.
+// 6 a light, 7 mirror glass, 8 rim cover, 9 the dash, 10 soft and 11 hard
+// things out of the cockpit's picture (alpha there = how high it stands). Colour a = how open to the sky.
 Shader "BombayBlues/Circuit Car"
 {
-    Properties { _Livery ("Paint", 2D) = "white" {}  _Face ("Steering wheel", 2D) = "black" {}  _Dash ("Dash", 2D) = "black" {}  _Rear ("Behind you", 2D) = "gray" {}  [NoScaleOffset] _Detail ("Grain", 2D) = "gray" {} }
+    Properties { _Livery ("Paint", 2D) = "white" {}  _Face ("Steering wheel", 2D) = "black" {}  _Dash ("Dash", 2D) = "black" {}  _Digits ("Digits", 2D) = "black" {}  _Cockpit ("Gloves and cockpit", 2D) = "gray" {}  _Rear ("Behind you", 2D) = "gray" {}  [NoScaleOffset] _Detail ("Grain", 2D) = "gray" {} }
     SubShader
     {
         Tags { "RenderType" = "Opaque" "Queue" = "Geometry" "RenderPipeline" = "UniversalPipeline" }
@@ -15,8 +16,9 @@ Shader "BombayBlues/Circuit Car"
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Circuit.hlsl"
-            TEXTURE2D(_Livery); SAMPLER(sampler_Livery); TEXTURE2D(_Face); SAMPLER(sampler_Face); TEXTURE2D(_Dash); SAMPLER(sampler_Dash); TEXTURE2D(_Rear); SAMPLER(sampler_Rear);
+            TEXTURE2D(_Livery); SAMPLER(sampler_Livery); TEXTURE2D(_Face); SAMPLER(sampler_Face); TEXTURE2D(_Dash); SAMPLER(sampler_Dash); TEXTURE2D(_Rear); SAMPLER(sampler_Rear); TEXTURE2D(_Digits); SAMPLER(sampler_Digits); TEXTURE2D(_Cockpit); SAMPLER(sampler_Cockpit); float4 _Cockpit_TexelSize;
             float4 _CarAt;      // metres round, metres across, wheel speed (turns a second), revs 0..1
+            float4 _CarDash;    // km/h, gear
             float _CarSun, _CarBrake;
             struct Varyings { float4 positionCS : SV_POSITION; float3 p : TEXCOORD0; float3 n : TEXCOORD1; float4 uv : TEXCOORD2; float3 local : TEXCOORD3; half4 color : COLOR; };
             Varyings vert(float4 positionOS : POSITION, float3 normalOS : NORMAL, float2 uv0 : TEXCOORD0, float2 uv1 : TEXCOORD1, half4 color : COLOR)
@@ -30,6 +32,14 @@ Shader "BombayBlues/Circuit Car"
                 o.local = positionOS.xyz;
                 o.color = color;
                 return o;
+            }
+            // One live digit, its box in the dash's own pixels (1040 by 860, from the top left).
+            half Digit(float2 at, float2 middle, float high, float value)
+            {
+                float2 q = (at - middle) / (high * float2(0.625, 1.0)) + 0.5;
+                float2 uv = float2((q.x + value) * 0.1, 1.0 - q.y);
+                half ink = SAMPLE_TEXTURE2D_GRAD(_Digits, sampler_Digits, uv, ddx(at) / (high * 6.25), ddy(at) / high).r;
+                return all(q > 0.02) && all(q < 0.98) ? ink : 0.0;
             }
             half4 frag(Varyings i) : SV_Target
             {
@@ -45,10 +55,13 @@ Shader "BombayBlues/Circuit Car"
                 if (kind == 0) { color = SAMPLE_TEXTURE2D(_Livery, sampler_Livery, i.uv.xy).rgb; rough = 0.03; shine = 0.05; }
                 else if (kind == 1)
                 {
-                    float2 w = i.local.xz * 260.0;
+                    // Woven the way the panel faces, so upright walls are not striped.
+                    float3 flat = abs(cross(ddx(i.local), ddy(i.local)));
+                    float2 w = (flat.x > max(flat.y, flat.z) ? i.local.yz : flat.y > flat.z ? i.local.xz : i.local.xy) * 260.0;
                     half weave = lerp(step(0.5, frac((floor(w.x) + floor(w.y)) * 0.25)), 0.5, saturate(max(fwidth(w.x), fwidth(w.y)) - 0.3));
-                    color = max(color, 0.030) * (0.75 + 0.6 * weave);
-                    rough = 0.22;
+                    bool plain = max(color.r, max(color.g, color.b)) > 0.12;       // coloured plastic, not weave
+                    color = plain ? color : max(color, 0.042) * (0.70 + 0.7 * weave);
+                    rough = plain ? 0.3 : 0.22;
                 }
                 else if (kind == 2) { rough = 0.62; shine = 0.045; color = max(color, 0.042); color *= 1.0 + 0.5 * SAMPLE_TEXTURE2D(_Detail, sampler_Detail, i.uv.xy * float2(3, 1)).g; }
                 else if (kind == 3) { rough = 0.3; metal = 1.0; }
@@ -68,7 +81,35 @@ Shader "BombayBlues/Circuit Car"
                     return half4(glow * (1.0 - _BBEnvDim), 1);
                 }
                 else if (kind == 8) { rough = 0.2; float ring = frac(atan2(i.local.y, i.local.z) / 6.2832 * 5.0); color *= lerp(lerp(1.0, 2.6, step(ring, 0.18)), 1.3, saturate(_CarAt.z * 0.2)); }
-                else if (kind == 9) { glow = SAMPLE_TEXTURE2D(_Dash, sampler_Dash, i.uv.xy).rgb * 1.15; color = 0.01; rough = 0.08; shine = 0.03; }
+                else if (kind == 9)
+                {
+                    float2 at = float2(i.uv.x, 1.0 - i.uv.y) * float2(1040, 860);
+                    float now = floor(_CarDash.x + 0.5);
+                    half ink = Digit(at, float2(520, 270), 400, _CarDash.y);
+                    ink = max(ink, now >= 100.0 ? Digit(at, float2(82, 170), 142, floor(now / 100.0)) : 0.0);
+                    ink = max(ink, now >= 10.0 ? Digit(at, float2(170, 170), 142, floor(fmod(now, 100.0) / 10.0)) : 0.0);
+                    ink = max(ink, Digit(at, float2(258, 170), 142, fmod(now, 10.0)));
+                    glow = (SAMPLE_TEXTURE2D(_Dash, sampler_Dash, i.uv.xy).rgb + ink * half3(0.87, 0.89, 0.94)) * 1.15;
+                    color = 0.01; rough = 0.08; shine = 0.03;
+                }
+                else if (kind >= 10)
+                {
+                    half4 made = SAMPLE_TEXTURE2D(_Cockpit, sampler_Cockpit, i.uv.xy);
+                    color = made.rgb;
+                    rough = kind == 10 ? 0.95 : 0.4;
+                    shine = kind == 10 ? 0.02 : 0.04;
+                    // Seams, creases and weave stand up by a millimetre or so and catch the light.
+                    float2 t = _Cockpit_TexelSize.xy;
+                    float2 rise = float2(SAMPLE_TEXTURE2D(_Cockpit, sampler_Cockpit, i.uv.xy + float2(t.x, 0)).a - made.a, SAMPLE_TEXTURE2D(_Cockpit, sampler_Cockpit, i.uv.xy + float2(0, t.y)).a - made.a) / t;
+                    float3 px = ddx(i.local), py = ddy(i.local), face = normalize(cross(px, py) + 1e-12);
+                    float2 ux = ddx(i.uv.xy), uy = ddy(i.uv.xy);
+                    float3 a = cross(py, face), b = cross(face, px);
+                    float3 slope = ((a * ux.x + b * uy.x) * rise.x + (a * ux.y + b * uy.y) * rise.y) / (dot(px, a) + 1e-12) * 0.0011;
+                    slope *= min(1.0, 1.4 / max(length(slope), 1e-4));
+                    n = normalize(n - CircuitTurn(TransformObjectToWorldDir(slope, false)));
+                    // Cloth glows a little where you see it edge on.
+                    glow = kind == 10 ? color * 0.16 * pow(1.0 - saturate(dot(n, view)), 3.0) * CircuitLight(n, _CarSun, 0) * open : 0;
+                }
                 half lamp = CircuitPool(_CarAt.x + dot(i.p - eye, _CircuitWay.xyz) * 0.0, _CarAt.y);
                 half3 light = CircuitLight(n, _CarSun, lamp) * open;
                 // Water beads on the paint and softens it.

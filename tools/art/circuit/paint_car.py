@@ -85,8 +85,8 @@ weave = (np.indices((H, W)).sum(0) // 5 % 4 < 2) * 7 + 14
 face = Image.fromarray(np.stack([weave, weave, weave + 3], -1).astype('uint8')); d = ImageDraw.Draw(face)
 P = lambda x, z: ((x + .16) / .32 * W, (.10 - z) / .20 * H)
 def text(x, z, s, size=26, color=(225, 226, 232)): d.text(P(x, z), s, font=F('InstrumentSans-SemiBold', size), fill=color, anchor='mm')
-for x, z, s in [(-.108, .0405, 'BOOST'), (-.084, .0795, 'PAUSE'), (-.0905, .0325, 'BACK'), (-.0735, .0405, 'LIGHT'), (-.106, .0205, 'RADIO'), (-.070, .0135, 'LINE'),
-                (.108, .0405, 'PIT'), (.084, .0795, 'RESET'), (.0905, .0325, 'VIEW'), (.0735, .0405, 'SNAP'), (.106, .0205, 'HELP'), (.070, .0135, 'MUSIC')]: text(x, z, s, 21)
+for x, z, s in [(-.108, .0412, 'BOOST'), (-.084, .0804, 'PAUSE'), (-.0895, .0331, 'BACK'), (-.0735, .0424, 'LIGHT'), (-.106, .0168, 'RADIO'), (-.070, .0118, 'LINE'),
+                (.108, .0412, 'PIT'), (.084, .0804, 'RESET'), (.0895, .0331, 'VIEW'), (.0735, .0424, 'SNAP'), (.106, .0168, 'HELP'), (.070, .0118, 'MUSIC')]: text(x, z, s, 19)
 for x, z, r, s in [(0, -.052, .0165, 'POWER'), (-.048, -.047, .0125, 'BRAKES'), (.048, -.047, .0125, 'TYRES'), (-.078, -.070, .0115, 'SLIDE'), (.078, -.070, .0115, 'DIFF')]:
     cx, cy = P(x, z)
     for i in range(11):
@@ -97,18 +97,22 @@ im = word.resize((330, int(330*word.height/word.width))); face.paste(Image.new('
 d.rounded_rectangle([*P(-.056, .0725), *P(.056, -.0225)], 14, fill=(4, 4, 6), outline=(60, 62, 70), width=4)
 face.save(f'{out}/wheel.png')
 
-def dash(name, gear, speed, place, lap, gap, power, hot):   # what the game will draw live, 0.104 m by 0.086 m
+def dash(name, place, lap, gap, power, hot):   # what the game will draw live, 0.104 m by 0.086 m
     W, H = 1040, 860; im = Image.new('RGB', (W, H), (3, 4, 7)); d = ImageDraw.Draw(im)
     t = lambda x, y, s, size, c=(240, 242, 248), a='mm', f='InstrumentSans-SemiBold': d.text((x, y), s, font=F(f, size), fill=c, anchor=a)
-    t(W/2, 270, gear, 430); grey = (150, 156, 172)
-    t(40, 70, 'KM/H', 44, grey, 'lm'); t(36, 170, speed, 150, a='lm'); t(W-40, 70, 'PLACE', 44, grey, 'rm'); t(W-36, 170, place, 150, AMBER, 'rm')
+    grey = (150, 156, 172)
+    t(40, 70, 'KM/H', 44, grey, 'lm'); t(W-40, 70, 'PLACE', 44, grey, 'rm'); t(W-36, 170, place, 150, AMBER, 'rm')
     t(40, 300, 'LAP', 44, grey, 'lm'); t(36, 375, lap, 90, a='lm'); t(W-40, 300, 'AHEAD', 44, grey, 'rm'); t(W-36, 375, gap, 90, (120, 230, 140), 'rm')
     d.rounded_rectangle([30, 490, W-30, 585], 16, fill=(24, 28, 40)); d.rounded_rectangle([30, 490, 30+(W-60)*power, 585], 16, fill=(52, 196, 108)); t(W/2, 538, 'BOOST', 52, (4, 10, 8))
     for i, h in enumerate(hot):
         x = 30 + i*(W-60)/4; c = (52, 150, 220) if h < 85 else (52, 196, 108) if h < 105 else (240, 90, 50)
         d.rounded_rectangle([x+8, 625, x+(W-60)/4-8, 820], 16, fill=tuple(v//4 for v in c), outline=c, width=6); t(x+(W-60)/8, 722, f'{h}°', 78)
     im.save(f'{out}/dash-{name}.png')
-dash('day', '7', '296', '3', '4/12', '0.6', .72, (96, 98, 101, 99)); dash('night', '5', '214', '2', '9/12', '1.1', .44, (92, 95, 99, 97)); dash('rain', '4', '168', '5', '2/12', '0.9', .88, (74, 77, 82, 80))
+dash('day', '3', '4/12', '0.6', .72, (96, 98, 101, 99)); dash('night', '2', '9/12', '1.1', .44, (92, 95, 99, 97)); dash('rain', '5', '2/12', '0.9', .88, (74, 77, 82, 80))
+
+digits = Image.new('L', (1600, 256)); d = ImageDraw.Draw(digits)     # speed and gear are live: ten cells, 160 by 256
+for i in range(10): d.text((i*160+80, 128), str(i), font=F('InstrumentSans-SemiBold', 258), fill=255, anchor='mm')
+digits.save(f'{out}/digits.png')
 
 # ---- Rivals wear the same shapes in their own colours ----
 base = np.array([RED, NAVY, CREAM, AMBER], float); im = np.array(car.resize((1024, 1024), Image.LANCZOS), float)

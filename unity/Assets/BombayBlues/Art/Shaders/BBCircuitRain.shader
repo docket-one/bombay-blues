@@ -54,7 +54,7 @@ Shader "BombayBlues/Circuit Rain"
                 }
                 if (seed.y > 4.5)
                 {
-                    o.positionCS = TransformObjectToHClip(float3(place.x, 0.012, place.z));
+                    o.positionCS = TransformObjectToHClip(float3(place.x, place.y + 0.018, place.z));
                     o.corner = float3(corner.x, 0, 6.5);
                     o.level = seed.x * lerp(0.72, 0.25, _CircuitWet);
                     return o;

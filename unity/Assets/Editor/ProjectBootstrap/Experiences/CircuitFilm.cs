@@ -14,7 +14,7 @@ namespace ProjectBootstrap
     {
         static readonly int s_From = Shader.PropertyToID("_CircuitFrom"), s_To = Shader.PropertyToID("_CircuitTo"), s_Velocity = Shader.PropertyToID("_CircuitVelocity"),
             s_Way = Shader.PropertyToID("_CircuitWay"), s_Time = Shader.PropertyToID("_CircuitTime"), s_Night = Shader.PropertyToID("_CircuitNight"), s_Wet = Shader.PropertyToID("_CircuitWet"),
-            s_At = Shader.PropertyToID("_CarAt"), s_Sun = Shader.PropertyToID("_CarSun"), s_Brake = Shader.PropertyToID("_CarBrake"), s_Slide = Shader.PropertyToID("_CarSlide"), s_Glass = Shader.PropertyToID("_CircuitGlass");
+            s_At = Shader.PropertyToID("_CarAt"), s_Sun = Shader.PropertyToID("_CarSun"), s_Brake = Shader.PropertyToID("_CarBrake"), s_Dash = Shader.PropertyToID("_CarDash"), s_Slide = Shader.PropertyToID("_CarSlide"), s_Glass = Shader.PropertyToID("_CircuitGlass");
         static readonly Vector3 k_Eye = new(0f, 0.86f, -1.62f);
 
         public static void Run()
@@ -25,7 +25,8 @@ namespace ProjectBootstrap
                 ShaderUtil.allowAsyncCompilation = false;
                 var folder = all[Array.IndexOf(all, "-film") + 1];
                 Directory.CreateDirectory(folder);
-                Film(folder, Array.IndexOf(all, "-clips") >= 0);
+                var clips = Array.IndexOf(all, "-clips");
+                Film(folder, clips < 0 ? null : all[clips + 1].Split(','));
                 EditorApplication.Exit(0);
             }
             catch (Exception exception)
@@ -35,38 +36,23 @@ namespace ProjectBootstrap
             }
         }
 
-        // How fast a good driver goes at every metre: the corners' grip, then braking back and pulling away from them.
-        static float[] Speeds(CircuitLine line, float grip)
-        {
-            var n = (int)line.Length;
-            var v = new float[n];
-            for (var i = 0; i < n; i++)
-                v[i] = Mathf.Min(96f, Mathf.Sqrt(grip * 11f / Mathf.Max(0.0002f, Mathf.Abs(line.Bend(i)) * 0.62f)));
-            for (var lap = 0; lap < 2; lap++)
-            {
-                for (var i = n - 1; i >= 0; i--)
-                    v[i] = Mathf.Min(v[i], Mathf.Sqrt(v[(i + 1) % n] * v[(i + 1) % n] + 2f * 36f * grip));
-                for (var i = 0; i < n; i++)
-                    v[i] = Mathf.Min(v[i], Mathf.Sqrt(v[(i + n - 1) % n] * v[(i + n - 1) % n] + 2f * 13f * grip * Mathf.Clamp01(1.03f - v[(i + n - 1) % n] / 98f)));
-            }
-            return v;
-        }
-
-        // The clear screen round the driver, up to just over eye height: metres round it and up it in uv0.
+        // Your visor: a piece of a ball that turns with your head and covers all you see, hands and wheel too. uv0 = how far
+        // over it (as if it were 0.8 m away) from the point under your chin where the air first meets it, so everything the air
+        // does to a drop is a straight line away from there: up in the middle, flatter towards the sides.
         static Mesh Glass()
         {
             var shaper = new NatureKit.Shaper();
-            const int columns = 48, rows = 6;
-            const float radius = 0.78f;
+            const int columns = 56, rows = 36;
+            const float radius = 0.40f, seen = 0.80f;
+            var first = Quaternion.Euler(56f, 0f, 0f);
             for (var c = 0; c <= columns; c++)
                 for (var r = 0; r <= rows; r++)
                 {
-                    var turn = Mathf.Lerp(-1.45f, 1.45f, c / (float)columns);
-                    var up = r / (float)rows;
-                    var high = 0.66f + up * 0.72f;
-                    var round = new Vector3(Mathf.Sin(turn), 0f, Mathf.Cos(turn));
-                    var out1 = radius - up * up * 0.20f;
-                    shaper.Add(new Vector3(k_Eye.x, 0f, k_Eye.z) + round * out1 + Vector3.up * high, (round + Vector3.up * 0.35f * up).normalized, Color.white, new Vector2(turn * radius, up * 0.76f));
+                    float turn = Mathf.Lerp(-1.75f, 1.75f, c / (float)columns), up = Mathf.Lerp(-0.95f, 1.25f, r / (float)rows);
+                    var out1 = new Vector3(Mathf.Sin(turn) * Mathf.Cos(up), Mathf.Sin(up), Mathf.Cos(turn) * Mathf.Cos(up));
+                    var from = Quaternion.Inverse(first) * out1;
+                    var far = Mathf.Acos(Mathf.Clamp(from.z, -1f, 1f));
+                    shaper.Add(out1 * radius, out1, new Color(1f, 1f, 1f, Mathf.InverseLerp(1.25f, 0.95f, up) * Mathf.InverseLerp(1.75f, 1.35f, Mathf.Abs(turn))), new Vector2(from.x, from.y).normalized * (far * seen));
                     if (c == 0 || r == 0)
                         continue;
                     int d = shaper.Points.Count - 1, b = d - 1, a = b - rows - 1, e = d - rows - 1;
@@ -74,20 +60,6 @@ namespace ProjectBootstrap
                     shaper.Triangle(a, d, e);
                 }
             return shaper.Mesh();
-        }
-
-        // How far the tail hangs out at every metre, in degrees: nose into the corner. Zero on the straights.
-        static float[] Slides(CircuitLine line, float most)
-        {
-            var n = (int)line.Length;
-            var raw = new float[n];
-            for (var i = 0; i < n; i++)
-                raw[i] = most * Mathf.Clamp(line.Bend(i + 6f) / 0.016f, -1f, 1f) * Mathf.InverseLerp(0.004f, 0.009f, Mathf.Abs(line.Bend(i + 6f)));
-            var smooth = new float[n];
-            for (var i = 0; i < n; i++)
-                for (var k = -14; k <= 14; k++)
-                    smooth[i] += raw[(i + k + n) % n] * (15f - Mathf.Abs(k)) / 225f;
-            return smooth;
         }
 
         // kind: 0 rain round you, 1 water off a car's wheels, 6 smoke and dust off them.
@@ -111,7 +83,7 @@ namespace ProjectBootstrap
             return mesh;
         }
 
-        static void Film(string folder, bool clips)
+        static void Film(string folder, string[] clips)
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var importer = (ModelImporter)AssetImporter.GetAtPath(CircuitSetup.Art + "Car.fbx");
@@ -123,7 +95,10 @@ namespace ProjectBootstrap
             }
             var line = CircuitLine.RoyalPark();
             var world = new GameObject("World").transform;
+            CircuitSetup.Keep = false;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
             CircuitSetup.Place(line, world);
+            Debug.Log($"[Circuit] built in {watch.Elapsed.TotalSeconds:F0} s");
 
             var sky = GameObject.CreatePrimitive(PrimitiveType.Sphere).transform;
             sky.GetComponent<Renderer>().sharedMaterial = CircuitSetup.Dress("Sky", "Circuit Sky");
@@ -135,9 +110,9 @@ namespace ProjectBootstrap
                 CircuitSetup.Picture(dash);
             var rear = new RenderTexture(512, 256, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 2 };
             var wheel = CircuitSetup.Picture("wheel");
-            Material Paint(string name) => CircuitSetup.Dress(name, "Circuit Car", ("_Livery", CircuitSetup.Picture(name)), ("_Face", wheel));
+            Material Paint(string name) => CircuitSetup.Dress(name, "Circuit Car", ("_Livery", CircuitSetup.Picture(name)), ("_Face", wheel), ("_Digits", CircuitSetup.Picture("digits", linear: true)), ("_Cockpit", CircuitSetup.Picture("cockpit")));
             var mine = Paint("car");
-            var you = CircuitSetup.Build("You", null, mine, true);
+            var you = CircuitSetup.Build("You", world, mine, true);
             var rivals = new CircuitSetup.Car[3];
             var rainMaterial = AssetDatabase.LoadAssetAtPath<Material>(CircuitSetup.Folder + "/Rain.mat");
             void Water(string name, Transform under, int drops, float kind = 0f)
@@ -198,40 +173,100 @@ namespace ProjectBootstrap
             var behind = new GameObject("Behind").AddComponent<Camera>();
             (behind.nearClipPlane, behind.farClipPlane, behind.fieldOfView, behind.targetTexture) = (0.3f, 7000f, 22f, rear);
             (behind.clearFlags, behind.backgroundColor) = (CameraClearFlags.SolidColor, Color.black);
-            behind.transform.SetPositionAndRotation(new Vector3(0f, 1.05f, -4.8f), Quaternion.Euler(0f, 180f, 0f));
+            behind.transform.SetParent(you.Root, false);
+            behind.transform.SetLocalPositionAndRotation(new Vector3(0f, 1.05f, -4.8f), Quaternion.Euler(0f, 180f, 0f));
             camera.targetTexture = target;
+            glass.transform.SetParent(camera.transform, false);
             var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
             var block = new MaterialPropertyBlock();
 
-            var slides = new float[(int)line.Length];
-            float Slide(float at) => slides[(int)Mathf.Repeat(at, slides.Length)];
-            (Vector3, Quaternion) Pose(float at, float across)
+            // ---- Everyone is driven: nothing below moves a car except its own tyres, springs, engine and hits ----
+            var cars = new CircuitCar[4];
+            var pilots = new CircuitPilot[4];
+            var shown = new[] { you, rivals[0], rivals[1], rivals[2] };
+            var head = new CircuitHead();
+            // Where your eyes' frame has got to: it follows the car late and softly, so the car shakes and leans round you.
+            float eyesHigh = 0f, eyesNose = 0f, eyesLean = 0f, blown = 0f;
+            const float leaning = 2.4f;      // how much more the body leans on its springs than a real one's: seen, not driven
+
+            void Follow(float seconds)
             {
-                var a = line.Point(at - 1.8f, line.Line(at - 1.8f) + across);
-                var b = line.Point(at + 1.8f, line.Line(at + 1.8f) + across);
-                return ((a + b) / 2f, Quaternion.LookRotation(b - a));
+                var car = cars[0];
+                float E(float speed) => seconds <= 0f ? 1f : 1f - Mathf.Exp(-seconds * speed);
+                eyesHigh = Mathf.Lerp(eyesHigh - (seconds <= 0f ? 0f : -car.Going.magnitude * seconds * line.Along(car.Round).y * Mathf.Sign(car.Forward)), car.Lift - CircuitCar.Rest, E(16f));
+                eyesNose = Mathf.Lerp(eyesNose, car.RoadNose + (car.Nose - car.RoadNose) * 0.6f, E(8f));
+                eyesLean = Mathf.Lerp(eyesLean, car.RoadLean * 0.8f + (car.Lean - car.RoadLean) * 0.6f, E(6f));
             }
-            void Dress(CircuitSetup.Car car, int which, float at, float across, float speed, float brake)
+            void Step(float seconds)
             {
+                for (var i = 0; i < 4; i++)
+                {
+                    pilots[i].Mind(cars[i], cars, seconds);
+                    pilots[i].Drive(cars[i]);
+                }
+                for (var i = 0; i < 4; i++)
+                    cars[i].Move(seconds);
+                for (var i = 0; i < 4; i++)
+                    for (var j = i + 1; j < 4; j++)
+                        CircuitCar.Meet(cars[i], cars[j]);
+                head.Move(cars[0], seconds);
+                Follow(seconds);
+                blown += (cars[0].Speed / 90f * 0.95f - 0.035f) * seconds;
+                for (var i = 0; i < 4; i++)
+                    for (var w = 0; w < 4; w++)
+                    {
+                        ref var wheel = ref cars[i].Wheels[w];
+                        var level = wheel.On == CircuitGround.Road ? Mathf.InverseLerp(1.15f, 3.2f, wheel.Sliding) * Mathf.InverseLerp(300f, 2600f, wheel.Load) * Mathf.InverseLerp(1f, 5f, cars[i].Speed) : 0f;
+                        marks.Lay(i * 4 + w, Foot(cars[i], w), cars[i].Ahead, level);
+                    }
+            }
+            static Vector3 Foot(CircuitCar car, int w)
+            {
+                var p = car.At + car.Ahead * (w < 2 ? CircuitCar.FrontAxle : CircuitCar.RearAxle) + car.Right * ((w % 2 == 0 ? -1f : 1f) * (w < 2 ? 0.80f : 0.76f));
+                p.y = car.Wheels[w].Ground;
+                return p;
+            }
+            static (Vector3, Quaternion) Frame(CircuitCar car, float high, float nose, float lean)
+            {
+                var q = Quaternion.Euler(0f, car.Yaw * Mathf.Rad2Deg, 0f) * Quaternion.Euler(-nose * Mathf.Rad2Deg, 0f, -lean * Mathf.Rad2Deg);
+                return (new Vector3(car.At.x, high, car.At.z) + q * new Vector3(0f, 0f, CircuitCar.FrontAxle), q);
+            }
+            void Dress(int which, float time)
+            {
+                var (car, body) = (cars[which], shown[which]);
+                float smoke = 0f, dust = 0f, rough = 0.0006f + 0.0010f * car.Revs;
+                foreach (var wheel in car.Wheels)
+                {
+                    smoke = Mathf.Max(smoke, wheel.On == CircuitGround.Road ? Mathf.InverseLerp(1.5f, 4.5f, wheel.Sliding) * Mathf.InverseLerp(500f, 2500f, wheel.Load) : 0f);
+                    dust = Mathf.Max(dust, wheel.On is CircuitGround.Grass or CircuitGround.Gravel ? Mathf.InverseLerp(4f, 25f, car.Speed) : 0f);
+                    rough += wheel.On == CircuitGround.Road ? 0.0004f * Mathf.Clamp01(wheel.Sliding - 1f) : 0.0016f * Mathf.Clamp01(car.Speed / 20f);
+                }
                 block.Clear();
-                float slide = Slide(at), hang = Mathf.InverseLerp(5f, 14f, Mathf.Abs(slide)), off = Mathf.InverseLerp(6.2f, 7.4f, Mathf.Abs(line.Line(at) + across));
-                block.SetVector(s_Slide, new Vector4(Mathf.Max(hang, brake * Mathf.InverseLerp(60f, 85f, speed) * 0.25f), off * Mathf.InverseLerp(8f, 30f, speed), -Mathf.Sin(slide * Mathf.Deg2Rad) * speed * 0.25f, speed));
-                block.SetVector(s_At, new Vector4(at, line.Line(at) + across, speed / 2.26f, brake > 0f ? 0.35f : 0.35f + 0.65f * Mathf.Repeat(speed / 14f, 1f)));
-                block.SetFloat(s_Sun, CircuitSetup.Shade(line.Point(at, line.Line(at) + across, 0.6f)));
-                block.SetFloat(s_Brake, brake);
-                foreach (var part in car.Parts)
+                block.SetVector(s_Slide, new Vector4(smoke, dust, Vector3.Dot(car.Going, car.Right) * 0.25f, car.Speed));
+                block.SetVector(s_At, new Vector4(car.Round, car.Across, car.Speed / 2.26f, car.Revs));
+                block.SetFloat(s_Sun, CircuitSetup.Shade(new Vector3(car.At.x, car.Lift + 0.6f, car.At.z)));
+                block.SetFloat(s_Brake, car.Brake);
+                block.SetVector(s_Dash, new Vector4(car.Speed * 3.6f, car.Gear, 0f, 0f));
+                foreach (var part in body.Parts)
                     part.SetPropertyBlock(block);
-                foreach (var hub in car.Wheels)
-                    hub.localRotation = Quaternion.Euler(at / 0.36f * Mathf.Rad2Deg % 360f, 0f, 0f);
-                var turn = Mathf.Atan(3.6f * line.Bend(at + 2f)) * Mathf.Rad2Deg - slide * 0.85f;
-                foreach (var fin in car.Fins)
-                    fin.localRotation = Quaternion.Euler(0f, turn, 0f);
-                // Rubber where the back tyres slide.
-                var (spot, heading) = Pose(at, across);
-                heading *= Quaternion.Euler(0f, slide, 0f);
-                for (var side = 0; side < 2; side++)
-                    marks.Lay(which * 2 + side, spot + heading * new Vector3(side == 0 ? -0.76f : 0.76f, 0f, -3.6f), heading * Vector3.forward, Mathf.Max(hang, brake * Mathf.InverseLerp(70f, 90f, speed) * 0.5f));
-                car.Steering.localRotation = Quaternion.Euler(14f, 0f, 0f) * Quaternion.Euler(0f, 0f, -Mathf.Clamp(turn * (Mathf.Abs(slide) > 3f ? 4.5f : 9f), -82f, 82f));
+                // The body rides on its springs and trembles with the engine; the wheels stay on the road.
+                float Shake(float seed) => (Mathf.PerlinNoise(time * 23f, seed) - 0.5f) * 2f + (Mathf.PerlinNoise(time * 41f, seed + 9f) - 0.5f);
+                var (p, q) = Frame(car, car.Lift - CircuitCar.Rest, car.RoadNose + (car.Nose - car.RoadNose) * leaning, car.RoadLean + (car.Lean - car.RoadLean) * leaning);
+                body.Root.SetLocalPositionAndRotation(p + q * new Vector3(Shake(which + 1f) * 0.5f, Shake(which + 2f), 0f) * rough, q);
+                for (var w = 0; w < 4; w++)
+                {
+                    var hub = body.Wheels[w].parent;
+                    var place = Foot(car, w) + Vector3.up * 0.36f;
+                    hub.localPosition = body.Root.InverseTransformPoint(world.TransformPoint(place));
+                    var level = Quaternion.Inverse(body.Root.localRotation) * Quaternion.Euler(0f, car.Yaw * Mathf.Rad2Deg, 0f) * Quaternion.Euler(-car.RoadNose * Mathf.Rad2Deg, 0f, -car.RoadLean * Mathf.Rad2Deg);
+                    hub.localRotation = level;
+                    body.Wheels[w].localRotation = Quaternion.Euler(car.Wheels[w].Turned * Mathf.Rad2Deg, 0f, 0f);
+                    if (w < 2)
+                        hub.localRotation *= Quaternion.Euler(0f, car.Wheeled * Mathf.Rad2Deg, 0f);
+                }
+                body.Steering.localRotation = Quaternion.Euler(14f, 0f, 0f) * Quaternion.Euler(0f, 0f, -Mathf.Clamp(car.Wheeled * Mathf.Rad2Deg * 7.5f, -115f, 115f));
+                body.Steering.localPosition = CircuitSetup.Wheel + new Vector3(Shake(which + 3f), Shake(which + 4f), 0f) * rough * 1.2f;
+                body.Reach();
             }
             void Set(int condition)
             {
@@ -241,98 +276,130 @@ namespace ProjectBootstrap
                 mine.SetTexture("_Dash", CircuitSetup.Picture(dashes[condition]));
                 mine.SetTexture("_Rear", rear);
             }
-            var blown = 0f;
-            void Draw(float at, float across, float[] speeds, float time, (float ahead, float across)[] others, string path, Vector3 look, bool outside = false, bool show = true)
+            void Draw(float time, string path, Vector3 look, bool outside = false)
             {
-                float V(float s) => speeds[(int)Mathf.Repeat(s, speeds.Length)];
-                var (p, q) = Pose(at, across);
-                var going = q * Vector3.forward * V(at);
-                Shader.SetGlobalVector(s_Velocity, going);
-                q *= Quaternion.Euler(0f, Slide(at), 0f);
-                var car = Matrix4x4.TRS(p, q, Vector3.one);
-                var back = car.inverse;
+                var car = cars[0];
+                var (p, q) = Frame(car, eyesHigh, eyesNose, eyesLean);
+                var from = Matrix4x4.TRS(p, q, Vector3.one);
+                var back = from.inverse;
                 world.SetPositionAndRotation(back.GetColumn(3), back.rotation);
-                Shader.SetGlobalMatrix(s_From, car);
+                Shader.SetGlobalMatrix(s_From, from);
                 Shader.SetGlobalMatrix(s_To, back);
-                var way = line.Along(at);
-                Shader.SetGlobalVector(s_Way, new Vector4(way.x, way.y, way.z, at));
+                Shader.SetGlobalVector(s_Velocity, car.Going);
+                var way = line.Along(car.Round);
+                Shader.SetGlobalVector(s_Way, new Vector4(way.x, way.y, way.z, car.Round));
                 Shader.SetGlobalFloat(s_Time, time);
-                float Braking(float s) => V(s + 2f) < V(s) - 0.35f ? 1f : 0f;
                 Shader.SetGlobalFloat(s_Sun, CircuitSetup.Shade(p + Vector3.up));
-                blown += (V(at) / 90f * 0.75f + 0.05f) / 30f;
-                Shader.SetGlobalVector(s_Glass, new Vector4(blown, V(at) / 90f, 0f, 0f));
-                Dress(you, 0, at, across, V(at), Braking(at));
-                // The engine through the seat, more over the kerbs and when the tyres slide. Your eyes get a fifth of it.
-                var rough = 0.0007f + 0.0011f * V(at) / 90f + 0.0040f * Mathf.InverseLerp(5.4f, 6.4f, Mathf.Abs(line.Line(at) + across)) + 0.0018f * Mathf.InverseLerp(5f, 14f, Mathf.Abs(Slide(at)));
-                float Shake(float seed) => (Mathf.PerlinNoise(time * 23f, seed) - 0.5f) * 2f + (Mathf.PerlinNoise(time * 41f, seed + 9f) - 0.5f);
-                var jolt = new Vector3(Shake(1f) * 0.5f, Shake(2f), 0f) * rough;
-                you.Root.localPosition = jolt;
-                you.Steering.localPosition = new Vector3(0f, 0.575f, -1.13f) + new Vector3(Shake(3f), Shake(4f), 0f) * rough * 0.8f;
-                for (var i = 0; i < 3; i++)
-                {
-                    var s = at + others[i].ahead;
-                    var (rp, rq) = Pose(s, others[i].across);
-                    rivals[i].Root.SetLocalPositionAndRotation(rp, rq * Quaternion.Euler(0f, Slide(s), 0f));
-                    Dress(rivals[i], i + 1, s, others[i].across, V(s), Braking(s));
-                }
+                Shader.SetGlobalVector(s_Glass, new Vector4(blown, car.Speed / 90f, 0f, 0f));
+                for (var i = 0; i < 4; i++)
+                    Dress(i, time);
                 marks.Show();
-                if (!show)
-                    return;
                 glass.SetActive(!outside);
                 glare.SetActive(!outside);
                 behind.Render();
-                camera.transform.SetPositionAndRotation(outside ? look : k_Eye + jolt * 0.2f, outside ? Quaternion.LookRotation(new Vector3(0f, 0.45f, -1.9f) - look) : Quaternion.Euler(look));
+                if (outside)
+                    camera.transform.SetPositionAndRotation(look, Quaternion.LookRotation(new Vector3(0f, 0.45f, -1.9f) - look));
+                else
+                    camera.transform.SetPositionAndRotation(k_Eye + head.Off, Quaternion.Euler(look) * Quaternion.Euler(0f, 0f, head.Tip * Mathf.Rad2Deg));
                 camera.Render();
                 RenderTexture.active = target;
                 image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
                 RenderTexture.active = null;
                 File.WriteAllBytes(path, image.EncodeToJPG(92));
             }
-
-            Debug.Log($"[Circuit] eye {k_Eye}, body {you.Parts[0].bounds}");
-            var names = new[] { "day", "night", "rain" };
-            for (var c = 0; c < 3; c++)
+            // Puts four cars out: how far round, how far off the line, how fast (of what the place allows), how bold, hanging the tail out or not.
+            void Grid(int condition, params (float round, float beside, float speed, float bold, bool shows)[] places)
             {
-                Set(c);
-                var speeds = Speeds(line, c == 2 ? 0.55f : 1f);
-                float lap = 0f, slowest = 99f;
-                foreach (var v in speeds)
-                    (lap, slowest) = (lap + 1f / v, Mathf.Min(slowest, v));
-                Debug.Log($"[Circuit] {names[c]}: lap {lap:F0} s, slowest {slowest * 3.6f:F0} km/h, fastest {Mathf.Max(speeds) * 3.6f:F0} km/h");
-                // Everyone hangs the tail out here, so the effects can be judged. How far is a setting of the real driving.
-                slides = c == 2 ? Slides(line, 13f) : Slides(line, 21f);
-                (float, float)[] Pack(float time) => new[] { (13f - 3f * Mathf.Sin(time * 0.5f), 1.0f * Mathf.Sin(time * 0.7f)), (33f, -0.8f), (-13f - 2f * Mathf.Sin(time), 0.8f) };
-                // Laps already driven have left their rubber.
-                foreach (var wander in new[] { -0.9f, 0.7f })
-                    for (var s = 0f; s < line.Length; s += 0.9f)
-                        if (Mathf.Abs(Slide(s)) > 4f)
-                            for (var side = 0; side < 2; side++)
-                            {
-                                var (spot, heading) = Pose(s, wander);
-                                heading *= Quaternion.Euler(0f, Slide(s), 0f);
-                                marks.Lay(20 + side, spot + heading * new Vector3(side == 0 ? -0.76f : 0.76f, 0f, -3.6f), heading * Vector3.forward, 0.55f * Mathf.InverseLerp(4f, 14f, Mathf.Abs(Slide(s))));
-                            }
-                var chase = new Vector3(3.4f, 1.55f, -9.2f);
-                if (clips)
+                Set(condition);
+                head = new CircuitHead();
+                for (var i = 0; i < 4; i++)
                 {
-                    foreach (var outside in c == 0 ? new[] { false, true } : new[] { false })
-                    {
-                        var at = c == 0 ? outside ? 1590f : 610f : c == 1 ? line.Length - 420f : 1560f;
-                        var into = $"{folder}/{(outside ? "drift" : names[c])}";
-                        Directory.CreateDirectory(into);
-                        for (var f = 0; f < 240; f++)
-                        {
-                            var time = f / 30f;
-                            Draw(at, 0f, speeds, 20f + time, Pack(time), $"{into}/{f:0000}.jpg", outside ? chase : new Vector3(3f, 0f, 0f), outside);
-                            at += speeds[(int)Mathf.Repeat(at, speeds.Length)] / 30f;
-                        }
-                    }
-                    continue;
+                    var (round, beside, speed, bold, shows) = places[i];
+                    pilots[i] = new CircuitPilot(line, condition == 2 ? 1f : 0f) { Beside = beside, Bold = bold, Shows = shows };
+                    cars[i] = new CircuitCar(line) { Wet = condition == 2 ? 1f : 0f };
+                    cars[i].Put(round, line.Line(round) + beside, Mathf.Min(pilots[i].Fast(round) * speed, 90f));
+                    cars[i].Move(1f / 240f);
+                    cars[i].Hit = 0f;
                 }
-                var spots = new[] { 60f, 700f, 1330f, 1790f, line.Length - 500f };
-                for (var i = 0; i < spots.Length; i++)
-                    Draw(spots[i], 0f, speeds, 20f + i, Pack(i), $"{folder}/{names[c]}-{i}.jpg", new Vector3(3f, 0f, 0f));
-                Draw(spots[3], 0f, speeds, 31f, Pack(1f), $"{folder}/{names[c]}-out.jpg", chase, true);
+                Follow(0f);
+            }
+
+            var names = new[] { "day", "night", "rain" };
+            var chase = new Vector3(3.4f, 1.75f, -9.2f);
+            var seat = new Vector3(3f, 0f, 0f);
+            if (clips == null)
+            {
+                for (var c = 0; c < 3; c++)
+                {
+                    var spots = new[] { 60f, 1330f, 2290f, 2700f, line.Length - 380f };
+                    for (var i = 0; i < spots.Length; i++)
+                    {
+                        Grid(c, (spots[i] - 160f, 0f, 0.8f, 1f, false), (spots[i] - 147f, 1.4f, 0.8f, 0.97f, false), (spots[i] - 120f, -0.8f, 0.8f, 1f, false), (spots[i] - 175f, 0.8f, 0.8f, 1f, false));
+                        for (var n = 0; n < 60 * 9 && Mathf.Repeat(cars[0].Round - spots[i] + 2000f, line.Length) < 2000f; n++)
+                            Step(1f / 60f);
+                        Draw(20f + i, $"{folder}/{names[c]}-{i}.jpg", seat);
+                        if (i == 3)
+                            Draw(20f + i, $"{folder}/{names[c]}-out.jpg", chase, true);
+                    }
+                }
+                return;
+            }
+            foreach (var clip in clips)
+            {
+                var (condition, outside, seconds) = clip switch { "drift" => (0, true, 8f), "crash" => (0, true, 8f), "night" => (1, false, 8f), "rain" => (2, false, 8f), _ => (0, false, 8f) };
+                switch (clip)
+                {
+                    case "start": Grid(0, (6f, -2.6f, 0f, 1f, false), (14f, 2.6f, 0f, 1f, false), (22f, -2.6f, 0f, 1f, false), (-2f, 2.6f, 0f, 1f, false)); break;
+                    case "hills": Grid(0, (2150f, 0f, 0.95f, 1f, false), (2166f, 0.9f, 0.95f, 1f, false), (2195f, -0.8f, 0.95f, 1f, false), (2132f, 0.7f, 0.95f, 1f, false)); break;
+                    case "drift": Grid(0, (1540f, 0f, 0.6f, 1f, true), (1556f, 0.6f, 0.6f, 1f, true), (1585f, 0f, 0.6f, 1f, true), (1520f, 0.5f, 0.6f, 1f, true)); break;
+                    // The one behind leaves its braking too late.
+                    case "crash": Grid(0, (470f, 0.6f, 0.9f, 1f, false), (486f, -1.4f, 0.9f, 0.96f, false), (520f, 0.5f, 0.9f, 1f, false), (454f, 0.4f, 0.98f, 1.35f, false)); break;
+                    case "night": Grid(1, (line.Length - 420f, 0f, 0.9f, 1f, false), (line.Length - 404f, 0.9f, 0.9f, 1f, false), (line.Length - 380f, -0.8f, 0.9f, 1f, false), (line.Length - 438f, 0.7f, 0.9f, 1f, false)); break;
+                    default: Grid(2, (1560f, 0f, 0.9f, 1f, false), (1576f, 0.9f, 0.9f, 1f, false), (1600f, -0.8f, 0.9f, 1f, false), (1542f, 0.7f, 0.9f, 1f, false)); break;
+                }
+                Directory.CreateDirectory($"{folder}/{clip}");
+                const int rate = 48000;
+                var sound = new CircuitSound(rate);
+                var heard = new float[(int)(seconds * rate) * 2];
+                var part = new float[rate / 60 * 2];
+                var others = new CircuitSound.Other[3];
+                float hit = 0f, most = 0f, deepest = 0f, slid = 0f;
+                for (var f = 0; f < (int)(seconds * 60f); f++)
+                {
+                    var time = f / 60f;
+                    if (clip == "start" && time < 1f)
+                        foreach (var pilot in pilots)
+                            pilot.Held = true;
+                    else
+                        foreach (var pilot in pilots)
+                            pilot.Held = false;
+                    Step(1f / 60f);
+                    for (var i = 0; i < 3; i++)
+                    {
+                        var gap = cars[i + 1].At - cars[0].At;
+                        gap.y = 0f;
+                        var far = Mathf.Max(1f, gap.magnitude);
+                        others[i] = new CircuitSound.Other { Revs = cars[i + 1].Revs, Near = far, Side = Vector3.Dot(gap, cars[0].Right) / far, Closing = -Vector3.Dot(cars[i + 1].Going - cars[0].Going, gap) / far };
+                    }
+                    sound.Hear(cars[0], condition == 2 ? 1f : 0f, others);
+                    (hit, most, slid) = (Mathf.Max(hit, cars[0].Hit), Mathf.Max(most, cars[0].Speed), Mathf.Max(slid, Mathf.Abs(cars[0].Slide)));
+                    deepest = Mathf.Max(deepest, head.Off.magnitude);
+                    cars[0].Hit = 0f;
+                    Array.Clear(part, 0, part.Length);
+                    sound.Fill(part, 2, 0.8f);
+                    Array.Copy(part, 0, heard, f * part.Length, part.Length);
+                    if (f % 2 == 0)
+                        Draw(20f + time, $"{folder}/{clip}/{f / 2:0000}.jpg", outside ? chase : seat, outside);
+                }
+                using (var file = new BinaryWriter(File.Create($"{folder}/{clip}.wav")))
+                {
+                    void Text(string s) => file.Write(System.Text.Encoding.ASCII.GetBytes(s));
+                    Text("RIFF"); file.Write(36 + heard.Length * 2); Text("WAVEfmt "); file.Write(16); file.Write((short)1); file.Write((short)2);
+                    file.Write(rate); file.Write(rate * 4); file.Write((short)4); file.Write((short)16); Text("data"); file.Write(heard.Length * 2);
+                    foreach (var s in heard)
+                        file.Write((short)(Mathf.Clamp(s, -1f, 1f) * 32000f));
+                }
+                Debug.Log($"[Circuit] {clip}: ends at {cars[0].Round:F0} m, {cars[0].Speed * 3.6f:F0} km/h, fastest {most * 3.6f:F0}, hardest hit {hit:F1} m/s, slid {slid * Mathf.Rad2Deg:F0} degrees, head moved {deepest * 100f:F1} cm");
             }
             Debug.Log($"[Circuit] {marks.Laid} pieces of rubber laid");
         }

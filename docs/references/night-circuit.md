@@ -1,6 +1,6 @@
 # Night Circuit: cockpit racing
 
-**Status, 25 December 2026: studied; our car and one circuit, Royal Park, can be looked at** by day, at night and in rain ([picture](../../reports/screens/night-circuit/look-1.jpg)). Nobody can drive it yet: the cars follow a line at believable speeds.
+**Status, 25 December 2026: studied; our car and one circuit, Royal Park, can be looked at** by day, at night and in rain ([first look](../../reports/screens/night-circuit/look-1.jpg), [second](../../reports/screens/night-circuit/look-2.jpg)). The cars now drive themselves on real physics, with sound. You cannot take the wheel yet.
 
 ## What the founder asked for, 24 December
 
@@ -41,6 +41,29 @@ Compared with the picture at 2:03.
 | Better in theirs | wheel and gloves are nearer and larger, with stitching and creases; carbon and paint look real; softer, more natural trees | gloves are plain tubes with a cuff, cockpit sides are dark and bare, trees look drawn |
 
 **Asked for by the founder on 25 December, all in the look:** vibration, sun and lamp glare, drifting, tyre smoke, dust off the road, skid marks that stay, and rain on a glass in front of you. The glass is a low clear screen fixed to the car, so the drops have a real distance for your eyes; you see it only by what lands on it. Dust is made but no car leaves the road in the film, so it has not been seen.
+
+## Second look, 25 December: the founder's verdict and what changed
+
+"Car is very stable, elevations are not there, what about inertia, start and stop, friction, collisions? Rain flies upwards. Chassis and suspension should be disconnected. Add sounds. Let rain cover the full view."
+
+Two short films from the founder, both watched: [a lap of what looks like Spa](https://www.youtube.com/shorts/d2Tl5eFVmro) (the horizon never rests, the road drops and climbs) and [a helmet camera at Monza](https://www.youtube.com/shorts/oewBvpnfd6M) (the body jolts apart from its wheels, the head tips in corners, white gloves and red sleeves, the wheel never still, dark trees).
+
+| Asked for | Now |
+|---|---|
+| Hills | Royal Park climbs and falls 29 m, 8 percent at the steepest, with banked corners |
+| Body apart from wheels | four sprung wheels; body, wheels, view and head each move on their own. The film shows 2.4 times the true lean, because the true one is under two degrees |
+| Starting and stopping | 0 to 200 km/h in 5.2 s, 200 to 0 in 70 m. Real cars: about 5 s and 65 m |
+| Grip | the tyre curve below on all four wheels: 4.6 g in corners, 2.5 g in the wet. A driven lap takes 62 s dry, 80 s wet, without leaving the road |
+| Crashes | cars push, spin and share their speed; walls bounce and scrape. No broken parts yet |
+| Rain | on your visor, over everything, straight up in the middle and flatter towards the sides |
+| Sound | engine, gears, rivals passing, wind, road, kerbs, tyres, gravel, rain and hits, all made by us as the car moves |
+| Closer to the video | stitched gloves that really close on the grip, sleeves, padding, switches, a dash showing the true speed and gear, eight darker trees |
+
+**Shortcuts and what they cost**
+- The drift is held by help from the game, 12 to 17 degrees. Without it these cars spin, as real ones do.
+- The dash's lap, place, gap and tyre heat are painted, not live.
+- The engine is made from sums, not recorded: right in pitch and rhythm, thinner than a real one.
+- Rain over the whole view paints every pixel twice, which costs most on a phone. Not measured.
 
 ## What people like and dislike
 

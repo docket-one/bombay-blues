@@ -20,9 +20,10 @@ namespace ProjectBootstrap
         {
             var path = Art + name + ".png";
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
-            if (importer.maxTextureSize != 2048 || importer.sRGBTexture == linear || importer.anisoLevel != 8)
+            var most = name.StartsWith("trees") ? 4096 : 2048;
+            if (importer.maxTextureSize != most || importer.sRGBTexture == linear || importer.anisoLevel != 8)
             {
-                (importer.maxTextureSize, importer.sRGBTexture, importer.anisoLevel, importer.mipmapEnabled) = (2048, !linear, 8, true);
+                (importer.maxTextureSize, importer.sRGBTexture, importer.anisoLevel, importer.mipmapEnabled) = (most, !linear, 8, true);
                 (importer.alphaIsTransparency, importer.mipMapsPreserveCoverage, importer.alphaTestReferenceValue) = (false, cover, 0.42f);
                 importer.npotScale = TextureImporterNPOTScale.None;
                 importer.wrapMode = TextureWrapMode.Clamp;
@@ -45,16 +46,25 @@ namespace ProjectBootstrap
         // How much sun reaches a spot between the trees, once Place has planted them.
         internal static Func<Vector3, float> Shade = _ => 1f;
 
+        // Films need nothing kept: saving some 150 pieces takes half a minute.
+        internal static bool Keep = true;
+
+        static void Piece(string name, Transform parent, Mesh mesh, Material material)
+        {
+            if (Keep)
+            {
+                NatureKit.Place(name, parent, mesh, material, Folder);
+                return;
+            }
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(parent, false);
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            go.GetComponent<MeshRenderer>().sharedMaterial = material;
+        }
+
         struct Tree { public Vector3 Foot; public float Size; public int Kind; }
 
-        // How far the barrier stands from the middle: further back on the outside of a corner.
-        static float Wall(CircuitLine line, float at, int side)
-        {
-            var most = 0f;
-            for (var k = -40f; k <= 40f; k += 10f)
-                most += Mathf.Max(0f, -side * line.Bend(at + k)) / 9f;
-            return 12.5f + Mathf.Min(16f, most * 1500f);
-        }
+        static float Wall(CircuitLine line, float at, int side) => line.Wall(at, side);
 
         internal static Transform Place(CircuitLine line, Transform root)
         {
@@ -75,6 +85,21 @@ namespace ProjectBootstrap
             var rows = new List<Vector3>();
             for (var at = 0f; at < length; at += 6f)
                 rows.Add(line.Middle(at));
+            // The land follows the road: just under it beside the track, and rolling off between one stretch and the next.
+            float Land(Vector3 p)
+            {
+                float sum = 0f, total = 0f, close = float.MaxValue;
+                var which = 0;
+                for (var i = 0; i < rows.Count; i++)
+                {
+                    float x = rows[i].x - p.x, z = rows[i].z - p.z, far = x * x + z * z, w = 1f / ((far + 30f) * (far + 30f));
+                    (sum, total) = (sum + rows[i].y * w, total + w);
+                    if (far < close)
+                        (close, which) = (far, i);
+                }
+                var (at, across) = line.Locate(p, which * 6f);
+                return Mathf.Lerp(line.Height(at, across), sum / total, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(26f, 80f, Mathf.Sqrt(close)))) - 0.65f;
+            }
             var trees = new List<Tree>();
             for (var at = 0f; at < length; at += 4.2f)
                 foreach (var side in new[] { -1, 1 })
@@ -93,6 +118,7 @@ namespace ProjectBootstrap
                             clear &= (p - foot).sqrMagnitude > 17f * 17f || Mathf.Abs(across) < 22f && (p - foot).sqrMagnitude > 14f * 14f;
                         if (!clear)
                             continue;
+                        foot.y = Land(foot) + 0.35f;
                         var kind = random.NextDouble() < 0.60 ? 0 : random.NextDouble() < 0.5 ? 1 : random.NextDouble() < 0.7 ? 2 : 3;
                         trees.Add(new Tree { Foot = foot, Size = (kind == 0 ? Next(13f, 20f) : kind == 3 ? Next(12f, 16f) : Next(12f, 18f)), Kind = kind });
                     }
@@ -163,7 +189,7 @@ namespace ProjectBootstrap
                         ground.Triangle(b, c, a);
                     }
                 }
-                NatureKit.Place($"Road {piece}", circuit, ground.Mesh(), road, Folder);
+                Piece($"Road {piece}", circuit, ground.Mesh(), road);
 
                 void Quad(NatureKit.Shaper into, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color, float kind, float lamp, Vector2 u0, Vector2 u1, float sun)
                 {
@@ -299,9 +325,9 @@ namespace ProjectBootstrap
                         if (corner - i * 50f is var at && at >= from && at < to)
                             for (var bar = 0; bar < i; bar++)
                                 Box(at, at + 0.06f, 9.3f + bar * 0.42f, 9.55f + bar * 0.42f, 0.5f, 1.7f, new Color(0.85f, 0.15f, 0.05f), 0.9f, 1f);
-                NatureKit.Place($"Side {piece}", circuit, built.Mesh(), sides, Folder);
-                NatureKit.Place($"Glow {piece}", circuit, glows.Mesh(), rain, Folder);
-                NatureKit.Place($"Fence {piece}", circuit, fence.Mesh(), wire, Folder);
+                Piece($"Side {piece}", circuit, built.Mesh(), sides);
+                Piece($"Glow {piece}", circuit, glows.Mesh(), rain);
+                Piece($"Fence {piece}", circuit, fence.Mesh(), wire);
             }
 
             var groves = new SortedDictionary<(int, int), NatureKit.Shaper>();
@@ -329,15 +355,32 @@ namespace ProjectBootstrap
                 var bounds = mesh.bounds;
                 bounds.Expand(new Vector3(22f, 44f, 22f));
                 mesh.bounds = bounds;
-                NatureKit.Place($"Trees {x} {z}", circuit, mesh, woods, Folder);
+                Piece($"Trees {x} {z}", circuit, mesh, woods);
             }
-            // The land beyond, just below everything else.
+            // The land beyond: fine squares near the track, wide ones out to the hills.
             var land = new NatureKit.Shaper();
-            for (var i = 0; i < 4; i++)
-                land.Add(new Vector3(i is 0 or 3 ? -2600f : 3400f, -0.14f, i < 2 ? -3000f : 3800f), Vector3.up, new Color(0.9f, 0f, 1f, 1f), new Vector2(0f, 60f));
-            land.Triangle(0, 2, 1);
-            land.Triangle(0, 3, 2);
-            NatureKit.Place("Land", circuit, land.Mesh(), road, Folder);
+            List<float> Lines(float from, float to)
+            {
+                var lines = new List<float> { from - 2600f, from - 1100f, from - 450f, from - 180f, from - 70f };
+                for (var x = from; x <= to; x += 13f)
+                    lines.Add(x);
+                lines.AddRange(new[] { to + 80f, to + 200f, to + 500f, to + 1200f, to + 2700f });
+                return lines;
+            }
+            List<float> xs = Lines(-70f, 890f), zs = Lines(-520f, 1280f);
+            for (var i = 0; i < xs.Count; i++)
+                for (var j = 0; j < zs.Count; j++)
+                {
+                    var p = new Vector3(xs[i], 0f, zs[j]);
+                    p.y = Land(p);
+                    land.Add(p, Vector3.up, new Color(0.9f, 0f, 1f, 1f), new Vector2(0f, 60f));
+                    if (i == 0 || j == 0)
+                        continue;
+                    int d = land.Points.Count - 1, c = d - 1, b = d - zs.Count, a = b - 1;
+                    land.Triangle(a, d, b);
+                    land.Triangle(a, c, d);
+                }
+            Piece("Land", circuit, land.Mesh(), road);
             Debug.Log($"[Circuit] Royal Park: {length:F0} m round, {trees.Count} trees, {pieces} pieces");
             return circuit;
         }
@@ -352,11 +395,31 @@ namespace ProjectBootstrap
             into.Triangle(first, first + 2, first + 3);
         }
 
+        // Where the steering wheel sits.
+        internal static readonly Vector3 Wheel = new(0f, 0.600f, -1.225f);
+        // Your wrists, in the wheel's own space, and your elbows, which stay where they are (make_car.py prints both).
+        static readonly Vector3 k_Wrist = new(0.2004f, -0.0273f, -0.1049f), k_Elbow = new(0.232f, 0.395f, -1.560f);
+
         internal sealed class Car
         {
             public Transform Root;
             public Transform[] Wheels = new Transform[4], Fins = new Transform[2];
             public Transform Steering;
+            public Transform[] Arms;
+
+            // Forearms follow the hands on the wheel.
+            public void Reach()
+            {
+                for (var i = 0; i < 2 && Arms != null; i++)
+                {
+                    var side = new Vector3(i == 0 ? -1f : 1f, 1f, 1f);
+                    var wrist = Steering.localPosition + Steering.localRotation * Vector3.Scale(k_Wrist, side);
+                    var along = wrist - Vector3.Scale(k_Elbow, side);
+                    Arms[i].localPosition = wrist;
+                    Arms[i].localRotation = Quaternion.LookRotation(along, Vector3.up);
+                    Arms[i].localScale = new Vector3(1f, 1f, along.magnitude / 0.3065f);
+                }
+            }
             public Renderer[] Parts;
         }
 
@@ -387,9 +450,16 @@ namespace ProjectBootstrap
                 if (i < 2)
                     car.Fins[i] = Part("Fin", hub, Vector3.zero, side < 0f).parent;
             }
-            car.Steering = Part("Steering", car.Root, new Vector3(0f, 0.575f, -1.13f));
+            car.Steering = Part("Steering", car.Root, Wheel);
             car.Steering.localRotation = Quaternion.Euler(14f, 0f, 0f);
-            if (!yours)
+            if (yours)
+            {
+                Part("Hands", car.Steering, Vector3.zero);
+                Part("Cockpit", car.Root, Vector3.zero);
+                car.Arms = new[] { Part("ArmLeft", car.Root, Vector3.zero), Part("ArmRight", car.Root, Vector3.zero) };
+                car.Reach();
+            }
+            else
             {
                 // Someone has to be driving: a helmet.
                 var helmet = new NatureKit.Shaper();
