@@ -395,35 +395,7 @@ namespace ProjectBootstrap
             into.Triangle(first, first + 2, first + 3);
         }
 
-        // Where the steering wheel sits.
-        internal static readonly Vector3 Wheel = new(0f, 0.600f, -1.225f);
-        // Your wrists, in the wheel's own space, and your elbows, which stay where they are (make_car.py prints both).
-        static readonly Vector3 k_Wrist = new(0.2004f, -0.0273f, -0.1049f), k_Elbow = new(0.232f, 0.395f, -1.560f);
-
-        internal sealed class Car
-        {
-            public Transform Root;
-            public Transform[] Wheels = new Transform[4], Fins = new Transform[2];
-            public Transform Steering;
-            public Transform[] Arms;
-
-            // Forearms follow the hands on the wheel.
-            public void Reach()
-            {
-                for (var i = 0; i < 2 && Arms != null; i++)
-                {
-                    var side = new Vector3(i == 0 ? -1f : 1f, 1f, 1f);
-                    var wrist = Steering.localPosition + Steering.localRotation * Vector3.Scale(k_Wrist, side);
-                    var along = wrist - Vector3.Scale(k_Elbow, side);
-                    Arms[i].localPosition = wrist;
-                    Arms[i].localRotation = Quaternion.LookRotation(along, Vector3.up);
-                    Arms[i].localScale = new Vector3(1f, 1f, along.magnitude / 0.3065f);
-                }
-            }
-            public Renderer[] Parts;
-        }
-
-        internal static Car Build(string name, Transform parent, Material paint, bool yours)
+        internal static CircuitBody Build(string name, Transform parent, Material paint, bool yours)
         {
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(Art + "Car.fbx");
             Transform Part(string part, Transform under, Vector3 at, bool mirrored = false)
@@ -437,26 +409,26 @@ namespace ProjectBootstrap
                 go.transform.localScale = new Vector3(mirrored ? -1f : 1f, 1f, 1f);
                 return go.transform;
             }
-            var car = new Car { Root = new GameObject(name).transform };
-            car.Root.SetParent(parent, false);
-            Part("Body", car.Root, Vector3.zero);
+            var car = new GameObject(name).AddComponent<CircuitBody>();
+            car.transform.SetParent(parent, false);
+            Part("Body", car.transform, Vector3.zero);
             for (var i = 0; i < 4; i++)
             {
                 var side = i % 2 == 0 ? -1f : 1f;
                 var hub = new GameObject("Hub").transform;
-                hub.SetParent(car.Root, false);
+                hub.SetParent(car.transform, false);
                 hub.localPosition = new Vector3(side * (i < 2 ? 0.80f : 0.76f), 0.36f, i < 2 ? 0f : -3.6f);
                 car.Wheels[i] = Part(i < 2 ? "WheelFront" : "WheelRear", hub, Vector3.zero, side < 0f);
                 if (i < 2)
-                    car.Fins[i] = Part("Fin", hub, Vector3.zero, side < 0f).parent;
+                    Part("Fin", hub, Vector3.zero, side < 0f);
             }
-            car.Steering = Part("Steering", car.Root, Wheel);
+            car.Steering = Part("Steering", car.transform, CircuitBody.Wheel);
             car.Steering.localRotation = Quaternion.Euler(14f, 0f, 0f);
             if (yours)
             {
                 Part("Hands", car.Steering, Vector3.zero);
-                Part("Cockpit", car.Root, Vector3.zero);
-                car.Arms = new[] { Part("ArmLeft", car.Root, Vector3.zero), Part("ArmRight", car.Root, Vector3.zero) };
+                Part("Cockpit", car.transform, Vector3.zero);
+                car.Arms = new[] { Part("ArmLeft", car.transform, Vector3.zero), Part("ArmRight", car.transform, Vector3.zero) };
                 car.Reach();
             }
             else
@@ -471,9 +443,8 @@ namespace ProjectBootstrap
                 var go = new GameObject("Helmet", typeof(MeshFilter), typeof(MeshRenderer));
                 go.GetComponent<MeshFilter>().sharedMesh = mesh;
                 go.GetComponent<MeshRenderer>().sharedMaterial = paint;
-                go.transform.SetParent(car.Root, false);
+                go.transform.SetParent(car.transform, false);
             }
-            car.Parts = car.Root.GetComponentsInChildren<Renderer>();
             return car;
         }
     }

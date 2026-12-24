@@ -13,35 +13,44 @@ using Object = UnityEngine.Object;
 namespace ProjectBootstrap
 {
     // One game alone as a Windows program, to try without a phone. Not stereo, no hands, and no measure of a phone's speed.
-    //   Unity -batchmode -projectPath unity -buildTarget Win64 -executeMethod ProjectBootstrap.DeskBuild.Run -game gfc|drone
+    //   Unity -batchmode -projectPath unity -buildTarget Win64 -executeMethod ProjectBootstrap.DeskBuild.Run -game gfc|drone|circuit
     internal static class DeskBuild
     {
         static bool s_Building;
 
         // Each game: how to build its scene, what to call it, and how wide a flat screen shows it.
-        static (DemoSetup setup, string name, string folder, float view) Pick(string game) => game switch
+        static (string assets, Action<string> make, string name, string folder, float view) Pick(string game) => game switch
         {
-            "gfc" => (new FootballSetup(), "GFC", "GFC-PC", 58f),
-            "drone" => (new DroneRacerSetup(), "Drone Racer", "DroneRacer-PC", 80f),
-            _ => throw new ArgumentException($"-game must be gfc or drone, not {game}"),
+            "gfc" => (new FootballSetup().Folder, new FootballSetup().BuildScene, "GFC", "GFC-PC", 58f),
+            "drone" => (new DroneRacerSetup().Folder, new DroneRacerSetup().BuildScene, "Drone Racer", "DroneRacer-PC", 80f),
+            "circuit" => (CircuitSetup.Folder, CircuitStageSetup.Game, "Night Circuit", "NightCircuit-PC", 72f),
+            _ => throw new ArgumentException($"-game must be gfc, drone or circuit, not {game}"),
         };
+
+        // The game as it is on a PC, in a new scene.
+        internal static UnityEngine.SceneManagement.Scene Scene(string game)
+        {
+            var (assets, make, _, _, view) = Pick(game);
+            StereoBuilder.EnsureFolder(assets);
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            make(assets);
+            Desk(assets, view);
+            return scene;
+        }
 
         public static void Run()
         {
             var arguments = Environment.GetCommandLineArgs();
-            var (setup, title, folder, view) = Pick(arguments[Array.IndexOf(arguments, "-game") + 1]);
-            var (desk, to, pointer) = (setup.Folder + "/Desk.unity", $"Builds/{folder}/{title}.exe", setup.Folder + "/Desk pointer.mat");
+            var game = arguments[Array.IndexOf(arguments, "-game") + 1];
+            var (assets, _, title, folder, _) = Pick(game);
+            var (desk, to, pointer) = (assets + "/Desk.unity", $"Builds/{folder}/{title}.exe", assets + "/Desk pointer.mat");
             var name = PlayerSettings.productName;
             var (mode, wide, high) = (PlayerSettings.fullScreenMode, PlayerSettings.defaultScreenWidth, PlayerSettings.defaultScreenHeight);
             var code = 1;
             s_Building = true;
             try
             {
-                StereoBuilder.EnsureFolder(setup.Folder);
-                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-                setup.BuildScene(setup.Folder);
-                Desk(setup.Folder, view);
-                EditorSceneManager.SaveScene(scene, desk);
+                EditorSceneManager.SaveScene(Scene(game), desk);
                 AssetDatabase.SaveAssets();
                 Directory.CreateDirectory(Path.GetDirectoryName(to));
                 PlayerSettings.productName = title;
@@ -99,7 +108,7 @@ namespace ProjectBootstrap
             head.AddComponent<AudioListener>();
             camera.fieldOfView = view;
             camera.nearClipPlane = 0.05f;
-            camera.farClipPlane = 1000f;
+            camera.farClipPlane = 7000f;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = Color.black;
             host.AddComponent<UnityEngine.EventSystems.EventSystem>();

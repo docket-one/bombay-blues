@@ -1,6 +1,6 @@
 // Rain hanging in the air, streaming back at speed (uv1.y < 0.5), the water a car throws up behind it (uv1.y 1),
 // the glow round lamps and tail lights (2, 3), the shade under a car (4), rubber on the road (5: CircuitMarks),
-// smoke and dust off a car's tyres (6, _CarSlide) and the sun in your eyes (7).
+// and the sun in your eyes (7). Smoke and dust are BBCircuitDust.
 Shader "BombayBlues/Circuit Rain"
 {
     Properties { [NoScaleOffset] _Detail ("Grain", 2D) = "gray" {} }
@@ -16,7 +16,6 @@ Shader "BombayBlues/Circuit Rain"
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Circuit.hlsl"
-            float4 _CarSlide;   // smoke, dust, and which way the tail is going (m/s across, m/s back)
             float _CarSun;
             struct Varyings { float4 positionCS : SV_POSITION; float3 corner : TEXCOORD0; half level : TEXCOORD1; half kind : TEXCOORD2; };
             Varyings vert(float4 place : POSITION, float2 corner : TEXCOORD0, float2 seed : TEXCOORD1)
@@ -33,23 +32,6 @@ Shader "BombayBlues/Circuit Rain"
                     o.positionCS.z = o.positionCS.w * (UNITY_NEAR_CLIP_VALUE * 0.999);
                     o.corner = float3(corner, 4);
                     o.level = CircuitDay() * _CarSun;
-                    return o;
-                }
-                if (seed.y > 5.5)
-                {
-                    // Each puff is left where it was made, so from the car it runs back and off to one side, growing as it goes.
-                    float age = frac(place.x + _CircuitTime * 0.62), t = age * 1.6;
-                    float dusty = step(seed.x, _CarSlide.y / max(_CarSlide.x + _CarSlide.y, 0.001));
-                    float3 from = float3((place.y > 0.5 ? 0.78 : -0.78) + (frac(place.y * 2.0) - 0.5) * 0.3, 0.18, -3.75);
-                    from += float3(_CarSlide.z * t * 0.55 + (place.z - 0.5) * t * 1.6, t * (0.55 + place.z * 0.9), -min(_CarSlide.w, 24.0) * t * (0.35 + 0.5 * place.z));
-                    from = CircuitPlace(TransformObjectToWorld(from));
-                    float size = 0.35 + t * (1.5 + place.z);
-                    float3 to = normalize(eye - from), side = normalize(cross(float3(0, 1, 0), to));
-                    float turn = place.z * 6.28 + t, C = cos(turn), S = sin(turn);
-                    o.positionCS = TransformWorldToHClip(mul(_CircuitTo, float4(from + (side * corner.x + cross(to, side) * corner.y) * size, 1)).xyz);
-                    o.corner = float3(corner.x * C - corner.y * S, corner.x * S + corner.y * C, 5.0 + place.z);
-                    o.level = pow(1.0 - age, 1.6) * saturate(age * 9.0) * saturate(max(_CarSlide.x, _CarSlide.y)) * 0.42 * saturate(distance(eye, from) * 0.35 - 0.35) * (1.0 - 0.75 * _CircuitWet);
-                    o.kind = dusty > 0.5 ? 6.6 : 6.0;
                     return o;
                 }
                 if (seed.y > 4.5)
@@ -112,16 +94,6 @@ Shader "BombayBlues/Circuit Rain"
                     half tread = 0.80 + 0.20 * cos(c.x * 14.0);
                     half a = i.level * tread * smoothstep(1.0, 0.72, abs(c.x));
                     return half4(half3(0.012, 0.011, 0.012) * a, a);
-                }
-                if (i.corner.z > 4.5)
-                {
-                    half2 q = c * 0.5 + 0.5;
-                    half4 cloud = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, q * 0.42 + frac(i.corner.z) * 5.0);
-                    half thick = saturate((1.0 - dot(c, c)) * 1.5 - (1.0 - cloud.g) * 0.85) * i.level;
-                    bool dust = i.kind > 6.3;
-                    half3 tint = dust ? half3(0.56, 0.43, 0.28) : half3(0.74, 0.74, 0.76);
-                    half3 lit = tint * lerp(lerp(half3(0.95, 0.86, 0.72), 0.62, _CircuitWet), 0.30, _CircuitNight) * (0.72 + 0.45 * cloud.r + 0.18 * c.y);
-                    return half4(lit * thick * (1.0 - _BBEnvDim), thick);
                 }
                 if (i.corner.z > 3.5)
                 {

@@ -23,6 +23,14 @@ namespace BombayBlues.Experiences
             internal float Lag, LagSide;
         }
 
+        // Where a hit was, which way it pushes, how hard, and how fast the car scrapes along.
+        public struct Bump
+        {
+            public Vector3 At, Away;
+            public float Into, Along;
+            public bool Wall;
+        }
+
         // What the driver asks for.
         public float Throttle, Brake, Steer;      // Steer: -1 left .. 1 right
         public bool Drifting, Help = true;        // Help: no wheelspin or locked wheels unless drifting
@@ -39,6 +47,7 @@ namespace BombayBlues.Experiences
         public float Wheeled { get; private set; }         // the front wheels' angle
         public Vector3 Push { get; private set; }          // what the driver feels (m/s2): right, up, forward
         public float Hit { get; set; }                     // the hardest hit since it was last read (m/s)
+        public Bump Struck;                                // the hardest hit since CircuitDust last saw one
         public float Wet;
         readonly CircuitLine m_Line;
 
@@ -253,12 +262,12 @@ namespace BombayBlues.Experiences
                 var along = m_Line.Along(s);
                 var into = new Vector3(along.z, 0f, -along.x).normalized * side;
                 At -= into * deep;
-                Knock(out1, -into, 0.18f, 0.32f, Vector3.zero);
+                Knock(out1, -into, 0.18f, 0.32f, Vector3.zero, wall: true);
             }
         }
 
         // One hit at a point: away from it, a little bounce, and scrape along it. Returns the push it gave (N s).
-        Vector3 Knock(Vector3 from, Vector3 away, float bounce, float scrape, Vector3 other, float heavier = 0f, float turnier = 0f)
+        Vector3 Knock(Vector3 from, Vector3 away, float bounce, float scrape, Vector3 other, float heavier = 0f, float turnier = 0f, bool wall = false)
         {
             var speed = Going + Turning * new Vector3(from.z, 0f, -from.x) - other;
             var into = -Vector3.Dot(speed, away);
@@ -270,6 +279,8 @@ namespace BombayBlues.Experiences
             var total = away * push - rub.normalized * Mathf.Min(scrape * push, rub.magnitude * k_Mass * 0.5f);
             Shove(from, total);
             Hit = Mathf.Max(Hit, into);
+            if (into > Struck.Into)
+                Struck = new Bump { At = new Vector3(At.x + from.x, Wheels[0].Ground, At.z + from.z), Away = away, Into = into, Along = rub.magnitude, Wall = wall };
             return total;
         }
 
