@@ -64,11 +64,11 @@ They are really six ideas with many props. Ours keeps the ideas, the comedy and 
 
 | GILLA's | The idea | Ours |
 |---|---|---|
-| 1 three punches; 3 slam on a wall or floor; 8 throw at a wall; 18 slam into another player | A body as something to throw | The stork flings you. You bounce, squash flat for a moment and slide off, dizzy for 2 s. Three knocks and you are caught. Flung into a friend, you both tumble |
-| 2 stretch the neck; 10 pull in half; 9 "jelly bean", arms off first; 15 "shawarma" | Slow, held, the victim still talking | Held by the tail, you stretch like rubber. **You can fight it:** kick free, or let the tail go and drop |
-| 4, 5, 11, 12, 13, 14 the chainsaw, six ways; 7 the hammer | A loud tool with a tell | The bill. It clatters before it strikes, one second of warning, and jams in wood if it misses |
-| 6 bitten head | Eaten | Swallowed whole into the pouch. You see out through its skin, dim and red, and can still talk |
-| 16 infected; 17 the shapeshifter; 19 two monsters at once | Friends turn on you | Caught players return as chicks that point you out. Shapeshifter stays its own mode |
+| 1 three punches; 3 slam on a wall or floor; 8 throw at a wall; 18 slam into another player | A body as something to throw | The monster flings you. You bounce, squash flat for a moment and slide off, dizzy for 2 s. Three knocks and you are caught. Flung into a friend, you both tumble |
+| 2 stretch the neck; 10 pull in half; 9 "jelly bean", arms off first; 15 "shawarma" | Slow, held, the victim still talking | Held by one arm, you stretch like rubber. **You can fight it:** kick, or shake free once a round |
+| 4, 5, 11, 12, 13, 14 the chainsaw, six ways; 7 the hammer | A loud tool with a tell | Its fists. It roars and winds up before it strikes, one second of warning, and a fist sticks in wood if it misses |
+| 6 bitten head | Eaten | Stuffed whole into its sack. You see out through the cloth, dim and red, and can still talk |
+| 16 infected; 17 the shapeshifter; 19 two monsters at once | Friends turn on you | Caught players return as small helpers that point you out. Shapeshifter stays its own mode |
 | 20 the shark; 21 the screamer; 22 Big Ted; 23 the small one; 25 the angel that moves when you look away | A place with its own danger | Night Shift: something in the flooded cellar, and a cinema cut-out that moves only when nobody looks |
 | 24 dynamite handed over by a friend; 26, 27 a falling door | The room, and betrayal | A smoke flare to pass on, a fire shutter to drop, a chandelier to cut. The Hunter can be trapped by them too |
 
@@ -79,19 +79,19 @@ They are really six ideas with many props. Ours keeps the ideas, the comedy and 
 - **Hurt:** the face stays damaged until the round ends, so others can read how badly you are doing.
 - **Eyes give the shapeshifter away:** players line up and check each other's.
 
-**Ours:** eyes big enough to read across a hall, driven by what happens to you: calm, listening (turns to a noise), scared (Hunter within 8 m), held, dizzy, relieved. A real gecko has no lids and licks its own eye; ours does it when bored. Dust, a crumpled crest and a missing tail show how you are doing in place of wounds.
+**Ours:** eyes big enough to read across a hall, driven by what happens to you: calm, listening (turns to a noise), scared (Hunter within 8 m), held, dizzy, relieved. Lids and brows do most of the work. Dust, ruffled fur and a dented prop show how you are doing in place of wounds.
 
 ### Being caught, and coming back
 
 What we saw: the colour drains from your view and you stay with your own body for a few seconds, able to look; then you are in the lobby, still grey for a moment before colour returns. In infection you get up as a monster instead. **Weak spot:** in a hunt you then only watch.
 
-**Ours:** caught → the pouch (you can still talk, and friends hear where you are) → the nest. A friend can pull you out for 30 s. After that you hatch as a chick and play on. Nobody waits.
+**Ours:** caught → the sack (you can still talk, and friends hear where you are) → the den. A friend can pull you out for 30 s. After that you come back as a small helper and play on. Nobody waits.
 
 ### The see-through alert
 
 **What it is:** every body turns to coloured glass at the same moment, for two to three seconds: survivors cyan, the monster red, with brighter edges and the belly and eyes still visible. Seen at 5:07 and 14:49, on both sides. It fits the hunt's 45 second "ping" in the fan guide; the video doesn't name it. We could not tell whether it shows through walls.
 
-**Ours:** the stork clatters its bill and a ring of sound runs out through the building. As it passes, each gecko lights up as clear glass with **its little bones showing**, cool blue, and the Hunter glows ember red to everyone, so both sides learn something. It passes through thin walls but not through metal or water, and it slides over anyone who holds still under cover. Colour is never the only sign: the Hunter's shape has a thick edge, survivors' a thin one, and a tone comes from the right direction.
+**Ours:** the monster bellows and a ring of sound runs out through the building. **The whole map turns see-through as it passes** (founder, 25 December), so the monster can find players again, and each survivor lights up as clear glass with **their bones showing**, cool blue, and the Hunter glows ember red to everyone, so both sides learn something. Its own warning sound comes first, so survivors know to move. Colour is never the only sign: the Hunter's shape has a thick edge, survivors' a thin one, and a tone comes from the right direction.
 
 ### How moving works there
 
@@ -112,7 +112,7 @@ The yellow Halls: patterned wallpaper, carpet, square ceiling lights. Low corrid
 **What we have to work with.** One rear camera sees hands only in front: about 96° wide and 80° tall, 25 to 27 looks a second measured, up to a tenth of a second late, and unsure of depth. The headset knows where you look, not where you lean. Nothing buzzes in your hands. GILLA's strokes land low and end behind the body, where we see nothing, so copying them would fail.
 
 **Four ideas that make it work**
-1. **You are small and your arms are long.** A gecko's eyes are near the floor and its arms reach further than yours, so a hand at chest height, in plain view, already touches the ground.
+1. **You are small and your arms are long.** The monkey's eyes are low and its arms reach further than yours, so a hand at chest height, in plain view, already touches the ground.
 2. **A stroke is a pull towards you, not a push behind you.** Reach forward, open hand, draw back a hand's length. The game finishes the stroke if the hand leaves view or blurs.
 3. **Walls and floors reach for the hand.** Within a hand's width it sticks, with a puff, a slap sound and a flash at the palm in place of a buzz.
 4. **Rhythm makes speed, not effort.** Two or three easy strokes a second reach top speed, and you glide between them. GILLA needs about four.
@@ -126,16 +126,16 @@ The yellow Halls: patterned wallpaper, carpet, square ceiling lights. Low corrid
 | Wall run | at speed, stroke the wall beside you: each stroke holds you about a second | L1 towards a wall | runs up by itself at speed |
 | Climb, launch | hand over hand; both together launch you | left stick up; A launches | look up and hold |
 | Take, throw | close the hand; open it while moving | R1; R2 throws where you look | look at it for a moment; tap throws |
-| Drop your tail | both fists, empty, held for a third of a second | B | offered when you are held: tap |
+| Shake free (once a round) | both fists, empty, held for a third of a second | B | offered when you are held: tap |
 | Whistle, signs, mute | palm up: three buttons on the wrist | X, Y, menu | look at your wrist |
 | **Hunter:** catch | close the hand on somebody | R1 | tap |
-| **Hunter:** strike, clatter | fist and look; two quick pinches | R2; X | hold; by itself every 45 s |
+| **Hunter:** strike, bellow | fist and look; two quick pinches | R2; X | hold; by itself every 45 s |
 
 - **Sitting down works for everything.** No move needs leaning, crouching or turning right round.
 - **A lost hand never stops you:** you keep gliding for half a second, the hand turns to an outline, and the stick or button takes over at once if used.
 - **Comfort:** the edges darken with speed, no camera roll on walls (the world stays level by default, tilt is a choice), turning in steps, and a "Calm" speed.
 - **Fair between hands and controller:** same top speed, jump and reach. Public rooms say which each player uses, and a room can be hands only.
-- **The first minute teaches by doing:** cross a room, stop, jump a gap, run a wall, drop your tail. Replay any time from settings.
+- **The first minute teaches by doing:** cross a room, stop, jump a gap, run a wall, shake free. Replay any time from settings.
 
 **What this costs, plainly**
 - It reads a stroke's meaning, it doesn't copy your hand exactly. It forgives beginners, but GILLA experts will find less finesse to master.
@@ -172,13 +172,67 @@ GILLA has one ape for survivors with colours, hats and paid bundles. Its model a
 
 ## Ours
 
-**Survivor: a gecko.** House geckos climb every wall in Bombay, so running up walls on big padded hands makes sense at a glance, and nobody will mistake it for an ape. Any colour, spots or bands, eyes, and props: raincoat, cap, torch, school bag. **It can drop its tail once a round:** the tail wriggles and makes noise, and buys five seconds. Real geckos do this.
+**Survivor: a monkey, laid out like a person** (founder, 25 December: people control a body like their own, and want to see their hands). Kept as simple as GILLA's player (founder, same day: "match that, don't complicate"): a tall soft head, a bare grey face and belly patch, sleepy eyes that bulge when frightened, thick fur in one bright colour, a pill of a body, no legs, and two thick arms that carry it. Each hand has two fingers and a thumb: your index finger moves one, your other three the second. The model is our own work; none of theirs is used. Your head turns its head; the body only follows with a slight wobble. **You choose its colour and props:** hats, glasses, backpacks and more, worn on the head, face, back and hands, and seen by everyone. Once a round you can shake yourself free when held.
 
-**Hunter: a giant adjutant stork.** A real, bald, stooping bird of India with a huge bill and a throat pouch. Ours is three metres tall and walks on its folded wings, so its player also moves with their arms. It clatters its bill to find you, as storks do: that is its sonar, and you hear it coming. **It doesn't tear; it swallows.** You ride in the pouch to its nest, where friends can pull you out. Any colour, with props that change how it hunts, one strength and one weakness each.
+**Hunter: a monster on the same skeleton, about three metres tall.** The same movement and physics, far heavier: thrown things knock survivors about and barely move it. It has its own faces: a grin when it spots you, a roar when hit. It bellows to set off the see-through alert. No gore: it stuffs you in its sack and carries you to its den, where friends can pull you out. Black fur, very long arms, ember eyes in empty sockets and a fixed grin in a face like a pale cracked mask, with hands to match. The shape is our own.
+
+**The body speaks:** the mouth moves with your microphone; eyes, lids and brows show fear, surprise, anger and pain by themselves; funny voices can be chosen. *Built 25 December:* the phone itself listens for how loud, how open ("aa"), round ("oo"), wide ("ee") and hissed ("s") each moment is, and shapes the mouth to match. A shout well above your usual voice, lasting more than a moment, becomes a scream: a monkey is all eyes, a monster all teeth, and the head is thrown back and shakes. Only those six numbers describe a face, so friends need no extra data. Tried with a computer's voice and a made-up scream, not yet with people or on the phone.
+
+**Every surface is decorated** (founder, 25 December: "check out artwork on floor, walls, props and ceiling … Gilla had a lot of decorations. You can do better"). No bare floor, wall or ceiling in any map: patterned floors with borders and wear, papered or tiled walls with dado, cornice, posters, frames and signs, ceilings with coffers, fans, pipes or painted panels, and props that belong to the place. Each map gets its own list for floor, walls, ceiling and props, and is shown in all six directions before it counts as done. The plain yellow yard in the movement films is a test room, not a map.
+
+**Several monsters, each with a tool and a power** (founder, 25 December, with the ranking video above). One skeleton, so all move equally well; each is one clear way to catch and one weakness you can hear or see. Names and numbers are first drafts, to be settled by play:
+
+| Monster | Tool | Power | Weakness |
+|---|---|---|---|
+| Grinner, everyone's first | bare hands | a short pounce | none special, none hidden |
+| Tinker | a buzzing cutter | cuts through shut doors | loud, one second to start |
+| Crusher | a hammer hand | a slam that knocks down everyone near | slow, heavy arm; sticks in wood |
+| Hook | a rope and hook | pulls you, or itself, along | must stop to throw; three seconds to rewind |
+| Climber | a pickaxe in each hand | runs on ceilings | clicks as it goes |
+| Whisper | long nails | silent, nearly unseen while still | thrown things stagger it twice as long |
+| Bellows | its own huge voice | its alert comes twice as often, and a shout pushes you back | everyone hears where it is |
+
+**Survivors get powers too** (founder, same day). You pick one before a round; it recharges, and none can hurt a monkey: **Spring** (one giant leap), **Sticky** (hang from a ceiling for ten seconds), **Decoy** (a copy of you runs off, screaming), **Mimic** (throws a voice to another room), **Smoke**, **Strong arm** (throws twice as hard, enough to stagger a monster), **Medic** (frees a held friend from a distance).
+
+Nothing that wins is sold. GILLA sells its strongest monsters and its players complain that one is "overpowered"; ours are earned by playing.
 
 **First map: the Regal, a shut Bombay picture palace in the monsoon.** Lobby, sweeping stairs, hall with rows to crawl under, balcony, projection room, backstage, roof with a neon sign. Warm and colourful, not another dark corridor. Second: the Sea View Lodge, above. Later: a school, a mill, an aquarium, a flooded station.
 
 **Modes:** Hunt (one Hunter, ten survivors), Shapeshifter, Night Shift (alone or with friends against a computer Hunter: find reels, start the show, get out). Bots fill every empty place, so nobody waits. **The Hunter is picked by turn, never by luck alone.**
+
+### How a match starts (founder, 25 December)
+
+The founder has seen all of this in GILLA. Of it, the fan guides we found confirm only the single hunter chosen by the game and two-minute rounds; they disagree on the rest, and none describes a player transforming. We follow the founder.
+
+1. **The turn.** Everybody starts as a monkey, together. A countdown, then one of you transforms where you stand. Nobody knows who, the chosen one included, until it starts.
+2. **Two sides.** Monkeys wake in one part of the map and monsters in another, out of sight of each other.
+
+- **More than one monster:** 1 for up to 5 monkeys, 2 for 6 to 10, 3 as a room's own choice. **Monsters can't hurt each other**; they can still bump and throw things for fun.
+- **Roles are dealt at random,** but whoever has waited longest for a monster's turn has the best chance, so nobody waits an hour as GILLA's players do.
+- **The lobby is a place to play in:** be a monkey or any monster you own, change at will, try tools and powers, no score.
+- **Alone, with bots:** choose to be a monkey or a monster, how many of each, and how clever they are. Same maps, rules and rewards, no connection needed. **Built first.**
+
+### Staying connected on phones
+
+Nothing is chosen or bought yet. Prices below were read on 25 December, partly from other people's pages, and need checking before any decision.
+
+- **No phone is the host.** If one player's phone ran the match, their lift ride would end it for everybody. The room's state lives on a relay; each phone moves only its own body, so your own hands never wait for the network.
+- **Little is sent.** Chest, look, two hands, what is held and the mood: about 40 bytes, 15 times a second. Elbows, backs, fur and faces are worked out on each phone by the same springs. That is about 7 KB a second coming in for a room of eleven, before voice.
+- **A drop is not an exit.** For the first second your body carries on as it was moving. Then a bot plays it, for up to 90 seconds; your phone reconnects by itself with the same key and you take it back where it is, with your score. A call or a switch from Wi-Fi to mobile data counts as this too.
+- **A match never waits:** any place without a person is a bot's, from the first second. With no connection at all it becomes a match with bots.
+- **Voice is apart from the game,** so if it fails the match goes on; whistles and signs still work.
+- **Catches are judged by the one who is caught**, with the hand's own path sent along, then agreed by the room: no hits through walls on a slow line. Shared rooms trust phones more than a real server would, so cheating is easier; that is the price of this choice at the start.
+- **Not crashing:** a room has a fixed budget (11 bodies, 24 loose things, one map in memory), detail drops before the frame rate does, and a phone that gets hot loses fur first.
+
+| Way | Good | Cost and catch |
+|---|---|---|
+| Photon Fusion, shared rooms (**what I'd start with**) | Made for this; state sits on their servers, no host to lose | Free for up to 100 people at once for one game; above that reported at $125 a month for 500. Voice is a separate product, listed at $0.29 per person at peak. Closed source |
+| Nakama, on our own server | Open source (Apache-2.0), accounts, friends and rooms included | A server to rent, watch and update ourselves; the moving about is ours to write |
+| FishNet, on our own server | Open source (MIT), the server decides everything, so little cheating | A Unity server for every few rooms: the most to run and pay for |
+
+Behind one interface (a room that tells who is in it, and passes messages), so bots, Photon or our own server can take the same place.
+
+Read: [mode guide](https://gillavrhub.wiki/guides/be-the-monster/), [another](https://www.gillavrgames.wiki/en/game-modes/gilla-vr-be-the-monster), [Photon's pricing](https://www.photonengine.com/pricing), [its free 100](https://doc.photonengine.com/fusion/v2/troubleshooting/faq), [plan prices from a third party](https://crux.supercraft.host/blog/photon-fusion-pricing-2026/), [voice](https://www.photonengine.com/voice/pricing), [Nakama against Photon](https://heroiclabs.com/comparison/photon/).
 
 **What we do better:** rounds start at once and work offline with bots; a hit counts only where the hand was; no gore, aiming for 7+ to 12+; places worth looking at; full play on a simple controller, sitting down.
 
