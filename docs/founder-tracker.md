@@ -87,9 +87,10 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **GFC (founder: "only the character and their physics need to do better, rest is great", later):** both cameras now face from your player to the ball, or the goal when the ball is at your own feet. Measured over a match: 17 degrees off the line on average, turns up to 115 degrees a second.
 - **Drone Racer (founder: "epic"):** Easy has an accelerator, there is a Controls page, and the Steady camera is gone. This is the co-founder's product, changed at the founder's request; please merge before working on it.
 - **PC versions of any game** to try without a phone: `DeskBuild -game gfc|drone`. Games that don't read keys get the keyboard as a controller.
-- **Night Circuit:** study finished, our own car modelled and painted with our brand ([picture](../reports/screens/night-circuit/car.jpg)). No circuit or driving yet.
-- **Checks:** EditMode 414/414 before the Steady camera came out, Drone Racer's 60/60 after. GFC's match and Drone Racer's three stages and freestyle played through by a pretend controller. Pinch to accelerate and fist to boost have not been tried by hand.
+- **Night Circuit:** study finished, our own car modelled and painted with our brand ([picture](../reports/screens/night-circuit/car.jpg)). Royal Park, 4.2 km, built to look at by day, at night and in rain with vibration, glare, drift, smoke, dust, lasting skid marks and rain on the glass ([picture](../reports/screens/night-circuit/look-1.jpg), film from `CircuitFilm`). Waiting for the founder's verdict; no driving yet.
+- **YouTube on the Dome from a PC** (`unity/Tools/live_dome_desk.py`), for the founder to try: the phone's own shaders, YouTube in its own window, nothing saved. The phone version also loses the hairline round films; that change compiled but has not run on a phone.
+- **Checks:** EditMode 414/414 with everything in. GFC's match and Drone Racer's three stages and freestyle played through by a pretend controller. Pinch to accelerate and fist to boost have not been tried by hand.
 - **For the phone (FD-004, and Drone Racer's checks):** comfort of a camera that turns by itself in GFC, and of the fixed drone camera now that Steady is gone.
-- Next: a stretch of Night Circuit's Royal Park by day, at night and in rain, to judge the look.
+- Next: the founder's verdict on Night Circuit's look, then real driving with grip, weight and drift.
 
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.

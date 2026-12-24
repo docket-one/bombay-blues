@@ -126,7 +126,7 @@ namespace ProjectBootstrap
             var road = Dress("Road", "Circuit Road");
             road.SetFloat("_Length", length);
             var sides = Dress("Side", "Circuit Side", ("_Boards", Picture("boards")), ("_Crowd", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/BombayBlues/Art/Football/crowd.png")));
-            var rain = Dress("Rain", "Circuit Rain");
+            var rain = Dress("Rain", "Circuit Rain"); // glows here; rain, smoke and marks for whoever drives
             var wire = Dress("Fence", "Circuit Fence");
             var woods = Dress("Trees", "Circuit Tree", ("_Trees", Picture("trees", cover: true)), ("_Facing", Picture("trees-facing", linear: true)));
 

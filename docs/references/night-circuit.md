@@ -1,6 +1,6 @@
 # Night Circuit: cockpit racing
 
-**Status, 24 December 2026: studied; our own car is modelled and painted.** No circuit or driving is built yet.
+**Status, 25 December 2026: studied; our car and one circuit, Royal Park, can be looked at** by day, at night and in rain ([picture](../../reports/screens/night-circuit/look-1.jpg)). Nobody can drive it yet: the cars follow a line at believable speeds.
 
 ## What the founder asked for, 24 December
 
@@ -29,6 +29,18 @@ Read from the video at 1:15, 2:03, 4:20, 7:10 and 10:20 (five moments, not the w
 - The bodywork is one strong colour with the sky's shine on it. It gives more of the premium feel than the track does.
 - Cars ahead, fences, boards and stands close to the track give the speed. Grass and hills are plain.
 - The dark bar over the driver takes about the top quarter of the view. That is the part the founder does not want.
+
+## Our first look against the video, 25 December
+
+Compared with the picture at 2:03.
+
+| | The video | Ours |
+|---|---|---|
+| Matches | wheel low in the middle, readable dash, tyres and mirrors at the sides, stands and boards close by, shining red bodywork | the same |
+| Better in ours | dark bar across the top | open view; the crowd and the car behind are easier to read |
+| Better in theirs | wheel and gloves are nearer and larger, with stitching and creases; carbon and paint look real; softer, more natural trees | gloves are plain tubes with a cuff, cockpit sides are dark and bare, trees look drawn |
+
+**Asked for by the founder on 25 December, all in the look:** vibration, sun and lamp glare, drifting, tyre smoke, dust off the road, skid marks that stay, and rain on a glass in front of you. The glass is a low clear screen fixed to the car, so the drops have a real distance for your eyes; you see it only by what lands on it. Dust is made but no car leaves the road in the film, so it has not been seen.
 
 ## What people like and dislike
 
