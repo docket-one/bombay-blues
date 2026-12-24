@@ -85,14 +85,74 @@ Read at source: [the ball](https://theifab.com/laws/latest/the-ball/) (68 to 70 
 | --- | --- |
 | 11 a side, 105 m pitch | 7 a side, **60 by 40 m**, so you are always near play. Goal 5 by 2.2 m |
 | Two halves of 45 minutes | Two of 3 minutes; level after that, next goal wins |
-| Offside | None |
-| Throw-ins, corners, goal kicks | None: the energy wall returns the ball, and playing off it is a skill |
+| Offside | **Off by default**: with seven a side on a short pitch it stops more play than it adds. A switch in settings turns it on for people who want it |
+| Throw-ins | None: the energy wall along the sides returns the ball, and playing off it is a skill |
+| Corners and goal kicks | **Kept** (founder's list, 24 December). The wall stands along the sides only. Over the goal line off a defender: a corner, a cross to head or volley. Off an attacker: the keeper's goal kick, short or long |
+| Kick-off | From the middle at the start, after half-time and after each goal |
+| Half-time | 20 seconds: the score, best moment, change your three moves, music. Teams change ends |
 | Fouls | Kept simple: a tackle that hits the player and not the ball, from behind or late, is a foul. Free kick, and the fouler's Pulse is emptied. Second one, a minute off. No red cards |
-| Penalty | Kept, for a foul in the box: a duel of you and the keeper |
-| Handball | None for outfield players: nobody can judge it fairly here |
+| Penalty | Kept, for a foul in the box: a duel of you and the keeper, 7 m |
+| Free kick | Where the foul was, two in the wall, no Pulse charge above half |
+| Goal | You choose the celebration with a gesture: knee slide first, more to earn. 6 s, can be skipped |
+| Handball | A foul only when a player's arm is held out wide and stops a shot or pass. In the box, a penalty. An arm at the side is never one, so it can always be understood |
 | Keeper may hold the ball 8 s, and can't pick up a pass back | Kept; 4 s |
 
 **Skills without any Pulse, always available:** run, sprint, turn, shield, first touch, short and lofted pass, through ball, wall pass, low, placed, curled and chipped shot, volley, header, step-over, roulette, nutmeg, standing and sliding tackle, block, jockey. The 283 movements we have include running, control, passes, shots, trips, slides and saves; which of these skills lack one is not yet checked. A match can be won with none of the special moves.
+
+### What is built, 24 December
+
+**A whole match can be played on a computer. Nothing has run on a phone yet.**
+
+| Built | Not built |
+| --- | --- |
+| Seven a side with kick-off, corner, goal kick, foul, free kick, penalty, handball, offside switch, halves, half-time and extra time that ends with the next goal. A wall of light keeps the ball in at the sides, so there are no throw-ins | A trailer while the game loads |
+| Team-mates, rivals and keepers who think for themselves, three strengths | Downloading the game from our own servers |
+| Pro camera and your own eyes, with soft, full or no running bounce | A season of three hours: today it is six matches |
+| The six bold moves, meeting each other by charge | The other eighteen |
+| Hands, controller, screen tap and, on a computer, keyboard | A lesson for the first match |
+| Menu, settings, pause, saved season and saved match, opening trailer, songs, crowd and stadium sounds | |
+
+The keeper stands on the line between ball and goal and comes out as the ball nears. It sees a shot 0.19 to 0.34 s late and works out where it will cross from the ball's own flight. It isn't told where a shot was aimed, so dip and curl fool it.
+
+### Pitches and weather
+
+| Club | Pitch | Weather |
+| --- | --- | --- |
+| Paper Moons | Grass | Clear |
+| Harbour Lights | Grass | Rain |
+| Iron Orchard | Neon city | Clear |
+| Salt & Thunder | Neon city | Rain |
+| Red Meridian | Grass | Snow |
+| Night Kings | Neon city | Snow |
+
+- **The neon city** is a dark glass floor among towers and signs. It mirrors the lights and the players, and rings of light run out from the ball.
+- **Weather is for the eye and ear only.** The founder decided on 24 December that rain and snow don't change how the ball rolls. The cost: a wet pitch doesn't play wet.
+- In a quick match you choose both.
+
+### Controls
+
+| | Keyboard | Controller |
+| --- | --- | --- |
+| Run, sprint | WASD, Shift | Left stick, right trigger |
+| Pass, or call for it | J or Space | A |
+| Long pass | L | Right shoulder |
+| Shoot, held for power | K | B |
+| Skill, or tackle (a slide at a sprint) | I | X |
+| Pulse, then again as the bar fills | U | Y |
+| Camera | V | Right stick click |
+| Pause | Esc | Start |
+
+### Telling the actions apart
+
+| | Body | Ball | Light |
+| --- | --- | --- | --- |
+| Pass | Inside of the foot, short swing, quiet body | Along the grass, 13 m/s | Faint short streak |
+| Through ball | Leaning back, arms wide, long high swing | High arc, back spin | Thin arc |
+| Shot | Leg cocked behind, hips then knee, leaves the ground | 27 m/s, curl | Hard white streak, sparks at the foot |
+| Skill | Shoulder drop, or a whole turn round the ball | Stays at the feet | None |
+| Tackle | Drops, one knee deep, stays up | Pops loose | Sparks at the foot |
+| Sliding tackle | On the ground, one leg through | Knocked away | Grass thrown up |
+| Pulse shot | Gather, leap, full twist, struck in the air | Pushed and dipping | Aura, ring, pillar, comet: **only here** |
 
 ## Special moves
 
@@ -188,21 +248,31 @@ Budget for each eye at 60 frames a second, to be measured on the phone and not y
 | --- | --- | --- |
 | Players | Three versions of each: 16,800 for the nearest, 5,700 within 16 m, 1,700 beyond | about 51,000 |
 | Stadium, grass, sky, crowd | The crowd is drawn by the surface it sits on: no people are modelled | about 4,000 |
-| All the light | One mesh and one draw, at most 80 strands, moved by the processor | about 2,100 |
+| All the light | Strands in one draw (80 at most), three skins of flame for each player who shines, one ribbon mesh | about 2,100, and 7,200 for each shining player |
 
-- **Still to do before the phone:** each player is five draws now (skin, kit, eyes, brows, hair), 70 in all. They must become one or two each by sharing a picture.
+- **Still to do before the phone:** each player is four parts now (suit, eyes, brows, hair), drawn twice for the ink line, plus a shadow: about 126 draws. Eyes and brows must join the suit's picture, and far players lose the ink line. The crowd's cut-out edges are also slow on phones.
 - **The danger is glow, not triangles.** Each layer of light is painted again over the last, twice for two eyes. So strands are thin, at most three players shine, and there is no full-screen glow, blur or live shadow.
 - **When the phone gets warm**, in this order: fewer strands, the lighter player versions sooner, a lower picture resolution. The ball, its comet and the rules never change.
 - **Far players think less often:** ten times a second, spread out, while the ball runs at its full 240 steps.
-- **Download.** All 283 movements are 0.29 MB. Bodies, kits, skin and ball are 5.2 MB before phone compression. Target: under 40 MB to start playing, with music the largest part, then about 5 MB for each new planet. In the app itself: only code.
+- **Download.** All 283 movements are 0.29 MB. Bodies, suits, hair and light pictures are about 18 MB as source files, before phone compression. Target: under 40 MB to start playing, with music the largest part, then about 5 MB for each new planet. In the app itself: only code.
 
 **Shortcuts and their downsides.** Clothes are cut from the body, so they bend with it and don't flutter. Crowds are flat pictures: fine from the pitch, wrong up close. All players share one build and face for now. No live shadows, only a soft dark spot. Far light is dimmer than near light.
 
-## The first look, 24 December
+## The look
 
-[Six pictures](../../reports/screens/gfc/first-look.jpg), drawn in Unity from our own models at the three measured camera positions and in a special move. On this computer, not a phone, and still: nothing plays yet. Code: `Scripts/Experiences/Football` (ball, meetings, light, movements), scene `FootballSetup.cs`.
+**First look, 24 December: rejected by the founder** ("the look is very poor", energy and aura poor, characters poor, movement robotic). Beside the show it was a bright, evenly lit room with thin threads, plain kits and one hairstyle. The run was half a stride repeated without its mirror, joined by straight lines.
 
-**Where ours is worse than the references:** EA FC has real faces, cloth that moves, sweat and grass blades; ours are drawn like animation, all with one face and build. Galactik Football's figures have ink outlines and stronger shapes. Our crowd is plain, and hair is a single simple shape.
+**Second look, same day**, filmed in Unity: [both pitches and the weather](../../reports/screens/gfc/look-2.jpg), [the game as it plays](../../reports/screens/gfc/match.jpg). The founder saw an early play-through and said it looked really bad: players were folded over and far away. The body springs had burst at a low frame rate. They now hold at any rate, the camera is closer and lower, and your own head no longer shows through your eyes.
+
+- **Characters:** fitted suits painted on the body in metres, with lines that light up; five sculpted hairstyles; sharper faces; ink lines.
+- **Movement** (`FootballMotion`): a whole running cycle, lean from real speed, braking and turning, hips against shoulders, a chest and arms that arrive late, feet that stay where they land, eyes on the ball. Jumps rise and fall as gravity says.
+- **Hair** (`FootballHair`): stiff at the root, loose at the tip. It lags, falls and streams. Two points for each player, bent in the shader. Locks don't touch each other or the shoulders.
+- **Energy:** the body's own shape swollen into flame, white threads, silk through the grass, and light thrown on players, grass and crowd.
+- **Arena:** nearly dark, rings of white light, a running screen, 30 rows of people standing.
+
+**The camera is closer than EA's.** Its measured distances make players tiny in a headset, so ours stays about 4 to 7 m behind you. The cost: you see less of the pitch, and the ball is out of view more often. An arrow then points to it.
+
+**Still worse than the references:** all share one build and face; faces don't move; cloth doesn't flutter; the crowd is flat pictures. Unmeasured on a phone.
 
 ## What it can be made from
 
