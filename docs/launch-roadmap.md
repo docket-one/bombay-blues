@@ -40,7 +40,8 @@ Art, characters, levels and name must be our own.
 | 13 | Immersive 3D | Depth for flat video | Co-founder | In development |
 | 15 | Escapes | Three real 3D places | Co-founder | Rebuilt; desktop tested |
 | 17 | VRverse | A shared social space ("metaverse") | Founder's shared runtime | Planned |
-| 14, 16, 18, 19, 20 | Explore, Space Museum, Spatial Studio, Memories, Immersive Music | See the build plan | Not decided | Planned or internal study |
+| 20 | **The Dome** (proposed; working title) | A giant wraparound show drawn live, played with your hands or controller. Would become what Immersive Music is ([record](references/dome-show.md)) | To be decided | Researched, not started |
+| 14, 16, 18, 19 | Explore, Space Museum, Spatial Studio, Memories | See the build plan | Not decided | Planned or internal study |
 
 ## Phone features inside VR
 

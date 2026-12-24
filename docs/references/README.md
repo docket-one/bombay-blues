@@ -15,4 +15,5 @@ Each record answers, with links and the date checked:
 | --- | --- | --- |
 | GILLA | Slot 08, arm-run horror (proposed) | [gilla.md](gilla.md) |
 | Liftoff, TRYP FPV and Quest drone games | Drone Racer | [drone-racing.md](drone-racing.md) |
+| The Las Vegas Sphere, VR concert apps | A dome show (proposed for slot 20) | [dome-show.md](dome-show.md) |
 | Everything else in the [roadmap's list](../launch-roadmap.md#what-the-reference-list-teaches) | The title it is matched to | Not started: write it before that title is built |

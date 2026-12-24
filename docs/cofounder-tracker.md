@@ -23,6 +23,7 @@ Publish on lane/cofounder. See [assignments](codex-prompts/cofounder.md). Founde
   - Collect: frame times, thermal status, missing shadows or shader errors in the log, nausea from 0 to 10 for Real and Steady, whether a raised hand keeps control.
   - Desktop evidence: `reports/screens/drone-racer/`.
 - For the founder to decide or change: `BBShell` turns hands off whenever a controller is connected, which conflicts with switching between them without a menu; slot 08, where the roadmap proposes an arm-run horror game.
-- Next: a record for the wraparound-dome concert experience the user asked for, then its first build. After that, Immersive 3D's moving-edge test.
+- Dome show the user asked for: [record](references/dome-show.md) written, proposed for slot 20 in place of Immersive Music. Not started. Owner to be decided.
+- Next: its first build, if agreed. After that, Immersive 3D's moving-edge test.
 
 Append dated sessions with branch, code SHA, work, checks, blockers, Android requests and next action.
