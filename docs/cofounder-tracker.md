@@ -77,4 +77,10 @@ Both are done: see the next session.
 - **Android request CF-004**, revision b1ac0713553b10dba6ff163ad501b8414b0a1ae0. The Dome. Setup: "the-dome" in `IncludedInPlayer` (`DemoScenes.cs`, founder's file); one ordinary mp4 and one 360 video on the phone. Steps: (1) the whole show from Middle, 5 minutes. (2) Each seat. (3) *Calm* on. (4) Both videos, in every shape. (5) 20 minutes of the show on repeat. Expected: steady 60 fps, no crackle, the stage reflects the picture. Collect: frame times for each scene, heat, nausea 0 to 10, which seat feels best, whether seats near you look solid in both eyes.
 - Next: Immersive 3D's moving-edge test, then the next game on the roadmap.
 
+## 2026-12-24 | who did what (correction)
+
+- The founder confirmed on 24 December that **their account wrote every 24 December session above** (Escapes, Drone Racer, the Dome). They were logged here by mistake. "The user" in those entries is the founder, and the quoted decisions are the founder's.
+- From now on that account works on `lane/founder` and writes in the founder tracker. `lane/cofounder` is the co-founder's again: start from its latest commit.
+- By the founder's instruction, the founder account is also doing Immersive 3D's moving-edge test now. Please don't start the same work.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android requests and next action.
