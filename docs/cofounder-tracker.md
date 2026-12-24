@@ -49,27 +49,11 @@ Publish on lane/cofounder. See [assignments](codex-prompts/cofounder.md). Founde
 
 ## 2026-12-24 (handover) | lane/cofounder | code at 658369e, seat model in this commit
 
-For whoever picks this up next. No Unity, Blender or helper is running, and nothing unfinished is in the app itself: 658369e builds and passes 377/377.
-
 **What the user asked for last, in their words**
 1. "what are these ugly turds?" (the Dome's audience), then "you can keep the seats empty also, just ensure proper seats".
 2. "the dome is good but it has to look more premium and more effects".
 
-**Step 1: empty hall, proper seats. Seat made, not in the scene yet.**
-- `design/models/theatre-seat.json` is the finished seat. Two versions, `near` (1,012 triangles) and `far` (160), each a list of parts with `kind` (cloth, shell, arms, plate), `v`, `n`, `shade` (baked shadow) and `t`. Metres, x right, y up, z toward the stage, origin on the floor.
-- Remake it in about 20 s: `blender -b --factory-startup --python design/models/theatre_seat.py -- design/models/theatre-seat.json <preview folder>` (Blender 5.2). Known flaw: small pinches where the two back seams meet the lower cushion. Start the seams higher.
-- In `DomeSetup.cs`: delete `Crowd()`, `Neighbours()`, `s_Clothes`, `Near`, `Yours`, `k_Person`, `k_Phone`, and the "rail of chair backs" strip in `Steps()`. Put a seat at every `DomeHall.Seats()`: `near` within about 2.2 m of the three seats you can sit in, `far` within about 5 m, a simple box seat of about 10 triangles beyond. Colour = part colour x `shade`. Neighbours share an armrest: draw one per seat and an extra at the start of each row.
-- An empty hall can't clap: delete `Applaud`, `m_Crowd` and `m_Applause` in `DomeSound.cs`, both calls in `DomeShow.cs`, `Audio/Dome/applause.wav`, `design/sounds/synth_dome_sounds.py`, and the person and phone branches and sway in `BBDomeHall.shader`.
-- Keep the whole scene under 150,000 triangles (118,834 now, of which 63,160 near people and about 35,000 crowd go away).
-- Change `docs/design.md` 3.2c and `docs/references/dome-show.md` first: both still say crowd.
-
-**Step 2: more premium, more effects. Nothing started. Proposed:**
-- Hall: glossy stage floor that reflects the screen, warm lights along the steps and aisles, panelled walls, a brighter rim, haze that takes the screen's colour.
-- In the air: fans of thin lasers and moving beams that change pattern with each scene, sparks or petals that leave the screen and drift past you, a burst when the small picture opens to fill the dome, a ripple from each pinch.
-- Scenes: whales or birds crossing Dawn, more depth and gold in Rangoli, better paper lanterns (they are plain trapezoids), a surface pass and ring shadow on the planet, stronger scene changes, a finale.
-- Limits: never pulse the whole screen faster than three times a second, *Calm* must tone all of it down, no added post-processing, everything in few draw calls (21 now).
-
-**Step 3: finish.** Pictures from every seat, a played film, all tests, a clip for the user, then Android request CF-004 for the Dome ("the-dome" in `IncludedInPlayer`).
+Both are done: see the next session.
 
 **How to check (Git Bash, repository root, one Unity at a time, `U` = Unity 6000.6.8f1's Unity.exe, `P` = `$(cygpath -m "$PWD/unity")`)**
 - Rebuild a scene and take its pictures: `"$U" -batchmode -projectPath "$P" -executeMethod ProjectBootstrap.EscapeShots.Run -escape Dome -shots <folder> -logFile <log>` (about 40 s; `DroneRacer` also works).
@@ -81,5 +65,16 @@ For whoever picks this up next. No Unity, Blender or helper is running, and noth
 
 **Waiting on the user**
 - Whether any of the old repository copies on that PC can be deleted. None has been touched.
+
+## 2026-12-24 (fifth session) | lane/cofounder | b1ac0713553b10dba6ff163ad501b8414b0a1ae0 (the Dome's new look)
+
+- **Seats:** no people. Every place is a padded theatre seat with armrests; full model round your three seats, simpler ones further off. Aisle and step lights. The clapping is gone too.
+- **Light:** the screen is redrawn at 256 x 128 each frame and lights the seats, walls and stage from the side the picture is on. The stage floor reflects it. This works for the user's own videos too.
+- **Effects:** laser fans, drifting sparks, bursts at the opening, at scene changes, on a pinch and in the finale, whales in Dawn, fireworks and their reflections in Lanterns, jewel colours and lacework in Rangoli, scene changes that burn through instead of fading.
+- Checks on the PC: EditMode 377/377. Played run through a pretend controller: menu, opening, all four scenes, one scene change, a pinch, the finale, a seat change, and an mp4 in every shape. 140,330 triangles in all, 100,374 ahead of you, 22 draw calls, about 3 ms a view on the PC. No filmed part swings the whole picture's brightness more than 4 times in 10 s. Pictures: `reports/screens/dome/`.
+- **Risk:** the screen's drawing is heavier than before, it fills most of the view, and no phone has run it. If it misses 60 fps, first drop the whales and fireworks, then one lantern layer.
+- Not checked: headset, comfort, depth in stereo, sound by ear.
+- **Android request CF-004**, revision b1ac0713553b10dba6ff163ad501b8414b0a1ae0. The Dome. Setup: "the-dome" in `IncludedInPlayer` (`DemoScenes.cs`, founder's file); one ordinary mp4 and one 360 video on the phone. Steps: (1) the whole show from Middle, 5 minutes. (2) Each seat. (3) *Calm* on. (4) Both videos, in every shape. (5) 20 minutes of the show on repeat. Expected: steady 60 fps, no crackle, the stage reflects the picture. Collect: frame times for each scene, heat, nausea 0 to 10, which seat feels best, whether seats near you look solid in both eyes.
+- Next: Immersive 3D's moving-edge test, then the next game on the roadmap.
 
 Append dated sessions with branch, code SHA, work, checks, blockers, Android requests and next action.
