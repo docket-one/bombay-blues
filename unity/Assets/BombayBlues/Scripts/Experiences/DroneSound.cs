@@ -14,6 +14,8 @@ namespace BombayBlues.Experiences
         [SerializeField] AudioClip[] m_Cues;
         [Tooltip("One of each for every DroneCourse.Stage, in order.")]
         [SerializeField] AudioClip[] m_Songs;
+        [Tooltip("Who made each song, as its licence asks.")]
+        [SerializeField] string[] m_Credits;
         [SerializeField] AudioClip[] m_Places;
         [SerializeField] AudioClip m_RivalMotors;
         [SerializeField] AudioSource m_Song, m_Place, m_Effects;
@@ -32,6 +34,7 @@ namespace BombayBlues.Experiences
         uint m_Seed = 77123u;
 
         public bool HasSong => m_Song.clip != null;
+        public string Credit { get; private set; } = "";
 
         void Awake()
         {
@@ -66,6 +69,7 @@ namespace BombayBlues.Experiences
         public void Enter(DroneCourse.Stage stage)
         {
             Swap(m_Song, m_Songs, (int)stage);
+            Credit = m_Credits != null && (int)stage < m_Credits.Length ? m_Credits[(int)stage] : "";
             Swap(m_Place, m_Places, (int)stage);
         }
 

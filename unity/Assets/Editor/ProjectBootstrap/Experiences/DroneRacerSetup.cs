@@ -247,15 +247,12 @@ namespace ProjectBootstrap
             }
             // In the order of DroneSound.Cue.
             All("m_Cues", Array.ConvertAll(new[] { "gate", "stunt-gate", "missed", "trick", "stunt", "near", "scrape", "crash", "back", "boost", "count", "go", "lap", "finish", "edge" }, n => Clip(n + ".wav", false)));
-            // The game plays without a song rather than failing if one is missing.
-            AudioClip Song(string file)
-            {
-                if (System.IO.File.Exists(k_Audio + file))
-                    return Clip(file, true);
-                Debug.LogWarning($"Drone Racer: {file} is missing, so that stage has no song");
-                return null;
-            }
-            All("m_Songs", Song("song-carbon-fiber.ogg"), Song("song-lets-just-go.ogg"), Song("song-kinetic.ogg"));
+            var songs = new[] { MusicLibrary.For("drone-monsoon"), MusicLibrary.For("drone-kites"), MusicLibrary.For("drone-works") };
+            All("m_Songs", Array.ConvertAll(songs, s => s.clip));
+            var credits = fields.FindProperty("m_Credits");
+            credits.arraySize = songs.Length;
+            for (var i = 0; i < songs.Length; i++)
+                credits.GetArrayElementAtIndex(i).stringValue = songs[i].credit;
             All("m_Places", Clip("place-monsoon.ogg", true), Clip("place-kites.ogg", true), Clip("place-works.ogg", true));
             fields.FindProperty("m_RivalMotors").objectReferenceValue = Clip("rival.wav", false);
             fields.FindProperty("m_Song").objectReferenceValue = song;

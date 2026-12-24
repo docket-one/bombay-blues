@@ -1,0 +1,1267 @@
+{
+  "source": "http://dig.ccmixter.org",
+  "filters": {
+    "licence": "free for commercial use (lic=open)",
+    "sort": "magic sort (digrank=280)",
+    "instrumental_only": "on (reqtags=instrumental,-vocals,-male_vocals,-female_vocals)",
+    "site_defaults": "reqtags=remix,-autoplay",
+    "query": "http://ccmixter.org/api/query?digrank=280&lic=open&reqtags=remix,instrumental,-vocals,-male_vocals,-female_vocals,-autoplay",
+    "checked_on": "2026-12-24",
+    "tracks_matching": 458
+  },
+  "count": 32,
+  "total_bytes": 112770638,
+  "extra_credit": [
+    "Contains Sample From Sweb's Dubstep Construction Kit Vol. 1 (Http://SwebsMusic.com)",
+    "Contains samples by Kamihamiha!, http://www.ccmixter.org/people/Kamihamiha"
+  ],
+  "tracks": [
+    {
+      "file": "drive-drive.ogg",
+      "title": "Drive",
+      "artist": "Alex",
+      "artist_username": "AlexBeroza",
+      "artist_url": "https://ccmixter.org/people/AlexBeroza",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/AlexBeroza/43098",
+      "length_seconds": 190.6,
+      "length": "3:11",
+      "use": "drive",
+      "use_for": "drone racing, action",
+      "mood_tags": [
+        "fast",
+        "rock and drum and bass",
+        "neon night"
+      ],
+      "drone_stage": "monsoon",
+      "drone_stage_note": null,
+      "bpm": 165.0,
+      "size_bytes": 3400337,
+      "loudness_lufs": -16.2,
+      "true_peak_dbtp": -7.0,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "Drive (Original RumbleStep Mix)",
+          "artist": "cdk",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/cdk/43076"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"Drive\" by Alex, https://ccmixter.org/files/AlexBeroza/43098, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "drive-kalte-ohren.ogg",
+      "title": "Kalte Ohren",
+      "artist": "Alex",
+      "artist_username": "AlexBeroza",
+      "artist_url": "https://ccmixter.org/people/AlexBeroza",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/AlexBeroza/59612",
+      "length_seconds": 220.1,
+      "length": "3:40",
+      "use": "drive",
+      "use_for": "drone racing, action",
+      "mood_tags": [
+        "electro rock",
+        "steady beat",
+        "neon night"
+      ],
+      "drone_stage": "monsoon",
+      "drone_stage_note": null,
+      "bpm": 120.0,
+      "size_bytes": 3445757,
+      "loudness_lufs": -16.1,
+      "true_peak_dbtp": -5.8,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "Kalte Ohren (Cold Ears) Stem pack",
+          "artist": "starfrosch",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/starfrosch/59511"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"Kalte Ohren\" by Alex, https://ccmixter.org/files/AlexBeroza/59612, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "drive-bilinsky.ogg",
+      "title": "Bilinsky",
+      "artist": "rocavaco",
+      "artist_username": "rocavaco",
+      "artist_url": "https://ccmixter.org/people/rocavaco",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/rocavaco/44128",
+      "length_seconds": 215.0,
+      "length": "3:35",
+      "use": "drive",
+      "use_for": "drone racing, action",
+      "mood_tags": [
+        "sci-fi synths",
+        "retro",
+        "neon night"
+      ],
+      "drone_stage": "monsoon",
+      "drone_stage_note": null,
+      "bpm": 120.0,
+      "size_bytes": 3556448,
+      "loudness_lufs": -16.0,
+      "true_peak_dbtp": -3.0,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "House Dance B3 Loop",
+          "artist": "Doxent Zsigmond",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/doxent/44057"
+        },
+        {
+          "title": "Bilinsky",
+          "artist": "Doxent Zsigmond",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/doxent/41847"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"Bilinsky\" by rocavaco, https://ccmixter.org/files/rocavaco/44128, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "drive-black-ice.ogg",
+      "title": "Black Ice",
+      "artist": "Mr_Yesterday",
+      "artist_username": "Mr_Yesterday",
+      "artist_url": "https://ccmixter.org/people/Mr_Yesterday",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/Mr_Yesterday/58884",
+      "length_seconds": 168.8,
+      "length": "2:49",
+      "use": "drive",
+      "use_for": "drone racing, action",
+      "mood_tags": [
+        "dark urban electro",
+        "saxophone",
+        "slower beat"
+      ],
+      "drone_stage": "monsoon",
+      "drone_stage_note": null,
+      "bpm": 90.0,
+      "size_bytes": 2809012,
+      "loudness_lufs": -16.1,
+      "true_peak_dbtp": -1.7,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "Prelude",
+          "artist": "reusenoise",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/reusenoise/53347"
+        },
+        {
+          "title": "Last Minute Blues synth 80 bpm",
+          "artist": "reusenoise",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/reusenoise/39188"
+        },
+        {
+          "title": "Contemporary (Happy) Time",
+          "artist": "reusenoise",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/reusenoise/37766"
+        },
+        {
+          "title": "D_loop_90",
+          "artist": "reusenoise",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/reusenoise/25557"
+        }
+      ],
+      "note": "One of its source tracks contains voices; the artist says bass and percussion lines were used, and wrote the sax lines. Check for stray voices.",
+      "listened_to": false,
+      "credit": "\"Black Ice\" by Mr_Yesterday, https://ccmixter.org/files/Mr_Yesterday/58884, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "drive-spinnin.ogg",
+      "title": "Spinnin'",
+      "artist": "Alex",
+      "artist_username": "AlexBeroza",
+      "artist_url": "https://ccmixter.org/people/AlexBeroza",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/AlexBeroza/32423",
+      "length_seconds": 212.4,
+      "length": "3:32",
+      "use": "drive",
+      "use_for": "drone racing, action",
+      "mood_tags": [
+        "fast surf rock",
+        "sunny",
+        "playful"
+      ],
+      "drone_stage": "kites",
+      "drone_stage_note": null,
+      "bpm": 153.7,
+      "size_bytes": 3465640,
+      "loudness_lufs": -16.1,
+      "true_peak_dbtp": -5.6,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "Sticky Bumps (featuring Debbizo)",
+          "artist": "spinningmerkaba",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/jlbrock44/32247"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"Spinnin'\" by Alex, https://ccmixter.org/files/AlexBeroza/32423, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "drive-zest.ogg",
+      "title": "Zest",
+      "artist": "basematic",
+      "artist_username": "basematic",
+      "artist_url": "https://ccmixter.org/people/basematic",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/basematic/34457",
+      "length_seconds": 197.6,
+      "length": "3:18",
+      "use": "drive",
+      "use_for": "drone racing, action",
+      "mood_tags": [
+        "funky guitar",
+        "bright",
+        "bouncy"
+      ],
+      "drone_stage": "kites",
+      "drone_stage_note": null,
+      "bpm": 120.0,
+      "size_bytes": 2920741,
+      "loudness_lufs": -16.5,
+      "true_peak_dbtp": -2.0,
+      "original_bitrate": "VBR",
+      "sources": [
+        {
+          "title": "zest stems",
+          "artist": "urmymuse",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/urmymuse/34341"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"Zest\" by basematic, https://ccmixter.org/files/basematic/34457, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "drive-h2o-2-electric-boogaloo.ogg",
+      "title": "H2O 2 Electric Boogaloo",
+      "artist": "Mana Junkie",
+      "artist_username": "mana_junkie",
+      "artist_url": "https://ccmixter.org/people/mana_junkie",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/mana_junkie/67794",
+      "length_seconds": 252.7,
+      "length": "4:13",
+      "use": "drive",
+      "use_for": "drone racing, action",
+      "mood_tags": [
+        "dance",
+        "funky",
+        "upbeat"
+      ],
+      "drone_stage": "kites",
+      "drone_stage_note": null,
+      "bpm": 130.0,
+      "size_bytes": 3697884,
+      "loudness_lufs": -16.0,
+      "true_peak_dbtp": -1.8,
+      "original_bitrate": "VBR",
+      "sources": [
+        {
+          "title": "H2O instrumental",
+          "artist": "airtone",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/airtone/33469"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"H2O 2 Electric Boogaloo\" by Mana Junkie, https://ccmixter.org/files/mana_junkie/67794, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "drive-the-dice-are-thrown.ogg",
+      "title": "the dice are thrown",
+      "artist": "My Free Mickey",
+      "artist_username": "myfreemickey",
+      "artist_url": "https://ccmixter.org/people/myfreemickey",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/myfreemickey/39210",
+      "length_seconds": 236.6,
+      "length": "3:57",
+      "use": "drive",
+      "use_for": "drone racing, action",
+      "mood_tags": [
+        "very fast",
+        "punk drums",
+        "guitar and violin"
+      ],
+      "drone_stage": "kites",
+      "drone_stage_note": null,
+      "bpm": 180.0,
+      "size_bytes": 3635793,
+      "loudness_lufs": -16.1,
+      "true_peak_dbtp": -2.0,
+      "original_bitrate": "VBR",
+      "sources": [
+        {
+          "title": "Freedom to Share (stems)",
+          "artist": "TheDICE",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/TheDICE/38205"
+        }
+      ],
+      "note": "The source pack was built for a sung song and has a choir part. Check for voices.",
+      "listened_to": false,
+      "credit": "\"the dice are thrown\" by My Free Mickey, https://ccmixter.org/files/myfreemickey/39210, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "drive-thunderlizard-at-the-art-war.ogg",
+      "title": "Thunderlizard at the Art War",
+      "artist": "Super_Sigil",
+      "artist_username": "Super_Sigil",
+      "artist_url": "https://ccmixter.org/people/Super_Sigil",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/Super_Sigil/40539",
+      "length_seconds": 211.1,
+      "length": "3:31",
+      "use": "drive",
+      "use_for": "drone racing, action",
+      "mood_tags": [
+        "heavy dubstep",
+        "techno",
+        "aggressive"
+      ],
+      "drone_stage": "works",
+      "drone_stage_note": null,
+      "bpm": null,
+      "size_bytes": 3050304,
+      "loudness_lufs": -16.1,
+      "true_peak_dbtp": -1.7,
+      "original_bitrate": "VBR",
+      "sources": [
+        {
+          "title": "Romilar Expectorant (inc stems)",
+          "artist": "stellarartwars",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/stellarartwars/40511"
+        },
+        {
+          "title": "Kamihamiha! - There Were No Aliens at the Olympics (Full Stems)",
+          "artist": "Kamihamiha",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/Kamihamiha/40503"
+        },
+        {
+          "title": "Kamihamiha! - No Peace For The Middle East (Full Stems)",
+          "artist": "Kamihamiha",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/Kamihamiha/40501"
+        },
+        {
+          "title": "Kamihamiha! - Thunderlizard (Full Stems)",
+          "artist": "Kamihamiha",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/Kamihamiha/40500"
+        },
+        {
+          "title": "Dubstep Construction Kit Vol.1",
+          "artist": "SWEB(www.swebsmusic.com)",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/thesweb/40486"
+        }
+      ],
+      "note": "One source pack (No Peace For The Middle East) is tagged male vocals. Check for voices. Two source makers ask for their own credit, see \"Extra credit\" below.",
+      "listened_to": false,
+      "credit": "\"Thunderlizard at the Art War\" by Super_Sigil, https://ccmixter.org/files/Super_Sigil/40539, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "drive-reusenoise-dnb-mix.ogg",
+      "title": "Reusenoise  (DNB Mix)",
+      "artist": "spinningmerkaba",
+      "artist_username": "jlbrock44",
+      "artist_url": "https://ccmixter.org/people/jlbrock44",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/jlbrock44/56531",
+      "length_seconds": 285.9,
+      "length": "4:46",
+      "use": "drive",
+      "use_for": "drone racing, action",
+      "mood_tags": [
+        "drum and bass",
+        "hypnotic",
+        "hard"
+      ],
+      "drone_stage": "works",
+      "drone_stage_note": null,
+      "bpm": 80.0,
+      "size_bytes": 3990572,
+      "loudness_lufs": -16.0,
+      "true_peak_dbtp": -3.2,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "Last Minute Blues synth 80 bpm",
+          "artist": "reusenoise",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/reusenoise/39188"
+        },
+        {
+          "title": "Last Minute Blues synth sequence 80 bpm",
+          "artist": "reusenoise",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/reusenoise/39187"
+        },
+        {
+          "title": "Last Minute Blues x0x bass 80 bpm",
+          "artist": "reusenoise",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/reusenoise/39186"
+        }
+      ],
+      "note": "Site lists 80 bpm; drum and bass is normally counted at double that (160).",
+      "listened_to": false,
+      "credit": "\"Reusenoise  (DNB Mix)\" by spinningmerkaba, https://ccmixter.org/files/jlbrock44/56531, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "drive-new-york-city.ogg",
+      "title": "New York City (Instrumental)",
+      "artist": "spinningmerkaba",
+      "artist_username": "jlbrock44",
+      "artist_url": "https://ccmixter.org/people/jlbrock44",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/jlbrock44/30389",
+      "length_seconds": 355.0,
+      "length": "5:55",
+      "use": "drive",
+      "use_for": "drone racing, action",
+      "mood_tags": [
+        "driving rock guitar",
+        "long"
+      ],
+      "drone_stage": "works",
+      "drone_stage_note": null,
+      "bpm": 160.0,
+      "size_bytes": 5307868,
+      "loudness_lufs": -16.0,
+      "true_peak_dbtp": -1.9,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "Bach Bourrees I & II",
+          "artist": "wolf sebastian",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/wolfsebastian/30095"
+        }
+      ],
+      "note": "Built on a cello recording of Bach (composer long out of copyright; the recording is CC BY).",
+      "listened_to": false,
+      "credit": "\"New York City (Instrumental)\" by spinningmerkaba, https://ccmixter.org/files/jlbrock44/30389, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "drive-dawns-battle.ogg",
+      "title": "Dawn's Battle (Instrumental)",
+      "artist": "Ivan Chew",
+      "artist_username": "ramblinglibrarian",
+      "artist_url": "https://ccmixter.org/people/ramblinglibrarian",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/ramblinglibrarian/52995",
+      "length_seconds": 197.5,
+      "length": "3:17",
+      "use": "drive",
+      "use_for": "drone racing, action",
+      "mood_tags": [
+        "post-rock",
+        "big guitars",
+        "dramatic"
+      ],
+      "drone_stage": "works",
+      "drone_stage_note": null,
+      "bpm": 110.0,
+      "size_bytes": 3099554,
+      "loudness_lufs": -16.0,
+      "true_peak_dbtp": -4.5,
+      "original_bitrate": "VBR",
+      "sources": [
+        {
+          "title": "D100 - Drone Guitar Delays (DADGAD)",
+          "artist": "Doxent Zsigmond",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/doxent/48928"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"Dawn's Battle (Instrumental)\" by Ivan Chew, https://ccmixter.org/files/ramblinglibrarian/52995, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "epic-toward-isolation.ogg",
+      "title": "Toward Isolation",
+      "artist": "onlymeith",
+      "artist_username": "onlymeith",
+      "artist_url": "https://ccmixter.org/people/onlymeith",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/onlymeith/37438",
+      "length_seconds": 304.1,
+      "length": "5:04",
+      "use": "epic",
+      "use_for": "dome show, space, deep sea",
+      "mood_tags": [
+        "huge",
+        "spacey",
+        "choir and strings"
+      ],
+      "drone_stage": null,
+      "drone_stage_note": null,
+      "bpm": 135.0,
+      "size_bytes": 4550652,
+      "loudness_lufs": -16.0,
+      "true_peak_dbtp": -6.8,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "Spatial voyage from A to B",
+          "artist": "Hans Atom",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/hansatom/35912"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"Toward Isolation\" by onlymeith, https://ccmixter.org/files/onlymeith/37438, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "epic-solar-fractal.ogg",
+      "title": "solar fractal",
+      "artist": "Quarkstar",
+      "artist_username": "Quarkstar",
+      "artist_url": "https://ccmixter.org/people/Quarkstar",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/Quarkstar/57874",
+      "length_seconds": 319.9,
+      "length": "5:20",
+      "use": "epic",
+      "use_for": "dome show, space, deep sea",
+      "mood_tags": [
+        "space pads",
+        "slow solos"
+      ],
+      "drone_stage": null,
+      "drone_stage_note": null,
+      "bpm": 63.0,
+      "size_bytes": 4298755,
+      "loudness_lufs": -16.1,
+      "true_peak_dbtp": -3.3,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "Alberti Fractal",
+          "artist": "mwic",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/mwic/32718"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"solar fractal\" by Quarkstar, https://ccmixter.org/files/Quarkstar/57874, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "epic-interstellar-noodle.ogg",
+      "title": "Interstellar Noodle",
+      "artist": "Doxent Zsigmond",
+      "artist_username": "doxent",
+      "artist_url": "https://ccmixter.org/people/doxent",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/doxent/47699",
+      "length_seconds": 325.8,
+      "length": "5:26",
+      "use": "epic",
+      "use_for": "dome show, space, deep sea",
+      "mood_tags": [
+        "deep space",
+        "drifting texture"
+      ],
+      "drone_stage": null,
+      "drone_stage_note": null,
+      "bpm": null,
+      "size_bytes": 4062530,
+      "loudness_lufs": -16.1,
+      "true_peak_dbtp": -1.5,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "Noodling again",
+          "artist": "debbizo",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/debbizo/47646"
+        }
+      ],
+      "note": "The original was very quiet, so it was raised by about 10 dB and its loudest peaks were limited by about 5 dB. Check that it still sounds natural.",
+      "listened_to": false,
+      "credit": "\"Interstellar Noodle\" by Doxent Zsigmond, https://ccmixter.org/files/doxent/47699, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "epic-reve-de-l-ocean.ogg",
+      "title": "Rêve de l'océan",
+      "artist": "Bluemillenium",
+      "artist_username": "Bluemillenium",
+      "artist_url": "https://ccmixter.org/people/Bluemillenium",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/Bluemillenium/57907",
+      "length_seconds": 218.9,
+      "length": "3:39",
+      "use": "epic",
+      "use_for": "dome show, space, deep sea",
+      "mood_tags": [
+        "ocean",
+        "deep sea",
+        "floating"
+      ],
+      "drone_stage": null,
+      "drone_stage_note": null,
+      "bpm": 120.0,
+      "size_bytes": 3577630,
+      "loudness_lufs": -16.0,
+      "true_peak_dbtp": -1.7,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "Dreaming of the Ocean",
+          "artist": "Ivan Chew",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/ramblinglibrarian/34231"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"Rêve de l'océan\" by Bluemillenium, https://ccmixter.org/files/Bluemillenium/57907, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "epic-undercover.ogg",
+      "title": "Undercover",
+      "artist": "Kraftamt",
+      "artist_username": "Karstenholymoly",
+      "artist_url": "https://ccmixter.org/people/Karstenholymoly",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/Karstenholymoly/40639",
+      "length_seconds": 202.0,
+      "length": "3:22",
+      "use": "epic",
+      "use_for": "dome show, space, deep sea",
+      "mood_tags": [
+        "orchestral",
+        "suspense",
+        "wordless \"ah\" voice"
+      ],
+      "drone_stage": null,
+      "drone_stage_note": null,
+      "bpm": null,
+      "size_bytes": 3017367,
+      "loudness_lufs": -16.2,
+      "true_peak_dbtp": -1.8,
+      "original_bitrate": "VBR",
+      "sources": [
+        {
+          "title": "Say Ah",
+          "artist": "Madam Snowflake",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/snowflake/33323"
+        }
+      ],
+      "note": "Uses a wordless \"ah\" voice sample.",
+      "listened_to": false,
+      "credit": "\"Undercover\" by Kraftamt, https://ccmixter.org/files/Karstenholymoly/40639, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "epic-tendency.ogg",
+      "title": "Tendency",
+      "artist": "onlymeith",
+      "artist_username": "onlymeith",
+      "artist_url": "https://ccmixter.org/people/onlymeith",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/onlymeith/39461",
+      "length_seconds": 222.6,
+      "length": "3:43",
+      "use": "epic",
+      "use_for": "dome show, space, deep sea",
+      "mood_tags": [
+        "dark",
+        "mysterious",
+        "piano and synths"
+      ],
+      "drone_stage": null,
+      "drone_stage_note": null,
+      "bpm": null,
+      "size_bytes": 3168906,
+      "loudness_lufs": -16.0,
+      "true_peak_dbtp": -7.8,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "piano (tendency)",
+          "artist": "Speck",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/speck/38674"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"Tendency\" by onlymeith, https://ccmixter.org/files/onlymeith/39461, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "calm-two-pianos.ogg",
+      "title": "Two Pianos",
+      "artist": "Stefan Kartenberg",
+      "artist_username": "JeffSpeed68",
+      "artist_url": "https://ccmixter.org/people/JeffSpeed68",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/JeffSpeed68/57454",
+      "length_seconds": 203.4,
+      "length": "3:23",
+      "use": "calm",
+      "use_for": "nature places, home screen",
+      "mood_tags": [
+        "gentle piano duet"
+      ],
+      "drone_stage": null,
+      "drone_stage_note": null,
+      "bpm": 66.0,
+      "size_bytes": 3361458,
+      "loudness_lufs": -16.0,
+      "true_peak_dbtp": -2.0,
+      "original_bitrate": "VBR",
+      "sources": [
+        {
+          "title": "My Film Theme",
+          "artist": "Admiral Bob",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/admiralbob77/33244"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"Two Pianos\" by Stefan Kartenberg, https://ccmixter.org/files/JeffSpeed68/57454, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "calm-quiet-rain.ogg",
+      "title": "Quiet Rain",
+      "artist": "onlymeith",
+      "artist_username": "onlymeith",
+      "artist_url": "https://ccmixter.org/people/onlymeith",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/onlymeith/33867",
+      "length_seconds": 155.2,
+      "length": "2:35",
+      "use": "calm",
+      "use_for": "nature places, home screen",
+      "mood_tags": [
+        "piano and strings",
+        "sad",
+        "rainy"
+      ],
+      "drone_stage": null,
+      "drone_stage_note": null,
+      "bpm": 70.0,
+      "size_bytes": 2129924,
+      "loudness_lufs": -16.0,
+      "true_peak_dbtp": -7.4,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "Piano Soundtrack 1",
+          "artist": "gurdonark",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/gurdonark/33436"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"Quiet Rain\" by onlymeith, https://ccmixter.org/files/onlymeith/33867, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "calm-shimmer.ogg",
+      "title": "shimmer",
+      "artist": "airtone",
+      "artist_username": "airtone",
+      "artist_url": "https://ccmixter.org/people/airtone",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/airtone/64622",
+      "length_seconds": 194.9,
+      "length": "3:15",
+      "use": "calm",
+      "use_for": "nature places, home screen",
+      "mood_tags": [
+        "singing bowls",
+        "peaceful",
+        "home screen"
+      ],
+      "drone_stage": null,
+      "drone_stage_note": null,
+      "bpm": 80.0,
+      "size_bytes": 2682661,
+      "loudness_lufs": -16.0,
+      "true_peak_dbtp": -1.8,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "Shimmer Singing Bowls",
+          "artist": "SackJo22",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/SackJo22/64534"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"shimmer\" by airtone, https://ccmixter.org/files/airtone/64622, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "calm-spacedust.ogg",
+      "title": "spacedust",
+      "artist": "airtone",
+      "artist_username": "airtone",
+      "artist_url": "https://ccmixter.org/people/airtone",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/airtone/64741",
+      "length_seconds": 318.0,
+      "length": "5:18",
+      "use": "calm",
+      "use_for": "nature places, home screen",
+      "mood_tags": [
+        "light",
+        "airy piano",
+        "home screen"
+      ],
+      "drone_stage": null,
+      "drone_stage_note": null,
+      "bpm": 80.0,
+      "size_bytes": 5070458,
+      "loudness_lufs": -16.1,
+      "true_peak_dbtp": -1.5,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "Alberti Fractal",
+          "artist": "mwic",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/mwic/32718"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"spacedust\" by airtone, https://ccmixter.org/files/airtone/64741, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "calm-quiet-the-mind.ogg",
+      "title": "Quiet The Mind Instrumental",
+      "artist": "Mr. Pepino",
+      "artist_username": "Mr_Pepino",
+      "artist_url": "https://ccmixter.org/people/Mr_Pepino",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/Mr_Pepino/56215",
+      "length_seconds": 322.8,
+      "length": "5:23",
+      "use": "calm",
+      "use_for": "nature places, home screen",
+      "mood_tags": [
+        "singing bowls",
+        "very slow build"
+      ],
+      "drone_stage": null,
+      "drone_stage_note": null,
+      "bpm": 60.0,
+      "size_bytes": 4502024,
+      "loudness_lufs": -16.0,
+      "true_peak_dbtp": -1.8,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "Crystal-Steel Collaboration",
+          "artist": "GeeArtriasRose",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/GeeArtriasRose/55289"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"Quiet The Mind Instrumental\" by Mr. Pepino, https://ccmixter.org/files/Mr_Pepino/56215, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "calm-forest-dreams-stjordal-winter-mix.ogg",
+      "title": "Doxent Zsigmond - Forest Dreams - Stjørdal Winter Mix",
+      "artist": "Fex",
+      "artist_username": "Fex",
+      "artist_url": "https://ccmixter.org/people/Fex",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/Fex/61925",
+      "length_seconds": 226.3,
+      "length": "3:46",
+      "use": "calm",
+      "use_for": "nature places, home screen",
+      "mood_tags": [
+        "slow piano",
+        "winter forest"
+      ],
+      "drone_stage": null,
+      "drone_stage_note": null,
+      "bpm": null,
+      "size_bytes": 2971140,
+      "loudness_lufs": -16.0,
+      "true_peak_dbtp": -1.6,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "Forest Dreams",
+          "artist": "Doxent Zsigmond",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/doxent/61766"
+        }
+      ],
+      "note": "The artist says it has a slightly high background hiss.",
+      "listened_to": false,
+      "credit": "\"Doxent Zsigmond - Forest Dreams - Stjørdal Winter Mix\" by Fex, https://ccmixter.org/files/Fex/61925, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "calm-exurb.ogg",
+      "title": "Exurb",
+      "artist": "gurdonark",
+      "artist_username": "gurdonark",
+      "artist_url": "https://ccmixter.org/people/gurdonark",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/gurdonark/20064",
+      "length_seconds": 191.1,
+      "length": "3:11",
+      "use": "calm",
+      "use_for": "nature places, home screen",
+      "mood_tags": [
+        "soft pulsing piano",
+        "open air"
+      ],
+      "drone_stage": null,
+      "drone_stage_note": null,
+      "bpm": null,
+      "size_bytes": 2214938,
+      "loudness_lufs": -16.0,
+      "true_peak_dbtp": -1.9,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "Pulsing Piano Bit for Goodbye December",
+          "artist": "Kaer Trouz",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/Kaer_Trouz/18093"
+        },
+        {
+          "title": "Kitchen Percussion",
+          "artist": "The Institute of Contemporary Music",
+          "license": "CC BY 2.5",
+          "page_url": "https://ccmixter.org/files/tiltededge/2614"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"Exurb\" by gurdonark, https://ccmixter.org/files/gurdonark/20064, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "calm-spheres.ogg",
+      "title": "Spheres",
+      "artist": "Doxent Zsigmond",
+      "artist_username": "doxent",
+      "artist_url": "https://ccmixter.org/people/doxent",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/doxent/43475",
+      "length_seconds": 322.5,
+      "length": "5:22",
+      "use": "calm",
+      "use_for": "nature places, home screen",
+      "mood_tags": [
+        "guitar",
+        "fiddle and synth pads",
+        "wide"
+      ],
+      "drone_stage": null,
+      "drone_stage_note": null,
+      "bpm": 93.333,
+      "size_bytes": 4754858,
+      "loudness_lufs": -16.0,
+      "true_peak_dbtp": -2.0,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "Alice In the City",
+          "artist": "Jeris",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/VJ_Memes/43424"
+        }
+      ],
+      "note": "Its source track is tagged female vocals; the artist lists only guitar, fiddle, synths and bass here.",
+      "listened_to": false,
+      "credit": "\"Spheres\" by Doxent Zsigmond, https://ccmixter.org/files/doxent/43475, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "chill-silence-await.ogg",
+      "title": "Silence Await",
+      "artist": "cdk",
+      "artist_username": "cdk",
+      "artist_url": "https://ccmixter.org/people/cdk",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/cdk/17432",
+      "length_seconds": 194.9,
+      "length": "3:15",
+      "use": "chill",
+      "use_for": "menus, social rooms, cinema lobby",
+      "mood_tags": [
+        "piano",
+        "trip hop",
+        "late night"
+      ],
+      "drone_stage": null,
+      "drone_stage_note": null,
+      "bpm": 140.0,
+      "size_bytes": 3098265,
+      "loudness_lufs": -16.1,
+      "true_peak_dbtp": -1.6,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "too quiet (piano)",
+          "artist": "oldDog",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/oldDog/17322"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"Silence Await\" by cdk, https://ccmixter.org/files/cdk/17432, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "chill-midnight-theme.ogg",
+      "title": "Midnight Theme (cdk mix)",
+      "artist": "cdk",
+      "artist_username": "cdk",
+      "artist_url": "https://ccmixter.org/people/cdk",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/cdk/14246",
+      "length_seconds": 192.0,
+      "length": "3:12",
+      "use": "chill",
+      "use_for": "menus, social rooms, cinema lobby",
+      "mood_tags": [
+        "soulful guitar",
+        "late night",
+        "lounge"
+      ],
+      "drone_stage": null,
+      "drone_stage_note": null,
+      "bpm": 110.0,
+      "size_bytes": 2683713,
+      "loudness_lufs": -16.0,
+      "true_peak_dbtp": -1.9,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "KBTS guitar",
+          "artist": "Admiral Bob",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/admiralbob77/10946"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"Midnight Theme (cdk mix)\" by cdk, https://ccmixter.org/files/cdk/14246, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "chill-coriolis-effect.ogg",
+      "title": "Coriolis Effect",
+      "artist": "logos",
+      "artist_username": "Mseq",
+      "artist_url": "https://ccmixter.org/people/Mseq",
+      "license": "CC BY 2.5",
+      "license_url": "http://creativecommons.org/licenses/by/2.5/",
+      "page_url": "https://ccmixter.org/files/Mseq/26296",
+      "length_seconds": 227.6,
+      "length": "3:48",
+      "use": "chill",
+      "use_for": "menus, social rooms, cinema lobby",
+      "mood_tags": [
+        "smooth saxophone",
+        "trip hop",
+        "lounge"
+      ],
+      "drone_stage": null,
+      "drone_stage_note": null,
+      "bpm": 120.0,
+      "size_bytes": 3152853,
+      "loudness_lufs": -16.1,
+      "true_peak_dbtp": -1.5,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "sax for EFX",
+          "artist": "stefsax",
+          "license": "CC BY 2.5",
+          "page_url": "https://ccmixter.org/files/stefsax/7599"
+        }
+      ],
+      "note": null,
+      "listened_to": false,
+      "credit": "\"Coriolis Effect\" by logos, https://ccmixter.org/files/Mseq/26296, licensed under CC BY 2.5 (http://creativecommons.org/licenses/by/2.5/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "chill-reflections-in-the-rain.ogg",
+      "title": "Reflections in the Rain",
+      "artist": "Mana Junkie",
+      "artist_username": "mana_junkie",
+      "artist_url": "https://ccmixter.org/people/mana_junkie",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/mana_junkie/34419",
+      "length_seconds": 233.2,
+      "length": "3:53",
+      "use": "chill",
+      "use_for": "menus, social rooms, cinema lobby",
+      "mood_tags": [
+        "piano",
+        "trip hop",
+        "rain"
+      ],
+      "drone_stage": null,
+      "drone_stage_note": null,
+      "bpm": 75.0,
+      "size_bytes": 3351366,
+      "loudness_lufs": -16.0,
+      "true_peak_dbtp": -1.8,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "Quiet Rain",
+          "artist": "onlymeith",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/onlymeith/33867"
+        },
+        {
+          "title": "Piano Soundtrack 1",
+          "artist": "gurdonark",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/gurdonark/33436"
+        }
+      ],
+      "note": "Uses Quiet Rain, which is also in this library, so do not play the two back to back.",
+      "listened_to": false,
+      "credit": "\"Reflections in the Rain\" by Mana Junkie, https://ccmixter.org/files/mana_junkie/34419, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "chill-drops-of-h2o.ogg",
+      "title": "Drops of H2O ( The Filtered Water Treatment )",
+      "artist": "J.Lang",
+      "artist_username": "djlang59",
+      "artist_url": "https://ccmixter.org/people/djlang59",
+      "license": "CC BY 3.0",
+      "license_url": "http://creativecommons.org/licenses/by/3.0/",
+      "page_url": "https://ccmixter.org/files/djlang59/37792",
+      "length_seconds": 315.0,
+      "length": "5:15",
+      "use": "chill",
+      "use_for": "menus, social rooms, cinema lobby",
+      "mood_tags": [
+        "laid-back hip hop",
+        "guitar"
+      ],
+      "drone_stage": null,
+      "drone_stage_note": null,
+      "bpm": 80.0,
+      "size_bytes": 4560900,
+      "loudness_lufs": -16.1,
+      "true_peak_dbtp": -1.8,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "H2O instrumental",
+          "artist": "airtone",
+          "license": "CC BY 3.0",
+          "page_url": "https://ccmixter.org/files/airtone/33469"
+        }
+      ],
+      "note": "Uses the same source track (H2O) as H2O 2 Electric Boogaloo.",
+      "listened_to": false,
+      "credit": "\"Drops of H2O ( The Filtered Water Treatment )\" by J.Lang, https://ccmixter.org/files/djlang59/37792, licensed under CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    },
+    {
+      "file": "chill-night-rain.ogg",
+      "title": "nightRain",
+      "artist": "airtone",
+      "artist_username": "airtone",
+      "artist_url": "https://ccmixter.org/people/airtone",
+      "license": "CC BY 2.5",
+      "license_url": "http://creativecommons.org/licenses/by/2.5/",
+      "page_url": "https://ccmixter.org/files/airtone/55887",
+      "length_seconds": 226.2,
+      "length": "3:46",
+      "use": "chill",
+      "use_for": "menus, social rooms, cinema lobby",
+      "mood_tags": [
+        "delicate piano",
+        "night",
+        "cinema lobby"
+      ],
+      "drone_stage": "monsoon",
+      "drone_stage_note": "menu or results screen",
+      "bpm": 116.0,
+      "size_bytes": 3180330,
+      "loudness_lufs": -16.1,
+      "true_peak_dbtp": -1.5,
+      "original_bitrate": "CBR",
+      "sources": [
+        {
+          "title": "Tokusatsu",
+          "artist": "Darkroom",
+          "license": "CC BY 2.5",
+          "page_url": "https://ccmixter.org/files/mactonite/7515"
+        }
+      ],
+      "note": "Its source track also had spoken words over it. Check for speech.",
+      "listened_to": false,
+      "credit": "\"nightRain\" by airtone, https://ccmixter.org/files/airtone/55887, licensed under CC BY 2.5 (http://creativecommons.org/licenses/by/2.5/). Converted to Ogg Vorbis, trimmed and loudness-normalised."
+    }
+  ]
+}

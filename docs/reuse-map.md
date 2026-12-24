@@ -24,6 +24,7 @@ Licence key: ✅ MIT/Apache/Unlicense (can ship in a paid closed app, keep notic
 | Game scaffolding (menus, save, scenes) | Team-on/UnityGameTemplate | ✅ MIT | 2026-12 | Only the pieces CardboardXR lacks |
 | Analytics, crash, remote config, storage, messaging | firebase/firebase-unity-sdk + firebase/quickstart-unity | ✅ Apache-2.0 | 2026-12 | Consent gate, events |
 | 3D models, HDRI skies, textures | Kenney.nl, Poly Haven | ✅ CC0 | — | Environments and game props |
+| Background music for every title | dig.ccMixter, 32 instrumental songs in `design/music/` | ✅ CC BY 3.0 / 2.5 (credit each song) | 2026-12 | Quiet background music; chosen per title in `MusicLibrary.cs`, credited on its menu |
 | Prop mesh reduction (editor only, not shipped) | **Whinarn/UnityMeshSimplifier** v3.1.1 (`com.whinarn.unitymeshsimplifier`) | ✅ MIT | 2021 | Reduces Poly Haven props to the 150k-triangle budget (design.md 3.2a); results cached in `Art/Props/<id>/Reduced/` |
 | Marketplace pack publishing (tooling only, not shipped in the app) | **rclone** | ✅ MIT | 2026-12 | Used by `docs/marketplace/scripts/` (publish, pull, withdraw) to upload packs to Firebase Storage and Cloudflare R2 |
 | Fonts for all scripts | Google Noto | ✅ OFL | — | TextMesh Pro SDF atlases |

@@ -106,7 +106,6 @@ namespace BombayBlues.Experiences
         DroneCourse CourseFor(DroneCourse.Stage stage) => m_Courses[(int)stage] ??= new DroneCourse(stage);
 
         static readonly string[] s_StageNames = { "Midnight Monsoon", "Kite Day", "The Old Works" };
-        static readonly string[] s_Songs = { "Carbon Fiber", "Let’s Just Go", "Kinetic" };
         static readonly int s_SunMap = Shader.PropertyToID("_RaceSunMap");
         const string k_Day = "BB_RACE_DAY";
 
@@ -406,7 +405,7 @@ namespace BombayBlues.Experiences
                     : "Left stick: throttle, turn   Right stick: tilt   RT: boost\nTilting makes you sink: add throttle   X: stunt   Y: reset"
                 : easy ? "Move a raised hand to steer   Pinch: boost   Swipe: roll\nNo hand? Look where you want to go, tap to boost"
                     : "Left hand: throttle, turn   Right hand: tilt   Pinch: boost\nTilting makes you sink: raise your left hand";
-            m_Credit.text = !m_Sound.HasSong ? "" : $"Song: {s_Songs[(int)m_Stage]} by Punch Deck (CC BY 3.0)";
+            m_Credit.text = m_Sound.HasSong ? "Music: " + m_Sound.Credit : "";
         }
 
         void BuildHud()
