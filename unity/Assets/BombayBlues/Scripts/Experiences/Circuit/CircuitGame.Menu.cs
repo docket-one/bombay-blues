@@ -131,13 +131,20 @@ namespace BombayBlues.Experiences
             m_Car = Cell("Car", 236f, 80f);
             m_Under = BB.Surface("Under", m_Hud, new Vector2(0f, 41f), new Vector2(300f, 40f), new Color(0.02f, 0.03f, 0.06f, 0.78f), 20f);
             m_Said = BB.Text("Call", m_Hud, "", BBTheme.Type.Title1, new Vector2(0f, 42f), new Vector2(700f, 40f), BBTheme.OnSurface);
-            // The car leans and shakes under it and must never cut into it.
-            foreach (var graphic in m_Hud.GetComponentsInChildren<Graphic>(true))
+            // The car leans and shakes under the row and must never cut into it; spray and smoke must not hide the menu.
+            Over(m_Hud, 4000);
+            Over(m_Menu, 3030);
+        }
+
+        // Drawn over whatever stands nearer. The menu comes before the pointer, which has 4000.
+        void Over(Transform all, int queue)
+        {
+            foreach (var graphic in all.GetComponentsInChildren<Graphic>(true))
             {
                 if (graphic is TMP_Text text)
-                    text.fontMaterial = new Material(text.fontSharedMaterial) { shader = m_OverText };
+                    text.fontMaterial = new Material(text.fontSharedMaterial) { shader = m_OverText, renderQueue = queue };
                 else
-                    graphic.material = new Material(m_OverShape);
+                    graphic.material = new Material(m_OverShape) { renderQueue = queue };
             }
         }
 

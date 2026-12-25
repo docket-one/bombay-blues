@@ -4,7 +4,7 @@ Status, 25 December 2026: **everything on the founder's list is built and playab
 
 Look: [the nine circuits](../../reports/screens/night-circuit/circuits.jpg), [damage](../../reports/screens/night-circuit/damage.jpg), [racing, the pits, night and rain](../../reports/screens/night-circuit/race.jpg). Earlier: [first](../../reports/screens/night-circuit/look-1.jpg), [second](../../reports/screens/night-circuit/look-2.jpg).
 
-Checked by driving the real game with a pretend keyboard driver: whole races with a pit stop at Royal Park by day, Harbour Steps in rain and Neon Docks at night. The other six circuits were raced without pictures and looked at in stills, not driven to the flag in the game.
+Checked by driving the real game with a pretend keyboard driver: whole races with a pit stop at Royal Park by day, Harbour Steps and Red Hills in rain, and Neon Docks at night. The other five circuits were raced without pictures and looked at in stills, not driven to the flag in the game.
 
 ## What the founder asked for, 24 December
 
