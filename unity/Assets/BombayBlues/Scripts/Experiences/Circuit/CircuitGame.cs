@@ -8,31 +8,36 @@ using UnityEngine.InputSystem;
 namespace BombayBlues.Experiences
 {
     // Night Circuit to drive: three laps against three drivers, by day, at night or in rain. A first version to try on a
-    // PC (DeskBuild), with a controller or the keyboard; hands on the wheel and the phone come later.
+    // PC (DeskBuild), with a controller or the keyboard; hands on the wheel and the phone come later. Nothing drives for
+    // you, everything you need to know is low in the view, and brute force costs time and the car.
     public sealed class CircuitGame : Demo, IDeskGame
     {
         enum Mode { Ready, Countdown, Racing, Paused, Done }
 
         public const int Laps = 3;
-        static readonly string[] s_Weather = { "Day", "Night", "Rain" }, s_Levels = { "Rookie", "Pro", "Ace" }, s_Help = { "Full", "Some", "Off" };
+        static readonly string[] s_Weather = { "Day", "Night", "Rain" }, s_Levels = { "Rookie", "Pro", "Ace" }, s_Names = { "You", "Teal", "Blue", "Amber" };
+        static readonly Color s_Fastest = new(0.76f, 0.55f, 1f), s_Better = new(0.40f, 0.87f, 0.52f), s_Bad = new(1f, 0.42f, 0.36f), s_Warn = new(1f, 0.72f, 0.30f);
         static readonly float[] s_Bold = { 0.76f, 0.87f, 0.98f };
-        const string k_Weather = "bb.circuit.weather", k_Level = "bb.circuit.level", k_Help = "bb.circuit.help", k_Best = "bb.circuit.best.";
+        const string k_Weather = "bb.circuit.weather", k_Level = "bb.circuit.level", k_Best = "bb.circuit.best.", k_Race = "bb.circuit.race.";
 
         [SerializeField] CircuitStage m_Stage;
         [SerializeField] CircuitVoice m_Voice;
 
         readonly CircuitSound.Other[] m_Others = new CircuitSound.Other[3];
-        readonly float[] m_Gone = new float[4], m_Last = new float[4], m_Home = new float[4];
+        CircuitTimes m_Times;
+        CircuitReferee m_Referee;
         CircuitLine m_Line;
         CircuitHands m_Hands;
         CoreServices m_Core;
         Mode m_Mode;
-        int m_Condition, m_Level, m_Help, m_Lap;
-        float m_Clock, m_Time, m_LapFrom, m_BestLap, m_Count, m_SaidFor, m_Stuck;
-        bool m_Outside;
+        int m_Condition, m_Level;
+        float m_Clock, m_Time, m_Count, m_SaidFor, m_Stuck, m_Shown;
+        bool m_Outside, m_Record;
         RectTransform m_Menu, m_Hud;
-        TMP_Text m_Title, m_Detail, m_Hint, m_Place, m_LapText, m_Speed, m_Said;
-        BBButton m_Go, m_End, m_WeatherButton, m_LevelButton, m_HelpButton;
+        TMP_Text m_Title, m_Detail, m_Hint, m_Place, m_LapText, m_TimeText, m_Gap, m_Car, m_Said;
+        GameObject m_Results;
+        readonly TMP_Text[,] m_Rows = new TMP_Text[4, 5];
+        BBButton m_Go, m_End, m_WeatherButton, m_LevelButton;
 
         public bool Choosing => m_Mode is not (Mode.Racing or Mode.Countdown);
         bool IDeskGame.OwnKeys => true;
@@ -44,8 +49,8 @@ namespace BombayBlues.Experiences
             m_Line = CircuitLine.RoyalPark();
             m_Condition = Mathf.Clamp(PlayerPrefs.GetInt(k_Weather, 0), 0, 2);
             m_Level = Mathf.Clamp(PlayerPrefs.GetInt(k_Level, 0), 0, 2);
-            m_Help = Mathf.Clamp(PlayerPrefs.GetInt(k_Help, 0), 0, 2);
             m_Stage.Begin(m_Line, core.Head, BBFade.ReduceMotion);
+            m_Stage.Met = (a, b, goingA, goingB, hard) => m_Referee.Touch(a, b, m_Stage.Cars, goingA, goingB, hard);
             BuildMenu();
             BuildHud();
             Line();
@@ -67,16 +72,12 @@ namespace BombayBlues.Experiences
                 (m_Line.Length - 8f * row - 4.2f, (row % 2 == 0 ? 3.1f : -3.1f) - m_Line.Line(m_Line.Length - 8f * row - 4.2f), 0f, bold, false);
             var bold = s_Bold[m_Level];
             m_Stage.Grid(m_Condition, Box(3, 1f), Box(0, bold), Box(1, bold - 0.02f), Box(2, bold - 0.04f));
-            for (var i = 0; i < 4; i++)
-            {
-                m_Last[i] = m_Stage.Cars[i].Round;
-                m_Gone[i] = m_Last[i] - m_Line.Length;
-                m_Home[i] = 0f;
-                // They pull out to their own side of the road once away.
-                m_Stage.Pilots[i].Held = true;
-            }
-            (m_Time, m_LapFrom, m_BestLap, m_Lap, m_Stuck) = (0f, 0f, 0f, 0, 0f);
-            m_Hands = new CircuitHands(m_Line);
+            foreach (var pilot in m_Stage.Pilots)
+                pilot.Held = true;
+            m_Times = new CircuitTimes(m_Stage.Cars, m_Line.Length, Laps);
+            m_Referee = new CircuitReferee(m_Line, m_Stage.Cars, m_Condition == 2 ? 1f : 0f) { Ruled = Rule };
+            (m_Time, m_Stuck, m_Record) = (0f, 0f, false);
+            m_Hands = new CircuitHands();
         }
 
         void Show(Mode mode)
@@ -104,7 +105,7 @@ namespace BombayBlues.Experiences
 
         void End()
         {
-            if (m_Mode != Mode.Paused)
+            if (m_Mode == Mode.Ready)
             {
                 m_Core.Demos.ExitToLobby();
                 return;
@@ -118,12 +119,7 @@ namespace BombayBlues.Experiences
         {
             what = (what + 1) % many;
             PlayerPrefs.SetInt(key, what);
-            // The weather and the others can't change halfway round; how much help you get can.
-            if (m_Mode != Mode.Paused)
-            {
-                Line();
-                m_Mode = Mode.Ready;
-            }
+            Line();
             Describe();
         }
 
@@ -137,57 +133,101 @@ namespace BombayBlues.Experiences
             m_Detail = BB.Text("Detail", m_Menu, "", BBTheme.Type.Body, new Vector2(0f, 100f), new Vector2(590f, 60f), BBTheme.OnSurfaceVariant);
             m_Go = BB.Button("Go", m_Menu, "Race", BBButton.Variant.Filled, new Vector2(-151.5f, 36f), Go, width: 287f);
             m_End = BB.Button("End", m_Menu, "Leave", BBButton.Variant.Outlined, new Vector2(151.5f, 36f), End, width: 287f);
-            m_WeatherButton = BB.Button("Weather", m_Menu, "", BBButton.Variant.Outlined, new Vector2(-202f, -32f), () => { if (m_Mode != Mode.Paused) Next(ref m_Condition, 3, k_Weather); }, width: 186f);
-            m_LevelButton = BB.Button("Rivals", m_Menu, "", BBButton.Variant.Outlined, new Vector2(0f, -32f), () => { if (m_Mode != Mode.Paused) Next(ref m_Level, 3, k_Level); }, width: 186f);
-            m_HelpButton = BB.Button("Help", m_Menu, "", BBButton.Variant.Outlined, new Vector2(202f, -32f), () => Next(ref m_Help, 3, k_Help), width: 186f);
-            m_Hint = BB.Text("Controls", m_Menu, "", BBTheme.Type.Callout, new Vector2(0f, -122f), new Vector2(600f, 96f), BBTheme.OnSurfaceVariant);
+            m_WeatherButton = BB.Button("Weather", m_Menu, "", BBButton.Variant.Outlined, new Vector2(-151.5f, -32f), () => Next(ref m_Condition, 3, k_Weather), width: 287f);
+            m_LevelButton = BB.Button("Rivals", m_Menu, "", BBButton.Variant.Outlined, new Vector2(151.5f, -32f), () => Next(ref m_Level, 3, k_Level), width: 287f);
+            m_Hint = BB.Text("Controls", m_Menu, "", BBTheme.Type.Callout, new Vector2(0f, -122f), new Vector2(600f, 110f), BBTheme.OnSurfaceVariant);
+            // After the flag: place, who, time, best lap, penalties.
+            var results = BB.Group("Results", m_Menu, new Vector2(0f, -86f), new Vector2(590f, 170f));
+            m_Results = results.gameObject;
+            for (var row = 0; row < 4; row++)
+                for (var column = 0; column < 5; column++)
+                {
+                    var (x, wide) = column switch { 0 => (-265f, 50f), 1 => (-180f, 110f), 2 => (-55f, 120f), 3 => (100f, 170f), _ => (240f, 100f) };
+                    m_Rows[row, column] = BB.Text("Cell", results, "", BBTheme.Type.Body, new Vector2(x, 60f - 38f * row), new Vector2(wide, 30f), BBTheme.OnSurface, column < 2 ? TextAlignmentOptions.Left : TextAlignmentOptions.Right);
+                }
         }
 
+        // Everything you need while racing in one slim row, low in the view, over the car's nose and never over the road.
+        // It keeps still while the car shakes.
         void BuildHud()
         {
-            const float distance = 1.9f;
-            m_Hud = BB.Canvas("Race display", transform, new Vector2(620f, 120f), distance);
-            m_Hud.localPosition = new Vector3(0f, 0.74f, distance);
-            BB.Surface("Back", m_Hud, new Vector2(0f, 0f), new Vector2(560f, 50f), new Color(0.02f, 0.03f, 0.06f, 0.55f), 24f);
-            m_Place = BB.Text("Place", m_Hud, "", BBTheme.Type.Title1, new Vector2(-190f, 0f), new Vector2(140f, 44f), BBTheme.OnSurface, TextAlignmentOptions.Left);
-            m_LapText = BB.Text("Lap", m_Hud, "", BBTheme.Type.Headline, new Vector2(0f, 0f), new Vector2(260f, 30f), BBTheme.OnSurface);
-            m_Speed = BB.Text("Speed", m_Hud, "", BBTheme.Type.Title1, new Vector2(186f, 0f), new Vector2(160f, 44f), BBTheme.OnSurface, TextAlignmentOptions.Right);
-            m_Said = BB.Text("Call", m_Hud, "", BBTheme.Type.LargeTitle, new Vector2(0f, -72f), new Vector2(600f, 60f), BBTheme.OnSurface);
+            const float distance = 0.62f;
+            m_Hud = BB.Canvas("Race display", transform, new Vector2(640f, 120f), distance);
+            m_Hud.localPosition = Quaternion.Euler(15.2f, 0f, 0f) * new Vector3(0f, 0f, distance);
+            m_Hud.localRotation = Quaternion.Euler(15.2f, 0f, 0f);
+            BB.Surface("Back", m_Hud, Vector2.zero, new Vector2(480f, 32f), new Color(0.02f, 0.03f, 0.06f, 0.72f), 16f);
+            TMP_Text Cell(string name, float x, float wide) => BB.Text(name, m_Hud, "", BBTheme.Type.Headline, new Vector2(x, 0f), new Vector2(wide, 28f), BBTheme.OnSurface);
+            m_Place = Cell("Place", -208f, 50f);
+            m_LapText = Cell("Lap", -140f, 80f);
+            m_TimeText = Cell("Time", -38f, 124f);
+            m_Gap = Cell("Gap", 82f, 110f);
+            m_Car = Cell("Car", 184f, 90f);
+            m_Said = BB.Text("Call", m_Hud, "", BBTheme.Type.Title1, new Vector2(0f, 42f), new Vector2(640f, 40f), BBTheme.OnSurface);
         }
 
         static string Clock(float seconds) => $"{(int)seconds / 60}:{seconds % 60f:00.00}";
 
         static string Ordinal(int place) => place switch { 1 => "1st", 2 => "2nd", 3 => "3rd", _ => place + "th" };
 
+        int Place() => m_Times.Place(0, m_Time, m_Referee.Penalty);
+
         void Describe()
         {
-            var best = PlayerPrefs.GetFloat(k_Best + m_Condition, 0f);
+            float best = PlayerPrefs.GetFloat(k_Best + m_Condition, 0f), race = PlayerPrefs.GetFloat(k_Race + m_Condition, 0f);
+            var done = m_Mode == Mode.Done;
             m_Title.text = m_Mode switch { Mode.Paused => "Paused", Mode.Done => Place() == 1 ? "You won" : $"Finished {Ordinal(Place())}", _ => "Night Circuit: Royal Park" };
-            m_Detail.text = m_Mode == Mode.Done ? $"{Clock(m_Time)}   Best lap {Clock(m_BestLap)}" : $"{Laps} laps, 3 rivals\n{(best > 0f ? "Your best lap " + Clock(best) : "No lap time set yet")}";
-            m_Go.Text = m_Mode == Mode.Paused ? "Resume" : m_Mode == Mode.Done ? "Race again" : "Race";
-            m_End.Text = m_Mode == Mode.Paused ? "End race" : "Leave";
+            m_Detail.text = done ? $"Your best lap {(m_Times.BestLap[0] > 0f ? Clock(m_Times.BestLap[0]) : "didn't count")}{(m_Record ? "   New record" : "")}"
+                : $"{Laps} laps, 3 rivals\n{(best > 0f ? "Best lap " + Clock(best) : "No lap time set yet")}{(race > 0f ? "   Best race " + Clock(race) : "")}";
+            m_Go.Text = m_Mode == Mode.Paused ? "Resume" : done ? "Race again" : "Race";
+            m_End.Text = m_Mode == Mode.Paused ? "End race" : done ? "Change race" : "Leave";
             m_WeatherButton.Text = s_Weather[m_Condition];
             m_LevelButton.Text = "Rivals: " + s_Levels[m_Level];
-            m_HelpButton.Text = "Help: " + s_Help[m_Help];
-            m_Hint.text = (m_Help switch
-            {
-                0 => "Full help: the car keeps to the road and brakes for corners. You choose when to go and where on the road.",
-                1 => "Some help: it brakes if you are too fast for a corner, and steers a little.",
-                _ => "No help: brake for every corner yourself. Best with a controller.",
-            }) + (Gamepad.current != null
-                ? "\nRight trigger: accelerate    Left trigger: brake    Left stick: steer\nX: drift    Y: back on the road    Start: pause    R1: outside view"
-                : "\nW: accelerate    S: brake    A and D: steer    Space: drift\nR: back on the road    Esc: pause    C: outside view    Mouse: look round");
+            // The weather and the others can't change halfway round.
+            m_WeatherButton.gameObject.SetActive(m_Mode == Mode.Ready);
+            m_LevelButton.gameObject.SetActive(m_Mode == Mode.Ready);
+            m_Hint.gameObject.SetActive(!done);
+            m_Results.SetActive(done);
+            if (done)
+                Results();
+            m_Hint.text = (Gamepad.current != null
+                ? "Right trigger: accelerate    Left trigger: brake    Left stick: steer\nX: drift    Y: back on the road    Start: pause    R1: outside view"
+                : "W: accelerate    S: brake    A and D: steer    Space: drift\nR: back on the road    Esc: pause    C: outside view    Mouse: look round")
+                + "\nCut a corner or knock somebody off: 5 seconds. Every hit slows your car.";
         }
 
-        void Say(string text, float seconds = 1.2f) => (m_Said.text, m_SaidFor) = (text, seconds);
-
-        // Whoever is home keeps the place they came home in; the rest are ranked by how far they have gone.
-        int Place()
+        // In the order they finish; those still out show no time yet.
+        void Results()
         {
-            var place = 1;
-            for (var i = 1; i < 4; i++)
-                place += m_Home[0] > 0f ? m_Home[i] > 0f && m_Home[i] < m_Home[0] ? 1 : 0 : m_Home[i] > 0f || m_Gone[i] > m_Gone[0] ? 1 : 0;
-            return place;
+            var penalty = m_Referee.Penalty;
+            for (var i = 0; i < 4; i++)
+            {
+                var row = m_Times.Place(i, m_Time, penalty) - 1;
+                // Two level to the last digit would share a row.
+                for (var j = 0; j < i; j++)
+                    row += m_Times.Place(j, m_Time, penalty) - 1 == row ? 1 : 0;
+                float home = m_Times.Home[i], best = m_Times.BestLap[i];
+                var fastest = m_Times.FastestBy == i;
+                var cells = new[] { (row + 1).ToString(), s_Names[i], home > 0f ? Clock(home + penalty[i]) : "racing", best > 0f ? (fastest ? "Fastest " : "") + Clock(best) : "", penalty[i] > 0f ? $"+{penalty[i]:0} s" : "" };
+                for (var column = 0; column < 5; column++)
+                {
+                    m_Rows[row, column].text = cells[column];
+                    m_Rows[row, column].color = column == 3 && fastest ? s_Fastest : column == 4 ? s_Bad : i == 0 ? BBTheme.OnSurface : BBTheme.OnSurfaceVariant;
+                }
+            }
+        }
+
+        void Say(string text, float seconds = 1.2f, Color? color = null) => (m_Said.text, m_SaidFor, m_Said.color) = (text, seconds, color ?? BBTheme.OnSurface);
+
+        void Rule(int who, CircuitReferee.Why why, int other)
+        {
+            if (why != CircuitReferee.Why.Knock)
+                m_Times.Void[who] = true;
+            if (who != 0 || m_Mode != Mode.Racing)
+                return;
+            if (why == CircuitReferee.Why.CutWarning)
+                Say("Corner cut: warning, lap won't count", 3f, s_Warn);
+            else
+                Say(why == CircuitReferee.Why.Cut ? "+5 s   Corner cut" : $"+5 s   Knocked {s_Names[other]} off", 3f, s_Bad);
         }
 
         void Update()
@@ -205,7 +245,7 @@ namespace BombayBlues.Experiences
                 m_Clock += dt;
                 if (m_Mode == Mode.Countdown)
                     Counting(dt);
-                if (m_Mode == Mode.Racing)
+                if (m_Mode is Mode.Racing or Mode.Done)
                     m_Time += dt;
                 m_Stage.Step(dt, m_Mode == Mode.Done ? null : Drive);
                 if (m_Mode is Mode.Racing or Mode.Done)
@@ -213,11 +253,27 @@ namespace BombayBlues.Experiences
             }
             Listen(system);
             if ((m_SaidFor -= dt) <= 0f)
-                m_Said.text = m_Stuck > 2.5f ? Gamepad.current != null ? "Press Y to go back on the road" : "Press R to go back on the road" : "";
+                (m_Said.text, m_Said.color) = (m_Stuck > 2.5f ? Gamepad.current != null ? "Press Y to go back on the road" : "Press R to go back on the road" : "", BBTheme.OnSurface);
+            Status();
+        }
+
+        void Status()
+        {
             var you = m_Stage.Cars[0];
-            m_Place.text = Ordinal(Place());
-            m_LapText.text = $"Lap {Mathf.Min(m_Lap + 1, Laps)} of {Laps}   {Clock(m_Time)}";
-            m_Speed.text = $"{you.Speed * 3.6f:0} km/h";
+            int place = Place(), lap = Mathf.Min(m_Times.Lap[0] + 1, Laps), whole = Mathf.CeilToInt(you.Health * 100f);
+            float ahead = m_Times.Ahead(0, you.Speed), penalty = m_Referee.Penalty[0];
+            var marks = m_Times.Marks;
+            (m_Stage.Race, m_Stage.Parts) = (new Vector4(place, lap, ahead, Laps), new Vector4((int)marks[0], (int)marks[1], (int)marks[2], 0f));
+            // Ten times a second is as fast as anybody reads.
+            if (Choosing || (m_Shown -= Time.deltaTime) > 0f)
+                return;
+            m_Shown = 0.1f;
+            m_Place.text = Ordinal(place);
+            m_LapText.text = $"Lap {lap}/{Laps}";
+            m_TimeText.text = Clock(m_Times.LapTime(m_Time)) + (penalty > 0f ? $"  <color=#FF6B5C>+{penalty:0}</color>" : "");
+            m_Gap.text = ahead < 0f ? "Leading" : $"Gap {Mathf.Min(ahead, 99.9f):0.0} s";
+            m_Car.text = m_Outside ? $"{you.Speed * 3.6f:0} km/h" : $"Car {whole}%";
+            m_Car.color = m_Outside || whole > 60 ? BBTheme.OnSurface : whole > 35 ? s_Warn : s_Bad;
         }
 
         // After the head has moved, so the circuit is drawn round where it is now.
@@ -248,36 +304,43 @@ namespace BombayBlues.Experiences
 
         void Follow(float dt)
         {
-            for (var i = 0; i < 4; i++)
+            var lapped = m_Times.Follow(m_Stage.Cars, m_Time);
+            m_Referee.Watch(m_Stage.Cars, m_Line.Length, dt);
+            if (m_Mode == Mode.Done)
             {
-                var round = m_Stage.Cars[i].Round;
-                var half = m_Line.Length / 2f;
-                m_Gone[i] += Mathf.Repeat(round - m_Last[i] + half, half * 2f) - half;
-                m_Last[i] = round;
-                if (m_Home[i] == 0f && m_Gone[i] >= Laps * m_Line.Length)
-                    m_Home[i] = Mathf.Max(m_Time, 0.01f);
-            }
-            if (m_Mode != Mode.Racing)
+                // The others are still coming home.
+                if ((m_Shown -= dt) <= 0f)
+                {
+                    m_Shown = 0.5f;
+                    Describe();
+                }
                 return;
+            }
             var you = m_Stage.Cars[0];
             m_Stuck = you.Speed < 3f && m_Time > 4f ? m_Stuck + dt : 0f;
-            if (m_Help == 0 && m_Stuck > 2f && Mathf.Abs(you.Across) > 6.5f)
-                Back();
-            if (m_Gone[0] < (m_Lap + 1) * m_Line.Length)
+            if (!lapped)
                 return;
-            var lap = m_Time - m_LapFrom;
-            (m_LapFrom, m_Lap) = (m_Time, m_Lap + 1);
-            m_BestLap = m_BestLap == 0f ? lap : Mathf.Min(m_BestLap, lap);
-            var best = PlayerPrefs.GetFloat(k_Best + m_Condition, 0f);
-            if (best == 0f || lap < best)
-                PlayerPrefs.SetFloat(k_Best + m_Condition, lap);
-            if (m_Lap >= Laps)
+            float lap = m_Times.LastLap, best = PlayerPrefs.GetFloat(k_Best + m_Condition, 0f), own = m_Times.BestLap[0];
+            var mark = m_Times.LastMark;
+            if (own > 0f && (best == 0f || own < best))
             {
+                PlayerPrefs.SetFloat(k_Best + m_Condition, own);
+                m_Record = true;
+            }
+            if (m_Times.Home[0] > 0f)
+            {
+                float total = m_Times.Home[0] + m_Referee.Penalty[0], race = PlayerPrefs.GetFloat(k_Race + m_Condition, 0f);
+                if (race == 0f || total < race)
+                {
+                    PlayerPrefs.SetFloat(k_Race + m_Condition, total);
+                    m_Record = true;
+                }
                 PlayerPrefs.Save();
                 Show(Mode.Done);
+                return;
             }
-            else
-                Say(m_Lap == Laps - 1 ? $"{Clock(lap)}   Final lap" : Clock(lap), 2.2f);
+            var word = mark == CircuitTimes.Mark.Fastest ? "   Fastest lap" : mark == CircuitTimes.Mark.Best ? "   Your best" : "";
+            Say(Clock(lap) + word + (m_Times.Lap[0] == Laps - 1 ? "   Final lap" : ""), 3f, mark == CircuitTimes.Mark.Fastest ? s_Fastest : mark == CircuitTimes.Mark.Best ? s_Better : null);
         }
 
         void Listen(bool system)
@@ -321,7 +384,7 @@ namespace BombayBlues.Experiences
             var press = Either(pad?.buttonSouth.wasPressedThisFrame, keys?.enterKey.wasPressedThisFrame);
             if (press && !GazePointer.IsInteractive(m_Core.Gaze.Target))
                 Go();
-            else if (pad?.leftShoulder.wasPressedThisFrame == true && m_Mode != Mode.Paused)
+            else if (pad?.leftShoulder.wasPressedThisFrame == true && m_Mode == Mode.Ready)
                 Next(ref m_Condition, 3, k_Weather);
         }
 
@@ -331,7 +394,7 @@ namespace BombayBlues.Experiences
             var you = m_Stage.Cars[0];
             you.Put(you.Round, Mathf.Clamp(you.Across, -3f, 3f), 14f);
             m_Stuck = 0f;
-            m_Hands = new CircuitHands(m_Line);
+            m_Hands = new CircuitHands();
         }
 
         void Drive(CircuitCar car, CircuitPilot pilot)
@@ -352,7 +415,7 @@ namespace BombayBlues.Experiences
                 brake = Mathf.Max(brake, keys.sKey.isPressed || keys.downArrowKey.isPressed ? 1f : 0f);
                 slide |= keys.spaceKey.isPressed;
             }
-            m_Hands.Take(car, pilot, turn, gas, brake, slide, m_Help, Mathf.Min(Time.deltaTime, 0.05f));
+            m_Hands.Take(car, pilot.Held, turn, gas, brake, slide, Mathf.Min(Time.deltaTime, 0.05f));
         }
     }
 }

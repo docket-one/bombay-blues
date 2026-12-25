@@ -8,7 +8,7 @@ namespace BombayBlues.Experiences
     {
         static readonly int s_From = Shader.PropertyToID("_CircuitFrom"), s_To = Shader.PropertyToID("_CircuitTo"), s_Velocity = Shader.PropertyToID("_CircuitVelocity"),
             s_Way = Shader.PropertyToID("_CircuitWay"), s_Time = Shader.PropertyToID("_CircuitTime"), s_Night = Shader.PropertyToID("_CircuitNight"), s_Wet = Shader.PropertyToID("_CircuitWet"),
-            s_At = Shader.PropertyToID("_CarAt"), s_Sun = Shader.PropertyToID("_CarSun"), s_Brake = Shader.PropertyToID("_CarBrake"), s_Dash = Shader.PropertyToID("_CarDash"), s_Glass = Shader.PropertyToID("_CircuitGlass");
+            s_At = Shader.PropertyToID("_CarAt"), s_Sun = Shader.PropertyToID("_CarSun"), s_Brake = Shader.PropertyToID("_CarBrake"), s_Dash = Shader.PropertyToID("_CarDash"), s_Race = Shader.PropertyToID("_CarRace"), s_Parts = Shader.PropertyToID("_CarParts"), s_Glass = Shader.PropertyToID("_CircuitGlass");
 
         // Where your eyes rest, in the car.
         public static readonly Vector3 Seat = new(0f, 0.86f, -1.62f);
@@ -24,8 +24,6 @@ namespace BombayBlues.Experiences
         [SerializeField] GameObject m_Glass, m_Glare;
         [SerializeField] Camera m_Behind;
         [SerializeField] Material m_Mine;
-        [Tooltip("The dash by day, at night and in rain.")]
-        [SerializeField] Texture2D[] m_Dashes;
         [SerializeField] byte[] m_Shade;
 
         // How much more the body leans on its springs than a real one's: seen, not driven.
@@ -42,6 +40,11 @@ namespace BombayBlues.Experiences
         public CircuitHead Head { get; private set; } = new();
         public CircuitMarks Marks => m_Marks;
         public CircuitDust Dust { get; } = new();
+        // What your dash shows: place, lap, seconds to the car in front (-1: nobody), laps in all; and how your three
+        // parts of the lap went (CircuitTimes.Mark).
+        public Vector4 Race = new(3f, 1f, 0.6f, 3f), Parts = new(2f, 1f, 0f, 0f);
+        // Two cars met: which, how each was going just before, and how hard (m/s).
+        public System.Action<int, int, Vector3, Vector3, float> Met;
         public Camera Behind => m_Behind;
 
         public void Begin(CircuitLine line, Transform eye, bool calm = false)
@@ -99,7 +102,12 @@ namespace BombayBlues.Experiences
                 Cars[i].Move(seconds);
             for (var i = 0; i < 4; i++)
                 for (var j = i + 1; j < 4; j++)
-                    CircuitCar.Meet(Cars[i], Cars[j]);
+                {
+                    var (a, b) = (Cars[i].Going, Cars[j].Going);
+                    var hard = CircuitCar.Meet(Cars[i], Cars[j]);
+                    if (hard > 0f)
+                        Met?.Invoke(i, j, a, b, hard);
+                }
             Head.Move(Cars[0], seconds);
             Follow(seconds);
             m_Blown += (Cars[0].Speed / 90f * 0.95f - 0.035f) * seconds;
@@ -128,14 +136,16 @@ namespace BombayBlues.Experiences
         void Dress(int which, float time)
         {
             var (car, body) = (Cars[which], m_Bodies[which]);
-            var rough = 0.0006f + 0.0010f * car.Revs;
+            var rough = 0.0006f + 0.0010f * car.Revs + 0.0012f * (1f - car.Health);
             foreach (var wheel in car.Wheels)
                 rough += wheel.On == CircuitGround.Road ? 0.0004f * Mathf.Clamp01(wheel.Sliding - 1f) : 0.0016f * Mathf.Clamp01(car.Speed / 20f);
             m_Block.Clear();
             m_Block.SetVector(s_At, new Vector4(car.Round, car.Across, car.Speed / 2.26f, car.Revs));
             m_Block.SetFloat(s_Sun, Sun(car.Round, car.Across));
             m_Block.SetFloat(s_Brake, car.Brake);
-            m_Block.SetVector(s_Dash, new Vector4(car.Speed * 3.6f, car.Gear, 0f, 0f));
+            m_Block.SetVector(s_Dash, new Vector4(car.Speed * 3.6f, car.Gear, car.Health, 0f));
+            m_Block.SetVector(s_Race, Race);
+            m_Block.SetVector(s_Parts, Parts);
             foreach (var part in body.Parts)
                 part.SetPropertyBlock(m_Block);
             // The body rides on its springs and trembles with the engine; the wheels stay on the road.
@@ -163,7 +173,6 @@ namespace BombayBlues.Experiences
             Shader.SetGlobalFloat(s_Night, condition == 1 ? 1f : 0f);
             Shader.SetGlobalFloat(s_Wet, condition == 2 ? 1f : 0f);
             Shader.SetGlobalFloat("_BBEnvDim", 0f);
-            m_Mine.SetTexture("_Dash", m_Dashes[condition]);
         }
 
         // Draws everyone where they are. place: where the car's own space sits in Unity's, so the head can stay still.

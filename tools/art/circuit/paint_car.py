@@ -86,7 +86,7 @@ face = Image.fromarray(np.stack([weave, weave, weave + 3], -1).astype('uint8'));
 P = lambda x, z: ((x + .16) / .32 * W, (.10 - z) / .20 * H)
 def text(x, z, s, size=26, color=(225, 226, 232)): d.text(P(x, z), s, font=F('InstrumentSans-SemiBold', size), fill=color, anchor='mm')
 for x, z, s in [(-.108, .0412, 'BOOST'), (-.084, .0804, 'PAUSE'), (-.0895, .0331, 'BACK'), (-.0735, .0424, 'LIGHT'), (-.106, .0168, 'RADIO'), (-.070, .0118, 'LINE'),
-                (.108, .0412, 'PIT'), (.084, .0804, 'RESET'), (.0895, .0331, 'VIEW'), (.0735, .0424, 'SNAP'), (.106, .0168, 'HELP'), (.070, .0118, 'MUSIC')]: text(x, z, s, 19)
+                (.108, .0412, 'PIT'), (.084, .0804, 'RESET'), (.0895, .0331, 'VIEW'), (.0735, .0424, 'SNAP'), (.106, .0168, 'HORN'), (.070, .0118, 'MUSIC')]: text(x, z, s, 19)
 for x, z, r, s in [(0, -.052, .0165, 'POWER'), (-.048, -.047, .0125, 'BRAKES'), (.048, -.047, .0125, 'TYRES'), (-.078, -.070, .0115, 'SLIDE'), (.078, -.070, .0115, 'DIFF')]:
     cx, cy = P(x, z)
     for i in range(11):
@@ -97,19 +97,13 @@ im = word.resize((330, int(330*word.height/word.width))); face.paste(Image.new('
 d.rounded_rectangle([*P(-.056, .0725), *P(.056, -.0225)], 14, fill=(4, 4, 6), outline=(60, 62, 70), width=4)
 face.save(f'{out}/wheel.png')
 
-def dash(name, place, lap, gap, power, hot):   # what the game will draw live, 0.104 m by 0.086 m
-    W, H = 1040, 860; im = Image.new('RGB', (W, H), (3, 4, 7)); d = ImageDraw.Draw(im)
-    t = lambda x, y, s, size, c=(240, 242, 248), a='mm', f='InstrumentSans-SemiBold': d.text((x, y), s, font=F(f, size), fill=c, anchor=a)
-    grey = (150, 156, 172)
-    t(40, 70, 'KM/H', 44, grey, 'lm'); t(W-40, 70, 'PLACE', 44, grey, 'rm'); t(W-36, 170, place, 150, AMBER, 'rm')
-    t(40, 300, 'LAP', 44, grey, 'lm'); t(36, 375, lap, 90, a='lm'); t(W-40, 300, 'AHEAD', 44, grey, 'rm'); t(W-36, 375, gap, 90, (120, 230, 140), 'rm')
-    d.rounded_rectangle([30, 490, W-30, 585], 16, fill=(24, 28, 40)); d.rounded_rectangle([30, 490, 30+(W-60)*power, 585], 16, fill=(52, 196, 108)); t(W/2, 538, 'BOOST', 52, (4, 10, 8))
-    for i, h in enumerate(hot):
-        x = 30 + i*(W-60)/4; c = (52, 150, 220) if h < 85 else (52, 196, 108) if h < 105 else (240, 90, 50)
-        d.rounded_rectangle([x+8, 625, x+(W-60)/4-8, 820], 16, fill=tuple(v//4 for v in c), outline=c, width=6); t(x+(W-60)/8, 722, f'{h}°', 78)
-    im.save(f'{out}/dash-{name}.png')
-dash('day', '3', '4/12', '0.6', .72, (96, 98, 101, 99)); dash('night', '2', '9/12', '1.1', .44, (92, 95, 99, 97)); dash('rain', '5', '2/12', '0.9', .88, (74, 77, 82, 80))
-
+W, H = 1040, 860; im = Image.new('RGB', (W, H), (3, 4, 7)); d = ImageDraw.Draw(im)   # the dash, 0.104 m by 0.086 m: labels only, the shader draws the rest live
+t = lambda x, y, s, size, c=(150, 156, 172), a='mm': d.text((x, y), s, font=F('InstrumentSans-SemiBold', size), fill=c, anchor=a)
+t(40, 70, 'KM/H', 44, a='lm'); t(W-40, 70, 'PLACE', 44, a='rm'); t(40, 300, 'LAP', 44, a='lm'); t(108, 375, '/', 90); t(W-40, 300, 'AHEAD', 44, a='rm')
+t(40, 538, 'CAR', 52, a='lm'); d.rounded_rectangle([174, 494, W-34, 581], 12, fill=(24, 28, 40))
+for i in range(3):
+    x = 30 + i*980/3; d.rounded_rectangle([x+8, 625, x+980/3-8, 820], 16, fill=(12, 14, 22), outline=(60, 66, 84), width=6); t(x+490/3, 722, f'{i+1}', 90, (240, 242, 248))
+im.save(f'{out}/dash.png')
 digits = Image.new('L', (1600, 256)); d = ImageDraw.Draw(digits)     # speed and gear are live: ten cells, 160 by 256
 for i in range(10): d.text((i*160+80, 128), str(i), font=F('InstrumentSans-SemiBold', 258), fill=255, anchor='mm')
 digits.save(f'{out}/digits.png')

@@ -18,7 +18,9 @@ Shader "BombayBlues/Circuit Car"
             #include "Circuit.hlsl"
             TEXTURE2D(_Livery); SAMPLER(sampler_Livery); TEXTURE2D(_Face); SAMPLER(sampler_Face); TEXTURE2D(_Dash); SAMPLER(sampler_Dash); TEXTURE2D(_Rear); SAMPLER(sampler_Rear); TEXTURE2D(_Digits); SAMPLER(sampler_Digits); TEXTURE2D(_Cockpit); SAMPLER(sampler_Cockpit); float4 _Cockpit_TexelSize;
             float4 _CarAt;      // metres round, metres across, wheel speed (turns a second), revs 0..1
-            float4 _CarDash;    // km/h, gear
+            float4 _CarDash;    // km/h, gear, how whole the car is
+            float4 _CarRace;    // place, lap, seconds to the car in front, laps in all
+            float4 _CarParts;   // the three parts of the lap: 0 not driven, 1 slower, 2 your best, 3 the fastest
             float _CarSun, _CarBrake;
             struct Varyings { float4 positionCS : SV_POSITION; float3 p : TEXCOORD0; float3 n : TEXCOORD1; float4 uv : TEXCOORD2; float3 local : TEXCOORD3; half4 color : COLOR; };
             Varyings vert(float4 positionOS : POSITION, float3 normalOS : NORMAL, float2 uv0 : TEXCOORD0, float2 uv1 : TEXCOORD1, half4 color : COLOR)
@@ -41,6 +43,7 @@ Shader "BombayBlues/Circuit Car"
                 half ink = SAMPLE_TEXTURE2D_GRAD(_Digits, sampler_Digits, uv, ddx(at) / (high * 6.25), ddy(at) / high).r;
                 return all(q > 0.02) && all(q < 0.98) ? ink : 0.0;
             }
+            bool Inside(float2 at, float2 from, float2 to) { return all(at > from) && all(at < to); }
             half4 frag(Varyings i) : SV_Target
             {
                 float3 eye = CircuitEye();
@@ -89,7 +92,27 @@ Shader "BombayBlues/Circuit Car"
                     ink = max(ink, now >= 100.0 ? Digit(at, float2(82, 170), 142, floor(now / 100.0)) : 0.0);
                     ink = max(ink, now >= 10.0 ? Digit(at, float2(170, 170), 142, floor(fmod(now, 100.0) / 10.0)) : 0.0);
                     ink = max(ink, Digit(at, float2(258, 170), 142, fmod(now, 10.0)));
-                    glow = (SAMPLE_TEXTURE2D(_Dash, sampler_Dash, i.uv.xy).rgb + ink * half3(0.87, 0.89, 0.94)) * 1.15;
+                    ink = max(ink, Digit(at, float2(64, 375), 90, _CarRace.y));
+                    ink = max(ink, Digit(at, float2(152, 375), 90, _CarRace.w));
+                    glow = SAMPLE_TEXTURE2D(_Dash, sampler_Dash, i.uv.xy).rgb + ink * half3(0.87, 0.89, 0.94) + Digit(at, float2(950, 170), 150, _CarRace.x) * half3(0.91, 0.36, 0.03);
+                    if (_CarRace.z >= 0.0)
+                    {
+                        float gap = min(floor(_CarRace.z * 10.0 + 0.5), 999.0);
+                        half to = max(Digit(at, float2(976, 375), 90, fmod(gap, 10.0)), Digit(at, float2(904, 375), 90, floor(fmod(gap, 100.0) / 10.0)));
+                        to = max(to, gap >= 100.0 ? Digit(at, float2(852, 375), 90, floor(gap / 100.0)) : 0.0);
+                        to = max(to, step(length(at - float2(940, 402)), 7.0));
+                        glow += to * half3(0.19, 0.79, 0.27);
+                    }
+                    // How whole the car is, and the three parts of the lap.
+                    if (Inside(at, float2(180, 500), float2(lerp(180.0, 1000.0, _CarDash.z), 575)))
+                        glow = _CarDash.z > 0.6 ? half3(0.03, 0.55, 0.15) : _CarDash.z > 0.35 ? half3(0.90, 0.36, 0.03) : half3(0.85, 0.05, 0.03);
+                    float cell = floor((at.x - 30.0) / 326.7);
+                    if (Inside(at, float2(30, 633), float2(1010, 812)) && abs(frac((at.x - 30.0) / 326.7) - 0.5) < 0.465)
+                    {
+                        float mark = cell < 0.5 ? _CarParts.x : cell < 1.5 ? _CarParts.y : _CarParts.z;
+                        glow = max(glow, mark > 2.5 ? half3(0.40, 0.07, 0.85) : mark > 1.5 ? half3(0.03, 0.45, 0.13) : mark > 0.5 ? half3(0.55, 0.33, 0.02) : 0.0);
+                    }
+                    glow *= 1.15;
                     color = 0.01; rough = 0.08; shine = 0.03;
                 }
                 else if (kind >= 10)

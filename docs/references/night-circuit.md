@@ -1,6 +1,6 @@
 # Night Circuit: cockpit racing
 
-**Status, 25 December 2026: studied; our car and one circuit, Royal Park, can be looked at** by day, at night and in rain ([first look](../../reports/screens/night-circuit/look-1.jpg), [second](../../reports/screens/night-circuit/look-2.jpg)). **It can be raced on a computer**: three laps against three rivals. The founder played it: "superb", with the list below. Nothing has run on a phone.
+**Status, 25 December 2026: studied; our car and one circuit, Royal Park, can be looked at** by day, at night and in rain ([first look](../../reports/screens/night-circuit/look-1.jpg), [second](../../reports/screens/night-circuit/look-2.jpg)). **It can be raced on a computer**: three laps against three rivals. The founder played it: "superb", with the list below. Points 1, 3, 5 and 7 of that list are built. Nothing has run on a phone.
 
 ## What the founder asked for, 24 December
 
@@ -60,14 +60,12 @@ Two short films from the founder, both watched: [a lap of what looks like Spa](h
 | Closer to the video | stitched gloves that really close on the grip, sleeves, padding, switches, a dash showing the true speed and gear, eight darker trees |
 
 **Shortcuts and what they cost**
-- The drift is held by help from the game, 12 to 17 degrees. Without it these cars spin, as real ones do.
-- The dash's lap, place, gap and tyre heat are painted, not live.
 - The engine is made from sums, not recorded: right in pitch and rhythm, thinner than a real one.
 - Rain over the whole view paints every pixel twice, which costs most on a phone. Not measured.
 
-## The founder's list after racing it, 25 December: noted, not built
+## The founder's list after racing it, 25 December: four of seven built
 
-"Night circuit is superb." Seven points, in the founder's words where quoted. **Nothing here is built; the founder says when.**
+"Night circuit is superb." Seven points, in the founder's words where quoted. **1, 3, 5 and 7 are built** (25 December, with the first part of 4). 2, 6 and the rest of 4 are not.
 
 | # | Asked for | What we would do | To watch |
 |---|---|---|---|
@@ -79,7 +77,15 @@ Two short films from the founder, both watched: [a lap of what looks like Spa](h
 | 6 | "Pit crew: tyre status, fuel, changeover" | A real stop: speed limit, stop on your marks, crew of our own change tyres and fuel, held until clear. Tyres wear and heat; soft, hard and rain ones. Fuel is weight too | With 3 laps there is no reason to stop. It needs longer races, about 8 laps or more, or faster wear. Crew must look as good as the cars: no crude people |
 | 7 | "Things like fastest lap" | Fastest lap in purple, your best in green, three timed parts of a lap, gap to the car ahead, a results page, and records for each circuit | |
 
-**Order we suggest:** 1, 3, 5 and 7 first (small), then damage (4), then 20 cars (2) once a phone has shown it can draw them, then pits (6).
+**What was built, 25 December**
+- **Help is gone,** button and all. Shortcut: the car's own traction control, anti-lock brakes and stability stay, as part of the car. Without them our test driver spun 14 to 57 times a lap. Keys turn the wheel and let go of it at a hand's pace.
+- **One slim row** low in the view: place, lap, time with any penalty, gap, car. The wheel's screen shows the same, live, with three lights for the parts of the lap. Fuel and tyres join when pits exist.
+- **Damage:** every hit and every scrape along a wall costs grip and power, for rivals too. No parts break off yet, and nothing burns.
+- **Penalties:** the first cut corner is a warning, then 5 s each. Knocking a rival off is 5 s, if you hit from behind. Jumping the start can't happen: the brakes hold until the lights go out.
+- **Times:** three parts of a lap, purple for the race's fastest, green for your own best, a results table, and records kept for each circuit.
+- **Checked by a computer driver using keys only:** a two-lap race against three rivals, best lap 1:10.1, first place, no penalty, car at 93%. No person had tried this version when it was written.
+
+**Order from here:** the rest of damage (4), then 20 cars (2) once a phone has shown it can draw them, then pits (6).
 
 **Dust, 25 December** ("does not follow physics, it should be impact and surface dependent"): **built.** Each wheel raises what its load and scraping would lift from the ground under it. Rolling on tarmac: nothing. Wheelspin and slides: rubber smoke. Gravel: tan dust and stones, more with speed. Grass: soil only once torn. Rain: mud and stones, no dust. Walls: broken carbon, dust and sparks by how hard you hit. Passing cars stir it. Shortcut: clouds are flat pictures that face you, so they look thin if you are right inside one.
 
@@ -110,7 +116,7 @@ The real ones [climb by](https://www.formula1.com/en/latest/features/2016/10/hig
 
 Search summaries, not read at the source, also mention head movement lagging behind and making people ill, and advice to turn the halo's pillar off.
 
-**So we will:** put every race fact on the wheel; keep the camera perfectly still when the car is; never leave the headset view; play alone without the internet; make rivals defend; and offer a driving line, braking help and slide help.
+**So we will:** put every race fact on the wheel; keep the camera perfectly still when the car is; never leave the headset view; play alone without the internet; make rivals defend; and offer a driving line. (Braking and slide help were taken out on 25 December, on the founder's word.)
 
 ## Pace
 
@@ -147,7 +153,7 @@ Every circuit can be driven by day, at night and in rain. The light shown is the
 
 No free car model may be shared in a public repository: the good ones carry marketplace licences. So [make_car.py](../../tools/art/circuit/make_car.py) and [paint_car.py](../../tools/art/circuit/paint_car.py) make [our own](../../reports/screens/night-circuit/car.jpg), with Bombay Blues as its sponsor (founder). Real drivers change the car's settings from the wheel, so each button has a job, and none is needed to race:
 
-- **Buttons:** Boost, Pause, look Back, Light, Radio, racing Line; Pit, Reset, View, Snap (ScreenSnap), Help, Music.
+- **Buttons:** Boost, Pause, look Back, Light, Radio, racing Line; Pit, Reset, View, Snap (ScreenSnap), Horn, Music.
 - **Dials:** Slide (how much it catches a drift for you), Brakes, Power, Tyres, Diff.
 
 ## Driving it

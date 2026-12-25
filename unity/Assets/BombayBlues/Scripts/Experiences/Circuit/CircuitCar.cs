@@ -47,6 +47,7 @@ namespace BombayBlues.Experiences
         public float Wheeled { get; private set; }         // the front wheels' angle
         public Vector3 Push { get; private set; }          // what the driver feels (m/s2): right, up, forward
         public float Hit { get; set; }                     // the hardest hit since it was last read (m/s)
+        public float Health = 1f;                          // 1 new .. 0.15 wrecked: less grip from the air and less power
         public Bump Struck;                                // the hardest hit since CircuitDust last saw one
         public float Wet;
         readonly CircuitLine m_Line;
@@ -138,14 +139,14 @@ namespace BombayBlues.Experiences
                 var limit = s_Gears[Gear - 1] / k_Wheel;
                 Revs = Mathf.MoveTowards(Revs, Mathf.Clamp(Mathf.Max(spin / limit, 0.28f + (Speed < 6f ? 0.45f * Throttle : 0f)), 0f, 1.02f), 9f * dt);
                 var turning = spin / limit;
-                var pull = k_Power / Mathf.Max(spin, limit * 0.80f) * Mathf.Lerp(0.62f, 1f, Mathf.Clamp01(turning / 0.6f)) * (turning > 1f ? 0f : 1f);
+                var pull = k_Power * Mathf.Lerp(0.72f, 1f, Health) / Mathf.Max(spin, limit * 0.80f) * Mathf.Lerp(0.62f, 1f, Mathf.Clamp01(turning / 0.6f)) * (turning > 1f ? 0f : 1f);
                 var open = Throttle;
                 if (Help)
                     open *= Drifting ? 1f - 0.9f * Mathf.InverseLerp(0.10f, 0.28f, Mathf.Max(Wheels[2].Lag, Wheels[3].Lag)) : 1f - Mathf.InverseLerp(0.85f, 1.7f, Mathf.Max(Wheels[2].Sliding, Wheels[3].Sliding));
                 var drive = m_Shift > 0f ? 0f : pull * open - (1f - Throttle) * 42f * limit / 20f * Mathf.Clamp01(spin / 20f);
                 var air = Forward * Mathf.Abs(Forward);
                 var straight = Mathf.Cos(Slide);
-                var press = k_Down * Forward * Forward * straight * straight;
+                var press = k_Down * Mathf.Lerp(0.70f, 1f, Health) * Forward * Forward * straight * straight;
                 for (var i = 0; i < 4; i++)
                 {
                     ref var w = ref Wheels[i];
@@ -235,7 +236,7 @@ namespace BombayBlues.Experiences
                 movedX += (Forward * S + Sideways * C) * dt;
             }
             Push = felt / steps;
-            Walls();
+            Walls(seconds);
         }
 
         // The body's frame on its springs, and the plane its wheels stand on: the two move separately.
@@ -246,11 +247,12 @@ namespace BombayBlues.Experiences
 
         static readonly Vector2[] s_Corners = { new(-0.95f, 2.85f), new(0.95f, 2.85f), new(-0.95f, -2.2f), new(0.95f, -2.2f) };
 
-        void Walls()
+        void Walls(float seconds)
         {
             (Round, Across) = m_Line.Locate(At, Round);
             if (Mathf.Abs(Across) < 8f)
                 return;
+            var touching = false;
             foreach (var corner in s_Corners)
             {
                 var out1 = Right * corner.x + Ahead * corner.y;
@@ -263,8 +265,14 @@ namespace BombayBlues.Experiences
                 var into = new Vector3(along.z, 0f, -along.x).normalized * side;
                 At -= into * deep;
                 Knock(out1, -into, 0.18f, 0.32f, Vector3.zero, wall: true);
+                touching = true;
             }
+            // Leaning on a wall grinds the car away.
+            if (touching)
+                Hurt(Speed * seconds * 0.0007f);
         }
+
+        void Hurt(float much) => Health = Mathf.Clamp(Health - Mathf.Max(much, 0f), 0.15f, 1f);
 
         // One hit at a point: away from it, a little bounce, and scrape along it. Returns the push it gave (N s).
         Vector3 Knock(Vector3 from, Vector3 away, float bounce, float scrape, Vector3 other, float heavier = 0f, float turnier = 0f, bool wall = false)
@@ -279,6 +287,8 @@ namespace BombayBlues.Experiences
             var total = away * push - rub.normalized * Mathf.Min(scrape * push, rub.magnitude * k_Mass * 0.5f);
             Shove(from, total);
             Hit = Mathf.Max(Hit, into);
+            // A brush costs nothing; 20 m/s into a wall a fifth of the car.
+            Hurt((into - 2.5f) * 0.0125f);
             if (into > Struck.Into)
                 Struck = new Bump { At = new Vector3(At.x + from.x, Wheels[0].Ground, At.z + from.z), Away = away, Into = into, Along = rub.magnitude, Wall = wall };
             return total;
@@ -295,12 +305,12 @@ namespace BombayBlues.Experiences
 
         static readonly float[] s_Rounds = { 2.1f, 0.45f, -1.35f };
 
-        // Two cars: three round shapes each. What one gets, the other gives.
-        public static bool Meet(CircuitCar a, CircuitCar b)
+        // Two cars: three round shapes each. What one gets, the other gives. Returns how hard they met (m/s), 0 if they didn't.
+        public static float Meet(CircuitCar a, CircuitCar b)
         {
             if ((a.At - b.At).sqrMagnitude > 49f)
-                return false;
-            var met = false;
+                return 0f;
+            var met = 0f;
             foreach (var i in s_Rounds)
                 foreach (var j in s_Rounds)
                 {
@@ -318,8 +328,10 @@ namespace BombayBlues.Experiences
                     if (push == default)
                         continue;
                     b.Shove(fb, -push);
-                    b.Hit = Mathf.Max(b.Hit, push.magnitude / k_Mass);
-                    met = true;
+                    var hard = push.magnitude / k_Mass;
+                    b.Hit = Mathf.Max(b.Hit, hard);
+                    b.Hurt((hard - 2.5f) * 0.0125f);
+                    met = Mathf.Max(met, hard);
                 }
             return met;
         }
@@ -403,7 +415,7 @@ namespace BombayBlues.Experiences
                 corner = Mathf.Max(corner, Mathf.Abs(m_Line.Bend(car.Round + k)));
             car.Drifting = Shows && corner > (car.Drifting ? 0.006f : 0.0085f) && car.Speed is > 12f and < 66f && Mathf.Abs(car.Across) < 6.4f;
             car.Steer = Mathf.Clamp((bend * 3.6f * (1f + car.Speed * car.Speed * 0.00012f) - car.Turning * 0.01f) / most, -1f, 1f);
-            var over = car.Speed - Mathf.Min(m_Behind, Fast(car.Round + car.Speed * 0.05f) * (Shows ? 0.655f - 0.085f * car.Wet - 0.16f * Mathf.InverseLerp(2.2f, 5.5f, Mathf.Abs(car.Across)) : 1f));
+            var over = car.Speed - Mathf.Min(m_Behind, Fast(car.Round + car.Speed * 0.05f) * Mathf.Lerp(0.82f, 1f, car.Health) * (Shows ? 0.655f - 0.085f * car.Wet - 0.16f * Mathf.InverseLerp(2.2f, 5.5f, Mathf.Abs(car.Across)) : 1f));
             car.Brake = car.Drifting ? Mathf.Clamp01(over * 0.10f) : Mathf.Clamp01(over * 0.35f);
             car.Throttle = over > 0f ? 0f : Mathf.Clamp01(-over * 0.45f + 0.12f) * (1f - 0.55f * Mathf.InverseLerp(0.5f, 1f, Mathf.Abs(car.Steer)));
             // A sliding car has less to turn with, so the power waits for the corner to open.

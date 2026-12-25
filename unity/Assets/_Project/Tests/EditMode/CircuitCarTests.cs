@@ -106,7 +106,7 @@ namespace CardboardXR.Stereo.Tests
             front.Put(300f, 0f, 30f);
             back.Put(295.2f, 0.4f, 50f);
             var before = front.Going + back.Going;
-            Assert.IsTrue(CircuitCar.Meet(front, back));
+            Assert.Greater(CircuitCar.Meet(front, back), 5f);
             Assert.Less((front.Going + back.Going - before).magnitude, 0.05f);
             Assert.Greater(front.Speed, 30f);
             Assert.Less(back.Speed, 50f);

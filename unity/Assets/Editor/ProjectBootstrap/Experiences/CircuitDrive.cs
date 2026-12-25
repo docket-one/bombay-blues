@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 
 namespace ProjectBootstrap
 {
-    // Plays Night Circuit's PC version for real, on a pretend keyboard: menu, countdown, a drift, a pause, a trip back
+    // Plays Night Circuit's PC version for real, on a pretend keyboard: menu, countdown, a pause, a trip back
     // to the road, the flag, the results. Fails if the race doesn't finish. Drives the first and last laps
     // only, to save time.
     //   Unity -batchmode -projectPath unity -executeMethod ProjectBootstrap.CircuitDrive.Run -film <folder>
@@ -52,7 +52,7 @@ namespace ProjectBootstrap
             var folder = arguments[Array.IndexOf(arguments, "-film") + 1];
             Directory.CreateDirectory(folder);
             SessionState.SetString(k_Armed, folder);
-            foreach (var key in new[] { "weather", "level", "help", "best.0", "best.1", "best.2" })
+            foreach (var key in new[] { "weather", "level", "best.0", "best.1", "best.2", "race.0", "race.1", "race.2" })
                 PlayerPrefs.DeleteKey("bb.circuit." + key);
             DeskBuild.Scene("circuit");
             EditorApplication.isPlaying = true;
@@ -94,9 +94,9 @@ namespace ProjectBootstrap
             var held = new System.Collections.Generic.List<Key>();
             if (mode == "Ready")
             {
-                if (s_Tick == 12)
+                if (s_Tick == 30)
                     Snap("menu-" + s_Races);
-                if (s_Tick is > 20 and < 24)
+                if (s_Tick is > 34 and < 38)
                     held.Add(Key.Enter);
             }
             else if (mode == "Paused")
@@ -108,15 +108,11 @@ namespace ProjectBootstrap
             }
             else if (mode is "Countdown" or "Racing")
             {
-                if (mode == "Countdown" && s_Tick == 60)
+                if (mode == "Countdown" && s_Tick == 75)
                     Snap("grid");
-                held.Add(Key.W);
-                // Wanders across the road, as people do.
-                var wander = Mathf.Sin(time * 0.9f);
-                if (Mathf.Abs(wander) > 0.8f)
-                    held.Add(wander > 0f ? Key.D : Key.A);
-                if (time % 20f is > 12f and < 14f)
-                    held.Add(Key.Space);
+                // Nothing drives for you now, so the test has to: a driver who only taps keys, as a person would.
+                var drive = Drive(car);
+                held.AddRange(mode == "Racing" ? drive : new[] { Key.W });
                 if (mode == "Racing" && time is > 9f and < 9.1f && s_Paused == 0)
                     held.Add(Key.Escape);
                 if (time is > 40f and < 40.05f)
@@ -127,23 +123,50 @@ namespace ProjectBootstrap
                 foreach (var wheel in car.Wheels)
                     s_Off += wheel.On is CircuitGround.Grass or CircuitGround.Gravel ? 1f / 120f : 0f;
                 // The middle lap is skipped, for everyone.
-                if (Get<int>("m_Lap") == 1)
+                var times = Get<CircuitTimes>("m_Times");
+                if (times.Lap[0] == 1 && !s_Skipped)
                 {
-                    typeof(CircuitGame).GetField("m_Lap", k_Any).SetValue(s_Game, CircuitGame.Laps - 1);
-                    var gone = Get<float[]>("m_Gone");
+                    s_Skipped = true;
                     for (var i = 0; i < 4; i++)
-                        gone[i] += Get<CircuitLine>("m_Line").Length * (CircuitGame.Laps - 2);
+                    {
+                        times.Lap[i] += CircuitGame.Laps - 2;
+                        times.Gone[i] += Get<CircuitLine>("m_Line").Length * (CircuitGame.Laps - 2);
+                    }
                 }
             }
             else if (s_Races++ == 0)
                 s_Tick = 0;
-            else if (s_Tick == 20)
+            else if (s_Tick == 45)
             {
                 Snap("results");
-                Debug.Log($"[Drive] finished in {time:F1} s, best lap {Get<float>("m_BestLap"):F1}, fastest {s_Fast * 3.6f:F0} km/h, off the road {s_Off:F1} s, place {typeof(CircuitGame).GetMethod("Place", k_Any).Invoke(s_Game, null)}, tested in {s_Watch.Elapsed.TotalSeconds:F0} s");
+                Debug.Log($"[Drive] finished in {time:F1} s, best lap {Get<CircuitTimes>("m_Times").BestLap[0]:F1}, penalties {Get<CircuitReferee>("m_Referee").Penalty[0]:F0} s, car {car.Health * 100f:F0}%, fastest {s_Fast * 3.6f:F0} km/h, off the road {s_Off:F1} s, place {typeof(CircuitGame).GetMethod("Place", k_Any).Invoke(s_Game, null)}, tested in {s_Watch.Elapsed.TotalSeconds:F0} s");
                 EditorApplication.Exit(0);
             }
             InputSystem.QueueStateEvent(s_Keys, new KeyboardState(held.ToArray()));
+        }
+
+        static CircuitPilot s_Eye;
+        static bool s_Skipped;
+        static float s_Held, s_Press;
+
+        static System.Collections.Generic.List<Key> Drive(CircuitCar car)
+        {
+            s_Eye ??= new CircuitPilot(Get<CircuitLine>("m_Line"), car.Wet) { Bold = 0.82f };
+            var (steer, gas, brake, drifting) = (car.Steer, car.Throttle, car.Brake, car.Drifting);
+            s_Eye.Drive(car);
+            var (want, go, stop) = (car.Steer / Mathf.Max(0.05f, CircuitHands.Most(car)) + car.Slide * 6f, car.Throttle > 0.3f, car.Brake > 0.25f);
+            (car.Steer, car.Throttle, car.Brake, car.Drifting) = (steer, gas, brake, drifting);
+            var keys = new System.Collections.Generic.List<Key>();
+            var press = Mathf.Abs(want) < 0.08f ? 0f : Mathf.Abs(want - s_Held) < 0.12f ? s_Press : Mathf.Sign(want - s_Held) == Mathf.Sign(want) ? Mathf.Sign(want) : 0f;
+            s_Press = press;
+            s_Held = s_Held * 0.88f + press * 0.12f;
+            if (press != 0f)
+                keys.Add(press > 0f ? Key.D : Key.A);
+            if (go)
+                keys.Add(Key.W);
+            if (stop)
+                keys.Add(Key.S);
+            return keys;
         }
 
         static void Snap(string name)

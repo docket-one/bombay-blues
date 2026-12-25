@@ -89,10 +89,10 @@ namespace ProjectBootstrap
             sky.SetParent(root, false);
             Object.DestroyImmediate(sky.GetComponent<Collider>());
 
-            var dashes = new[] { "dash-day", "dash-night", "dash-rain" };
             var wheel = CircuitSetup.Picture("wheel");
             Material Paint(string name) => CircuitSetup.Dress(name, "Circuit Car", ("_Livery", CircuitSetup.Picture(name)), ("_Face", wheel), ("_Digits", CircuitSetup.Picture("digits", linear: true)), ("_Cockpit", CircuitSetup.Picture("cockpit")));
             var mine = Paint("car");
+            mine.SetTexture("_Dash", CircuitSetup.Picture("dash"));
             var you = CircuitSetup.Build("You", world, mine, true);
             var rivals = new CircuitBody[3];
             var rainMaterial = AssetDatabase.LoadAssetAtPath<Material>(CircuitSetup.Folder + "/Rain.mat");
@@ -164,7 +164,6 @@ namespace ProjectBootstrap
                     list.GetArrayElementAtIndex(i).objectReferenceValue = things[i];
             }
             List("m_Bodies", new Object[] { you, rivals[0], rivals[1], rivals[2] });
-            List("m_Dashes", dashes.Select(d => (Object)CircuitSetup.Picture(d)).ToArray());
             var bytes = fields.FindProperty("m_Shade");
             bytes.arraySize = shade.Length;
             for (var i = 0; i < shade.Length; i++)
