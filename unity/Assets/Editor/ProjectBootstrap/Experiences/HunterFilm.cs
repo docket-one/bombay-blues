@@ -424,6 +424,17 @@ namespace ProjectBootstrap
                         if (step.Item3 > 0.5f)
                             Debug.Log($"[Hunter] flat out {key}: {step.Item4 / step.Item3:F1} m/s, {step.Item2 / step.Item3:F1} steps a second, {step.Item4 / Mathf.Max(1, step.Item2):F2} m each");
                     Debug.Log($"[Hunter] running, the hips are {s_Hips / Mathf.Max(1, s_HipsCount) * 100f:F1} cm ahead of the chest");
+                    if (s_Loose.Count > 20)
+                    {
+                        // Leaving out the wildest tenth, so one odd moment doesn't count.
+                        float Swing(int axis)
+                        {
+                            var all = s_Loose.ConvertAll(one => one[axis]);
+                            all.Sort();
+                            return (all[all.Count * 95 / 100] - all[all.Count * 5 / 100]) * 100f;
+                        }
+                        Debug.Log($"[Hunter] running, the chest bounces {Swing(0):F1} cm, the body stretches {Swing(1):F1} cm, the hips swing {Swing(2):F1} cm across and {Swing(3):F1} cm along");
+                    }
                     Debug.Log($"[Hunter] a planted hand slid at most {s_Slid * 100f:F1} cm, {s_SlidAt}");
                     Debug.Log($"[Hunter] a body and its physics: {s_Cost / Mathf.Max(1, s_Steps):F3} ms each frame here");
                     EditorApplication.update -= Step;
@@ -474,6 +485,8 @@ namespace ProjectBootstrap
         // How far the hips are ahead of the chest while running: below nought is behind, as it should be.
         static float s_Hips;
         static int s_HipsCount;
+        // While running: how high the chest is, how long the body, how far the hips are to the side and ahead.
+        static readonly List<Vector4> s_Loose = new();
         // Flat out: hands put down, seconds, metres.
         static readonly Dictionary<string, (int, int, float, float)> s_Steady = new();
 
@@ -484,6 +497,9 @@ namespace ProjectBootstrap
             {
                 s_Hips += Vector3.Dot(me.Body.Joint("Hips").position - me.Body.Joint("Chest").position, flat.normalized) / me.Body.Size;
                 s_HipsCount++;
+                Vector3 chest = me.Body.Joint("Chest").position, hang = me.Body.Joint("Hips").position - chest;
+                var side = Vector3.Cross(Vector3.up, flat.normalized);
+                s_Loose.Add(new Vector4(chest.y, hang.magnitude, Vector3.Dot(hang, side), Vector3.Dot(hang, flat.normalized)) / me.Body.Size);
                 var step = s_Steady.GetValueOrDefault(clip + who, (me.Steps, 0, 0f, 0f));
                 if (flat.magnitude > me.Top * 0.93f) step = (me.Steps, step.Item2 + me.Steps - step.Item1, step.Item3 + 0.5f / k_Rate, step.Item4 + flat.magnitude * 0.5f / k_Rate);
                 else step.Item1 = me.Steps;

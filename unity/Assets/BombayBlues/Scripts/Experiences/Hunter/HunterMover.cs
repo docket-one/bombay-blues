@@ -167,7 +167,7 @@ namespace BombayBlues.Experiences
                 if (Now == State.Air && m_AirTime > 0.12f)
                 {
                     var fall = Mathf.Max(0f, -Speed.y);
-                    m_Body.Thump(Mathf.Clamp(fall * 0.075f, 0.05f, 0.75f));
+                    m_Body.Thump(Mathf.Clamp(fall * 0.105f, 0.05f, 0.95f));
                     Heard?.Invoke(Sound.Land, hit.point, Mathf.Clamp01(fall / 9f));
                 }
                 Now = State.Ground;
@@ -178,10 +178,11 @@ namespace BombayBlues.Experiences
                 var stride = Mathf.Clamp01(flat.magnitude / Top);
                 // Thrown up by each hand and floating to the next: lowest as one lands, highest half way.
                 var since = Mathf.Repeat(m_Beat - Mathf.Max(m_Hands[0].Down ? m_Hands[0].Due : -1e6f, m_Hands[1].Down ? m_Hands[1].Due : -1e6f, m_LastDue), 1f);
-                var bob = (4f * since * (1f - since) - 0.6f) * 0.075f * m_Size * stride;
+                // As high as something thrown up that often would go; half of it from inside, where it is your own eyes that bounce.
+                var bob = (4f * since * (1f - since) - 0.6f) * (m_Body.Own ? 0.075f : 0.17f) * m_Size * stride;
                 var high = stand * (1f - 0.10f * stride - 0.24f * m_Crouch) + bob;
-                float w = 2f * Mathf.PI * Mathf.Lerp(3.3f, 5f, stride) * Mathf.Pow(m_Size, -0.35f);
-                Speed.y += (w * w * (high - under) - 2f * 0.62f * w * Speed.y) * dt;
+                float w = 2f * Mathf.PI * Mathf.Lerp(m_Body.Own ? 3.3f : 2.9f, 5f, stride) * Mathf.Pow(m_Size, -0.35f);
+                Speed.y += (w * w * (high - under) - 2f * (m_Body.Own ? 0.62f : 0.40f) * w * Speed.y) * dt;
                 Speed.y = Mathf.Clamp(Speed.y, -14f, 6f);
                 // Each push speeds it up a little more than the glide between.
                 var push = Gain * (0.8f + 0.4f * Mathf.Clamp01(1f - since * 1.6f));
@@ -865,12 +866,14 @@ namespace BombayBlues.Experiences
             m_LastGiven = Speed;
             gained.y = 0f;
             var flat = Vector3.ProjectOnPlane(Speed, Vector3.up);
+            var full = m_Thing != null || Victim != null || m_Windup > 0f;
             var goal = Vector3.up;
             switch (Now)
             {
                 case State.Ground:
-                    var sway = (m_Hands[1].Down ? 1f : 0f) - (m_Hands[0].Down ? 1f : 0f);
-                    goal = Vector3.up + flat * 0.012f + Facing * Vector3.right * (sway * 0.07f * Mathf.Clamp01(flat.magnitude / 3f));
+                    // From hand to hand; with one hand full it stays up straight rather than hang off the other.
+                    var sway = full ? 0f : (m_Hands[1].Down ? 1f : 0f) - (m_Hands[0].Down ? 1f : 0f);
+                    goal = Vector3.up + flat * 0.012f + Facing * Vector3.right * (sway * (m_Body.Own ? 0.07f : 0.20f) * Mathf.Clamp01(flat.magnitude / 3f));
                     break;
                 case State.Air:
                     goal = Vector3.up + flat * 0.012f;
@@ -887,6 +890,9 @@ namespace BombayBlues.Experiences
             body.Speed = Speed;
             body.Up = m_Up;
             body.Facing = m_Yaw;
+            // The shoulder goes with the hand: the one that reaches comes forward.
+            var apart = Now is State.Ground or State.Air or State.Wall ? Vector3.Dot(m_Hands[0].At - m_Hands[1].At, Facing * Vector3.forward) / m_Size : 0f;
+            body.Swivel = Mathf.Lerp(body.Swivel, Mathf.Clamp(apart * 26f, -22f, 22f) * (full ? 0.4f : 1f), 1f - Mathf.Exp(-16f * dt));
             body.Wall = m_NearWall > 0f || Now == State.Wall || m_Hops > 0 && m_WallRest > 0f ? m_Wall : Vector3.zero;
             var look = Quaternion.LookRotation(wish.Look, Vector3.up);
             // The neck turns so far; past that the body has to. Knocked about, the head goes with the body.
