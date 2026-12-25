@@ -3,7 +3,7 @@ import sys, os, numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from math import pi, sin, cos
 OUT = sys.argv[1]; N = 1024; M = N * 2; rng = np.random.default_rng(7)
-CREAM, IVORY, ORANGE, RUST, JADE, DEEP, GOLD, INK, RED, WINE, SKY, ROSE = (240, 222, 184), (250, 240, 214), (232, 134, 52), (176, 74, 34), (70, 158, 128), (22, 74, 68), (214, 164, 72), (26, 22, 30), (186, 34, 40), (92, 16, 34), (120, 184, 196), (226, 142, 126)
+CREAM, IVORY, ORANGE, RUST, JADE, DEEP, GOLD, INK, RED, WINE, SKY, ROSE, STONE, WALL, SAGE = (240, 222, 184), (250, 240, 214), (232, 134, 52), (176, 74, 34), (70, 158, 128), (22, 74, 68), (214, 164, 72), (26, 22, 30), (186, 34, 40), (92, 16, 34), (120, 184, 196), (226, 142, 126), (230, 216, 188), (238, 222, 192), (62, 122, 102)
 FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../unity/Assets/BombayBlues/Art/Fonts/')
 font = lambda s, f='Fraunces-SemiBold.ttf': ImageFont.truetype(FONT + f, s)
 new = lambda c, w=M, h=M: Image.new('RGB', (w, h), c)
@@ -22,35 +22,30 @@ def text(d, at, s, size, col, f='Fraunces-SemiBold.ttf', anchor='mm', fit=None):
     F = font(size, f)
     while fit and d.textlength(s, font=F) > fit: size -= 4; F = font(size, f)
     d.text(at, s, font=F, fill=col, anchor=anchor)
-def terrazzo(im, seed=3, n=9000):
+def terrazzo(im, seed=3, n=2600):
     d = ImageDraw.Draw(im); r = np.random.default_rng(seed)
     for x, y, s, k in zip(r.random(n) * M, r.random(n) * M, r.random(n) * 9 + 3, r.integers(0, 4, n)): d.polygon([(x + cos(t) * s * q, y + sin(t) * s * q) for t, q in zip(np.sort(r.random(5)) * 2 * pi, r.random(5) * .6 + .5)], fill=[(255, 250, 236), (150, 96, 70), (60, 62, 60), (206, 160, 104)][k])
     return im
 L = {}
 def layer(f): L[f.__name__] = f; return f
 @layer
-def medallion():  # one great sun, middle of the lobby floor
-    im = terrazzo(new((226, 204, 166))); d = ImageDraw.Draw(im); c = (M // 2, M // 2)
-    rays(d, c, 300, 1000, 0, 2 * pi, 32, [JADE, (226, 204, 166), RUST, (226, 204, 166)]); rays(d, c, 300, 720, pi / 32, 2 * pi + pi / 32, 16, [DEEP, GOLD]); d.ellipse([c[0] - 330, c[1] - 330, c[0] + 330, c[1] + 330], fill=INK); rays(d, c, 90, 300, 0, 2 * pi, 24, [GOLD, WINE]); d.ellipse([c[0] - 110, c[1] - 110, c[0] + 110, c[1] + 110], fill=GOLD); text(d, c, 'R', 190, INK)
-    for r, w in ((330, 14), (720, 10), (1004, 20)): ring(d, c, r, GOLD, w)
-    return Image.blend(im, terrazzo(im.copy(), 5, 5000), .35)
+def medallion():  # the lobby's one feature on the floor: a jade sun in cream stone
+    c = (M // 2, M // 2); im = new(STONE); d = ImageDraw.Draw(im); rays(d, c, 250, 940, pi / 32, 2 * pi + pi / 32, 32, [SAGE, STONE])
+    for r, w in ((250, 10), (940, 14)): ring(d, c, r, GOLD, w)
+    text(d, (c[0], c[1] + 10), 'R', 260, SAGE); return Image.blend(im, terrazzo(im.copy(), 5), .22)
 @layer
-def terrace():  # lobby floor: fans within squares, brass lines
-    im = terrazzo(new((224, 200, 160))); d = ImageDraw.Draw(im); s = M // 2
-    for i in range(2):
-        for j in range(2):
-            x, y = i * s, j * s; e = [(x, y), (x + s, y), (x + s, y + s), (x, y + s)][(i + 2 * j) % 4]; a = [-pi / 2, -pi, pi / 2, 0][(i + 2 * j) % 4]
-            for k, col in enumerate((DEEP, (224, 200, 160), JADE, (224, 200, 160), RUST)): r = s * (.96 - k * .17); d.pieslice([e[0] - r, e[1] - r, e[0] + r, e[1] + r], -np.degrees(a) - 90, -np.degrees(a), fill=col, outline=GOLD, width=8)
-            d.rectangle([x, y, x + s, y + s], outline=GOLD, width=8)
-    return Image.blend(im, terrazzo(im.copy(), 6, 7000), .4)
+def terrace():  # lobby floor: plain cream stone in large slabs
+    im = terrazzo(new(STONE)); im = Image.blend(new(STONE), im, .30); d = ImageDraw.Draw(im); s = M // 2
+    for i in range(2): d.rectangle([i * s - 3, 0, i * s + 3, M], fill=GOLD); d.rectangle([0, i * s - 3, M, i * s + 3], fill=GOLD)
+    return im
 @layer
-def carpet():  # hall and stairs: overlapping fans
-    im = new(WINE); d = ImageDraw.Draw(im); r = M // 8
-    for j in range(-1, 18):
-        for i in range(-1, 6):
-            c = (i * 2 * r + (r if j % 2 else 0), j * r // 1 * 1 // 1 // 1)
-            for k, col in enumerate((GOLD, RED, INK, ORANGE, WINE, GOLD, DEEP)): q = r * (1 - k * .135); d.pieslice([c[0] - q, c[1] - q, c[0] + q, c[1] + q], 180, 360, fill=col)
-    a = np.asarray(im).astype(int); a = a + rng.integers(-16, 16, (M, M, 1)); return Image.fromarray(np.clip(a, 0, 255).astype('uint8'))
+def carpet():  # hall and stairs: plain deep red, fans only just showing in the weave
+    im = new((112, 24, 36)); d = ImageDraw.Draw(im); r = M // 4
+    for j in range(-1, 9):
+        for i in range(-1, 4):
+            c = (i * 2 * r + (r if j % 2 else 0), j * r); d.pieslice([c[0] - r, c[1] - r, c[0] + r, c[1] + r], 180, 360, fill=(112, 24, 36))
+            for q in (.96, .60): ring_ = r * q; d.arc([c[0] - ring_, c[1] - ring_, c[0] + ring_, c[1] + ring_], 180, 360, fill=(134, 34, 42), width=16)
+    a = np.asarray(im).astype(int) + rng.integers(-9, 9, (M, M, 1)); return Image.fromarray(np.clip(a, 0, 255).astype('uint8'))
 @layer
 def parquet():  # stage and backstage boards
     im = new((120, 72, 38)); d = ImageDraw.Draw(im); r = np.random.default_rng(2); w = M // 12
@@ -59,44 +54,22 @@ def parquet():  # stage and backstage boards
         for k in range(-1, 3): t = r.random() * .5 + .72; d.rectangle([i * w, y + k * M // 2 - M, i * w + w - 5, y + k * M // 2 + M // 2 - 5 - M], fill=tuple(int(q * t) for q in (142, 88, 48))); d.rectangle([i * w, y + k * M // 2, i * w + w - 5, y + k * M // 2 + M // 2 - 5], fill=tuple(int(q * t) for q in (142, 88, 48)))
     a = np.asarray(im).astype(float); g = noise(M, 256, 9)[:, :1] * 0 + np.repeat(noise(M, 128, 4)[:1], M, 0); return Image.fromarray(np.clip(a * (.82 + .36 * g)[..., None], 0, 255).astype('uint8'))
 @layer
-def rayswall():  # hall wall, one bay as tall as the wall: rays climb out of a lamp
-    im = new(CREAM); d = ImageDraw.Draw(im); a = np.linspace(0, 1, M)[:, None]; g = np.array(ORANGE) * (1 - a) + np.array(CREAM) * a; im.paste(Image.fromarray(np.repeat(g[:, None], M, 1).astype('uint8').reshape(M, M, 3))); c = (M // 2, int(M * .80))
-    rays(d, c, 120, M * 1.3, pi * .06, pi * .94, 23, [JADE, CREAM, ORANGE, IVORY, DEEP, CREAM, GOLD, IVORY])
-    for x in (0, M): d.rectangle([x - 90, 0, x + 90, M], fill=DEEP); [d.rectangle([x + o - 9, 0, x + o + 9, M], fill=GOLD) for o in (-90, -45, 0, 45, 90)]
-    d.rectangle([0, int(M * .82), M, M], fill=DEEP)
-    for i in range(16): x = i * M // 16; d.polygon([(x, M * .97), (x + M // 32, M * .86), (x + M // 16, M * .97)], fill=JADE if i % 2 else RUST, outline=GOLD)
-    for y in (.82, .845, .985): d.rectangle([0, M * y - 7, M, M * y + 7], fill=GOLD)
-    return im
+def rayswall():  # hall wall, one bay as tall as the wall: plain plaster, five faint rays out of the lamp, a plain base
+    im = new(WALL); d = ImageDraw.Draw(im); c = (M // 2, int(M * .80)); soft = new(WALL); e = ImageDraw.Draw(soft)
+    for a in (-.62, -.31, 0, .31, .62): e.polygon([(c[0] + sin(a - .012) * 90, c[1] - cos(a - .012) * 90), (c[0] + sin(a - .055) * M, c[1] - cos(a - .055) * M), (c[0] + sin(a + .055) * M, c[1] - cos(a + .055) * M), (c[0] + sin(a + .012) * 90, c[1] - cos(a + .012) * 90)], fill=(232, 178, 112))
+    fade = Image.fromarray(np.repeat((np.clip(np.linspace(-.25, 1.25, M), 0, 1) * 215).astype('uint8')[:, None], M, 1)); im = Image.composite(soft, im, fade); d = ImageDraw.Draw(im)
+    d.rectangle([0, int(M * .86), M, M], fill=SAGE); d.rectangle([0, int(M * .86) - 6, M, int(M * .86) + 6], fill=GOLD); return im
 @layer
-def lobbywall():  # jade panels, stepped frames, frozen fountains
-    im = new((58, 134, 112)); d = ImageDraw.Draw(im); s = M // 2
-    for i in range(2):
-        x = i * s
-        for k, col in enumerate((GOLD, DEEP, GOLD, (84, 166, 138))): e = 40 + k * 26; d.polygon([(x + e, M), (x + e, 260 + e), (x + e + 90, 260 + e), (x + e + 90, 130 + e), (x + s - e - 90, 130 + e), (x + s - e - 90, 260 + e), (x + s - e, 260 + e), (x + s - e, M)], fill=col)
-        for k in range(7):
-            for sgn in (-1, 1): h = 1180 - k * 130; w = 70 + k * 46; t = np.linspace(0, 1, 24); d.line([(x + s / 2 + sgn * w * q, M * .80 - h * (.55 + 1.8 * q * (1 - q)) + h * .55 * q * q * q) for q in t], fill=[IVORY, GOLD][k % 2], width=15, joint='curve')
-        d.rectangle([x + s / 2 - 9, M * .24, x + s / 2 + 9, M * .80], fill=IVORY)
-    d.rectangle([0, int(M * .80), M, M], fill=(38, 26, 26))
-    for i in range(8): d.rectangle([i * M // 8 + 26, M * .835, (i + 1) * M // 8 - 26, M * .965], outline=GOLD, width=9)
-    for y in (.80, .985): d.rectangle([0, M * y - 10, M, M * y + 10], fill=GOLD)
-    return im
+def lobbywall():  # plain plaster over a sage base, one fine brass line round each panel
+    im = new(WALL); d = ImageDraw.Draw(im); s = M // 2
+    for i in range(2): d.rectangle([i * s + 110, 150, i * s + s - 110, M * .70], outline=GOLD, width=9)
+    d.rectangle([0, int(M * .80), M, M], fill=SAGE); d.rectangle([0, int(M * .80) - 8, M, int(M * .80) + 8], fill=GOLD); return im
 @layer
-def ceiling():  # cream deepening to orange: v 0 = middle, 1 = the edge
-    a = np.linspace(0, 1, M)[:, None, None]; g = np.array(IVORY) * (1 - a**1.6) + np.array(ORANGE) * a**1.6; im = Image.fromarray(np.repeat(g, M, 1).astype('uint8')); d = ImageDraw.Draw(im)
-    for i in range(4):
-        x = i * M // 4
-        d.polygon([(x + M // 8 - 16, 0), (x + M // 8 + 16, 0), (x + M // 8 + 120, M), (x + M // 8 - 120, M)], fill=(246, 206, 142)); d.polygon([(x + M // 8 - 4, 0), (x + M // 8 + 4, 0), (x + M // 8 + 44, M), (x + M // 8 - 44, M)], fill=GOLD); d.line([(x, 0), (x, M)], fill=JADE, width=20)
-        for k in range(5): y = M * (.3 + .15 * k); d.polygon([(x + 30, y), (x + 70, y - 60), (x + 110, y), (x + 70, y + 60)], fill=JADE if k % 2 else RUST)
-    return im
+def ceiling():  # cream deepening to soft orange, nothing else: v 0 = middle, 1 = the edge
+    a = np.linspace(0, 1, M)[:, None, None]; g = np.array(IVORY) * (1 - a**1.8) + np.array((238, 176, 112)) * a**1.8; return Image.fromarray(np.repeat(g, M, 1).astype('uint8'))
 @layer
-def lobbyceiling():  # stars and stepped coffers
-    im = new((28, 62, 74)); d = ImageDraw.Draw(im); s = M // 2
-    for i in range(2):
-        for j in range(2):
-            x, y = i * s, j * s
-            for k, col in enumerate((GOLD, IVORY, ORANGE, GOLD, (24, 52, 72))): e = k * 40 + 8; d.rectangle([x + e, y + e, x + s - e, y + s - e], fill=col)
-            rays(d, (x + s / 2, y + s / 2), 70, 330, 0, 2 * pi, 32, [GOLD, (24, 52, 72)]); rays(d, (x + s / 2, y + s / 2), 40, 220, .1, 2 * pi + .1, 16, [IVORY, ORANGE])
-    return im
+def lobbyceiling():  # large plain coffers
+    im = new(IVORY); d = ImageDraw.Draw(im); d.rectangle([90, 90, M - 90, M - 90], fill=(238, 222, 190), outline=GOLD, width=14); return im
 @layer
 def mural():  # the bay at sunset, a flat bold poster of it: above the lobby stairs
     im = new(ORANGE); d = ImageDraw.Draw(im); c = (M // 2, int(M * .56))
@@ -154,7 +127,7 @@ def plaster():  # backstage: brick showing through paint, ropes' shadows and cha
     b = new((120, 84, 62)); e = ImageDraw.Draw(b)
     for j in range(24):
         for i in range(-1, 9): x = i * 256 + (128 if j % 2 else 0); t = .8 + .4 * r.random(); e.rectangle([x + 5, j * M / 24 + 5, x + 251, (j + 1) * M / 24 - 5], fill=tuple(int(v * t) for v in (158, 78, 52)))
-    im = Image.composite(b, im, Image.fromarray(((k > .92) * 255).astype('uint8'))); d = ImageDraw.Draw(im); d.rectangle([0, M * .72, M, M * .74], fill=DEEP); text(d, (520, 700), 'ACT 2  >', 120, IVORY, 'InstrumentSans-Medium.ttf'); [d.line([(1500 + i * 34, 640), (1500 + i * 34, 780)], fill=IVORY, width=9) for i in range(4)]; d.line([(1480, 760), (1640, 660)], fill=IVORY, width=9); return im
+    im = Image.composite(b, im, Image.fromarray(((k > 1.10) * 255).astype('uint8'))); d = ImageDraw.Draw(im); text(d, (520, 700), 'ACT 2  >', 120, IVORY, 'InstrumentSans-Medium.ttf'); [d.line([(1500 + i * 34, 640), (1500 + i * 34, 780)], fill=IVORY, width=9) for i in range(4)]; d.line([(1480, 760), (1640, 660)], fill=IVORY, width=9); return im
 @layer
 def leader():  # the film: 4 x 4 pictures, counting down for ever and the Hunter looking in
     im = new((214, 204, 180)); q = M // 4; k0 = np.random.default_rng(5)
@@ -167,6 +140,6 @@ def leader():  # the film: 4 x 4 pictures, counting down for ever and the Hunter
 NAMES = list(L)
 if __name__ == '__main__':
     from concurrent.futures import ThreadPoolExecutor
-    def go(n): im = wear(L[n](), **({'much': .05, 'speck': .012} if n in ('posters', 'posters2', 'signs', 'plain', 'leader') else {})); im.save(f'{OUT}/{n}.png'); return im
+    def go(n): im = wear(L[n](), **({'much': .02, 'speck': .008} if n in ('medallion', 'terrace', 'rayswall', 'lobbywall', 'ceiling', 'lobbyceiling', 'posters', 'posters2', 'signs', 'plain', 'leader') else {})); im.save(f'{OUT}/{n}.png'); return im
     with ThreadPoolExecutor(8) as p: I = list(p.map(go, NAMES))
     s = Image.new('RGB', (5 * 400, 4 * 400)); [s.paste(im.resize((396, 396)), (i % 5 * 400, i // 5 * 400)) for i, im in enumerate(I)]; s.save(OUT + '/sheet.jpg', quality=88); t = Image.new('RGB', (4 * N, 4 * N)); [t.paste(im, (i % 4 * N, i // 4 * N)) for i, im in enumerate(I)]; t.save(OUT + '/regal-art.jpg', quality=93, subsampling=0); print(NAMES)

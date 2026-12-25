@@ -34,13 +34,13 @@ def corners(o):
     a = o.data.color_attributes.new('lit', 'FLOAT_COLOR', 'POINT'); o.data.color_attributes.active_color = a; bake(o, 'VERTEX_COLORS'); c = np.zeros(len(a.data) * 4, 'f4'); a.data.foreach_get('color', c); return c.reshape(-1, 4)[:, :3]
 bake(wl, 'IMAGE_TEXTURES'); px = np.zeros(SIZE * SIZE * 4, 'f4'); im.pixels.foreach_get(px); px = px.reshape(SIZE, SIZE, 4)[..., :3]
 def soft(a, g):
-    k = np.arange(-6, 7); k = np.exp(-k * k / (2 * g * g)); k /= k.sum(); p = np.pad(a, ((6, 6), (6, 6), (0, 0)), 'edge'); h, w_ = a.shape[:2]
-    p = sum(k[i] * p[i:i + h] for i in range(13)); return sum(k[i] * p[:, i:i + w_] for i in range(13))
+    k = np.arange(-15, 16); k = np.exp(-k * k / (2 * g * g)); k /= k.sum(); p = np.pad(a, ((15, 15), (15, 15), (0, 0)), 'edge'); h, w_ = a.shape[:2]
+    p = sum(k[i] * p[i:i + h] for i in range(31)); return sum(k[i] * p[:, i:i + w_] for i in range(31))
 px = px.copy()
 for (x, y), (w_, h_) in zip(LAT, LWH):  # smooth the grain inside each piece, never across two; sharp edges of light stay
     c = px[y:y + h_, x:x + w_]
     if min(w_, h_) < 9: continue
-    l = np.log(c + .01); near, far = soft(l, 2.0), soft(l, .8); e = np.clip(np.abs(near - far).max(-1, keepdims=True) * 5 - .35, 0, 1); px[y:y + h_, x:x + w_] = np.maximum(np.exp(near + (far - near) * e) - .01, 0)
+    l = np.log(c + .01); near, far = soft(l, 5.0), soft(l, 1.2); e = np.clip(np.abs(near - far).max(-1, keepdims=True) * 4 - .4, 0, 1); px[y:y + h_, x:x + w_] = np.maximum(np.exp(near + (far - near) * e) - .01, 0)
 grey = lambda a: a + (a.mean(-1, keepdims=True) - a) * .34  # lamps this warm turn cream yellow
 px = grey(px); sc.cycles.samples = SPP; ti.hide_render = False; TL = grey(corners(ti)); ti.hide_render = True; air.hide_render = False; AL = grey(corners(air).reshape(*DIM, 6, 3).mean(3))
 AL *= np.minimum(1, 2.2 / np.maximum(AL.max(-1, keepdims=True), 1e-6))  # a point right under a lamp must not blind what passes

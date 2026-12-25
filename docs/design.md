@@ -76,6 +76,7 @@ When something looks generic, fix this file first, then the build.
 
 Every environment, Home and each experience, is furnished all the way around, not only ahead. Before a build ships, look in six directions from the seat: ahead, left, right, behind, up and down. Each must show something worth looking at:
 
+- **Clean first** (founder, 25 December 2026, on Hunter Inbound's Regal: "the rooms have to look cleaner - you have over decorated"): rich means good things to look at, not a pattern on everything. Large surfaces stay plain, a pattern shows on one surface in a room at most, each room has one or two features, and about four colours carry it.
 - **Up:** the ceiling has structure and light: beams or coffers, recessed downlights, a pendant or chandelier. A plain flat ceiling never ships.
 - **Down:** the floor has a rug with pattern, furniture feet, objects on low tables, reflections. A bare floor never ships.
 - **Ahead and to the sides:** furniture in layers at three depths: near (0.8–1.5 m: a table, things on it), middle (1.5–3 m: seating, lamps, plants), far (the view, a terrace, the skyline).

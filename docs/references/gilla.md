@@ -220,11 +220,15 @@ Nothing that wins is sold. GILLA sells its strongest monsters and its players co
 
 **Studied 25 December.** Bombay's real [Regal](https://en.wikipedia.org/wiki/Regal_Cinema) opened on 14 October 1933, by Charles Stevens, with interiors by Karl Schara: sun-ray patterns in pale orange and jade green, a ceiling that goes from pale cream to orange as it curves down to a frieze hiding its lights, frosted cube lamps whose rays carry on up the walls so the room looks taller, masks of Tragedy and Comedy beside the screen, mirrors on the stairs, a soda fountain ([Mustansir Dalvi](https://scroll.in/magazine/1076289), [Time Out](https://www.timeout.com/mumbai/theatre/regal-cinema)). Its neighbours lend more: Liberty's frozen fountains, Metro's reds. Ours is a new building in that style, with our own drawings; it does not copy the real plan, signs or murals. We found nothing written about how GILLA decorates its maps. In its films we saw plain ceiling tiles, light panels and strings of coloured bulbs.
 
-| Room (metres) | Floor | Walls | Ceiling | Things |
+**Clean first (founder, 25 December: "the rooms have to look cleaner - you have over decorated").** The first version put a pattern on every surface. Now large surfaces are plain, a pattern shows on one surface in a room at most, and each room has one or two things to look at. Four colours carry it: cream, sage green, deep red and brass. It also makes monkeys, monsters and thrown things easier to see. The next maps start this way.
+
+| Room (metres) | Floor | Walls | Ceiling | What you look at |
 |---|---|---|---|---|
-| Lobby, 24 x 16, 9.6 high | terrazzo waves, a sun medallion with an R | jade panels, gold frozen fountains, posters, neon-lit names, rainy street doors | gold and black coffers, cream beams, hidden light, stepped glass chandelier | ticket booth, soda counter with bottles and stools, sofas, palms, two carpeted stairs to a gallery, a mural |
-| Hall, 28 x 36, 13 high | fan-pattern carpet, brass aisle plates | cream, orange and jade rays rising from cube lamps, four boxes to jump to | cream to orange curve, hidden lights, four stepped lamps | 29 seats a row, rows to crawl under, a stepped balcony, projector window |
-| Stage and backstage, 28 x 10 | oak boards, brass footlights | crumbling plaster over brick, prop-hands' chalk notes | steel bars, spotlights, ropes | screen with a running film the Hunter looks out of, curtains, masks, painted backdrop, trunks, mirror ringed with bulbs, sandbags |
+| Lobby, 24 x 16, 9.6 high | plain cream stone with fine brass joints | cream over a green base, one thin brass line a panel | plain cream panels, hidden light | the green sun in the floor, the glass chandelier, and the sunset mural up in the gallery |
+| Hall, 28 x 36, 13 high | deep red carpet, fans only just showing | cream, faint rays above each lamp, green boxes to jump to | cream glowing to soft orange at its edges | the lit screen |
+| Stage and backstage, 28 x 10 | oak boards | warm plaster, a few bare bricks, chalk notes | bars and six spotlights | the mirror ringed with bulbs, the painted backdrop |
+
+Kept because play needs them: seats to crawl under, ticket booth, soda counter, sofas, palms, trunks, two stairs, signs over doors.
 
 Moving: the film and its flicker, rain and a passing car behind the street doors. Still to come: the projector's beam, swaying curtains and lamps you can knock, then the projection room and the roof with its neon sign.
 

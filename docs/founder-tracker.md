@@ -381,4 +381,11 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **Clashes settled:** Cinema keeps the shared hall sound and the movie trial; ScreenSnap keeps our line; two identical tests had doubled and one copy went; these notes are in date order.
 - **Checks:** EditMode 526/526. An Android build of the same merge, made in a separate copy, succeeded. This branch itself has not been built for or run on the phone.
 
+## 2026-12-25 | lane/founder | The Regal made cleaner
+
+- **Founder:** "the rooms have to look cleaner - you have over decorated". Patterned walls, carpets and ceilings are now plain cream, sage green, deep red and brass; each room keeps one or two features. The rule is in design.md 3.2a and starts the next maps. The founder has not yet seen the new version in play.
+- **Taken out:** patterned coffers and rays, both masks, most posters, half the lamps, extra trunks and trim. Kept: everything play needs, and the rain, film, mural and floor sun.
+- **Size:** about 45,000 triangles, from 60,514. [Six directions](../reports/screens/hunter-regal/six-directions.jpg).
+- **Checks:** the monkey and monster run the same route to backstage. EditMode 526/526. Not on a phone.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
