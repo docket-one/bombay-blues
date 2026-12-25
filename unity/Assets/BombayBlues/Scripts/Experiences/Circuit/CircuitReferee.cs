@@ -29,6 +29,9 @@ namespace BombayBlues.Experiences
                 m_Last[i] = cars[i].Round;
         }
 
+        // Moved without driving: no short cut.
+        public void Carried(int car, float round) => (m_Last[car], m_Off[car], m_ParOff[car]) = (round, 0f, 0f);
+
         static bool Outside(CircuitCar car)
         {
             foreach (var wheel in car.Wheels)

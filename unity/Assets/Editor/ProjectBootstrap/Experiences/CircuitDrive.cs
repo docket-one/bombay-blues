@@ -12,9 +12,10 @@ using Object = UnityEngine.Object;
 namespace ProjectBootstrap
 {
     // Plays Night Circuit's PC version for real, on a pretend keyboard: the circuit fetched from its scene, menu, countdown,
-    // a pause, a trip back to the road, a pit stop with the limiter, a crash, every lap, the flag, the results. Fails if the
-    // race doesn't finish, or you never stopped for tyres in a full race.
-    //   Unity -batchmode -projectPath unity -executeMethod ProjectBootstrap.CircuitDrive.Run -film <folder> [-place 0] [-weather 0] [-long 1]
+    // a pause, a trip back to the road, a pit stop with the limiter, a crash, a wheel torn off and the tow to the
+    // pits, every lap, the flag, the results. With -retire 1 the race is given up instead. Fails if the race doesn't finish,
+    // you never stopped for tyres in a full race, or the broken car was not asked about.
+    //   Unity -batchmode -projectPath unity -executeMethod ProjectBootstrap.CircuitDrive.Run -film <folder> [-place 0] [-weather 0] [-long 1] [-retire 1]
     [InitializeOnLoad]
     internal static class CircuitDrive
     {
@@ -60,6 +61,7 @@ namespace ProjectBootstrap
             var circuit = CircuitPlace.All[place];
             PlayerPrefs.DeleteKey($"bb.circuit.best.{circuit.Id}.{weather}");
             PlayerPrefs.DeleteKey($"bb.circuit.race.{circuit.Id}.{weather}.{(long1 == 1 ? circuit.Laps : 3)}");
+            SessionState.SetBool(k_Armed + ".Retire", Said("retire", "0") == "1");
             DeskBuild.Scene("circuit");
             EditorApplication.isPlaying = true;
         }
@@ -113,8 +115,32 @@ namespace ProjectBootstrap
             {
                 if (++s_Paused == 5)
                     Snap("paused");
-                if (s_Paused is > 8 and < 12)
+                // Once, by mistake, must do nothing.
+                if (s_Paused == 7)
+                    held.Add(Key.T);
+                if (s_Paused == 12)
+                    Snap("paused-asked");
+                if (s_Paused is > 14 and < 18)
                     held.Add(Key.Enter);
+            }
+            else if (mode == "Broken")
+            {
+                s_Broken++;
+                if (s_Broken == 26)
+                    Snap("broken");
+                if (s_Broken == 12)
+                    s_AskedAt = time;
+                if (Retires ? s_Broken is 30 or 40 : s_Broken == 30)
+                    held.Add(Retires ? Key.T : Key.Enter);
+                if (s_Broken > 90)
+                    throw new Exception("stuck at the panel");
+            }
+            else if (mode == "Towing")
+            {
+                if (s_Towed++ == 0)
+                    s_Tow.Start();
+                if (s_Towed == 8)
+                    Snap("towing");
             }
             else if (mode is "Countdown" or "Racing")
             {
@@ -146,6 +172,19 @@ namespace ProjectBootstrap
                     held.Add(Key.L);
                 if (stop.Now != CircuitPits.Step.Away && ++s_Shot is 40 or 150 or 210 or 270 or 330)
                     Snap($"pits-{s_Shot}");
+                if (s_Tow.IsRunning)
+                {
+                    s_Tow.Stop();
+                    Debug.Log($"[Drive] towed: asked at {s_AskedAt:F1} s, back at {time:F1} s, {s_Towed} frames in the dark, {s_Tow.Elapsed.TotalSeconds:F1} s of real time");
+                }
+                if (s_Towed > 0 && ++s_After is 25 or 200)
+                    Snap($"after-tow-{s_After}");
+                // On the second lap a wheel goes.
+                if (mode == "Racing" && !s_Torn && Get<CircuitTimes>("m_Times").Lap[0] == 1 && Get<CircuitLine>("m_Line").Pits(car.Round) < 0f && car.Speed > 40f && car.Round > 700f)
+                {
+                    s_Torn = true;
+                    car.Tear(1);
+                }
                 // On the last lap somebody hits you, to see the view leave the car.
                 if (mode == "Racing" && !s_Crashed && Get<CircuitTimes>("m_Times").Lap[0] == Laps - 1 && Get<CircuitLine>("m_Line").Pits(car.Round) < 0f && car.Speed > 40f && car.Round % Get<CircuitLine>("m_Line").Length > 600f)
                 {
@@ -162,11 +201,15 @@ namespace ProjectBootstrap
                     s_Off += wheel.On is CircuitGround.Grass or CircuitGround.Gravel ? 1f / 120f : 0f;
             }
             else if (s_Races++ == 0)
+            {
                 s_Tick = 0;
+                if (s_Broken == 0)
+                    throw new Exception("a car without a wheel was not asked about");
+            }
             else if (s_Tick == 45)
             {
                 Snap("results");
-                if (Laps > 3 && s_Stops == 0)
+                if (Laps > 3 && s_Stops == 0 && !Retires)
                     throw new Exception("no pit stop in a full race");
                 var home = Get<CircuitTimes>("m_Times").Home;
                 Debug.Log($"[Drive] finished in {time:F1} s, best lap {Get<CircuitTimes>("m_Times").BestLap[0]:F1}, penalties {Get<CircuitReferee>("m_Referee").Penalty[0]:F0} s, car {car.Health * 100f:F0}%, fastest {s_Fast * 3.6f:F0} km/h, off the road {s_Off:F1} s, {s_Stops} stops, {car.Fuel:F0} kg left, tyres {car.Rubber * 100f:F0}%, home {string.Join(" ", Array.ConvertAll(home, h => h.ToString("F0")))}, place {typeof(CircuitGame).GetMethod("Place", k_Any).Invoke(s_Game, null)}, tested in {s_Watch.Elapsed.TotalSeconds:F0} s");
@@ -178,7 +221,11 @@ namespace ProjectBootstrap
         static int Laps => (int)typeof(CircuitGame).GetProperty("Laps", k_Any).GetValue(s_Game);
 
         static CircuitPilot s_Eye;
-        static bool s_Crashed;
+        static bool s_Crashed, s_Torn;
+        static int s_Broken, s_Towed, s_After;
+        static float s_AskedAt;
+        static readonly System.Diagnostics.Stopwatch s_Tow = new();
+        static bool Retires => SessionState.GetBool(k_Armed + ".Retire", false);
         static float s_Held, s_Press;
 
         static System.Collections.Generic.List<Key> Drive(CircuitCar car)

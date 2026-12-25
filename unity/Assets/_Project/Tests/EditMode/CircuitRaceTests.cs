@@ -149,8 +149,8 @@ namespace CardboardXR.Stereo.Tests
                     car.Move(k_Frame);
                 return car;
             }
-            Assert.Less(Into(0.6f).Health, 0.9f);
-            Assert.Greater(Into(0f).Health, 0.97f);
+            Assert.Less(Into(0.6f).Health, 0.96f);
+            Assert.Greater(Into(0f).Health, 0.985f);
         }
     }
 }

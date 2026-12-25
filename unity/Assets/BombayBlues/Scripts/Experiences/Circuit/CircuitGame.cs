@@ -13,7 +13,7 @@ namespace BombayBlues.Experiences
     // Here: how a race runs. CircuitGame.Menu: what you read.
     public sealed partial class CircuitGame : Demo, IDeskGame
     {
-        enum Mode { Ready, Countdown, Racing, Paused, Done }
+        enum Mode { Ready, Countdown, Racing, Paused, Broken, Towing, Done }
 
         const int k_Sprint = 3, k_Row = 10;     // a sprint's laps; you start eleventh
         const float k_Bold = 0.67f;             // every rival drives at this one setting
@@ -43,7 +43,7 @@ namespace BombayBlues.Experiences
         string LapKey => $"{k_Best}{Circuit.Id}.{m_Condition}";
         string RaceKey => $"{k_Race}{Circuit.Id}.{m_Condition}.{Laps}";
 
-        public bool Choosing => m_Mode is not (Mode.Racing or Mode.Countdown);
+        public bool Choosing => m_Mode is not (Mode.Racing or Mode.Countdown or Mode.Towing);
         bool IDeskGame.OwnKeys => true;
         bool IDeskGame.Drives => true;
 
@@ -70,7 +70,7 @@ namespace BombayBlues.Experiences
 
         void OnApplicationPause(bool paused)
         {
-            if (paused && !Choosing)
+            if (paused && !Choosing && m_Mode != Mode.Towing)
                 Show(Mode.Paused);
         }
 
@@ -161,14 +161,15 @@ namespace BombayBlues.Experiences
             m_Referee = new CircuitReferee(m_Line, m_Stage.Cars, wet) { Ruled = Rule };
             m_Pits = m_Stage.Pits = new CircuitPits(m_Line, m_Stage.Cars, m_Stage.Pilots, m_Times, Laps, wet) { Sped = Sped };
             (m_Time, m_Stuck, m_Record, m_Limiter, m_Told, m_Lost) = (0f, 0f, false, false, 0, 0);
-            (m_Crash, m_Still, m_Over) = (-1f, null, 0f);
+            (m_Crash, m_Still) = (-1f, null);
+            m_Halt = new CircuitHalt();
             Dim(0f);
             m_Hands = new CircuitHands();
         }
 
         void Show(Mode mode)
         {
-            m_Mode = mode;
+            (m_Mode, m_Asked, m_Open) = (mode, null, 0f);
             m_Menu.gameObject.SetActive(Choosing);
             m_Hud.gameObject.SetActive(!Choosing);
             m_Stage.Wiped = Choosing;
@@ -183,6 +184,16 @@ namespace BombayBlues.Experiences
                 Show(m_Count > 0f ? Mode.Countdown : Mode.Racing);
                 return;
             }
+            if (m_Mode == Mode.Broken)
+            {
+                // A pinch still on the accelerator is no answer.
+                if (m_Open < 0.7f)
+                    return;
+                (m_Tow, m_Crash) = (0f, -1f);
+                Show(Mode.Towing);
+                Say("Towed to the pits", 9f);
+                return;
+            }
             if (!Choosing)
                 return;
             // Not here yet: it starts when it is.
@@ -192,13 +203,49 @@ namespace BombayBlues.Experiences
                 Describe();
                 return;
             }
+            Launch();
+        }
+
+        void Launch()
+        {
             Line();
             m_Count = 3.4f;
             Show(Mode.Countdown);
         }
 
+        // Whatever gives up a race you are still in asks once more: a slip must not cost it.
+        System.Action m_Asked;
+        float m_Open;           // how long this menu has been up (s), or since it last asked
+
+        bool Sure(System.Action what)
+        {
+            if (m_Asked == what)
+                return true;
+            (m_Asked, m_Open) = (what, 0f);
+            Describe();
+            return false;
+        }
+
+        void Again()
+        {
+            if (m_Mode is Mode.Paused or Mode.Broken && Sure(Again))
+                Launch();
+        }
+
+        // Out of the race, by your own choice: the results, with everybody else still racing.
+        void Retire()
+        {
+            if (m_Mode is not (Mode.Paused or Mode.Broken) || !Sure(Retire))
+                return;
+            m_Stage.Cars[0].Retire();
+            m_Times.Out[0] = true;
+            Finish();
+        }
+
         void End()
         {
+            if (m_Mode is Mode.Paused or Mode.Broken && !Sure(End))
+                return;
             if (m_Mode == Mode.Ready)
             {
                 m_Core.Demos.ExitToLobby();
@@ -265,12 +312,19 @@ namespace BombayBlues.Experiences
             var system = GazePointer.SystemInputActive;
             if (m_Mode is Mode.Ready)
                 Fetch();
+            if (Choosing && (m_Open += Time.deltaTime) > 4f && m_Asked != null)
+            {
+                m_Asked = null;
+                Describe();
+            }
             if (!system)
                 Buttons();
             // Leaving the game, or nothing to drive on yet.
             if (m_Core == null || m_Stage.Cars.Length == 0)
                 return;
-            if (m_Mode != Mode.Paused && !system)
+            if (m_Mode == Mode.Towing && !system)
+                Tow(dt);
+            else if (m_Mode is not (Mode.Paused or Mode.Broken) && !system)
             {
                 Watch(dt);
                 // A crash is watched at a quarter of the speed, by everyone.
@@ -339,15 +393,21 @@ namespace BombayBlues.Experiences
             }
             var you = m_Stage.Cars[0];
             m_Stuck = you.Speed < 3f && m_Time > 4f && !you.Out && m_Pits.Stops[0].Now == CircuitPits.Step.Away ? m_Stuck + dt : 0f;
-            // Hit hard, or a wheel torn off: seen from outside. Burnt out or out of fuel: the same view once you have stopped.
+            // Hit hard, or a wheel torn off: seen from outside.
             var lost = you.Lost & 0xF0 & ~m_Lost;
             m_Lost = you.Lost;
             if (m_Crash < 0f && (you.Hit > 12f || lost != 0))
                 Crash(true);
-            m_Over = you.Out && you.Speed < 1.5f ? m_Over + dt : 0f;
-            if (m_Crash < 0f && m_Over > 1f)
+            // It can't be raced any more: stopped for you, seen from outside, and then you are asked. The last metres to the flag
+            // may be rolled.
+            var why = m_Halt.Why;
+            var left = Laps * m_Line.Length - m_Times.Gone[0];
+            if (m_Halt.Follow(you, dt, m_Pits.Yours || left is > 0f and < 400f && you.Speed > 15f) && m_Crash < 0f)
                 Crash(false);
-            Warn(you);
+            if (m_Halt.Why == CircuitEnd.None)
+                Warn(you);
+            else if (m_Halt.Why != why)
+                Say(CircuitHalt.Say(you, m_Halt.Why, s_Corners) + ": stopping", CircuitHalt.Most + 1f, s_Bad);
             if (!lapped)
                 return;
             float lap = m_Times.LastLap, best = PlayerPrefs.GetFloat(LapKey, 0f), own = m_Times.BestLap[0];
@@ -382,8 +442,9 @@ namespace BombayBlues.Experiences
         // ---- A crash: your eyes leave the car in the dark, before it spins, and watch from beside the road, not moving ----
 
         const float k_Out = 0.16f, k_Seen = 3.9f, k_Back = 4.1f, k_Whole = 4.35f;
-        float m_Crash = -1f, m_Over;       // seconds since (as you live them); how long the car has stood dead
-        bool m_Slowly;
+        CircuitHalt m_Halt;
+        float m_Crash = -1f, m_Tow;        // seconds since the crash, and since the tow began (as you live them)
+        bool m_Slowly;                     // a crash; else a car that has given up, seen for a moment only
         int m_Lost;
         Matrix4x4? m_Still;
 
@@ -395,7 +456,8 @@ namespace BombayBlues.Experiences
         Matrix4x4 Beside()
         {
             var car = m_Stage.Cars[0];
-            var (round, across) = m_Line.Locate(car.At + car.Going * 0.6f, car.Round);
+            // One that has only lost a wheel slides on further than one that has hit a wall.
+            var (round, across) = m_Line.Locate(car.At + car.Going * (car.Unfit == CircuitEnd.None || car.Speed < 25f ? 0.6f : 0.85f), car.Round);
             across = Mathf.Clamp(across, 2f - m_Line.Wall(round, -1), m_Line.Wall(round, 1) - 2f);
             var side = across > 0f ? -1f : 1f;
             // Never beyond the wall.
@@ -419,11 +481,11 @@ namespace BombayBlues.Experiences
             }
             var car = m_Stage.Cars[0];
             // It ends here: the menu comes up in front of the wreck, and nothing goes dark again.
-            if (car.Out && m_Crash > k_Seen - 0.2f)
+            if (car.Unfit != CircuitEnd.None && !m_Pits.Yours && m_Crash > (m_Slowly ? k_Seen - 0.2f : 1.5f))
             {
                 m_Crash = -1f;
                 Dim(0f);
-                Finish();
+                Show(Mode.Broken);
                 return;
             }
             if (before < k_Back && m_Crash >= k_Back)
@@ -437,6 +499,46 @@ namespace BombayBlues.Experiences
                 m_Crash = -1f;
                 Dim(0f);
             }
+        }
+
+        // The tow, in the dark: the others race on, as many seconds as it takes, run through as fast as the phone or PC can
+        // without stopping your head. You open your eyes in your box with the crew at work.
+        void Tow(float dt)
+        {
+            var before = m_Tow;
+            m_Tow += dt;
+            if (m_Tow < k_Out)
+            {
+                Dim(m_Tow / k_Out);
+                return;
+            }
+            Dim(1f);
+            if (before < k_Out)
+            {
+                m_Still = null;
+                m_Pits.Tow(0);
+                m_Referee.Carried(0, m_Stage.Cars[0].Round);
+                (m_Hands, m_Stuck, m_Lost) = (new CircuitHands(), 0f, 0);
+            }
+            const float step = 1f / 45f;
+            var spent = Time.realtimeSinceStartup;
+            while (m_Pits.Stops[0].Time < 0f && Time.realtimeSinceStartup - spent < 0.010f)
+            {
+                m_Clock += step;
+                m_Time += step;
+                m_Stage.Step(step, Drive);
+                m_Times.Follow(m_Stage.Cars, m_Time);
+                m_Pits.Move(step);
+                m_Referee.Watch(m_Stage.Cars, m_Line.Length, step);
+            }
+            if (m_Pits.Stops[0].Time < 0f)
+                return;
+            m_Lost = m_Stage.Cars[0].Lost;
+            // Out of the dark, as after a crash.
+            m_Crash = k_Back;
+            m_Slowly = false;
+            Show(Mode.Racing);
+            Say("In your box", 1.2f);
         }
 
         void Listen(bool system)
@@ -462,7 +564,7 @@ namespace BombayBlues.Experiences
             ref var stop = ref m_Pits.Stops[0];
             // Off with the old, on with the new.
             var gun = stop.Now == CircuitPits.Step.Work && stop.Wheels is > 0.05f and < 0.26f or > 0.72f and < 0.96f ? 1f : 0f;
-            m_Voice.Hear(you, m_Condition == 2 ? 1f : 0f, m_Others, m_Mode == Mode.Paused || system ? 0f : m_Mode is Mode.Ready or Mode.Done ? 0.25f : 0.8f, gun);
+            m_Voice.Hear(you, m_Condition == 2 ? 1f : 0f, m_Others, m_Mode is Mode.Paused or Mode.Broken || system ? 0f : m_Mode is Mode.Ready or Mode.Done or Mode.Towing ? 0.25f : 0.8f, gun);
             you.Hit = 0f;
         }
 
@@ -472,6 +574,8 @@ namespace BombayBlues.Experiences
             var keys = Application.isMobilePlatform ? null : Keyboard.current;
             bool Either(bool? a, bool? b) => a == true || b == true;
             var pause = Either(pad?.startButton.wasPressedThisFrame, keys?.escapeKey.wasPressedThisFrame);
+            if (m_Mode == Mode.Towing)
+                return;
             if (!Choosing)
             {
                 if (pause || pad?.buttonEast.wasPressedThisFrame == true)
@@ -492,10 +596,26 @@ namespace BombayBlues.Experiences
             }
             if (pause)
             {
-                Go();
+                if (m_Mode != Mode.Broken)
+                    Go();
                 return;
             }
-            // The menu without pointing at it.
+            // The menu without pointing at it. The panel comes up by itself, so a key still going for the race must not choose.
+            if (m_Mode == Mode.Broken && m_Asked == null && m_Open < 0.7f)
+                return;
+            if (m_Mode is Mode.Paused or Mode.Broken)
+            {
+                if (Either(pad?.buttonWest.wasPressedThisFrame, keys?.tKey.wasPressedThisFrame))
+                {
+                    Retire();
+                    return;
+                }
+                if (Either(pad?.buttonNorth.wasPressedThisFrame, keys?.rKey.wasPressedThisFrame))
+                {
+                    Again();
+                    return;
+                }
+            }
             var press = Either(pad?.buttonSouth.wasPressedThisFrame, keys?.enterKey.wasPressedThisFrame);
             if (press && !GazePointer.IsInteractive(m_Core.Gaze.Target))
                 Go();
@@ -517,7 +637,7 @@ namespace BombayBlues.Experiences
         void Back()
         {
             var you = m_Stage.Cars[0];
-            if (you.Out || m_Pits.Yours)
+            if (m_Halt.Why != CircuitEnd.None || m_Pits.Yours)
                 return;
             you.Put(you.Round, Mathf.Clamp(you.Across, -3f, 3f), 14f);
             m_Stuck = 0f;
@@ -529,8 +649,8 @@ namespace BombayBlues.Experiences
             float turn = 0f, gas = 0f, brake = 0f;
             var slide = false;
             car.Limiter = m_Limiter;
-            // While you watch from outside, nobody drives: the brakes are on.
-            if (m_Crash >= 0f || m_Mode == Mode.Done)
+            // While you watch from outside, or are towed, nobody drives: the brakes are on.
+            if (m_Crash >= 0f && m_Still != null || m_Mode is Mode.Done or Mode.Towing)
             {
                 m_Hands.Take(car, true, 0f, 0f, 1f, false, Mathf.Min(Time.deltaTime, 0.05f));
                 return;
@@ -549,6 +669,9 @@ namespace BombayBlues.Experiences
                 brake = Mathf.Max(brake, keys.sKey.isPressed || keys.downArrowKey.isPressed ? 1f : 0f);
                 slide |= keys.spaceKey.isPressed;
             }
+            // Beyond driving: you only steer.
+            if (m_Halt.Why != CircuitEnd.None)
+                (gas, brake, slide) = (0f, 1f, false);
             m_Hands.Take(car, pilot.Held, turn, gas, brake, slide, Mathf.Min(Time.deltaTime, 0.05f));
         }
     }

@@ -77,10 +77,10 @@ Their words, first: "Night circuit is superb", with seven points. Then, after a 
 | Status at the bottom | One slim row low in the view: place, lap, time, gap, fuel, tyres, car | The wheel's screen shows the same, with a block for each tyre |
 | Penalties | A cut corner is a warning, then 5 s. Knocking a rival off: 5 s. Speeding in the pit lane: 5 s | Always says why. Rivals get the same rules |
 | Lap records | Three parts of a lap, fastest in purple, your best in green, results for all 21, records for each circuit and weather | |
-| Damage dynamics | Each part has its own state: two wings, four wheels and their arms, two radiators, engine, brakes | A bent wing droops and turns the car less; a bent arm leans the wheel and pulls to its side; wings, side panels and wheels tear off, tumble and stay on the road; two wheels gone ends your race |
-| Tyre burst | Wear, heat or a hard hit | A bang, torn rubber, sparks from the rim, and that corner hardly grips |
+| Damage dynamics | Each part has its own state: two wings, four wheels and their arms, two radiators, engine, brakes | A bent wing droops and turns the car less; a bent arm leans the wheel and pulls to its side; wings, side panels and wheels tear off, tumble and stay on the road |
+| Tyre burst | Wear, heat, one extreme hit or many solid ones | A bang, torn rubber, sparks from the rim, and that corner hardly grips |
 | Overheating | A holed radiator cools less | Steam, then dark smoke in your mirrors, power falling away. Lift off and it cools |
-| Engine on fire | Over 150 degrees, or a very hard hit from behind | Flames, power gone, wing burning. The crew can put it out if you reach them in time; if not, the car is done |
+| Engine on fire | Left overheating after two warnings, or an extreme hit from behind | Flames, power gone, wing burning. The crew can put it out if you reach them in time; if not, the car is done |
 | Brake failure | Discs over 950 degrees fade; over 1200 the pads burn away | They glow orange, smoke, and then stop the car half as well |
 | Crash in slow motion | You watch it from beside the road, at a quarter speed, for four seconds. The rule is in design.md 7.3 | The view goes dark before the car spins and never turns or tumbles |
 | Pit crew, tyres, fuel | A lane with an 80 km/h limit and a limiter button, your own box, a crew of our own. Tyres and fuel at the same time; damage takes longer. Held until the lane is clear | Three tyres: soft (red), hard (white), rain (blue). Fuel is weight. You start with too little to finish, and the crew fills what you need |
@@ -114,6 +114,52 @@ Their words, first: "Night circuit is superb", with seven points. Then, after a 
 | Desert Star | Bahrain and Las Vegas | 3.4 km | dunes and floodlights |
 
 The real ones [climb by](https://www.formula1.com/en/latest/features/2016/10/highs-and-lows---which-f1-track-has-the-most-elevation-changes-.html) 102 m at Spa, 43 at Interlagos, 42 at Monaco, 40 at Suzuka and 11 at Silverstone. Ours keep that order. Names, shapes and buildings are our own.
+
+## How much the car takes, and when it can't go on, 25 December
+
+The founder, after playing it: "nice additions - effects are exactly what i wanted but limit needs to increase - even 2-3 crashes lead to fire or i loose a tire very quickly and what happens when car is not feed to drive? the race continues here - even with one tire i am forced". So every effect stays as it looks, and comes much later.
+
+**Measured first.** A driver misses a corner, at every 60 m of all nine circuits. Braking after 0.8 s, half of them meet the wall at 51 km/h or more, straight in, and one in ten at 88. After 1.5 s it is 96 and 128. With the old limits **one** such crash (0.8 s) burst a tyre in 74 of 100, tore a wheel off in 48 and started a fire in 23. Why it was that bad: each corner of the car that touched the wall counted again, any hit from behind over 54 km/h lit a fire at once, and a whole car driven slowly at full power could overheat until it burnt.
+
+**What others do**
+
+| Game | What happens | What players say |
+|---|---|---|
+| [F1 25](https://forums.ea.com/idea/f1-25-bug-reports-en/unrealistic-damage-sensitivity-/13568857) | on its strictest setting a hit at 150 km/h hardly hurts the car | one player finds that too soft, and three voted for it |
+| [Automobilista](https://forum.reizastudios.com/threads/tow-to-pit.10531/) | being towed ends your race | a player asks for "a time penalty option" instead, to rejoin rather than drop out |
+| [iRacing](https://support.iracing.com/support/solutions/articles/31000133594-team-driving) | towed to your own pit box as the car is; the clock runs while you wait | |
+
+We take: a tow that costs time and lets you go on (what that player asked for), and hits up to 130 km/h that only bend things. We do better: the game itself says when the car is finished.
+
+**The limits.** Speeds are straight into the wall or car; a glancing hit counts for less. One crash counts once for each part, by its hardest blow, however often the car bounces.
+
+| | Before | Now |
+|---|---|---|
+| Nothing but paint | under 9 km/h | under 18 km/h |
+| Front wing off | 1 hit at 52 km/h | 1 at 180, or the fourth at 130 |
+| Tyre bursts from hits | 1 hit at 41 km/h | 1 at 180, or the fifth at 130 on the same corner |
+| Wheel torn off | 1 hit at 73 km/h | 1 at 210, or the sixth at 130 on the same corner |
+| Fire from a hit | 1 from behind at 54 km/h | 1 from behind at 200 |
+| Fire from heat | at once at 150 degrees | after 20 s above 145, with two warnings before. A whole car can't get there |
+| A fire you leave alone | power gone after 7 s, car lost after 18 | 21 s and 29 s, so the pits are in reach |
+| Worn-out tyre | bursts when finished | grips badly for a good while longer, then bursts |
+
+**When the car is finished.** Any of these: a wheel gone, two burst tyres, no brakes at all, a dead or burnt-out engine, or an empty tank. One burst tyre is not: you may limp to the pits.
+
+1. The game says what is wrong, cuts the power and brakes. You still steer. This takes a few seconds, never more than six.
+2. The race stops, and a panel offers: **Tow to pits**, **Retire**, **Race again**, **Change race**.
+3. **Tow to pits:** back in your own box, made whole by the crew. It costs 20 s, the repair, and the part of the lap you had driven, unless the pits are less than a kilometre ahead. Going forward for a whole lap would have made crashing on purpose the quicker way round.
+4. **Retire** is also in the pause menu at any time; it asks once more, because a slip would cost the race. The results show who retired.
+
+Retire, Race again and Change race ask once more. The race stands still while you choose, so nobody loses anything by reading.
+
+Rivals follow the same rules: one that is finished pulls off, retires and is taken away.
+
+**Checked.** The same missed corners now burst a tyre in 0 of 100, tear off no wheel and light no fire; with no braking at all, 13 burst and 2 lose a wheel. A clumsy driver for ten minutes on each circuit, never repaired: 5 to 13 crashes each, no fire, no lost wheel, one burst tyre. Damage came in steps: wing bent, then an arm bent, then the wing off.
+
+Played in the real game: [a wheel lost, the panel, the crew, the flag](../../reports/screens/night-circuit/cant-go-on.jpg) at Red Hills in rain and at Royal Park, and retiring at Neon Docks.
+
+**What it costs:** a car now takes hits that would wreck a real one, so careless driving is punished less. The tow is not shown, only dark for a second or two while the others race on. Smoke and flames stand still behind the panel.
 
 ## What people like and dislike
 
@@ -170,6 +216,8 @@ No free car model may be shared in a public repository: the good ones carry mark
 | Tyres for the next stop | | D-pad up | T |
 | Back on the road | | Y | R |
 | Pause | | Start | Escape |
+| When the car is finished: tow, retire, race again | point and pinch | A, X, Y | Enter, T, R |
+| Retire, from the pause menu | point and pinch | X twice | T twice |
 | Slide | brake into the turn, then accelerate; or a flick | the same, or X for the handbrake | Space |
 
 Reviews say a held wheel is the best part of Raceclub and also that losing the grip ruins it. Hands out of sight therefore hold the last angle for a moment and ease straight; they never snap.

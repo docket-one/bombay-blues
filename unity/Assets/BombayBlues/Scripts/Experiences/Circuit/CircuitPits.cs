@@ -83,8 +83,8 @@ namespace BombayBlues.Experiences
                 m_Fuel[i] = car.Fuel;
                 // A dead car is pushed into its garage at once, or craned off the road after a while.
                 m_Stood[i] = car.Speed < 1f && !pilot.Held ? m_Stood[i] + seconds : 0f;
-                // Out of fuel, or a rival that can't get going again.
-                if (m_Stood[i] > 1f && car.Fuel <= 0f || i != 0 && m_Stood[i] > (m_Line.InPits(car.Round, car.Across) ? 25f : 15f))
+                // A rival that can't race on, or can't get going again. Yours is for you to say (CircuitGame).
+                if (i != 0 && (car.Unfit != CircuitEnd.None && stop.Now is Step.Away or Step.Lane || m_Stood[i] > (m_Line.InPits(car.Round, car.Across) ? 25f : 15f)))
                     car.Retire();
                 if (i != 0 && car.Out && m_Stood[i] > (m_Line.InPits(car.Round, car.Across) ? 4f : 14f))
                     car.Gone = true;
@@ -158,7 +158,7 @@ namespace BombayBlues.Experiences
             stop.Shod = false;
             stop.Next = i == 0 ? Next : Other(car.Tyre);
             (stop.From, stop.To) = (car.Fuel, Mathf.Max(car.Fuel, Needs(i)));
-            (stop.Wing, stop.Brakes, stop.Arms, stop.Engine) = (car.FrontWing < 0.85f || car.RearWing < 0.85f, false, false, car.Hot > 122f || car.Fire > 0f || car.Radiator[0] < 0.7f || car.Radiator[1] < 0.7f);
+            (stop.Wing, stop.Brakes, stop.Arms, stop.Engine) = (car.FrontWing < 0.85f || car.RearWing < 0.85f, false, false, car.Engine < 0.6f || car.Hot > 122f || car.Fire > 0f || car.Radiator[0] < 0.7f || car.Radiator[1] < 0.7f);
             foreach (var wheel in car.Wheels)
             {
                 stop.Brakes |= wheel.Pads < 0.7f;
@@ -171,10 +171,34 @@ namespace BombayBlues.Experiences
             m_Pilots[i].Held = true;
         }
 
+        // Fetched from the road and stood in its own box: the crew starts when the tow has arrived. The part of the lap it had
+        // driven is lost, unless the pits are just ahead: a tow forward would pay for itself. The tow never takes the flag.
+        public const float Towing = 20f, Near = 1000f;
+
+        // How far a tow would carry it (m): back is negative.
+        public float Way(int i)
+        {
+            var by = Mathf.Repeat(m_Line.Box(BoxOf(i)) - m_Cars[i].Round, m_Line.Length);
+            return by > Near || m_Times.Gone[i] + by >= m_Laps * m_Line.Length ? by - m_Line.Length : by;
+        }
+
+        public void Tow(int i)
+        {
+            var (car, by) = (m_Cars[i], Way(i));
+            car.Douse();
+            car.Put(m_Line.Box(BoxOf(i)), -(m_Line.Base + CircuitLine.PitStand), 0f);
+            m_Times.Carried(i, car.Round, by);
+            Begin(i, ref Stops[i], 0f);
+            Stops[i].Engine = true;
+            (Stops[i].Time, m_Told[i], m_Pilots[i].Been) = (-Towing, true, false);
+        }
+
         void Serve(int i, ref Stop stop, float seconds)
         {
             var car = m_Cars[i];
             stop.Time += seconds;
+            // On its stands, whatever the engine does.
+            (car.Forward, car.Sideways, car.Turning) = (0f, 0f, 0f);
             car.Fuel = m_Fuel[i] = Mathf.Lerp(stop.From, stop.To, Mathf.Clamp01((stop.Time - 0.4f) / Mathf.Max(stop.Fuel - 0.6f, 0.1f)));
             if (car.Fire > 0f && stop.Time > 1.2f)
                 car.Fire = Mathf.Max(0f, car.Fire - seconds * 0.8f);

@@ -98,7 +98,7 @@ namespace CardboardXR.Stereo.Tests
         public void AFinishedTyreBurstsAndPullsTheCarAside()
         {
             var car = Car(60f);
-            car.Wheels[1].Wear = 0.9999f;
+            car.Wheels[1].Wear = 1.1499f;
             Run(car, 2f, 0.5f, 0f);
             Assert.IsTrue(car.Wheels[1].Burst);
             var straight = Car(60f, 10f);
@@ -137,9 +137,10 @@ namespace CardboardXR.Stereo.Tests
             Assert.Greater(smoked, 3f, "not at once");
             Assert.Greater(burnt, smoked + 3f, "smoke warns you before the fire");
             Assert.Less(car.Engine, 1f);
-            for (var i = 0; i < 40; i++)
+            Assert.Greater(burnt - smoked, 15f, "long enough to do something about it");
+            for (var i = 0; i < 80; i++)
                 Run(car, 0.5f, 1f, 0f);
-            Assert.IsTrue(car.Out, "a fire left alone ends the race");
+            Assert.AreEqual(CircuitEnd.Engine, car.Unfit, "a fire left alone ends it");
         }
 
         [Test]
@@ -195,10 +196,224 @@ namespace CardboardXR.Stereo.Tests
             car.Yaw += 1.1f;
             for (var i = 0; i < 90; i++)
                 car.Move(k_Frame);
-            Assert.AreNotEqual(0, car.Lost);
+            Assert.AreNotEqual(0, car.Lost, "over 180 km/h straight in");
             Assert.Less(car.Health, 0.8f);
             car.Mend(true, true, true, true);
             Assert.AreEqual(1f, car.FrontWing);
+        }
+
+        // Into the wall on the right with this much speed straight at it (km/h), nose first or tail first, and left to settle.
+        void Crash(CircuitCar car, float straight, bool tail = false)
+        {
+            car.Put(1500f, 6.5f, 0f);
+            car.Yaw += tail ? -Mathf.PI / 2f + 0.25f : Mathf.PI / 2f - 0.25f;
+            car.Forward = (tail ? -1f : 1f) * straight / 3.6f / Mathf.Cos(0.25f);
+            car.Turning = 0f;
+            for (var i = 0; i < 60 * 3; i++)
+            {
+                (car.Throttle, car.Brake, car.Steer) = (0f, i < 20 ? 0f : 1f, 0f);
+                car.Move(k_Frame);
+            }
+        }
+
+        static bool AnyBurst(CircuitCar car) => System.Array.Exists(car.Wheels, w => w.Burst);
+
+        // The founder: "even 2-3 crashes lead to fire or i loose a tire very quickly".
+        [Test]
+        public void ThreeOrdinaryCrashesBendTheCarAndNoMore([Values(0f, 1f)] float backwards)
+        {
+            foreach (var speed in new[] { 40f, 80f, 125f })
+            {
+                var car = Car(0f);
+                var whole = car.Health;
+                for (var i = 0; i < 3; i++)
+                {
+                    Crash(car, speed, backwards > 0f);
+                    Assert.Less(car.Health, whole, "each one shows");
+                    whole = car.Health;
+                }
+                Assert.IsFalse(AnyBurst(car), $"burst at {speed}");
+                Assert.AreEqual(0, car.Lost & 0xF0, $"a wheel at {speed}");
+                Assert.AreEqual(0f, car.Fire, $"fire at {speed}");
+                Assert.AreEqual(CircuitEnd.None, car.Unfit);
+                // And it is still a racing car: no fire on the way round either.
+                car.Put(100f, 0f, 40f);
+                var pilot = new CircuitPilot(m_Line, 0f) { Bold = 0.67f };
+                for (var i = 0; i < 60 * 90; i++)
+                {
+                    pilot.Drive(car);
+                    car.Move(k_Frame);
+                }
+                Assert.AreEqual(0f, car.Fire);
+                Assert.Less(car.Baked, 0.2f);
+                Assert.IsFalse(AnyBurst(car));
+            }
+        }
+
+        [Test]
+        public void ManySolidCrashesOrOneExtremeOneTakeAWheel()
+        {
+            var car = Car(0f);
+            var needed = 0;
+            while ((car.Lost & 0xF0) == 0 && needed < 30)
+            {
+                Crash(car, 125f);
+                needed++;
+            }
+            Assert.That(needed, Is.InRange(5, 9));
+            var once = Car(0f);
+            Crash(once, 240f);
+            Assert.AreNotEqual(0, once.Lost & 0xF0);
+            var tail = Car(0f);
+            Crash(tail, 240f, true);
+            Assert.Greater(tail.Fire, 0f);
+        }
+
+        [Test]
+        public void AWholeCarNeverCooksItselfHoweverSlowlyItIsDriven()
+        {
+            foreach (var speed in new[] { 5f, 12f, 20f, 35f, 60f })
+            {
+                var car = Car(speed);
+                for (var i = 0; i < 60 * 90; i++)
+                {
+                    car.Put(100f, 0f, speed);
+                    (car.Throttle, car.Brake) = (1f, 0f);
+                    car.Move(k_Frame);
+                }
+                Assert.Less(car.Hot, 135f, $"at {speed} m/s");
+                Assert.AreEqual(1f, car.Engine, 0.001f);
+            }
+        }
+
+        [Test]
+        public void AFinishedTyreGivesTimeToReachThePits()
+        {
+            var car = Car(60f);
+            car.Wheels[1].Wear = 1f;
+            var ran = 0f;
+            for (; ran < 60f && !car.Wheels[1].Burst; ran += 0.5f)
+                Run(car, 0.5f, 0.6f, 0f);
+            Assert.Greater(ran, 20f);
+        }
+
+        static readonly (CircuitEnd why, System.Action<CircuitCar> how)[] s_Ends =
+        {
+            (CircuitEnd.Wheel, c => c.Tear(1)),
+            (CircuitEnd.Tyres, c => { c.Pop(0); c.Pop(3); }),
+            (CircuitEnd.Engine, c => c.Engine = 0f),
+            (CircuitEnd.Engine, c => c.Fire = 1f),
+            (CircuitEnd.Fuel, c => c.Fuel = 0f),
+            (CircuitEnd.Brakes, c => { for (var i = 0; i < 4; i++) c.Wheels[i].Pads = 0f; }),
+        };
+
+        // Uphill, downhill and in corners, fast and already standing: you are always asked, and soon.
+        [Test]
+        public void EveryUnfitCarIsStoppedAndAsksWhatNext()
+        {
+            foreach (var (why, how) in s_Ends)
+                foreach (var speed in new[] { 0f, 12f, 80f })
+                    for (var at = 0f; at < m_Line.Length; at += 700f)
+                    {
+                        var car = Car(speed, at);
+                        var halt = new CircuitHalt();
+                        Assert.IsFalse(halt.Follow(car, k_Frame, false), "a whole one drives on");
+                        how(car);
+                        var took = 0f;
+                        while (!halt.Follow(car, k_Frame, false))
+                        {
+                            took += k_Frame;
+                            Assert.AreEqual(why, halt.Why);
+                            Assert.LessOrEqual(took, CircuitHalt.Most + 0.1f, $"{why} at {at} m, {speed} m/s");
+                            (car.Throttle, car.Brake) = (0f, 1f);
+                            car.Move(k_Frame);
+                        }
+                        Assert.IsNotEmpty(CircuitHalt.Say(car, halt.Why, new[] { "a", "b", "c", "d" }));
+                    }
+        }
+
+        [Test]
+        public void OneBurstTyreMayLimpHome()
+        {
+            var car = Car(50f);
+            car.Pop(2);
+            Assert.AreEqual(CircuitEnd.None, car.Unfit);
+            Assert.IsFalse(new CircuitHalt().Follow(car, 60f, false));
+        }
+
+        [Test]
+        public void ATowMakesAnyCarWholeAndNeverPays()
+        {
+            foreach (var (_, how) in s_Ends)
+                foreach (var at in new[] { 300f, 2000f, m_Line.Length - 200f })
+                {
+                    var car = Car(20f, 10f);
+                    var cars = new[] { car, Car(0f, 900f) };
+                    var pilots = new[] { new CircuitPilot(m_Line, 0f), new CircuitPilot(m_Line, 0f) };
+                    var times = new CircuitTimes(cars, m_Line.Length, 5);
+                    var pits = new CircuitPits(m_Line, cars, pilots, times, 5, 0f);
+                    var time = 0f;
+                    for (var s = 10f; s < at; s += 20f)
+                    {
+                        car.Put(s, 0f, 60f);
+                        times.Follow(cars, time += 0.3f);
+                    }
+                    how(car);
+                    var (before, way) = (times.Gone[0], pits.Way(0));
+                    Assert.That(way, Is.LessThan(0f).Or.LessThan(CircuitPits.Near));
+                    pits.Tow(0);
+                    var waited = 0f;
+                    for (; waited < 90f && pits.Stops[0].Made == 0; waited += k_Frame)
+                    {
+                        pilots[0].Drive(car);
+                        car.Move(k_Frame);
+                        times.Follow(cars, time += k_Frame);
+                        pits.Move(k_Frame);
+                    }
+                    Assert.AreEqual(1, pits.Stops[0].Made);
+                    Assert.AreEqual(CircuitEnd.None, car.Unfit);
+                    Assert.AreEqual(0, car.Lost);
+                    Assert.Greater(car.Fuel, 5f);
+                    Assert.IsTrue(car.Runs);
+                    Assert.AreEqual(before + way, times.Gone[0], 3f, $"{how.Method.Name} {at} {car.Round} {car.Across} {car.Speed} {waited}");
+                    // At racing speed the same road takes less than the tow.
+                    Assert.Greater(waited, Mathf.Max(way, 0f) / 60f + 5f);
+                    Assert.IsTrue(times.Void[0]);
+                    Assert.AreEqual(0, times.Lap[0]);
+                }
+        }
+
+        [Test]
+        public void ATowNeverTakesTheFlag()
+        {
+            var car = Car(20f, m_Line.Length - 150f);
+            var times = new CircuitTimes(new[] { car }, m_Line.Length, 1);
+            var pits = new CircuitPits(m_Line, new[] { car }, new[] { new CircuitPilot(m_Line, 0f) }, times, 1, 0f);
+            times.Gone[0] = m_Line.Length - 150f;
+            car.Tear(0);
+            pits.Tow(0);
+            times.Follow(new[] { car }, 100f);
+            Assert.AreEqual(0f, times.Home[0]);
+        }
+
+        [Test]
+        public void ARivalThatCantRaceOnPullsOffAndRetires()
+        {
+            foreach (var (_, how) in s_Ends)
+            {
+                var cars = new[] { Car(0f, 900f), Car(50f, 100f) };
+                var pilots = new[] { new CircuitPilot(m_Line, 0f), new CircuitPilot(m_Line, 0f) };
+                var pits = new CircuitPits(m_Line, cars, pilots, new CircuitTimes(cars, m_Line.Length, 5), 5, 0f);
+                how(cars[1]);
+                for (var t = 0f; t < 40f && !cars[1].Gone; t += k_Frame)
+                {
+                    pilots[1].Drive(cars[1]);
+                    cars[1].Move(k_Frame);
+                    pits.Move(k_Frame);
+                }
+                Assert.IsTrue(cars[1].Out);
+                Assert.IsTrue(cars[1].Gone);
+            }
         }
     }
 }

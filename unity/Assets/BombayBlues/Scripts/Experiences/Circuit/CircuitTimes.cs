@@ -62,6 +62,13 @@ namespace BombayBlues.Experiences
             return lapped;
         }
 
+        // Moved without driving, by this much (m, back is negative). This lap is no record.
+        public void Carried(int car, float round, float by)
+        {
+            Gone[car] += by;
+            (m_Last[car], Void[car]) = (round, true);
+        }
+
         // Over the end of a part, at this very moment.
         bool Cross(int car, float at)
         {

@@ -20,11 +20,11 @@ namespace BombayBlues.Experiences
         Image m_Under;
         readonly Image[] m_Rubber = new Image[4];
         readonly TMP_Text[] m_Columns = new TMP_Text[8];
-        GameObject m_Results, m_Choices;
+        GameObject m_Results, m_Choices, m_Givings;
         RawImage m_Map;
         Texture2D m_Drawn;
         int m_Mapped = -1;
-        BBButton m_Go, m_End, m_WeatherButton, m_LengthButton, m_TyreButton;
+        BBButton m_Go, m_End, m_WeatherButton, m_LengthButton, m_TyreButton, m_RetireButton, m_AgainButton;
 
         void BuildMenu()
         {
@@ -52,6 +52,10 @@ namespace BombayBlues.Experiences
             m_WeatherButton = BB.Button("Weather", choices, "", BBButton.Variant.Outlined, new Vector2(-207f, -110f), NextWeather, width: 199f);
             m_LengthButton = BB.Button("Length", choices, "", BBButton.Variant.Outlined, new Vector2(0f, -110f), NextLength, width: 199f);
             m_TyreButton = BB.Button("Tyres", choices, "", BBButton.Variant.Outlined, new Vector2(207f, -110f), NextTyre, width: 199f);
+            var givings = BB.Group("Giving up", m_Menu, Vector2.zero, new Vector2(620f, 460f));
+            m_Givings = givings.gameObject;
+            m_RetireButton = BB.Button("Retire", givings, "", BBButton.Variant.Outlined, new Vector2(-155f, -44f), Retire, width: 302f);
+            m_AgainButton = BB.Button("Again", givings, "", BBButton.Variant.Outlined, new Vector2(155f, -44f), Again, width: 302f);
             m_Hint = BB.Text("Controls", m_Menu, "", BBTheme.Type.Caption, new Vector2(0f, -177f), new Vector2(640f, 66f), BBTheme.OnSurfaceVariant);
             // After the flag, all twenty-one in two halves: place, who, time, and what else there is to say.
             var results = BB.Group("Results", m_Menu, new Vector2(0f, -108f), new Vector2(640f, 204f));
@@ -156,21 +160,33 @@ namespace BombayBlues.Experiences
         {
             float best = PlayerPrefs.GetFloat(LapKey, 0f), race = PlayerPrefs.GetFloat(RaceKey, 0f);
             bool done = m_Mode == Mode.Done, ready = m_Mode == Mode.Ready, here = m_Loaded == m_Which;
-            m_Title.text = m_Mode switch { Mode.Paused => "Paused", Mode.Done => m_Times.Home[0] <= 0f ? "Out of the race" : Place() == 1 ? "You won" : $"Finished {Ordinal(Place())}", _ => Circuit.Name };
-            m_Detail.text = done ? $"{Circuit.Name}, {Laps} laps\nYour best lap {(m_Times.BestLap[0] > 0f ? Clock(m_Times.BestLap[0]) : "didn't count")}{(m_Record ? "   New record" : "")}"
+            bool broken = m_Mode == Mode.Broken, racing = broken || m_Mode == Mode.Paused;
+            m_Title.text = m_Mode switch { Mode.Paused => "Paused", Mode.Broken => "This car can't go on", Mode.Done => m_Times.Home[0] <= 0f ? "Retired" : Place() == 1 ? "You won" : $"Finished {Ordinal(Place())}", _ => Circuit.Name };
+            m_Detail.text = broken ? $"{CircuitHalt.Say(m_Stage.Cars[0], m_Stage.Cars[0].Unfit, s_Corners)}.\nA tow costs {CircuitPits.Towing:0} s and the repair.\n{(m_Pits.Way(0) < 0f ? "You drive this lap again from the pits." : "You keep your lap and race on from the pits.")}"
+                : done ? $"{Circuit.Name}, {Laps} laps\nYour best lap {(m_Times.BestLap[0] > 0f ? Clock(m_Times.BestLap[0]) : "didn't count")}{(m_Record ? "   New record" : "")}"
                 : $"{Circuit.Known}\n{Circuit.Line.Length / 1000f:0.0} km, {Laps} laps, 20 rivals\n{(best > 0f ? "Best lap " + Clock(best) : "No lap time set yet")}{(race > 0f ? "   Best race " + Clock(race) : "")}";
-            m_Go.Text = m_Mode == Mode.Paused ? "Resume" : done ? "Race again" : m_Eager && !here ? "Loading" : "Race";
-            m_End.Text = m_Mode == Mode.Paused ? "End race" : done ? "Change race" : "Leave";
+            m_Go.Text = broken ? "Tow to pits" : m_Mode == Mode.Paused ? "Resume" : done ? "Race again" : m_Eager && !here ? "Loading" : "Race";
+            m_End.Text = racing ? m_Asked == End ? "Press again to leave" : "Change race" : done ? "Change race" : "Leave";
             m_WeatherButton.Text = s_Weather[m_Condition];
             m_LengthButton.Text = m_Long ? $"Race: {Circuit.Laps} laps" : $"Sprint: {k_Sprint} laps";
             m_TyreButton.Text = "Tyres: " + s_Tyres[(int)m_Tyre];
             // None of it can change halfway round.
             m_Choices.SetActive(ready);
+            m_Givings.SetActive(racing);
+            m_RetireButton.Text = m_Asked == Retire ? "Press again to retire" : "Retire";
+            m_AgainButton.Text = m_Asked == Again ? "Press again to restart" : "Race again";
             m_Hint.gameObject.SetActive(!done);
             m_Results.SetActive(done);
             Chart();
             if (done)
                 Results();
+            if (racing)
+            {
+                var pad = Gamepad.current != null;
+                m_Hint.text = $"{(pad ? "A" : "Enter")}: {(broken ? "tow to pits" : "resume")}    {(pad ? "X" : "T")} twice: retire    {(pad ? "Y" : "R")} twice: race again"
+                    + (broken ? "" : "\nPits for tyres, fuel and repairs: left, before the start line. Under 80 km/h, and stop on the marks.");
+                return;
+            }
             m_Hint.text = (Gamepad.current != null
                 ? "Right trigger: accelerate    Left trigger: brake    Left stick: steer    X: drift    Y: back on the road\nD-pad down: pit limiter    D-pad up: next tyres    Start: pause    R1: outside view"
                 : "W: accelerate    S: brake    A and D: steer    Space: drift    R: back on the road\nL: pit limiter    T: next tyres    Esc: pause    C: outside view    Mouse: look round")
@@ -203,7 +219,7 @@ namespace BombayBlues.Experiences
                 var ink = i == 0 ? "F2BE73" : "F7F3EE";
                 Put(0, (row + 1).ToString(), ink);
                 Put(1, s_Names[i], ink);
-                Put(2, home > 0f ? Clock(home + penalty[i]) : m_Times.Out[i] ? "out" : "racing", home > 0f ? ink : "BDB3A7");
+                Put(2, home > 0f ? Clock(home + penalty[i]) : m_Times.Out[i] ? "retired" : "racing", home > 0f ? ink : "BDB3A7");
                 Put(3, (fastest ? "Fastest " : best > 0f ? "Best " : "") + (best > 0f ? Clock(best) : " ") + (penalty[i] > 0f ? $" <color=#FF6B5C>+{penalty[i]:0}</color>" : ""), fastest ? "C28CFF" : "BDB3A7");
             }
             for (var c = 0; c < 8; c++)
@@ -240,14 +256,20 @@ namespace BombayBlues.Experiences
             }
             var need = m_Pits.Needs(0) - 1.5f;
             If(you.Rubber is > 0f and < 0.25f, "Tyres nearly finished", s_Warn);
+            var bald = false;
+            foreach (var wheel in you.Wheels)
+                bald |= wheel.Wear >= 1f && !wheel.Burst;
+            If(bald, "Tyre finished: pit before it bursts", s_Bad);
             If(you.Fuel < need / 1.1f && you.Fuel < m_Line.Length * CircuitPits.PerMetre * 1.4f, "Fuel for one more lap", s_Warn);
             If(you.Fuel <= 0f, "Out of fuel", s_Bad);
             If(you.FrontWing < 0.6f, "Front wing broken: it won't turn in", s_Bad);
             If(you.RearWing < 0.6f, "Rear wing broken: the tail is loose", s_Bad);
             If(arm < 0.75f, bent > 0f ? "Bent: it pulls to the right" : "Bent: it pulls to the left", s_Warn);
+            If(arm < 0.45f, "Badly bent: pit before a wheel goes", s_Bad);
             If(disc > 1000f, "Brakes too hot: they are fading", s_Warn);
             If(pads < 0.2f, "Brakes are going", s_Bad);
             If(you.Hot > 123f && you.Fire <= 0f, "Engine too hot: ease off", s_Warn);
+            If(you.Baked > 0.2f && you.Fire <= 0f, "Engine about to burn: lift off or pit", s_Bad);
             If(you.Fire > 0f, "Fire. Pits or pull over", s_Bad);
         }
 
@@ -277,7 +299,10 @@ namespace BombayBlues.Experiences
             }
             if (m_Limiter && m_Line.Pits(you.Round) < 0f && ToPits(you) < 0f)
                 return (pad ? "Limiter is on. D-pad down" : "Limiter is on. L", s_Warn);
-            var wants = you.Rubber < 0.3f || you.Fuel < m_Pits.Needs(0) / 1.1f - 1.5f && you.Fuel < m_Line.Length * CircuitPits.PerMetre * 1.6f || you.FrontWing < 0.6f || you.RearWing < 0.6f || you.Fire > 0f || you.Hot > 126f;
+            var arm = 1f;
+            foreach (var wheel in you.Wheels)
+                arm = Mathf.Min(arm, wheel.Arm);
+            var wants = you.Rubber < 0.3f || you.Fuel < m_Pits.Needs(0) / 1.1f - 1.5f && you.Fuel < m_Line.Length * CircuitPits.PerMetre * 1.6f || you.FrontWing < 0.6f || you.RearWing < 0.6f || arm < 0.6f || you.Fire > 0f || you.Hot > 126f;
             if (wants && m_Times.Lap[0] < Laps - 1 && ToPits(you) is var left && left > 0f)
                 return ($"Pits on the left {left:0} m", s_Warn);
             return (m_Stuck > 2.5f ? pad ? "Press Y to go back on the road" : "Press R to go back on the road" : "", BBTheme.OnSurface);

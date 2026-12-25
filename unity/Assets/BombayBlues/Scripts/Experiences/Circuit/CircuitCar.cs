@@ -306,10 +306,12 @@ namespace BombayBlues.Experiences
             // Leaning on a wall grinds the car away.
             if (touching == 0)
                 return;
-            var ground = Speed * seconds * 0.0011f;
-            FrontWing = Mathf.Max(0.13f, FrontWing - ground);
-            Radiator[touching < 0 ? 0 : 1] = Mathf.Max(0.2f, Radiator[touching < 0 ? 0 : 1] - ground * 0.5f);
-            Wheels[touching < 0 ? 0 : 1].Wear += ground;
+            // But never through: that takes a crash.
+            var ground = Speed * seconds * 0.0005f;
+            int side1 = touching < 0 ? 0 : 1;
+            FrontWing = Mathf.Max(Mathf.Min(FrontWing, 0.4f), FrontWing - ground);
+            Radiator[side1] = Mathf.Max(Mathf.Min(Radiator[side1], 0.6f), Radiator[side1] - ground * 0.5f);
+            Wheels[side1].Wear = Mathf.Max(Wheels[side1].Wear, Mathf.Min(Wheels[side1].Wear + ground, 0.9f));
         }
 
         // One hit at a point: away from it, a little bounce, and scrape along it. Returns the push it gave (N s).
