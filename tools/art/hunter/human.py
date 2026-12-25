@@ -24,47 +24,49 @@ def socket(d, A, eye, gaze, r):
     g = unit(gaze); q = A - v(*eye); along = q @ v(*g); off = np.linalg.norm(q - along[:, None] * v(*g), axis=1)
     return smax(d, -np.minimum(np.linalg.norm(q, axis=1) - r * 1.03, np.maximum(off - r * .86, -along)), r * .10)
 # The same joints in both, so both move by the same rules. No legs: the arms do the walking. Metres, right side.
+# Proportions (founder, 25 December): the torso is one solid block as wide as the head and 1.3 heads tall, arms 1.2 torsos long, a hand little wider
+# than its arm, and so close to the floor that the torso rests on it when both arms are lifted. LOW: how far head and torso sit under their own numbers.
 if who == 'player':  # kept simple: a rounded head, a pill of a body, two tubes for arms
-    EYE, GAZE, ER = (.062, .134, .957), (.05, .99, .02), .066
+    LOW = .120; EYE, GAZE, ER = (.062, .134, .957 - LOW), (.05, .99, .02), .066
     def whole(P, cut=True):
-        A = np.c_[np.abs(P[:, 0]), P[:, 1:]]; x = A[:, 0]
-        d = smin(ell(A, (0, .000, .985), (.168, .165, .170)), ell(A, (0, .030, .865), (.158, .150, .120)), .10)                   # a tall, soft head
+        G = np.c_[np.abs(P[:, 0]), P[:, 1:]]; P = P + v(0, 0, LOW); A = np.c_[G[:, 0], P[:, 1:]]; x = A[:, 0]                               # G: from the ground, for the arms
+        d = smin(ell(A, (0, .000, .985), (.172, .165, .170)), ell(A, (0, .030, .865), (.166, .150, .120)), .10)                   # a tall, soft head
         d = smin(d, ell(A, (0, .125, .845), (.122, .075, .075)), .05); d = smin(d, ell(A, (.063, .095, .955), (.080, .072, .080)), .04)
         d = smax(d, -ell(A, (.020, .200, .880), (.0075, .014, .0095)), .005)
-        ear = ell(A, (.182, -.015, .945), (.040, .024, .056)); d = smin(d, smax(ear, -ell(A, (.194, .010, .943), (.024, .020, .036)), .010), .02)
-        t = tube(P[:, [0, 2, 1]] * v(1, 1, -1), [(0, .285, .010, .120, .100), (0, .36, .005, .160, .135), (0, .50, .005, .178, .148), (0, .64, .015, .185, .142), (0, .74, .020, .118, .100)], 16)
-        arm = smin(ell(A, (.200, -.015, .690), (.095, .092, .092)), rope(A, [(.200, -.015, .690), (.345, -.095, .555), (.425, -.100, .390), (.440, .010, .200), (.450, .100, .082)], [.082, .077, .072, .064, .054], 28), .05)
-        arm = smin(arm, hand(A, (.450, .125, .062), (.04, 1, -.10), (0, -.10, -1), .250, .0370, 0, TWO), .04)
-        d = smin(d, t, .050); d = smin(d, arm, .055)
+        ear = ell(A, (.186, -.015, .945), (.040, .024, .056)); d = smin(d, smax(ear, -ell(A, (.198, .010, .943), (.024, .020, .036)), .010), .02)
+        t = tube(P[:, [0, 2, 1]] * v(1, 1, -1), [(0, .335, .008, .158, .126), (0, .42, .006, .180, .140), (0, .56, .006, .183, .142), (0, .68, .010, .174, .136), (0, .77, .014, .150, .122)], 16)
+        arm = smin(ell(G, (.182, -.010, .562), (.078, .078, .080)), rope(G, [(.182, -.010, .562), (.305, -.082, .452), (.375, -.092, .325), (.398, .010, .172), (.410, .082, .074)], [.070, .067, .063, .057, .048], 28), .05)
+        arm = smin(arm, hand(G, (.410, .098, .052), (.04, 1, -.10), (0, -.10, -1), .175, .0290, 0, TWO), .03)
+        d = smin(d, t, .040); d = smin(d, arm, .045)
         m = np.maximum(np.abs(P[:, 2] - .818 - .006 * np.cos(x * 30)) - .010 * np.sqrt(np.clip(1 - (x / .102)**2, 0, 1)) - .001, np.maximum(x - .102, .07 - P[:, 1])); d = smax(d, -m, .006) if cut else d
-        return socket(d, A, EYE, GAZE, ER) if cut else d
+        return socket(d, A, (EYE[0], EYE[1], EYE[2] + LOW), GAZE, ER) if cut else d
     def bare(P):
-        A = np.c_[np.abs(P[:, 0]), P[:, 1:]]
-        f = smin(ell(A, (.060, .16, .955), (.080, .13, .080)), ell(A, (0, .17, .845), (.132, .17, .090)), .05); q = ell(A, (0, .17, .490), (.128, .13, .185))
-        return np.minimum(np.minimum(f, q), np.maximum(np.maximum(.34 - A[:, 0], .10 - A[:, 1]), A[:, 2] - .042))
-    box = ((-.90, -.32, -.03), (.90, .60, 1.22), .0046); furc, facec, eyec = (.04, .62, .05), (.27, .25, .235), (.94, .94, .90); shots = [((1.15, 2.05, .95), 50, (0, .05, .55)), ((2.5, .25, .8), 50, (0, .10, .55)), ((.18, 1.10, .98), 60, (0, .05, .88)), ((0, .215, .985), 14, (0, .75, .48)), ((.95, .95, .42), 55, (.46, .28, .06))]
+        G = np.c_[np.abs(P[:, 0]), P[:, 1:]]; A = G + v(0, 0, LOW)
+        f = smin(ell(A, (.060, .16, .955), (.080, .13, .080)), ell(A, (0, .17, .845), (.132, .17, .090)), .05); q = ell(A, (0, .17, .515), (.118, .13, .165))
+        return np.minimum(np.minimum(f, q), np.maximum(np.maximum(.33 - G[:, 0], .08 - G[:, 1]), G[:, 2] - .036))
+    box = ((-.90, -.32, -.03), (.90, .60, 1.22), .0046); furc, facec, eyec = (.04, .62, .05), (.27, .25, .235), (.94, .94, .90); shots = [((0, 2.6, .60), 50, (0, .05, .50)), ((2.5, .25, .7), 50, (0, .05, .50)), ((.18, 1.10, .86), 60, (0, .05, .76)), ((0, .215, .865), 14, (0, .75, .38)), ((.85, .80, .35), 55, (.42, .20, .05))]
 else:
-    EYE, GAZE, ER = (.120, .600, 2.190), (.12, .99, -.06), .034
+    LOW = .500; EYE, GAZE, ER = (.120, .600, 2.190 - LOW), (.12, .99, -.06), .034
     def whole(P, cut=True):
-        A = np.c_[np.abs(P[:, 0]), P[:, 1:]]; x = A[:, 0]
+        G = np.c_[np.abs(P[:, 0]), P[:, 1:]]; P = P + v(0, 0, LOW); A = np.c_[G[:, 0], P[:, 1:]]; x = A[:, 0]                               # G: from the ground, for the arms
         d = ell(A, (0, .360, 2.210), (.235, .260, .280)); d = smin(d, ell(A, (.110, .520, 2.080), (.120, .110, .130)), .08)                   # a long skull, hollow cheeks
         d = smin(d, ell(A, (0, .500, 1.970), (.220, .160, .120)), .07)                                                                        # a jaw too wide for it
         for n in (0, 1): d = smax(d, -ell(A, (.122, .585, 2.195), (.088, .115, .098)), .030)                                                  # empty sockets
         d = smax(d, -ell(A, (.026, .640, 2.075), (.018, .050, .036), turn((0, 1, .3))), .012)
         ear = ell(A, (.256, .27, 2.17), (.050, .026, .078), turn((.25, 1, 0))); ear = smax(ear, -ell(A, (.268, .300, 2.17), (.030, .024, .052)), .015); d = smin(d, ear, .03)
-        t = smin(ell(A, (0, -.120, 1.700), (.440, .300, .280)), ell(A, (0, .020, 1.230), (.225, .185, .340)), .16); t = smin(t, ell(A, (0, -.05, .930), (.190, .165, .150)), .10)
+        t = smin(ell(A, (0, -.100, 1.690), (.400, .290, .290)), ell(A, (0, .000, 1.270), (.270, .215, .380)), .20); t = smin(t, ell(A, (0, -.02, .960), (.235, .195, .180)), .14)
         t = smin(t, cone(A, (0, -.10, 1.86), (0, .27, 2.10), .230, .165), .12); t = smin(t, ell(A, (.17, .09, 1.68), (.21, .13, .15)), .06)
         for i in range(4):                                                                                                                       # ribs
-            z = 1.50 - i * .095; t = smin(t, rope(A, [(.045, .215 - i * .008, z + .02), (.170, .170 - i * .006, z + .015), (.235, .020, z + .06)], [.020, .024, .018], 8), .028)
+            z = 1.50 - i * .095; t = smin(t, rope(A, [(.045, .225 - i * .006, z + .02), (.185, .175 - i * .004, z + .015), (.268, .020, z + .06)], [.020, .024, .018], 8), .028)
         for i in range(7): t = smin(t, ell(P, (0, -.355 + i * .030, 1.88 - i * .135), (.030, .050, .040)), .03)                                 # knuckles of the spine
-        arm = smin(ell(A, (.480, -.10, 1.780), (.185, .175, .185)), cone(A, (.480, -.10, 1.780), (.985, -.40, 1.080), .130, .090), .09)
-        arm = smin(arm, cone(A, (.985, -.40, 1.080), (1.010, .300, .215), .105, .074), .07); arm = smin(arm, ell(A, (1.000, -.12, .750), (.118, .330, .120), turn((.02, .70, -.83))), .08)
-        arm = smin(arm, hand(A, (1.010, .330, .138), (.03, 1, -.12), (0, -.12, -1), .620, .0540, 0, CLAW, 1), .06)
+        arm = smin(ell(G, (.430, -.09, 1.270), (.175, .165, .175)), cone(G, (.430, -.09, 1.270), (.800, -.320, .760), .125, .090), .09)
+        arm = smin(arm, cone(G, (.800, -.320, .760), (.835, .190, .160), .102, .068), .07); arm = smin(arm, ell(G, (.820, -.115, .520), (.108, .250, .112), turn((.03, .51, -.60))), .08)
+        arm = smin(arm, hand(G, (.835, .215, .105), (.03, 1, -.12), (0, -.12, -1), .400, .0420, 0, CLAW, 1), .05)
         d = smin(d, t, .06); d = smin(d, arm, .10)
         lip = 1.975 + .110 * np.clip(x / .20, 0, 1)**2; m = np.maximum(np.abs(P[:, 2] - lip) - .040 * np.sqrt(np.clip(1 - (x / .205)**2, 0, 1)) - .002, np.maximum(x - .205, .40 - P[:, 1])); return smax(d, -m, .010) if cut else d
     def bare(P):  # a pale cracked mask of a face, and raw hands
-        A = np.c_[np.abs(P[:, 0]), P[:, 1:]]; return np.minimum(ell(A, (0, .58, 2.14), (.218, .17, .270)), np.maximum(.30 - A[:, 0], ell(A, (1.02, .62, .08), (.36, .52, .36))))
-    box = ((-1.62, -.80, -.04), (1.62, 1.42, 2.62), .0100); furc, facec, eyec = (.060, .030, .036), (.66, .57, .43), (1.0, .16, .02); shots = [((2.9, 5.0, 2.1), 48, (0, .15, 1.25)), ((6.3, .5, 1.7), 48, (0, .15, 1.25)), ((.62, 2.7, 2.15), 60, (0, .35, 2.05)), ((0, .70, 2.22), 14, (0, 1.9, 1.10))]
+        G = np.c_[np.abs(P[:, 0]), P[:, 1:]]; return np.minimum(ell(G, (0, .58, 2.14 - LOW), (.218, .17, .270)), np.maximum(.30 - G[:, 0], ell(G, (.845, .42, .06), (.26, .36, .26))))
+    box = ((-1.62, -.80, -.04), (1.62, 1.42, 2.62), .0100); furc, facec, eyec = (.060, .030, .036), (.66, .57, .43), (1.0, .16, .02); shots = [((0, 5.6, 1.4), 48, (0, .15, 1.0)), ((5.6, .5, 1.4), 48, (0, .15, 1.0)), ((.62, 2.7, 1.65), 60, (0, .35, 1.55)), ((1.9, 1.9, .8), 50, (.83, .35, .1))]
 if 'rig' in sys.argv: exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rig.py')).read()); sys.exit()
 pts, quads = skin(whole, *box); body = mesh('Body', pts, quads); modify(body, 'SMOOTH', factor=.5, iterations=2); thin(body, 24000)
 def paint(o, c, rough=.45, glow=0, fuzz=0, crack=None):
@@ -100,6 +102,6 @@ for s in (1, -1):
 if big:  # a grin of teeth, along the lips
     for up in (1, -1):
         for i in range(13):
-            x = -.180 + i * .030; z = 1.975 + .110 * (x / .20)**2; y = .50 + .150 * (1 - (x / .235)**2)**.5; h = (.075 if i % 3 else .105) * (1 - abs(x) * 1.6)
+            x = -.180 + i * .030; z = 1.975 - LOW + .110 * (x / .20)**2; y = .50 + .150 * (1 - (x / .235)**2)**.5; h = (.075 if i % 3 else .105) * (1 - abs(x) * 1.6)
             bpy.ops.mesh.primitive_cone_add(vertices=14, radius1=.0165, radius2=.003, depth=h, location=(x, y - .015, z + up * (.045 - h / 2)), rotation=(3.1416 if up > 0 else 0, 0, 0)); bpy.ops.object.shade_smooth(); paint(bpy.context.object, (.62, .50, .28), .35)
 print('triangles', count(body)); look(out, who, (0, 0, 1), shots, (750, 750), 48)

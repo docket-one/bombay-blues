@@ -17,10 +17,11 @@ namespace ProjectBootstrap
     {
         const string k_Armed = "Bombay.HunterFilm", k_Yard = HunterBodies.Folder + "/Yard.unity";
         const float k_Rate = 30f;
-        static readonly (string name, float time)[] s_All = { ("run", 9f), ("wall", 6.5f), ("wallrun", 5f), ("throw", 7f), ("monster", 9f), ("face", 12f), ("own", 6f), ("talk", 11.6f), ("growl", 11.6f), ("regal", 8f), ("regalwall", 5.5f), ("regalown", 8f) };
+        static readonly (string name, float time)[] s_All = { ("run", 9f), ("wall", 6.5f), ("wallrun", 5f), ("throw", 7f), ("monster", 9f), ("face", 12f), ("own", 6f), ("talk", 11.6f), ("growl", 11.6f), ("rest", 6f), ("tools", 9f), ("strike", 6f), ("regal", 8f), ("regalwall", 5.5f), ("regalown", 8f) };
 
         static string s_Folder, s_Clips;
-        static HunterBody s_Monkey, s_Monster;
+        static HunterBody s_Monkey;
+        static readonly Dictionary<string, HunterBody> s_Monsters = new();
         static Camera s_Camera;
         static RenderTexture s_Target;
         static Texture2D s_Image;
@@ -120,7 +121,9 @@ namespace ProjectBootstrap
             Block(new Vector3(-6, 0.45f, 10.5f), new Vector3(3, 0.9f, 1), trim);
             NatureKit.Place("Yard", null, shaper.Mesh(), room, HunterBodies.Folder);
             HunterBodies.Make("monkey", null, new Color(0.03f, 0.42f, 0.04f), new Color(0.20f, 0.85f, 0.16f));
-            HunterBodies.Make("monster", null, new Color(0.085f, 0.060f, 0.058f), new Color(0.50f, 0.36f, 0.30f));
+            var bare = HunterBodies.Make("monster", null, new Color(0.085f, 0.060f, 0.058f), new Color(0.50f, 0.36f, 0.30f));
+            for (var i = 1; i < HunterBodies.Monsters.Length; i++)
+                HunterBodies.Equip(bare, HunterBodies.Monsters[i]);
         }
 
         static void Step()
@@ -145,7 +148,7 @@ namespace ProjectBootstrap
         {
             foreach (var body in Object.FindObjectsByType<HunterBody>(FindObjectsSortMode.None))
             {
-                if (body.Heavy) s_Monster = body; else s_Monkey = body;
+                if (body.Heavy) s_Monsters[body.name] = body; else s_Monkey = body;
                 body.gameObject.SetActive(false);
             }
             s_Room = GameObject.Find("Yard").GetComponent<MeshRenderer>().sharedMaterial;
@@ -159,10 +162,13 @@ namespace ProjectBootstrap
             s_Image = new Texture2D(960, 640, TextureFormat.RGB24, false);
         }
 
-        static HunterMover Actor(bool monster, Vector3 at, float yaw, Color? fur = null)
+        static HunterMover Actor(bool monster, Vector3 at, float yaw, Color? fur = null, string tool = "Grinner")
         {
-            var body = Object.Instantiate(monster ? s_Monster : s_Monkey);
+            var body = Object.Instantiate(monster ? s_Monsters[tool] : s_Monkey);
             body.gameObject.SetActive(true);
+            // Drawn by hand between frames: without this the skin is one picture behind the tool it holds.
+            foreach (var skin in body.Levels)
+                skin.forceMatrixRecalculationPerRender = true;
             if (fur is { } color)
                 body.Dye(color, Color.Lerp(color, Color.white, 0.35f) * 1.3f);
             var mover = new HunterMover(body, at, yaw);
@@ -170,6 +176,13 @@ namespace ProjectBootstrap
             {
                 foreach (var other in s_Cast)
                     if (other != by && !other.Body.Heavy && Vector3.Distance(other.At, by.At) < by.Body.Reach * 1.5f)
+                        return other;
+                return null;
+            };
+            mover.Under = (by, where) =>
+            {
+                foreach (var other in s_Cast)
+                    if (other != by && Vector3.Distance(other.At, where) < 1.1f)
                         return other;
                 return null;
             };
@@ -242,9 +255,21 @@ namespace ProjectBootstrap
                 case "talk": Actor(false, Vector3.zero, 180f, new Color(0.75f, 0.28f, 0.02f)); break;
                 case "growl": Actor(true, Vector3.zero, 180f); break;
                 case "own": Actor(false, new Vector3(-6, 0, -13), 0f); break;
+                case "rest":
+                    Actor(false, new Vector3(-0.9f, 0, 0), 180f);
+                    Actor(true, new Vector3(1.4f, 0, 1.0f), 180f);
+                    break;
+                case "tools":
+                    for (var i = 0; i < 7; i++)
+                        Actor(true, new Vector3((i - 3) * 2.7f, 0, -1f), 180f, null, HunterBodies.Monsters[i]);
+                    break;
+                case "strike":
+                    Actor(true, new Vector3(-3.4f, 0, 0), 90f, null, "Crusher");
+                    Actor(false, new Vector3(1.2f, 0, 0), -90f, new Color(0.80f, 0.45f, 0.02f));
+                    break;
                 case "regal":
                     Actor(false, s_Regal + new Vector3(0, 0, -13), 0f, new Color(0.80f, 0.45f, 0.02f));
-                    Actor(true, s_Regal + new Vector3(-3f, 0, -14.5f), 0f);
+                    Actor(true, s_Regal + new Vector3(-3f, 0, -14.5f), 0f, null, "Tinker");
                     break;
                 case "regalwall": Actor(false, s_Regal + new Vector3(12.9f, 0, 14), 0f, new Color(0.04f, 0.16f, 0.75f)); break;
                 case "regalown": Actor(false, s_Regal + new Vector3(0, 0, -13), 0f, new Color(0.80f, 0.45f, 0.02f)); break;
@@ -381,6 +406,24 @@ namespace ProjectBootstrap
                     wish.Look = Quaternion.Euler(24f, 0f, 0f) * Vector3.forward;
                     if (t > 1f && t < 5f) (wish.Way, wish.Sprint) = (Quaternion.Euler(0f, 20f * Mathf.Sin(t * 2f), 0f) * Vector3.forward, true);
                     wish.Jump = t is > 3f and < 3.3f;
+                    break;
+                case "rest":
+                    // Arms up: down it sits. Arms down: up it comes.
+                    wish.Raise = t > (who == 0 ? 0.7f : 1.0f) && t < 2.6f || t > 3.8f && t < 5.2f;
+                    face.Now = wish.Raise ? HunterFace.Mood.Happy : HunterFace.Mood.Calm;
+                    break;
+                case "tools":
+                    wish.Strike = t > 1f + who * 0.95f && t < 1.3f + who * 0.95f;
+                    face.Now = wish.Strike ? HunterFace.Mood.Angry : HunterFace.Mood.Sly;
+                    break;
+                case "strike":
+                    wish.Look = Toward(me.At, s_Cast[1 - who].At);
+                    if (who == 0)
+                    {
+                        if (t > 0.6f && t < 1.5f && Vector3.Distance(me.At, s_Cast[1].At) > 2.3f) Go(wish.Look);
+                        wish.Strike = t is > 1.0f and < 1.2f or > 3.6f and < 3.8f;
+                    }
+                    face.Now = who == 0 ? HunterFace.Mood.Angry : me.Now == HunterMover.State.Tumble ? HunterFace.Mood.Hurt : t < 1.8f ? HunterFace.Mood.Scared : HunterFace.Mood.Dizzy;
                     break;
                 case "regal":
                 case "regalown":
@@ -566,6 +609,9 @@ namespace ProjectBootstrap
                     "monster" => (new Vector3(4.2f, 1.4f, -4.4f), lead.At + Vector3.right * 0.6f, 54f),
                     "regal" => (s_Time < 2.6f ? new Vector3(-1.2f, 1.5f, 4.4f) : new Vector3(-0.3f, 1.7f, -5.2f), lead.At + Vector3.up * 0.4f, 62f),
                     "regalwall" => (new Vector3(-3.6f, 1.2f, -2.4f), lead.At, 60f),
+                    "rest" => (new Vector3(0.1f, 0.6f, -4.3f), new Vector3(0.35f, 0.75f, 0.6f), 42f),
+                    "tools" => (new Vector3(0f, 1.0f, -4.6f), new Vector3((Mathf.Clamp((s_Time - 1.2f) / 0.95f, 0f, 6f) - 3f) * 2.7f, 1.0f, -1f), 48f),
+                    "strike" => (new Vector3(0.6f, 1.2f, -6.2f), new Vector3(0.4f, 0.8f, 0f), 50f),
                     "talk" => (new Vector3(-0.35f, 0.35f, -1.55f), new Vector3(0f, 0.78f, 0f), 38f),
                     "growl" => (new Vector3(-0.7f, 0.2f, -2.9f), new Vector3(0f, 1.95f, 0f), 40f),
                     _ => (new Vector3(0.1f, 0.6f, -4.1f), new Vector3(0.45f, 1.45f, 0.6f), 44f),

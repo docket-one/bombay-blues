@@ -3,8 +3,9 @@
 # work out each one from where it is and which way it points.
 import struct
 big = who == 'monster'; S = 2.35 if big else 1.0
-if big: TORSO = [(0, 0, .86), (0, .01, 1.12), (0, -.02, 1.40), (0, -.10, 1.70), (0, .08, 1.95), (0, .26, 2.08)]; ARM = [(.24, -.10, 1.80), (.480, -.10, 1.780), (.985, -.40, 1.080), (1.010, .300, .215)]; PALM = ((1.010, .330, .138), (.03, 1, -.12), (0, -.12, -1), .620, .0540, CLAW); LIP = lambda x: 1.975 + .110 * np.clip(x / .20, 0, 1)**2; LIPW, LIPY, HINGE = .205, .40, (0, .26, 2.02); TIP = (0, .42, 2.46)
-else: TORSO = [(0, .01, .33), (0, .005, .43), (0, .005, .54), (0, .010, .65), (0, .012, .74), (0, .010, .83)]; ARM = [(.10, -.01, .690), (.200, -.015, .690), (.425, -.100, .390), (.450, .100, .082)]; PALM = ((.450, .125, .062), (.04, 1, -.10), (0, -.10, -1), .250, .0370, TWO); LIP = lambda x: .818 + .006 * np.cos(x * 30); LIPW, LIPY, HINGE = .102, .07, (0, .0, .850); TIP = (0, .0, 1.15)
+down = lambda a: (a[0], a[1], a[2] - LOW)
+if big: TORSO = [down(q) for q in ((0, -.02, .90), (0, .00, 1.14), (0, -.02, 1.40), (0, -.09, 1.68), (0, .08, 1.95), (0, .26, 2.08))]; ARM = [(.22, -.09, 1.29), (.430, -.09, 1.270), (.800, -.320, .760), (.835, .190, .160)]; PALM = ((.835, .215, .105), (.03, 1, -.12), (0, -.12, -1), .400, .0420, CLAW); LIP = lambda x: 1.975 - LOW + .110 * np.clip(x / .20, 0, 1)**2; LIPW, LIPY, HINGE = .205, .40, down((0, .26, 2.02)); TIP = down((0, .42, 2.46))
+else: TORSO = [down(q) for q in ((0, .006, .33), (0, .006, .43), (0, .006, .54), (0, .008, .65), (0, .012, .75), (0, .010, .83))]; ARM = [(.09, -.008, .562), (.182, -.010, .562), (.375, -.092, .325), (.410, .082, .074)]; PALM = ((.410, .098, .052), (.04, 1, -.10), (0, -.10, -1), .175, .0290, TWO); LIP = lambda x: .818 - LOW + .006 * np.cos(x * 30); LIPW, LIPY, HINGE = .102, .07, down((0, .0, .850)); TIP = down((0, .0, 1.15))
 ARC = rope if 0 else None
 sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 bones = []; where = {}
@@ -17,7 +18,7 @@ def finger_joints(x, reach, splay):
     return [at(.40, x, -.01), at(.40 + (reach - .40) * .42, x + splay * .3, -.045), at(.40 + (reach - .40) * .75, x + splay * .62, -.015), at(reach, x + splay, .05)], [at(.12, -.13, .03), at(.36, -.33, .09), at(.58, -.40, .10)]
 FING = [finger_joints(*q)[0] for q in PALM[5]]; THUMB = finger_joints(*PALM[5][0])[1]
 elbow_up, elbow_lo = mid(ARM[1], ARM[2]), mid(ARM[2], ARM[3])
-if not big: elbow_up, elbow_lo = (.335, -.085, .565), (.443, -.030, .250)
+if not big: elbow_up, elbow_lo = (.305, -.082, .452), (.396, -.004, .190)
 for side, sg in (('R', 1), ('L', -1)):
     q = lambda p: (p[0] * sg, p[1], p[2]); eye = q(EYE)
     for n in ('Eye', 'LidUp', 'LidLow'): bone(n + side, eye, 'Head')
@@ -113,8 +114,8 @@ for lod, (tris, round_, teeth) in enumerate(((17000, 24, 1), (5200, 14, 1), (150
                 V = np.r_[np.c_[xx + np.cos(a) * .0165, yy + np.sin(a) * .0165, np.full(6, z0)], [[xx, yy, z0 - up * h]]]; extra(V, unit((0, 1, 0)) * np.ones((7, 1)) * .6 + np.r_[np.c_[np.cos(a), np.sin(a), a * 0], [[0, 0, -up]]] * .8, np.array([[k, (k + 1) % 6, 6] for k in range(6)])[:, ::up], 'Head' if up > 0 else 'Jaw', 'tooth')
     if not big and lod < 2:  # two rows of small square teeth and a tongue
         for up in (1, -1):
-            n = 9; xs = np.linspace(-.080, .080, n); ys = LIPY + .098 - (xs / .10)**2 * .030; z0 = .819 + up * .010; V = np.r_[np.c_[xs, ys, np.full(n, z0)], np.c_[xs, ys - .004, np.full(n, z0 - up * .017)]]; f = np.array([t for i in range(n - 1) for t in ((i, i + 1, n + i), (i + 1, n + i + 1, n + i))])[:, ::-up]; extra(V, np.tile((0, 1., 0), (2 * n, 1)), f, 'Head' if up > 0 else 'Jaw', 'tooth', uv=np.c_[np.tile(xs * 60, 2), np.zeros(2 * n)])
-        V, Nn, f = sphere(1, 12); extra(V * (.050, .062, .012) + (0, .098, .798), Nn, f, 'Jaw', 'tongue')
+            n = 9; xs = np.linspace(-.080, .080, n); ys = LIPY + .098 - (xs / .10)**2 * .030; z0 = .819 - LOW + up * .010; V = np.r_[np.c_[xs, ys, np.full(n, z0)], np.c_[xs, ys - .004, np.full(n, z0 - up * .017)]]; f = np.array([t for i in range(n - 1) for t in ((i, i + 1, n + i), (i + 1, n + i + 1, n + i))])[:, ::-up]; extra(V, np.tile((0, 1., 0), (2 * n, 1)), f, 'Head' if up > 0 else 'Jaw', 'tooth', uv=np.c_[np.tile(xs * 60, 2), np.zeros(2 * n)])
+        V, Nn, f = sphere(1, 12); extra(V * (.050, .062, .012) + (0, .098, .798 - LOW), Nn, f, 'Jaw', 'tongue')
     q = {k_: np.concatenate(a, 1 if k_ == 'h' else 0) for k_, a in X.items()}; n0 = len(P); T[flip] = T[flip][:, ::-1]
     levels.append(dict(p=np.r_[P, q['p']], n=np.r_[N, q['n']], c=np.r_[C, q['c']], w=np.r_[W, q['w']], u=np.r_[U, q['u']], h=np.concatenate([H, q['h']], 1), skin=T, extra=q['f'] + n0))
 Yup = lambda a: np.asarray(a)[..., [0, 2, 1]].astype('<f4')  # Unity: y up, z forward; faces turn over
