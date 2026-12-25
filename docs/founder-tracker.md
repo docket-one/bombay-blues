@@ -388,4 +388,14 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **Size:** about 45,000 triangles, from 60,514. [Six directions](../reports/screens/hunter-regal/six-directions.jpg).
 - **Checks:** the monkey and monster run the same route to backstage. EditMode 526/526. Not on a phone.
 
+## 2026-12-25 | lane/founder | 1f7bba0 (Night Circuit), 3d165c6 (Hunter Inbound)
+
+- **Night Circuit, points 1, 3, 5 and 7 of the founder's list:** no driving help, one slim status row low in the view and a live wheel screen, penalties, lap parts, fastest lap, results and records. The first part of point 4: hits cost grip and power. The car's own traction control and anti-lock brakes stay. Details in [the record](references/night-circuit.md).
+- **PC version** built (270 MB, 0 errors) and opened for the founder. No verdict yet.
+- **Hunter Inbound, the founder's corrections:** torso stiff in one piece, head, torso and arms in new proportions, small hands, torso rests on the floor when both arms are up, monster exactly as fast as players (9.6 m/s), six tools made and worn. A monster can swing its arm, with 0.42 s of warning. This undoes the loose back of 6bbdeee, which misread the founder.
+- **Not built:** each tool's own power; most of the 27 ways to be caught; controls, so nobody can play Hunter Inbound yet; breaking parts, fire, 20 cars and pits in Night Circuit.
+- **Checks:** EditMode 532/532. A computer driver won a two-lap race with no penalty. Filmed bodies ran, climbed the Regal's stage, threw, caught and struck; planted hands never slid. Nothing here has run on a phone.
+- **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 has no phone result yet.
+- Next: the founder's word on both; then Hunter Inbound playable by one person with hands, controller and simple bots.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
