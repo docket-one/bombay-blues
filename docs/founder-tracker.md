@@ -410,13 +410,13 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **Night Circuit** (damage, pits, 20 cars, circuits) is being built in its own session in the same folder; its files are not in this commit.
 - Next: Hunter Inbound playable by one person with hands, controller and simple bots; each tool's own power; sounds.
 
-## 2026-12-25 | lane/founder | bec4115 | Night Circuit: the founder's whole list
+## 2026-12-25 | lane/founder | bec4115, 52c27d5 | Night Circuit: the founder's whole list
 
 - **Damage:** each part has its own state. Bent wings, bent arms, burst tyres, overheating, brake failure and engine fire all show and all change how the car drives. Rivals get the same rules. Big crashes are watched from beside the road in slow motion.
 - **Pits:** three tyres, fuel as weight, a lane with an 80 km/h limit, a crew of our own. A full race needs one stop.
 - **Field and circuits:** 20 rivals on one setting, the Rivals button gone, nine circuits in the menu with their own records.
-- **Checks:** EditMode 555/555 on a copy without the newest Hunter Inbound tests. Whole races in the real game at Royal Park (day), Harbour Steps (rain) and Neon Docks (night), with pictures read; all nine circuits raced without pictures. Found and fixed on the way: grey mirrors, a status row cut by the car's nose, a queue that never cleared behind a stopped car.
-- **Downsides:** nothing has run on a phone, and this is the heaviest thing we have. Bodywork bends and breaks off but does not crumple. In rain some rivals still slide off at Royal Park's first chicane. The other six circuits were not driven to the flag in the game itself.
+- **Checks:** EditMode 555/555 on a copy without the newest Hunter Inbound tests. Whole races in the real game at Royal Park (day), Harbour Steps and Red Hills (rain) and Neon Docks (night), with pictures read; all nine circuits raced without pictures. Found and fixed on the way: grey mirrors, a status row cut by the car's nose, a queue that never cleared behind a stopped car.
+- **Downsides:** nothing has run on a phone, and this is the heaviest thing we have. Bodywork bends and breaks off but does not crumple. In rain some rivals still slide off at Royal Park's first chicane. The other five circuits were not driven to the flag in the game itself.
 - **PC build** opened for the founder: `unity/Builds/NightCircuit-PC` (not in git).
 - **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
 - Next: the founder plays it; then frame rate and heat on the Moto G57.
