@@ -101,7 +101,8 @@ namespace BombayBlues.Experiences
         BBButton[] m_SeatButtons;
         BBButton[] m_FormatButtons;
         BBButton[] m_ShapeButtons;
-        float m_ControlsUntil;
+        float m_ControlsUntil, m_NextSeekRefresh;
+        int m_ShownSecond = -1, m_ShownDuration = -1;
         bool m_Seeking;
         bool m_Active;
         int m_Selected;
@@ -163,9 +164,16 @@ namespace BombayBlues.Experiences
             ApplyBrightness();
             OpenLibrary();
 #if DEVELOPMENT_BUILD && UNITY_ANDROID && !UNITY_EDITOR
-            if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaCurve", 0) == 1)
+            int movieSeconds = LaunchOptions.TakeMovieTrial();
+            if (!Personal && Application.identifier == "com.bombayblues.vr.qa" && movieSeconds is 360 or 1800 or 10800)
+            {
+                movieTrial = true;
+                m_Core.Gaze.BlockTrialInput(true);
+                StartCoroutine(MovieTrial(movieSeconds));
+            }
+            else if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaCurve", 0) == 1)
                 StartCoroutine(ReviewCurve());
-            else if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaTour", 0) == 1)
+            else if (Application.identifier == "com.bombayblues.vr.qa" && (LaunchOptions.GetInt("qaTour", 0) == 1 || LaunchOptions.GetInt("qaCinemaReturn", 0) == 1))
                 StartCoroutine(ReviewBundledPlayback());
 #endif
         }
@@ -200,6 +208,7 @@ namespace BombayBlues.Experiences
             m_External = true;
             m_LeftMaterial.mainTexture = m_RightMaterial.mainTexture = m_GlowMaterial.mainTexture = m_Texture;
             m_GlowMaterial.SetFloat("_GlowMip",6);
+            BBSound.MediaMenu = false;
             BBFade.Hide(m_Library.gameObject);
             m_BrightnessTarget = 1;
             SetShape((int)Shape.Curve);
@@ -220,14 +229,32 @@ namespace BombayBlues.Experiences
                 Debug.Log($"[Cinema] Decoder {m_Player.width}x{m_Player.height} frame={m_Player.frame}");
                 yield return new WaitForSecondsRealtime(4);
                 if (m_Active && m_Player != null && m_Player.isPlaying) Debug.Log("[Tour] View cinema-film");
+                if (LaunchOptions.GetInt("qaCinemaReturn", 0) == 1 && m_Player != null)
+                {
+                    bool sustained = LaunchOptions.GetInt("qaSustained", 0) == 1;
+                    long frame = m_Player.frame;
+                    for (int i = 0; i < (sustained ? 5 : 1); i++)
+                    {
+                        yield return new WaitForSecondsRealtime(sustained ? 5 : 2);
+                        bool moved = m_Player != null && m_Player.isPlaying && m_Player.frame > frame;
+                        Debug.Log($"[ReturnQA] advancing={moved}");
+                        if (!moved) yield break;
+                        frame = m_Player.frame;
+                    }
+                }
             }
         }
 #endif
 
         public override void OnDemoExit(CoreServices core)
         {
+#if DEVELOPMENT_BUILD && UNITY_ANDROID && !UNITY_EDITOR
+            if (movieTrial) FinishTrial("left");
+#endif
             if (Personal) m_Media?.Hall(null);
             StopAllCoroutines();
+            PowerBudget.ReportQuietFilm(false);
+            BBSound.MediaMenu = false;
             m_Active = false;
             BBCanvas.InHall = false;
             StopPlayer();
@@ -260,11 +287,135 @@ namespace BombayBlues.Experiences
             m_External = m_Picking = false;
         }
 
+        bool movieTrial = false;
+        bool movieClock = false;
+#if DEVELOPMENT_BUILD && UNITY_ANDROID && !UNITY_EDITOR
+        bool clockEnded;
+#endif
         void OnApplicationPause(bool paused)
         {
+#if DEVELOPMENT_BUILD && UNITY_ANDROID && !UNITY_EDITOR
+            if (paused && movieTrial) FinishTrial("paused");
+#endif
             if (paused && m_External && m_Live) ShowLibrary("Sharing stopped");
         }
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+#if DEVELOPMENT_BUILD
+        // QA only. Measure unplugged playback in-process so losing USB does not
+        // terminate the test. Keep only numeric readings and fixed status labels.
+        void FinishTrial(string reason)
+        {
+            if (!movieTrial) return;
+            movieTrial = movieClock = false;
+            if (m_Core && m_Core.Gaze) m_Core.Gaze.BlockTrialInput(false);
+            Debug.Log("[MovieQA] end=" + reason);
+            Application.Quit();
+        }
+
+        IEnumerator MovieTrial(int seconds)
+        {
+            SessionLog.KeepTag("[MovieQA]");
+            if (m_Core.CaptureBusy?.Invoke() != false || LaunchOptions.GetInt("qaPower", 0) != 0)
+            {
+                FinishTrial("invalid");
+                yield break;
+            }
+            using var unity = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+            using var owner = unity.GetStatic<AndroidJavaObject>("currentActivity");
+            using var battery = owner.Call<AndroidJavaObject>("getSystemService","batterymanager");
+            using var power = owner.Call<AndroidJavaObject>("getSystemService","power");
+            using var filter = new AndroidJavaObject("android.content.IntentFilter","android.intent.action.BATTERY_CHANGED");
+            using var memory = new AndroidJavaClass("android.os.Debug");
+            yield return new WaitForSecondsRealtime(2);
+            movieClock = LaunchOptions.GetInt("qaMovieClock", 0) == 1;
+            clockEnded = false;
+            if (movieClock)
+            {
+                // Never take a file name or URI from the launching intent.
+                var path = Path.Combine(Application.persistentDataPath, "BombayBlues-Cinema-3h.mp4");
+                if (!File.Exists(path)) { FinishTrial("missing_clock"); yield break; }
+                Play(new PhoneVideo { Id = -100, Title = "Cinema test clock", Path = path });
+            }
+            else PlayBundledForReview();
+            double deadline = Time.realtimeSinceStartupAsDouble + 20;
+            while (movieTrial && (!m_Player || (movieClock ? !m_Player.isPrepared : !m_Player.isPlaying || m_Player.frame < 12)))
+            {
+                if (Time.realtimeSinceStartupAsDouble > deadline) { FinishTrial("decoder"); yield break; }
+                yield return null;
+            }
+            if (!movieTrial) yield break;
+            if (movieClock && (System.Math.Abs(m_Player.length - 10800) > 0.1 ||
+                               System.Math.Abs(m_Player.frameRate - 24) > 0.01))
+            {
+                FinishTrial("wrong_clock");
+                yield break;
+            }
+            string source = movieClock ? " source=clock" : "";
+            Debug.Log($"[MovieQA] ready={seconds} size={m_Player.width}x{m_Player.height}{source}");
+            double ready = Time.realtimeSinceStartupAsDouble, start = -1, next = 0;
+            int frameBase = 0;
+            long previous = -1;
+            double lastMove = ready;
+            while (movieTrial)
+            {
+                double now = Time.realtimeSinceStartupAsDouble;
+                if (!m_Player || !m_Active || m_Core.CaptureBusy?.Invoke() != false) { FinishTrial("interrupted"); yield break; }
+                if (!clockEnded && m_Player.frame >= 0 && m_Player.frame != previous)
+                {
+                    lastMove = now;
+                    previous = m_Player.frame;
+                }
+                string stop = null;
+                try
+                {
+                    using var intent = owner.Call<AndroidJavaObject>("registerReceiver",null,filter);
+                    int plugged = intent.Call<int>("getIntExtra","plugged",-1);
+                    int temp = intent.Call<int>("getIntExtra","temperature",-1);
+                    int heat = power.Call<int>("getCurrentThermalStatus");
+                    int charge = battery.Call<int>("getIntProperty",1);
+                    int percent = Mathf.RoundToInt(SystemInfo.batteryLevel*100);
+                    if (heat >= 3) stop = "thermal";
+                    else if (percent <= 15) stop = "battery";
+                    else if ((!movieClock || start >= 0) && now - lastMove >= 6) stop = "stalled";
+                    else if (plugged < 0 || charge <= 0) stop = "unavailable";
+                    else if (start < 0 && now - ready > 90) stop = "wait_timeout";
+                    else if (start < 0 && plugged == 0)
+                    {
+                        if (movieClock)
+                        {
+                            m_Player.Play();
+                            lastMove = now;
+                            previous = 0;
+                        }
+                        start = now;
+                        frameBase = Time.frameCount;
+                        Debug.Log("[MovieQA] unplugged");
+                    }
+                    else if (start >= 0 && plugged != 0) stop = "reconnected";
+                    else if (clockEnded && (seconds != 10800 || now - start < seconds - 1)) stop = "early_end";
+                    else if (movieClock && start >= 0 && !clockEnded &&
+                             System.Math.Abs(previous / 24d - (now - start)) > 2) stop = "clock_drift";
+                    else if (movieClock && now - start > seconds + 5) stop = "timeout";
+                    if (start >= 0 && plugged == 0 && (now >= next || now-start >= seconds || stop != null))
+                    {
+                        next = now + 5;
+                        int elapsed = (int)((now-start)*1000);
+                        long pss = memory.CallStatic<long>("getPss");
+                        int heap = (int)(UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()/1048576);
+                        Debug.Log($"[MovieQA] ms={elapsed} uah={charge} pct={percent} deciC={temp} heat={heat} budget={PowerBudget.Current} pss={pss} heap={heap} frames={Time.frameCount-frameBase} movie={previous}");
+                        if (stop == null && elapsed >= seconds*1000 && (!movieClock || seconds < 10800 || clockEnded))
+                            stop = "complete";
+                    }
+                }
+                catch (System.Exception) { stop = "telemetry"; }
+                if (stop != null) { FinishTrial(stop); yield break; }
+                yield return new WaitForSecondsRealtime(1);
+            }
+        }
+
+#endif
+#endif
         // Reuse only the installed hall. Positions are relative to the selected seat.
         void PrepareLiveHall()
         {
@@ -346,6 +497,7 @@ namespace BombayBlues.Experiences
             m_GlowMaterial.SetFloat("_GlowMip",Mathf.Max(3f,Mathf.Log(Mathf.Max(m_Texture.width,m_Texture.height),2f)-4));
             m_NowPlaying.text = m_Live ? "My Phone" : "Photo";
             m_Time.text = m_Live ? "Live" : "";
+            BBSound.MediaMenu = false;
             BBFade.Hide(m_Library.gameObject);
             SetTransport(false);
             m_State.text = "";
@@ -441,7 +593,7 @@ namespace BombayBlues.Experiences
             }
             var library = MediaLibrary.Instance;
 #if DEVELOPMENT_BUILD && UNITY_ANDROID && !UNITY_EDITOR
-            if(Application.identifier=="com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaCross",0)==1) return;
+            if(Application.identifier=="com.bombayblues.vr.qa" && (LaunchOptions.GetInt("qaCross",0)==1 || LaunchOptions.GetInt("qaCinemaReturn",0)==1 || LaunchOptions.GetInt("qaMovieSeconds",0)>0)) return;
 #endif
             if (library.Access == MediaAccess.Granted)
             {
@@ -483,6 +635,7 @@ namespace BombayBlues.Experiences
             m_LibraryNote.text = note ?? "";
             m_Allow.gameObject.SetActive(showPermission);
             Place(m_Library, m_Yaw, 19f, k_LibraryDistance);
+            BBSound.MediaMenu = !movieTrial && RoomTransport.Room == null;
             BBFade.Show(m_Library.gameObject);
             FillPage();
         }
@@ -563,16 +716,28 @@ namespace BombayBlues.Experiences
         {
             if (!m_Active)
                 return;
-            ReadController();
+#if DEVELOPMENT_BUILD && UNITY_ANDROID && !UNITY_EDITOR
+            if (movieTrial && UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+            {
+                FinishTrial("cancelled");
+                return;
+            }
+#endif
+            if (!movieTrial) ReadController();
             if (!m_Active)
                 return;
             try { PollVisual(); }
             catch (System.Exception) { ShowLibrary("Cannot display this source."); }
             TickImmersive();
-            UpdateThumbnails();
+            if (m_Library && m_Library.gameObject.activeInHierarchy) UpdateThumbnails();
             UpdateBrightness();
             UpdateControls();
             UpdateAmbient();
+            PowerBudget.ReportQuietFilm(!m_External && m_Player && m_Player.isPlaying &&
+                m_Player.frameRate > 0 && m_Player.frameRate <= 30.01f &&
+                (m_Shape == Shape.Screen || m_Shape == Shape.Curve) &&
+                !BBFade.IsShown(m_Controls.gameObject) && m_Core.CaptureBusy?.Invoke() == false &&
+                (!m_Core.HandTracker || m_Core.HandTracker.TrackedCount == 0));
         }
 
         void UpdateThumbnails()
@@ -651,16 +816,18 @@ namespace BombayBlues.Experiences
             if (m_Picking) return;
             SetTransport(true);
             Debug.Log("[Cinema] Preparing video");
+            BBSound.MediaMenu = false;
             BBFade.Hide(m_Library.gameObject);
             movieTitle = video.Title;
             m_NowPlaying.text = movieTitle;
             if (mirror == null && RoomTransport.Room != null)
                 mirror = gameObject.AddComponent<MirrorSession>();
             m_State.text = "OPENING";
+            m_ShownSecond = m_ShownDuration = -1;
             m_Time.text = "--:-- / --:--";
             m_Seek.Value = 0f;
             m_Play.Interactable = false;
-            BBFade.Show(m_Controls.gameObject);
+            if (!movieTrial) BBFade.Show(m_Controls.gameObject);
             (m_Shape, m_Format) = GuessFormat(video);
             m_Player = gameObject.AddComponent<VideoPlayer>();
             m_Player.playOnAwake = false;
@@ -668,7 +835,7 @@ namespace BombayBlues.Experiences
             m_Player.audioOutputMode = VideoAudioOutputMode.AudioSource;
             m_Player.controlledAudioTrackCount = 1;
             m_Player.SetTargetAudioSource(0, m_Sound);
-            m_Player.isLooping = false;
+            m_Player.isLooping = movieTrial && !movieClock;
             m_Player.prepareCompleted += OnPrepared;
             m_Player.errorReceived += OnPlaybackError;
             m_Player.loopPointReached += OnPlaybackEnded;
@@ -685,6 +852,14 @@ namespace BombayBlues.Experiences
 
         void OnPlaybackEnded(VideoPlayer player)
         {
+#if DEVELOPMENT_BUILD && UNITY_ANDROID && !UNITY_EDITOR
+            if (movieTrial && movieClock && player == m_Player)
+            {
+                clockEnded = true;
+                return;
+            }
+#endif
+            if (movieTrial && player == m_Player && player.isLooping) return;
             if (m_Active && player == m_Player)
             {
                 if (m_CurrentPath != null)
@@ -743,7 +918,7 @@ namespace BombayBlues.Experiences
             m_GlowMaterial.SetFloat("_GlowMip", Mathf.Max(3f, Mathf.Log(Mathf.Max(width, height), 2f) - 4f));
             ApplyFormat();
             ShowShape(true);
-            player.Play();
+            if (!movieClock) player.Play();
             if (m_CurrentPath != null && m_Resume.TryGetValue(m_CurrentPath, out var resume))
                 Seek(resume);
             m_Play.Interactable = true;
@@ -803,8 +978,7 @@ namespace BombayBlues.Experiences
             BBEnvironment.SetDim(Mathf.Lerp(0f, 0.75f, Mathf.InverseLerp(0.12f, 1f, m_Brightness)), instant: true);
         }
 
-        // The screen lights the room: its average colour (the video's smallest mip, read back four times a
-        // second) becomes the colour of a lamp at the screen.
+        // Sample the smallest mip at 4 Hz, or 2 Hz when warm. LightRoom still interpolates every frame.
         void UpdateAmbient()
         {
             if (m_Texture == null || m_Player == null || !m_Player.isPlaying || m_AmbientPending || Time.unscaledTime < m_NextAmbient
@@ -813,7 +987,7 @@ namespace BombayBlues.Experiences
                 LightRoom();
                 return;
             }
-            m_NextAmbient = Time.unscaledTime + 0.25f;
+            m_NextAmbient = Time.unscaledTime + (PowerBudget.Current >= PowerBudget.Moderate ? .5f : .25f);
             m_AmbientPending = true;
             AsyncGPUReadback.Request(m_Texture, m_Texture.mipmapCount - 1, TextureFormat.RGBA32, request =>
             {
@@ -855,7 +1029,7 @@ namespace BombayBlues.Experiences
 
         void ShowControls()
         {
-            if (!Viewing) return;
+            if (movieTrial || !Viewing) return;
             m_ControlsUntil = Time.unscaledTime + k_ControlsSeconds;
             if (!BBFade.IsShown(m_Controls.gameObject))
                 BBFade.Show(m_Controls.gameObject);
@@ -863,13 +1037,13 @@ namespace BombayBlues.Experiences
 
         void UpdateControls()
         {
-            if (!Viewing || m_Controls == null)
+            if (!Viewing || m_Controls == null || !BBFade.IsShown(m_Controls.gameObject))
                 return;
             // Pointing at the bar keeps it up.
             var target = m_Core.Gaze.Target;
             if (target != null && target.transform.IsChildOf(m_Controls))
                 m_ControlsUntil = Time.unscaledTime + k_ControlsSeconds;
-            if (BBFade.IsShown(m_Controls.gameObject) && Time.unscaledTime > m_ControlsUntil && (m_External || m_Player.isPlaying))
+            if (Time.unscaledTime > m_ControlsUntil && (m_External || m_Player.isPlaying))
                 BBFade.Hide(m_Controls.gameObject);
             if (m_External) return;
             m_Play.Icon = m_Player.isPlaying ? "pause" : "play";
@@ -879,14 +1053,21 @@ namespace BombayBlues.Experiences
                 if (!m_NowPlaying.text.StartsWith(title)) m_NowPlaying.text = title + movieTitle;
             }
             m_State.text = m_Player.isPlaying ? "PLAYING" : "PAUSED";
+            if (Time.unscaledTime < m_NextSeekRefresh) return;
+            m_NextSeekRefresh = Time.unscaledTime + .1f;
             var length = (float)m_Player.length;
+            var position = (float)m_Player.time;
             if (length > 0f && !m_Seeking)
-                m_Seek.Value = (float)(m_Player.time / length);
-            m_Time.text = $"{Clock((float)m_Player.time)} / {Clock(length)}";
+                m_Seek.Value = position / length;
+            if (m_ShownSecond == (int)position && m_ShownDuration == (int)length) return;
+            m_ShownSecond = (int)position;
+            m_ShownDuration = (int)length;
+            m_Time.text = $"{Clock(position)} / {Clock(length)}";
         }
 
         void TogglePlay()
         {
+            if (movieTrial) return;
             if (mirror?.Status == "Following") return;
             if (m_Player == null || !m_Player.isPrepared)
                 return;
@@ -906,6 +1087,7 @@ namespace BombayBlues.Experiences
 
         void Seek(double time)
         {
+            if (movieTrial) return;
             if (mirror?.Status == "Following") return;
             if (m_Player == null || !m_Player.isPrepared || !m_Player.canSetTime
                 || double.IsNaN(time) || double.IsInfinity(time) || !(m_Player.length > 0.0)

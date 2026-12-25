@@ -51,6 +51,250 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - Compared five supplied frames with CardboardXR documentation, our imported source at 09340d6 and the current Your Room path. See [reference review](your-room-reference.md). Direct video playback unavailable. No runtime changes or additional phone tests.
 - Found the removed app library, palm settings and anchor placement paths. The existing RoomBoundary scan has no dock action. Next, verify real fingertip alignment and palm pinch before accepting the new rendering. Treat world anchoring as a separate test. No co-founder QA requests.
 
+## 2026-12-19 | lane/qa-device | f007d73
+
+- Added a room toolbar, translucent launcher, movable page group, full scan with hands enabled, session anchor binding for the launcher and a clock that can be placed on a detected horizontal surface. Uses existing passthrough lighting. No new catalogue entries.
+- Build checkpoint. Pending EditMode, phone launch and physical tests of tracking, placement and gesture alignment. Co-founder has no queued requests.
+
+## 2026-12-19 | lane/qa-device | 5f44b19
+
+- f007d73 passed 285 EditMode tests. The previous phone test saw no hands. The founder reported no hand overlay and no selection. Mixed reality interaction remains unaccepted.
+- 1c8c98a adjusts camera pose matching while tracking. 5f44b19 adds the live foreground mask, index push relative to the initial reach, button priority over palm pinches and a longer hands-on QA check. Pending Android build, EditMode and phone verification. No co-founder requests.
+
+## 2026-12-19 | lane/qa-device | 0003088
+
+- Thermal and abrupt exits now first, especially ScreenSnap with Cinema. On the G57, the last two sessions recorded 32/55 and 31/110 performance windows at status 3. The newest showed 44.7 fps targeting 60. All 16 retained Android exit reasons were package updates or requested stops. No OS crash attribution established.
+- Added thermal, battery and low-memory handling, staged resolution and sample reduction, 30 fps under severe pressure, throttled hand conversion and slow quality recovery. Failed scene loads and entry exceptions return to Home with a message. Extended Home dwell to reduce accidental exits. Charge deltas require unplugged foreground evidence.
+- Three telemetry tests passed. Hand-only build succeeded and was superseded before install. Combined build, EditMode and synthetic cross-scene QA pending. No co-founder requests.
+
+## 2026-12-20 | lane/qa-device | 0003088 on Moto G57 Power, Android 17
+
+- Installed and verified SHA256 05b94e1433a9dabf252c2e9ef8493c5dad56745905683baa1915a83c0f78dc62. 299/299 EditMode and 3/3 Python monitor tests passed. This build also contains the pending room mask. The hands-on room check was deferred to prioritize stability.
+- ScreenSnap QA used synthetic sound with no mic. Notification shade initially held focus so the first monitor window was idle. Fresh foreground monitor covered 40.1 s. Simulated pressure lowered stereo to 75% at 30 fps and recovered to 88% at 60 fps. Actual thermal status 0, skin 34.45 to 36.34 C, battery 28 C, peak PSS 627568 KiB. Camera conversion around 15/s while searching. USB power excludes battery drain conclusions.
+- One recording through Beach, Home, Cinema grid and Home, same process, no encoder drops. Photo and clip saved to public phone storage. Movies/Bombay Blues/20261220-033647-100_escape-beach.mp4 is H264 1280x720 with AAC, both 30.000 s. 705 frames, 23.5 fps, p95 68.69 ms, four gaps over 100 ms. Longest 785 ms around Cinema unload. No continuous smoothness claim.
+- Separate direct Cinema run decoded bundled 1920x1080 film, confirmed playing at the first reduction. App remained alive at the second, rendered 29.9 fps. No crash reproduced. Ended QA process to clear launch options. No real heat soak or live audio test. Remain on QA pending physical checks. Next profile the Cinema unload gap, test actual video plus recording together and obtain matched unplugged drain samples. Co-founder queue empty.
+
+## 2026-12-20 | lane/qa-device | bd934d4
+
+- The previous 785 ms gap coincided with a 733 ms scene replacement. ScreenSnap suppressed all submissions and thermal tier 2 forced Home to reload. Keep encoding the black fade during replacement, reuse static Home when RAM allows, release on low memory, log transition duration.
+- Added scheduler tests and qaCinemaReturn for repeated bundled decoder and Home checks. No recording authorized for this run. Android build and testing pending. Co-founder queue empty.
+
+## 2026-12-20 | lane/qa-device | bd934d4 Android player, f1ee76e harness
+
+- Verified installed Moto G57 Power APK 711b16562242599039d174c9e6a537b00fcf565da03bdb0eb1739e2fb0b03693, single QA launcher, two base scenes. APK 242577749 bytes. Compared with prior install, compressed entries increased only 4482 bytes across the same 822 names. Address APK overhead before release.
+- No recording or screenshots. Two 1080p bundled film runs with qaCinemaReturn and simulated power reductions. Decoder advanced twice, ScreenSnap idle twice, same process. Home resumed in 394.8 and 395.3 ms including fade. Covered intervals 76.1 and 81.6 ms. Previous 733 ms was under recording with a chart so the two tests are not equivalent. No saved-video improvement claimed.
+- Android status 0 to 1, skin 38.18 to 40.203 C, battery 33 C, peak sampled PSS 589540 KiB. USB powered. 303/303 Unity and 9/9 Python tests passed. Pending unplugged sustained testing, physical Your Room acceptance and encoded pacing only if recording is later requested. No co-founder Android requests. Keep on QA.
+
+## 2026-12-20 | lane/qa-device | 037360c
+
+- Android Camera2 defers redundant YUV conversion between idle palm searches. Leave 52 ms for fresh frames, bypass suppression while following hands. Suppress false hitch reports at reduced thermal frame rates. New QA-only sustained playback mode checks four 1080p Cinema runs.
+- Pending build and tests. No recording. USB power prevents drain estimates. Co-founder queue empty.
+
+## 2026-12-20 | lane/qa-device | 037360c player, 6cc4344 harness
+
+- Installed and reverified QA APK 29fa363515facd428d0e02be5447a2c2b0c6728f04c55cb3863ab6ff6dd67900 on Moto G57 Power Android 17. 307/307 Unity and 11/11 Python tests passed. No recording, personal playback or simulated pressure. Co-founder queue empty.
+- Four 1080p Cinema visits over 174.8 s, same process, 20/20 decoder progress checks. Per-visit median Unity FPS 59.8, 59.8, 59.6, 59.6. Exit ms 375.7, 379.9, 378.5, 367.9. Median idle image conversions/s 6.9, 6.8, 6.1, 6.4 versus roughly 15 in earlier idle samples. This is CPU work, not battery consumption or sensor FPS. Peak sampled PSS 602489 KiB, final 520335 KiB.
+- Thermal pressure rose from normal before launch to light and then moderate at ~137 s. Skin 38.23 to 43.82 C and battery 33 to 35 C, USB powered. Back to light after stopping. No evidence for long-session cooling or drain yet. Next compare an earlier moderate-heat reduction under matched conditions and check physical hand reacquisition. ScreenSnap pacing and Your Room physical checks remain pending. Keep on QA.
+
+## 2026-12-20 | lane/qa-device | ec1f61c
+
+- Added a moderate thermal tier at 76% linear eye resolution with the existing 60 fps ceiling. On Android a 10-second forecast of at least 0.88 while already warm can trigger it early. Share the forecast with telemetry. Trim hidden Cinema control updates, seek UI updates and ambient readback frequency.
+- Local build and tests pending. Founder is using the phone. Do not install or run phone tests until invited. No co-founder requests.
+
+## 2026-12-20 | lane/qa-device | ec1f61c player and 5b50dc5 telemetry
+
+- Local build only. Versioned APK unity/Builds/BombayBlues-QA-ec1f61c.apk is 242577089 bytes, SHA256 4af812b1fd3dfa01a031dc8ea40f20a87d8a5a180bc3bcd1a4b429b470eae782. Android v2 signature, package CRC, QA activity, forecast metadata, two base scenes and catalogue verification passed. Above 200 MB target.
+- Unity EditMode 315/315 and eight offline Cinema and telemetry checks passed. No deployment or phone testing of this build. Forecast threshold and readability at 76% remain provisional. After permission, compare four repeat Cinema visits against the prior G57 run, including temperature, frame rate and hand response. No co-founder work queued.
+
+## 2026-12-20 | lane/qa-device | ec1f61c player and 5b50dc5 telemetry on G57
+
+- Phone available again. Installed and verified QA SHA256 4af812b1fd3dfa01a031dc8ea40f20a87d8a5a180bc3bcd1a4b429b470eae782. Android 17, 173.6 seconds of sustained Cinema QA. No recording, personal media or simulated pressure. Four 1080p visits in one process, all 20 progress checks passed. Median Unity FPS per visit 59.6, 59.8, 59.7, 59.8. Exit to Home 367.4, 368.7, 366.1, 375.7 ms. Peak sampled PSS 611298 KiB and final 534177 KiB.
+- At about 120 s the 0.88 forecast triggered scale 0.76 at the 60 fps target while Android was still light. Peak Android status 1 versus 2 previously. First to last skin samples 37.11 to 42.30 C versus 38.23 to 43.82 C. Battery 32 to 33 C versus 33 to 35 C. Unequal starting temperatures and USB power preclude attribution or drain conclusions. Ended the QA process after completion.
+- Pending headset text clarity and hand reacquisition at reduced scale, matched longer unplugged testing and Your Room hand acceptance. Recording remains off. No co-founder requests.
+
+## 2026-12-20 | lane/qa-device | 0b8639f
+
+- Three-hour Cinema endurance is the target. Added QA-only continuous looping of the bundled film for 6, 30 or 180 minutes, charge and memory counters logged on the phone, abort on severe heat, low battery or interrupted playback. Added error handling for rejected ScreenSnap GPU submissions with an offline test.
+- Building now. User agreed to six minutes on battery after a signal. No recording authorized. Three-hour and real feature-film tests remain pending. No co-founder queue.
+
+## 2026-12-20 | lane/qa-device | 1ea27ca, 822d322, 58f0ecd
+
+- Fixed the Cinema to shell dependency via CoreServices. Unity EditMode 316/316 and three offline report tests passed. Installed verified QA APK d5135ce635b8b21cedf8b420fbdfe03dabd6a9878aa78e8461b165cfe6ebab62. Six-minute unplugged 1080p loop reached ready, USB disconnected, awaiting reconnection before collecting results. No recording.
+- The supplied clip lasts 52.208 s. A separate synthetic movie generator passed short checks. Full 10800 s encode in progress locally, excluded from distribution and Git. Next add single-file playback checks. Longer device tests require a separate window. No co-founder queue.
+
+## 2026-12-20 | lane/qa-device | 5b7d9b6
+
+- Optional qaMovieClock=1 waits for unplug, plays one fixed synthetic file without looping and requires the end event for three hours. Five Python tests passed, including corrupted clock traces. Android build and hardware verification pending. USB still disconnected. No co-founder requests.
+
+## 2026-12-20 | lane/qa-device | runtime 5b7d9b6, tools 89c23b3
+
+- First Unity launch failed initializing UDS. Headless retry with three workers built Android QA with zero errors. Verified launcher and v2 signature, SHA256 740383b85589aecdb37d800bb962d48cb365f7d2de0783bb1012f58efd1ef224. Five Python tests passed. This APK is local only.
+- Generated local 1723063442 byte H.264/AAC diagnostic, 259200 frames, 10800 s both streams. Decoded flash and stereo audio passed at seconds 0, 5400 and 10799. Verified final seek at 02:59:59.500. This low-motion source tests timing. Representative feature playback and heat remain open.
+- Phone still disconnected. Read MovieQA via movie_endurance.py before any launch or install. No six-minute result yet. Arrange separate windows for clock trials and full-length film, ScreenSnap stays off. No co-founder requests.
+
+## 2026-12-20 | lane/qa-device | 1ea27ca baseline and 5b7d9b6 follow-up
+
+- Verified previous installed hash before updating. Unplugged 1080p trailer loop finished 360.855 s, 72 samples, six wraps. Whole phone 51.053 mAh, 100 to 99%, battery 31 to 35 C. Unity render 59.46 average and 59.48 median fps. Peak PSS 594692 KiB, final 566064 KiB. Budget increased to 2 at 137.558 s and Android status reached 2 at 259.862 s. Short baseline only.
+- Installed and verified single QA launcher and APK 740383b85589aecdb37d800bb962d48cb365f7d2de0783bb1012f58efd1ef224. Staged continuous clock on phone and verified SHA256 match. User approved 30 min, ScreenSnap off. Waiting for unplug. No co-founder queue.
+
+## 2026-12-20 | lane/qa-device | 58ccb5e
+
+- The first 30-minute launch timed out on USB. A second launch reached ready at 18:41:51 local and USB disconnected near the 90 s deadline. Awaiting playback confirmation and counters. No recording.
+- Offline report now distinguishes pre-start timeout and compares approximately five-minute intervals with first rise times for thermal status and rendering budget. Seven Python tests passed. No co-founder requests.
+
+## 2026-12-20 | lane/qa-device | 5b7d9b6 player and 58ccb5e report
+
+- User confirmed continuous clock moving after USB disconnect. The 30-minute window elapsed with no USB connection. Awaiting reconnection to inspect the MovieQA session. Read before launching again. Neither completion nor drain established. ScreenSnap stayed off. Remove only the staged diagnostic after device checks when no further clock trials are planned.
+- Reviewed Android Vision 3fb90ecc as a reference only. Its 70 degree demo, stabilized recording pose and direct encoder surface at 1080p30 / 24 Mbps explain part of the visual difference. Keep ScreenSnap's requested 110 degree framing. Compare a direct GPU encoder path against current 720p / 6 Mbps readback before raising resolution under thermal load. No external code imported. Seven offline tests pass. Co-founder has no pending checks.
+
+## 2026-12-20 | lane/qa-device | player 5b7d9b6, report 58ccb5e
+
+- Verified installed APK 740383b85589aecdb37d800bb962d48cb365f7d2de0783bb1012f58efd1ef224. Recovered the continuous 1080p clock trial from session-previous.log after a later QA launch. Failed 30-minute endurance at 578.107 s with explicit end=thermal, Android status 3. No recording. 115 samples, max gap 5146 ms, zero movie reversals, largest sampled elapsed-time discrepancy 35 ms. Unity averaged 59.45 fps (59.43 then 59.47). PSS 520523 / 577617 / 566289 KiB. Battery 98 to 95%, 31 to 36 C. Incomplete trial, no drain projection.
+- Android status reached 2 at 270.191 s. Scale 0.76 at 60 fps persisted from about 117 s until status 3. Reduction to 30 fps coincided with the QA abort. Next compare earlier sustained-load reduction in Cinema, preserve the stop and measure headset clarity and tracking separately. Investigate repeat QA launch. No co-founder requests.
+
+## 2026-12-20 | lane/qa-device | 2282cbc
+
+- Independent implementation inspired by Android Vision. Under moderate load target 30 fps after 2 s stillness for ordinary films up to 30 fps. Exclude active hands, controls and capture. Keep severe protection. Your Room maintains full framing and scales the camera texture up to 1080 with available source detail, avoids duplicate draws, damps fingertip tremors and matches child graphics to the same button.
+- Penthouse baked floor contact and light falloff, adjusted upholstery, window treatments, lighting, art, shelves and sofa. Rendered six directions in Editor. EditMode 320/320 passed before final decorative changes. Unity generated metadata contains blank field spaces. Build and approved short Your Room test next, no recording. Longer unplugged thermal trial still pending. No co-founder queue.
+
+## 2026-12-20 | lane/qa-device | 94a85f0
+
+- Android build 2282cbc succeeded, 0 errors. Corrected picture rotation and positioning in 94a85f0 and rendered all six Editor views again. Before/after slider saved locally. Final Android rebuild, installation and authorized room check pending. No recording, no co-founder queue.
+
+## 2026-12-20 | lane/qa-device | 94a85f0 Android check
+
+- Final APK 071d18f74dec3fcbe2d2e6beb31ed915d03484cfa1685b858244dc39fa7815d5 built with zero errors. Installed and verified one matching launcher. Approved Your Room short live check with no media captured. Initial 1920x1080 image, 504 camera frames and 108 camera-relative detector images, toolbar and scan active, hands unpaused. NeedsLight true, no hands, hover, surface or anchor. Passthrough stopped and stereo baseline restored to 1. Home rendered 59.9 fps in three subsequent 5 s samples. Closed test process. No endurance evidence from this check.
+- Pending well-lit hand and room test and 30-minute unplugged Cinema repeat. Before/after desktop renders and viewer under unity/Builds/Penthouse, excluded from Git. No co-founder requests.
+
+## 2026-12-20 | lane/qa-device | 94a85f0 well-lit repeat
+
+- Authorized 18 s Your Room repeat, same verified APK. Initial camera texture 1920x1080, 460 camera frames, 350 detector images, peak one hand. Foreground drawn 883 frames, hovered on 839. Window pinch selected once. Automated pin reported located, tracking true, needsLight false, surfaces 0 at scan end. No proof of tabletop persistence or natural fingertip alignment. Stereo baseline restored to 1. Camera off and process closed. ScreenSnap off.
+- In-room five-second rendering windows 50.9, 57.3, 54.5 fps with some late frames. Back on Home 59.7 fps. Thermal status 1 after returning. Next investigate main-thread costs during hand tracking, confirm real plane detection and run an authorized unplugged Cinema retest. Seven Python report tests pass. No co-founder queue.
+
+## 2026-12-20 | lane/qa-device | f694ad6 room work and 94a85f0 Cinema retest
+
+- User reports hand disorientation and poor reliability. Keep interaction tuning in the controls pass. Current focus is rendering cost, room scanning and heat. Reuse foreground indices, reduce CPU pixel reads, space second-hand searches while mapping. Empty scans no longer count as successful. Added translation hints and provider, peak polygon and travel counters. 325 EditMode tests passed before removing a redundant scan branch. Android rebuild pending.
+- User approved 30 min on installed 94a85f0 with ScreenSnap off. Verified APK 071d18f74dec3fcbe2d2e6beb31ed915d03484cfa1685b858244dc39fa7815d5. QA ready 20:03:00, disconnected by 20:03:19. Read MovieQA before launching again. Other remote branch and both PR heads are ancestors of main. No co-founder updates.
+
+## 2026-12-20 | lane/qa-device | 94a85f0 phone, f694ad6 built
+
+- Continuous 30-minute retest invalid. Play before unplug and a large seek by 56 s. Quick Settings then Gestures, end=left at about 357 s. No evidence of a crash. Another ready event appeared after reconnect. Stopped that instance.
+- 70 samples, mean 50.53 render FPS with adaptive pacing, peak thermal status 1, battery 97 to 95%, 31 to 33 C. No endurance or drain conclusion. Isolate trial controls before repeating. Room build passed locally and awaits hardware checks.
+
+## 2026-12-20 | lane/qa-device | 8b51367
+
+- Isolated Cinema trial inputs, added single-use launch IDs and drift cutoff. Unity EditMode passed 327/327. Android QA build next. User requests build only. No installation or further phone tests.
+
+## 2026-12-20 | lane/qa-device | 8b51367 local build result
+
+- ARM64 com.bombayblues.vr.qa APK 216266258 bytes, SHA256 56FBF510FA3D10B058206E9BE087EB53B18FADA42905552BAB9B959553345413. Build succeeded with zero errors, aapt checked. No install or device run per user.
+- CardboardXR base imported in 09340d6. Android Vision reviewed as reference only. Its renderer and recording pipeline are absent. Penthouse bay A/B shows lighting changes but blurred skyline and visually unsupported planters. Prioritize visible scene and passthrough comparisons before requesting more device time. Hand tuning deferred. Endurance remains unverified.
+
+## 2026-12-20 | lane/qa-device | b451e5c spatial design study
+
+- [Desktop concept](spatial-preview.html) and [quality plan](spatial-quality-plan.md). Inspected Chrome render. Store, card selection, width switch and Home passed a local browser check. No Unity changes or phone use.
+- Hand alignment now a priority. Compare filtered touch ray with raw marker and per-eye camera mask depth. Next implement a single contact model and a compact launcher path. Device hand overlap, Room tracking and Cinema endurance remain open. No co-founder queue.
+
+## 2026-12-20 | lane/qa-device | f41ca8b
+
+- [Catalogue and audio plan](content-plan.md), original Marine Drive loop, Home and menu music, companion panels in Quick Settings, and desktop study. Active Android media keys only. Local contact favorites, on-device speech and SMS draft handoff. No direct account integration, live social messaging or automated sends.
+- 328/328 EditMode passed. Android Java bridge compiled locally. Theme measured 96 s stereo, 1.34 MB. Unity metadata includes blank fields with trailing spaces. QA build and desktop interactions next. No device testing requested.
+
+## 2026-12-20 | lane/qa-device | f41ca8b local QA result
+
+- ARM64 QA APK succeeded with zero errors, 199229433 bytes, SHA256 C3E6E3BC324B937999BC799BD46DA5721E0EB06BB130BE26B7F5B1BB2540C159. Unity included the music. Manifest confirms BBCompanion, no READ_CONTACTS, WRITE_CONTACTS or SEND_SMS. No phone install, messages or recordings.
+- Desktop side panel navigation and simulated draft flow passed in Chrome. Standalone viewer loaded all 11 icons and 96 s audio. Local MP3 and standalone HTML in unity/Builds. Next check physical panel placement, real music focus, picker, offline dictation and draft cancellation when authorized. Existing hand alignment, room and Cinema endurance checks still pending. No co-founder queue.
+
+## 2026-12-20 | lane/qa-device | 2261d70
+
+- Added content and catalogue at priority 6 in [the roadmap](spatial-quality-plan.md). Implemented a 50 degree Home surface at 2 m with an installed-first catalogue and session recent item. Music and Friends access from the dock. Reproject hand pixels onto the live image plane, place the contact marker on the actual control ray and cancel a press on lost tracking.
+- In progress. EditMode checks running. Need local rendering, APK verification and eventual headset alignment tests. No device access or co-founder requests.
+
+## 2026-12-20 | lane/qa-device | 8d2b0a6
+
+- 330/330 EditMode passed at 2261d70. Added EnvironmentShots.Launcher. Center and offset desktop views under Builds/Spatial. First render exposed rain over the panel. Fixed render order, preview camera sky and dock initialization. Second center view verified. Test install state simulates Cinema available. ARM64 QA rebuild next, no installation. No co-founder requests.
+
+## 2026-12-20 | lane/qa-device | e2990ee
+
+- Replaced the featured item with twelve equal Home icons. Added soundtrack play and pause below Friends and [phone access](headset-apps.md) with user-picked file/folder access, launchable apps, Browser and YouTube links, Mirror and Cinema routes. Android handles external viewers and approvals. No embedded browser.
+- EditMode 330/330 including all 16 Home targets. BBAccess compiled with Android SDK. Browser check verified grid and 96 s player placement. The build already underway at steering time was the earlier layout. Updated Unity render and new APK pending. Device untouched, no co-founder queue.
+
+## 2026-12-20 | lane/qa-device | e2990ee grid build verification
+
+- New grid APK built with zero errors. ARM64 com.bombayblues.vr.qa, 199242209 bytes, SHA256 5396CE4E952E750C87E2B90B10B1E4F2C7204B4B4FD68AD6434427810E8F0C43. DEX and manifest include BBAccess and BBCompanion. No MANAGE_EXTERNAL_STORAGE, QUERY_ALL_PACKAGES, READ_CONTACTS or SEND_SMS.
+- Verified center view and measured all twelve icon positions across desktop offset renders. Vertical mismatch about 0.1 pixel maximum in this setup. Updated local standalone viewer with soundtrack below Friends. No phone installation. Pending physical file selection, navigation, Mirror consent, playback, speech, hand overlap and sustained Cinema checks. No co-founder queue.
+
+## 2026-12-21 | lane/qa-device | 370fbcc
+
+- Built original pinch recognition and adaptive pointer motion over the existing landmark input. Added camera freshness checks, overlap cancellation, intention-based aim timing, gesture sample gating, slider cancellation and room touch drift rejection.
+- Initial desktop pass 342/342 with synthetic 30 Hz RMS jitter 0.1611 to 0.1051 degrees. Added two more regressions for palm collisions and depth drift. Next rerun EditMode and build the QA APK. Device untouched under build-only instruction. No co-founder device requests.
+
+## 2026-12-21 | lane/qa-device | 370fbcc desktop verification
+
+- Unity EditMode passed 344/344 at 370fbcc. [Interaction guide and replay](hand-interaction.md) covers per-rate RMS angular error and the pending physical tests. Raw versus filtered synthetic stationary yaw was 0.1616 to 0.1207 at 15 Hz, 0.1611 to 0.1051 at 30 Hz and 0.1611 to 0.0963 degrees at 60 Hz. Six-degree step response within 0.001 degree on the first sample. Real-world precision and latency remain unmeasured.
+- Next build and inspect ARM64 QA. No installation, device checks or co-founder requests.
+
+## 2026-12-21 | lane/qa-device | 370fbcc Android build verified
+
+- Unity 6000.6.8f1 development build succeeded with zero errors. Local BombayBlues-Hands-370fbcc.apk, com.bombayblues.vr.qa ARM64, 199242231 bytes, SHA256 EC0401DB07E4AF607E0F928B549B7BBDBDD9C9574F16587433B16FA86A8DC1C3. APK signature v2 and archive integrity passed. Verified BBPointerMotion, BBPinchIntent, BBHandCursor and AimBeforePinch in packaged IL2CPP metadata. No generated files published.
+- Build only. Next physical check when authorized is the [hand comparison](hand-interaction.md), including dim light, two-hand loss, small controls, and thermally limited tracking. Home phone access and Cinema endurance checks still open. No co-founder test request.
+
+## 2026-12-21 | lane/qa-device | 76d4ed0
+
+- Installed 370fbcc in place on Moto G57 Power. Verified device APK SHA256. User reported the hand rapidly disappearing and a poor outline. Added a short render-only hold and fade, smoother contour and knuckle coverage, camera-ray alignment independent of depth, and a second contact path for foreshortened pinches.
+- Ran public left and right finger-tapping clips in the Unity CPU replay harness. 370fbcc detected 5 and 1 of ten visible closures respectively. 76d4ed0 detected 10 and 10 on those same tuning clips with 9 explicit releases each, then the pinched hand left view. Separate counting video, each hand cropped independently, zero false pinch starts in 794 single-hand frames. Source clips remain outside Git. No handset visual verification yet.
+- Next finish EditMode, build and install the revised APK in place as approved. No camera, launch or recording. Co-founder queue empty.
+
+## 2026-12-21 | lane/qa-device | 76d4ed0 installed, 2380efd report
+
+- Passed 348/348 Unity EditMode and built Android ARM64 with zero errors. Signed APK 199248827 bytes SHA256 A10604024014DB86BA49C151BC0F799284066AC832CFCD6EE7660F25E8D16654. Verified runtime contains BBHandVisibility and BBHandContour. Installed in place on Moto G57 Power with approval and verified exact device APK hash and one QA launcher target. App and camera not launched.
+- Verified [replay guide](hand-interaction.md) and generated local report under unity/Builds/HandReplay-76d4ed0. Browser check exercised both clips, pinch jumps and slow playback. Median pointer-to-estimated-tip separation reduced from 13.99 to 1.13 px and 14.49 to 0.46 px on tuning clips. Physical hand dropout, outline and screen alignment remain unverified. Next check those in the headset when authorized. No pending co-founder device requests.
+
+## 2026-12-21 | lane/qa-device | 11841b2
+
+- The wearer preferred the earlier behaviour. No screen clip was captured. Stop arrived after the start signal and before the capture command. Read existing QA logs only. During two adjacent 10 s Your Room windows on 76d4ed0 the cursor yielded to gaze 105 and 88 times, despite zero reported detector losses in the corresponding four 5 s samples. AR processing averaged 137–144 ms with roughly 20 images/s.
+- Separated the 190 ms delivery-age check from a 125 ms post-delivery expiry and added counters for distinct pose loss causes. The simulated 20 Hz delivery and 60 Hz render regression using the two measured average ages alternately switched 100 times under the former rule and zero under the new rule. Passed 350/350 Unity EditMode tests. Desktop simulation only, no replacement APK built or installed. Next verify pose counters, hand contour and interaction continuity in an authorized live comparison. No co-founder changes or Android requests.
+
+## 2026-12-21 | lane/qa-device | f047102
+
+- Simplified hand input to index aim and pinch to select or drag. Your Room displays a fingertip dot and thumb ring merging into a green pinch with a separate target ring. Removed the inaccurate hand cutout, direct poke and grip-to-move. Kept explicit gestures, game grips and the timing fix from 11841b2.
+- All 351 EditMode tests passed including marker geometry and pinch / drag checks. Next build Android ARM64 and verify the approved in-place install on the Moto G57 Power. No launch, camera or recording. Headset stability and alignment still need wear testing. No co-founder device requests.
+
+## 2026-12-21 | lane/qa-device | f047102 installed
+
+- Unity built Android ARM64 with zero errors. Signature and ZIP verified. Installed the 199242846-byte QA APK over 76d4ed0 on Moto G57 Power with adb install -r. The local and installed APK SHA256 both matched C3FE61C9379E542EDB22ABBE4AE302ED2C43F90D312F6395C120069E7073ADB4. Verified one Bombay Blues package and its QA launcher. No launch, camera, microphone or recording.
+- Fresh desktop replay on the existing PARK tuning clips detected ten pinch starts and nine explicit releases on each hand, with the last pinch leaving frame closed. Median aim gap to estimated fingertip over frames 40–125 was 1.13 px left and 0.46 px right. Zero starts across both 397-frame finger-counting controls. These results measure recognition on known samples and do not establish live headset accuracy.
+- Next check flicker, marker alignment over buttons in each eye, click accuracy and interrupted drags in Your Room when live testing is authorized. No pending co-founder Android requests.
+
+## 2026-12-21 | lane/qa-device | 06beca9
+
+- One requested Penthouse screenshot showed a hand over the launcher alongside a stale loss notice. Kept the image local. Reproduced thumb roll reversal and stretched joints in six failing cases. Stabilized the XR skeleton, smoothed extreme bends and delayed and cleared the warning. Preserved gesture input. Replaced the twelve launcher badges with a generated shared texture and rounded UI geometry.
+- Passed 358/358 Unity EditMode tests and inspected Unity's Home render. Pending approved Android update, physical thumb validation and further work on in-headset browsing, persistent side panel and dictation. No co-founder requests.
+
+## 2026-12-21 | lane/qa-device | 06beca9 installed
+
+- Thumb and launcher revision passed 358 EditMode cases and built with zero Android errors. Verified v2 signature, archive, included marker and thumb code, Home art in the build report and SHA256 8E2ABEDBA53D6670047D8BF33DE5ADF7A11533D18DD1B8548F8E8AC5D9B51A23 on both sides of the approved in-place Moto G57 Power installation. One QA package. Did not launch the app or capture more images.
+- Physical confirmation of rotation and reach remains open. Next verify browser, Friends and music side panel and message dictation separately. No pending co-founder tests.
+
+## 2026-12-21 | lane/qa-device | e64b8dc
+
+- Browser now uses a private Android display and WebView with in-headset HTTPS navigation, link presses, a virtual keyboard, zoom and page controls. Default Home shows a separate nonmodal Friends and Music canvas. Dictation previews partial speech and enables the Android SMS handoff only on a final draft.
+- Passed 369 Unity tests after correcting keyboard cancellation in EditMode. Inspected new Home render. A temporary Android 14 emulator activity exercised the actual Java bridge against a local test document. Measured 1024 × 640 RGBA frames, verified a click by DOM and pixel colour, text input, 616 px scroll, rejection of a file URL and reader shutdown. Editor and native tests are separate. Pending ARM64 APK and integrated testing including phone WebView, headset input, microphone permission and dictation. No user messages sent or contacts read. Co-founder queue empty.
+
+## 2026-12-21 | lane/qa-device | e64b8dc Android build and 76025e1 acceptance notes
+
+- Android ARM64 development build succeeded with zero errors. Verified v2 APK signature, ZIP integrity, WebView and speech bridge classes, Unity browser, tap handling, thumb and sidebar code. Local BombayBlues-Browser-e64b8dc.apk is 199256286 bytes, SHA256 F209302E4DEC509EBA5BBE8D0EB572CB1CB7B4F4AC0DE705F63F690D55F3753C. No APK or private imagery in Git.
+- 06beca9 is the last verified installation on Moto G57 Power. The newer browser update is built locally pending separate installation approval. No further phone launch, microphone use, contact access or recording. Next verify the integrated player and dictation with consent, check touch mapping, web input, battery and heat per docs/headset-apps.md. No reported co-founder changes or Android requests.
+
+## 2026-12-21 | lane/qa-device | e64b8dc installed
+
+- Installed the approved Browser, Friends and Music ARM64 QA update over 06beca9 with adb install -r on Moto G57 Power. Verified exact installed SHA256 F209302E4DEC509EBA5BBE8D0EB572CB1CB7B4F4AC0DE705F63F690D55F3753C, one Bombay Blues QA package and its launcher. Android reports WebView 159.0.8154.107, three speech recognition services and a Messages handler. Service presence does not confirm offline language availability.
+- No launch, screen capture, microphone use, contact access or messages. Next check live headset browsing and thumb movement, then verify a non-sensitive dictated draft with permission and cancel it before sending. Check heat during web use. No new co-founder work or Android requests reported.
+
+## 2026-12-21 | lane/qa-device | 420fe8b
+
+- Reproduced 22 cursor handoffs in 200 delayed samples. EditMode 368/370, cursor retention and browser resize red. Moto QA showed old dim Home despite active render loop after automatic Cinema dwell. Private recording stays off Git. Next integrate Android Vision detector, stabilize aim and investigate display. Co-founder QA queue empty.
+
 ## 2026-12-24 | lane/founder | 134b824 and 9cba1eb
 
 - This account is the founder from today; the 24 December sessions in the co-founder tracker were done here before that was corrected.
@@ -130,5 +374,11 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **Not checked:** the phone, both eyes, a person playing.
 - **Checks:** EditMode 440/440, one new (the map's size, solids and light).
 - Next: the Regal's moving things and upper rooms, or controls and bots so one person can play in it.
+
+## 2026-12-25 | lane/founder | lane/qa-device merged in
+
+- **Joined, on the founder's word:** the newer Home (app grid with Browser, Phone apps, Friends and Music), 88 commits up to c0e9191, four of them never pushed before. Phone builds from `lane/founder` now have it. The Dome test build of 25 December did not, and had put the older Home on the phone.
+- **Clashes settled:** Cinema keeps the shared hall sound and the movie trial; ScreenSnap keeps our line; two identical tests had doubled and one copy went; these notes are in date order.
+- **Checks:** EditMode 526/526. An Android build of the same merge, made in a separate copy, succeeded. This branch itself has not been built for or run on the phone.
 
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.

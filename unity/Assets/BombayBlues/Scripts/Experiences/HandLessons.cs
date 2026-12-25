@@ -15,8 +15,6 @@ namespace BombayBlues.Experiences
     // does, and you practise it on a live target until it works (twice, or once for recenter). A success
     // shows sparks and plays the success sound, then the next lesson starts. Skip is always there, and
     // Leave goes home. Opened from Quick settings → Gestures; onboarding will run the same lessons.
-    // "Point to press a near button" joins when direct touch (R8.3) is built: a lesson for a gesture
-    // that does nothing yet would only confuse. Logs [Lessons].
     public class HandLessons : Demo, IPinchHandler
     {
         public const string Id = "hand-lessons";
@@ -35,13 +33,13 @@ namespace BombayBlues.Experiences
         static readonly Lesson[] k_Lessons =
         {
             new() { Kind = Kind.Aim, Title = "Your hand is the pointer", Times = 1, Period = 3.2f,
-                Body = "Raise your hand in front of you. The cursor sits just above it, and moves as your hand moves. Point it at the orb." },
+                Body = "Aim your index finger at the orb. The dot follows your fingertip. Pointing alone won’t select it." },
             new() { Kind = Kind.Pinch, Title = "Pinch to select", Times = 2, Period = 2f,
                 Body = "Touch your thumb and index fingertips together, then open. Pinch with the cursor on the orb." },
             new() { Kind = Kind.Drag, Title = "Pinch and drag", Times = 2, Period = 3.2f,
-                Body = "Pinch the orb and keep your fingers together while you move your hand. Open over the ring to drop. You can move a menu this way too." },
+                Body = "Pinch the orb and keep your fingers together while you move your hand. Open over the ring to drop. Drag a menu by its blank edge." },
             new() { Kind = Kind.GripFist, Title = "Grip, then squeeze", Times = 2, Period = 3.2f,
-                Body = "Curl your middle, ring and little fingers to hold a prop like the blaster. Make a fist to fire. Grip a blank panel edge to move it and squeeze to let go." },
+                Body = "Curl your middle, ring and little fingers to hold a prop like the blaster. Make a fist to fire. For windows, pinch a blank edge and move your hand." },
             new() { Kind = Kind.PalmUp, Title = "Palm toward you", Times = 2, Period = 3f,
                 Body = "Turn your palm toward your face, then away. A menu button appears by your thumb: pinch it any time for Home and Quick settings." },
             new() { Kind = Kind.PalmHold, Title = "Hold your palm to recenter", Times = 1, Period = 3f,

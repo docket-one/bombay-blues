@@ -150,6 +150,14 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
+        public void LowMemoryAlwaysReleasesHome()
+        {
+            Assert.IsFalse(CardboardXR.Demos.DemoManager.CanKeepHome(true,12000));
+            Assert.IsFalse(CardboardXR.Demos.DemoManager.CanKeepHome(false,4096));
+            Assert.IsTrue(CardboardXR.Demos.DemoManager.CanKeepHome(false,6144));
+        }
+
+        [Test]
         public void SmallDisplayJitterKeepsEveryOtherFrameAtThirty()
         {
             float next=0;

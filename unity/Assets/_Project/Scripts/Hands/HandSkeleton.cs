@@ -42,9 +42,7 @@ namespace CardboardXR.Hands
             joints[Wrist] = new Pose(wrist, handRotation);
             joints[Palm] = new Pose(PalmPosition(landmarks), handRotation);
 
-            for (var i = 0; i < 4; i++)
-                s_Chain[i] = landmarks[1 + i];
-            PlaceChain(s_Chain, 4, back, along, joints, k_ThumbBase);
+            PlaceThumb(landmarks, handRotation, rightHand, along.magnitude, joints);
             for (var finger = 0; finger < 4; finger++)
             {
                 var knuckle = 5 + finger * 4;
@@ -53,6 +51,56 @@ namespace CardboardXR.Hands
                     s_Chain[1 + i] = landmarks[knuckle + i];
                 PlaceChain(s_Chain, k_FingerJoints, back, along, joints, k_FingerBase + finger * k_FingerJoints);
             }
+        }
+
+        // Display limits in wrist-to-middle-knuckle units. Correct only the
+        // output skeleton. Pinch detection still reads the measured landmarks.
+        static readonly float[] ThumbReach = { .62f, .62f, .49f, .43f };
+
+        static void PlaceThumb(Vector3[] input, Quaternion palm, bool right, float scale, Pose[] joints)
+        {
+            var previous = input[0];
+            var rotation = palm * Quaternion.Euler(0, right ? -45f : 45f, 0);
+            var forward = rotation * Vector3.forward;
+            scale = Mathf.Max(scale, .001f);
+            for (int i = 0; i < 4; i++)
+            {
+                var delta = input[i+1] - previous;
+                float max = ThumbReach[i] * scale;
+                float length = delta.magnitude;
+                if (!float.IsFinite(length) || length > max || length < scale * .06f)
+                {
+                    // Bridge an isolated bad estimate from its two neighbours.
+                    // For a missing tip, extend the previous phalanx.
+                    var next = i < 3 ? input[i+2] - previous : Vector3.zero;
+                    if (i < 3 && next.magnitude <= max + ThumbReach[i+1]*scale &&
+                        next.magnitude > .16f*scale)
+                        delta = next * (ThumbReach[i] / (ThumbReach[i]+ThumbReach[i+1]));
+                    else
+                        delta = forward * (.62f * max);
+                }
+                var point = previous + delta;
+                if (i != 0)
+                {
+                    // Carry the parent frame through each bend. Recomputing
+                    // up from the palm normal can flip roll by 180 degrees.
+                    var direction = delta.normalized;
+                    float dot = Vector3.Dot(forward,direction);
+                    if (dot < -.25f)
+                    {
+                        // Smoothly reject implausible reversals without a hard
+                        // cutoff that snaps a moving thumb back to straight.
+                        float keep = Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.98f,-.25f,dot));
+                        direction = Vector3.Slerp(forward, direction, keep).normalized;
+                        point = previous + direction * delta.magnitude;
+                    }
+                    rotation = Quaternion.FromToRotation(forward,direction) * rotation;
+                    forward = direction;
+                    joints[k_ThumbBase+i-1] = new Pose(previous,rotation);
+                }
+                previous = point;
+            }
+            joints[k_ThumbBase+3] = new Pose(previous,rotation);
         }
 
         static void PlaceChain(Vector3[] points, int count, Vector3 back, Vector3 fallback, Pose[] joints, int first)

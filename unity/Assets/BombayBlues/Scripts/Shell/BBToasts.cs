@@ -32,6 +32,13 @@ namespace BombayBlues.Shell
                 s_Instance.ShowToast(icon, text);
         }
 
+        public static void Dismiss(string text)
+        {
+            if (!s_Instance || !s_Instance.m_Text || s_Instance.m_Text.text != text) return;
+            s_Instance.m_Text.text = "";
+            BBFade.Hide(s_Instance.m_Canvas.gameObject);
+        }
+
         public void Initialize(Transform head)
         {
             m_Head = head;

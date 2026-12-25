@@ -66,6 +66,9 @@ def sample(pid):
         "skin_C": temperature(heat, 3), "battery_C": temperature(heat, 2),
         "cpu_max_C": temperature(heat, 0), "gpu_max_C": temperature(heat, 1),
         "level_pct": match(r"level:\s*(\d+)", battery),
+        "charge_uah": match(r"^\s*Charge counter:\s*(\d+)", battery),
+        "powered": any(value == "true" for value in re.findall(r"powered:\s*(true|false)", battery))
+                   if "powered:" in battery else "",
         "usb": match(r"USB powered:\s*(\w+)", battery),
     }
 

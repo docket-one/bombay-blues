@@ -31,6 +31,19 @@ def parse(log):
     return rows
 
 
+def drain_mah(rows):
+    # Reject short, powered, background and incomplete samples.
+    if len(rows) < 2 or any(row.get("powered") != "False" or row["foreground"] != "True"
+                            or not row.get("charge_uah") for row in rows):
+        return None
+    if float(rows[-1]["elapsed_s"]) - float(rows[0]["elapsed_s"]) < 300:
+        return None
+    values = [int(row["charge_uah"]) for row in rows]
+    if min(values) <= 0 or any(b > a for a, b in zip(values, values[1:])):
+        return None
+    return (values[0] - values[-1]) / 1000
+
+
 def summarize(file):
     rows = parse(file.read_text(encoding="utf8", errors="replace"))
     if len(rows) < 2:
@@ -53,6 +66,8 @@ def summarize(file):
             values = [float(r[key]) for r in data if r[key]]
             if values:
                 print(key, "first/min/max/last", values[0], min(values), max(values), values[-1])
+        used = drain_mah(data)
+        print("Device drain mAh", used if used is not None else "unavailable for this run")
         print("Background samples", sum(row["foreground"] != "True" for row in data))
 
 

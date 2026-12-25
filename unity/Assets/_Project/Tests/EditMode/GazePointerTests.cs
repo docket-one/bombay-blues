@@ -6,6 +6,35 @@ using UnityEngine.UI;
 
 namespace CardboardXR.Stereo.Tests
 {
+    public class TrialLaunchTests
+    {
+        [Test]
+        public void MovieTrialCanOnlyStartOncePerRun()
+        {
+            const string key = "QA.LastMovieRun";
+            int old = PlayerPrefs.GetInt(key, 0);
+            try
+            {
+                PlayerPrefs.DeleteKey(key);
+                Assert.IsFalse(LaunchOptions.ArmMovieTrial(1800, 0));
+                Assert.IsFalse(LaunchOptions.ArmMovieTrial(5, 1));
+                Assert.IsTrue(LaunchOptions.ArmMovieTrial(1800, 1));
+                Assert.AreEqual(1800, LaunchOptions.TakeMovieTrial());
+                Assert.AreEqual(0, LaunchOptions.TakeMovieTrial());
+                Assert.IsFalse(LaunchOptions.ArmMovieTrial(1800, 1));
+                Assert.IsTrue(LaunchOptions.ArmMovieTrial(360, 2));
+                Assert.AreEqual(360, LaunchOptions.TakeMovieTrial());
+            }
+            finally
+            {
+                LaunchOptions.TakeMovieTrial();
+                if (old == 0) PlayerPrefs.DeleteKey(key);
+                else PlayerPrefs.SetInt(key, old);
+                PlayerPrefs.Save();
+            }
+        }
+    }
+
     // The pointer sits at the origin looking down +z.
     public class GazePointerTests
     {
@@ -20,6 +49,28 @@ namespace CardboardXR.Stereo.Tests
                     Object.DestroyImmediate(created);
             }
             m_Created.Clear();
+        }
+
+        [Test]
+        public void TrialBlocksPressAndPeekUntilReleased()
+        {
+            var pointer = CreatePointer();
+            var cube = CreateCube(new Vector3(0f, 0f, 2f));
+            var recorder = cube.AddComponent<PointerEventRecorder>();
+            pointer.UpdateGaze();
+            pointer.TriggerDown();
+            pointer.BlockTrialInput(true);
+            pointer.UpdateGaze();
+            Assert.IsNull(pointer.Target);
+            Assert.IsFalse(pointer.Peek(new Ray(Vector3.zero, Vector3.forward), out _, out _));
+            pointer.TriggerDown();
+            pointer.TriggerUp();
+            Assert.AreEqual("enter down up exit", recorder.ToString());
+            pointer.BlockTrialInput(false);
+            pointer.UpdateGaze();
+            pointer.TriggerDown();
+            pointer.TriggerUp();
+            Assert.AreEqual("enter down up exit enter down up click", recorder.ToString());
         }
 
         [Test]
@@ -90,6 +141,32 @@ namespace CardboardXR.Stereo.Tests
             panel.Toggle(eyes);
             Assert.Less(Vector3.Distance(panel.Centre,moved), .001f);
             Assert.AreEqual(Vector3.one, root.transform.localScale);
+        }
+
+        [Test]
+        public void PullingTheCornerResizesAroundTheCentreWithinLimits()
+        {
+            var root = Track(new GameObject("Browser"));
+            root.transform.position = Vector3.forward * 1.65f;
+            root.transform.localScale = Vector3.one * .002f;
+            var window = root.AddComponent<BombayBlues.UI.BBWindow>();
+            var centre = window.Centre;
+            var corner = centre + new Vector3(.4f, -.3f, 0);
+            window.BeginResize(corner);
+            window.Resize(centre + (corner - centre) * 1.25f);
+            Assert.AreEqual(1.25f, window.Scale, .001f, "The corner stays under the hand");
+            Assert.Less(Vector3.Distance(window.Centre, centre), .0001f);
+            window.Resize(centre + (corner - centre) * 9f);
+            Assert.AreEqual(BombayBlues.UI.BBWindow.MaxScale, window.Scale, .001f);
+            window.CancelResize();
+            Assert.AreEqual(1f, window.Scale, .001f, "Losing the hand restores the size");
+            // A second pull starts from the current size, not the original.
+            window.Resize(centre + (corner - centre) * 1.2f);
+            window.BeginResize(corner);
+            window.Resize(centre + (corner - centre) * .1f);
+            Assert.AreEqual(BombayBlues.UI.BBWindow.MinScale, window.Scale, .001f);
+            window.StepSize();
+            Assert.AreEqual(1f, window.Scale, .001f);
         }
 
         [Test]
@@ -225,7 +302,7 @@ namespace CardboardXR.Stereo.Tests
         }
 
         [Test]
-        public void RoomFingerSelectsOffsetButtonInsteadOfHeadTarget()
+        public void FingerOnlyHoversOverOffsetButtonUntilPinch()
         {
             var pointer = CreatePointer();
             var canvas = CreateWorldCanvas(Vector3.forward * 2f);
@@ -237,8 +314,6 @@ namespace CardboardXR.Stereo.Tests
             tile.onClick.AddListener(() => fingerClicks++);
             pointer.UpdateGaze();
             Assert.AreSame(centre.gameObject, pointer.Target);
-            var press = new BombayBlues.Input.BBHandCursor.TouchPress();
-            float now = 0;
             foreach (float depth in new[] { .39f, .43f, .48f, .49f })
             {
                 var tip = new Vector3(.12f, 0, 1).normalized * depth;
@@ -246,16 +321,24 @@ namespace CardboardXR.Stereo.Tests
                     BombayBlues.Input.BBHandCursor.RoomDirection(Vector3.zero, tip));
                 pointer.UpdateGaze();
                 Assert.AreSame(tile.gameObject, pointer.Target);
-                if (press.Step(pointer.Target, BombayBlues.Input.BBHandCursor.TouchDepth(pointer.TargetDistance) - tip.magnitude, now))
-                    Assert.IsTrue(pointer.TryControllerClick());
-                now += .05f;
+                pointer.Dwell(false);
+                Assert.Zero(fingerClicks);
             }
+            var previous = typeof(CardboardXR.Hands.PinchRouter).GetField("s_LastClick",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            var lastTime = previous.GetValue(null);
+            try
+            {
+                previous.SetValue(null,float.NegativeInfinity);
+                Assert.IsTrue(CardboardXR.Hands.PinchRouter.TryTouch(pointer));
+            }
+            finally { previous.SetValue(null,lastTime); }
             Assert.Zero(headClicks);
             Assert.AreEqual(1, fingerClicks);
         }
 
         [Test]
-        public void TouchPressClicksReachableButtonOnce()
+        public void RepeatedPinchReleaseClicksReachableButtonOnce()
         {
             var pointer = CreatePointer();
             var canvas = CreateWorldCanvas(Vector3.forward * BombayBlues.Shell.BBLauncher.k_Distance);
@@ -266,9 +349,6 @@ namespace CardboardXR.Stereo.Tests
             pointer.UpdateGaze();
             Assert.AreSame(button.gameObject, pointer.Target);
             Assert.AreEqual(2f, pointer.TargetDistance, .001f);
-            var touch = new BombayBlues.Input.BBHandCursor.TouchPress();
-            Assert.IsFalse(touch.Step(pointer.Target, BombayBlues.Input.BBHandCursor.TouchDepth(pointer.TargetDistance) - .4f, 0f));
-            Assert.IsTrue(touch.Step(pointer.Target, BombayBlues.Input.BBHandCursor.TouchDepth(pointer.TargetDistance) - .48f, .1f));
             var last = typeof(CardboardXR.Hands.PinchRouter).GetField("s_LastClick",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
             var previous = last.GetValue(null);

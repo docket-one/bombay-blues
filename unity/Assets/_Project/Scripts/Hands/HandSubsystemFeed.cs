@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using BombayBlues.Hands;
 using UnityEngine;
 using UnityEngine.XR.Hands;
 using UnityEngine.XR.Hands.Configuration;
@@ -17,7 +18,7 @@ namespace CardboardXR.Hands
     // TrackedHandedness) are the primary hand's, the one that drives the cursor (HandTracker.Primary).
     // Put it on the XR Origin. It runs after HandTracker and before BBHandPinch, BBGestures and
     // BBGrabber, which use its pinch. Logs [Hands].
-    [DefaultExecutionOrder(-115)]
+    [DefaultExecutionOrder(-119)]
     public class HandSubsystemFeed : MonoBehaviour
     {
         internal enum PoseKind { Aim, Grip, Pinch, Poke }
@@ -27,38 +28,16 @@ namespace CardboardXR.Hands
         const float k_HandednessRate = 0.3f;
         const float k_SideChangeMargin = 0.2f;
         const float k_StatusSeconds = 5f;
-        // A pinch only ends on k_OpenResults tracker results in a row that read the fingers open, with
-        // the hand at least k_EdgeMargin of the image from its edge: telling letting go from the hand
-        // leaving the camera's view, where most losses happen (0-10% from the edge in the logs; false
-        // opens read at most 2%, so 3% holds back few real releases).
-        const int k_OpenResults = 2;
-        // Longer than BBHandPinch's k_LostSeconds (0.25 s).
-        const float k_PinchKeptSeconds = 0.3f;
-        const float k_EdgeMargin = 0.03f;
-
         [SerializeField] HandTracker m_Tracker;
         [Tooltip("The XR Origin's camera offset, which XR Hands' poses are relative to; this object if unset.")]
         [SerializeField] Transform m_TrackingSpace;
         [Tooltip("The eyes: the pointing ray runs from them through the point between the thumb and index fingertips.")]
         [SerializeField] Transform m_Eyes;
-        // From the pinch study: fingertips about 2-3 cm apart pinched and 9.5-10.4 cm open.
-        [Tooltip("Fingertips closer than this, in meters, start a pinch.")]
-        [SerializeField] float m_PinchDistance = 0.05f;
-        [Tooltip("Fingertips farther apart than this, in meters, end a pinch.")]
-        [SerializeField] float m_ReleaseDistance = 0.07f;
-        [Tooltip("Fingertips at least this far apart, in meters, give a pinch value of 0.")]
-        [SerializeField] float m_OpenDistance = 0.09f;
-        [Tooltip("Fingertips this far apart in the image, over the palm's width there, end a pinch " +
-                 "whatever the hand's 3D shape says. The pinch study measured about 0.23 pinched and " +
-                 "1.8 to 2.1 open.")]
-        [SerializeField] float m_OpenRatio = 1f;
-
         // One tracked hand's side, pinch and joints as XR Hands sees them.
         sealed class Hand
         {
             public TrackedHand Tracked;
-            public PinchDetector Pinch;
-            public readonly HandTurnGate Turn = new();
+            public readonly BBPinchIntent Pinch = new();
             public readonly Vector3[] Landmarks = new Vector3[HandGeometry.JointCount];
             public readonly Pose[] Joints = new Pose[HandSkeleton.JointCount];
             public bool HasHand;
@@ -66,14 +45,44 @@ namespace CardboardXR.Hands
             // The smoothed chance that the hand is a right hand.
             public float RightChance;
             public int LastResult = -1;
-            public int PinchResult = -1;
-            public float LostSince = -1f;
-            public int OpenResults;
-            public bool LoggedEdge;
-            // Whether a pinch was held back during this turn, to log it once.
-            public bool LoggedTurn;
-            // When its pinch last started (unscaled time), so the cursor can go to the hand that pinched last.
-            public float PinchedAt = float.NegativeInfinity;
+            public float LastGood;
+            // The Android Vision detector read this hand's pinch, rather than BBPinchIntent.
+            public bool VisionPinch;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            AndroidJavaObject detector;
+            static bool s_NoDetector;
+
+            // Android Vision's pinch detector (GPL, QA builds only: vision/NOTICE.md). False when the
+            // build leaves it out, and BBPinchIntent, our own recognizer, takes the hand instead.
+            public bool ProcessVision(float now)
+            {
+                if (s_NoDetector) return false;
+                if (!(Tracked.VisionGap >= 0 && Tracked.VisionGap < 8 && Tracked.PinchRatio >= 0 &&
+                    Tracked.PinchRatio < 8 && Tracked.Presence >= .6f && Tracked.EdgeDistance >= .01f))
+                {
+                    Cancel();
+                    return true;
+                }
+                try { detector ??= new AndroidJavaObject("com.bombayblues.bridge.VisionBridge"); }
+                catch (AndroidJavaException)
+                {
+                    s_NoDetector = true;
+                    Debug.Log("[Hands] Pinches: BBPinchIntent (this build has no Android Vision detector)");
+                    return false;
+                }
+                int state = detector.Call<int>("sample", Tracked.VisionGap, Tracked.PinchRatio, Tracked.Presence);
+                Pinch.VisionState(state, now);
+                return true;
+            }
+            public void Dispose() => detector?.Dispose();
+#endif
+            public void Cancel()
+            {
+#if UNITY_ANDROID && !UNITY_EDITOR
+                if (Pinch.Usable) detector?.Call("clear");
+#endif
+                Pinch.Reset();
+            }
 
             public Handedness Side => !HasHand ? Handedness.Invalid : IsRight ? Handedness.Right : Handedness.Left;
             public string SideName => IsRight ? "right" : "left";
@@ -84,17 +93,18 @@ namespace CardboardXR.Hands
         XRHandSubsystem m_Subsystem;
         XRHandProviderUtility.SubsystemUpdater m_Updater;
         Hand[] m_Hands;
-        // Frames where the image gap read open while the fitting 3D shape held the pinch, for the status line.
-        int m_IgnoredOpens;
         float m_StatusStart;
         // XR Hands' updates since the last status line, early in the frame and just before rendering.
         int m_EarlyUpdates;
+        int expiredInTransit, stalled, ambiguous, lostTrack;
         int m_BeforeRenderUpdates;
 
         Hand PrimaryHand => m_Hands[m_Tracker.Primary.Index];
 
         // Which side the primary hand is reported as, or Invalid while it isn't tracked.
         public Handedness TrackedHandedness => PrimaryHand.Side;
+
+        public bool HasPose(Handedness side) => isActiveAndEnabled && OnSide(side) != null;
 
         public bool IsPinching => PrimaryHand.Pinch.IsPinched;
 
@@ -108,14 +118,18 @@ namespace CardboardXR.Hands
         public float PinchValueOf(int index)
         {
             var hand = m_Hands[index];
-            return !hand.HasHand ? 0f
+            return !hand.HasHand || !hand.Pinch.Usable ? 0f
                 : hand.Pinch.IsPinched ? 1f
-                : Mathf.InverseLerp(m_OpenDistance, m_PinchDistance, hand.Tracked.PinchDistance);
+                : hand.Pinch.Closure;
         }
 
         public Handedness SideOf(int index) => m_Hands[index].Side;
 
-        public float PinchStartedAt(int index) => m_Hands[index].PinchedAt;
+        public float PinchStartedAt(int index) => m_Hands[index].Pinch.StartedAt;
+        public float AimBeforePinch(int index) => m_Hands[index].Pinch.AimAt;
+        public bool Closing(int index) => m_Hands[index].Pinch.Closing;
+        public bool Released(int index) => m_Hands[index].Pinch.Released;
+        public bool Usable(int index) => isActiveAndEnabled && m_Hands[index].Pinch.Usable;
 
         // The pinch value of the hand on this side (its mesh's glow), 0 while none is there.
         public float PinchValueOn(Handedness side)
@@ -130,7 +144,7 @@ namespace CardboardXR.Hands
         {
             m_Hands = new Hand[m_Tracker.Hands.Length];
             for (var i = 0; i < m_Hands.Length; i++)
-                m_Hands[i] = new Hand { Tracked = m_Tracker.Hands[i], Pinch = new PinchDetector(m_PinchDistance, m_ReleaseDistance) };
+                m_Hands[i] = new Hand { Tracked = m_Tracker.Hands[i] };
             SubsystemManager.GetSubsystemDescriptors(s_Descriptors);
             foreach (var descriptor in s_Descriptors)
             {
@@ -177,11 +191,18 @@ namespace CardboardXR.Hands
             if (CardboardHandProvider.Feed == this)
                 CardboardHandProvider.Feed = null;
             foreach (var hand in m_Hands)
+            {
                 hand.HasHand = false;
+                hand.Cancel();
+                hand.LastResult = -1;
+            }
         }
 
         void OnDestroy()
         {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (m_Hands != null) foreach (var hand in m_Hands) hand?.Dispose();
+#endif
             m_Updater?.Destroy();
             m_Subsystem?.Destroy();
             m_Subsystem = null;
@@ -198,110 +219,41 @@ namespace CardboardXR.Hands
         void UpdateHand(Hand hand)
         {
             var tracked = hand.Tracked;
-            if (!tracked.IsTracking)
+            var now = Time.unscaledTime;
+            if (!Application.isFocused || !m_Tracker.isActiveAndEnabled || !tracked.FreshAt(now))
             {
-                if (hand.HasHand)
-                    Debug.Log($"[Hands] XR Hands lost the {hand.SideName} hand");
+                if (hand.HasHand && Application.isFocused && m_Tracker.isActiveAndEnabled)
+                {
+                    if (tracked.CanHold(now, hand.LastGood))
+                    {
+                        hand.Pinch.Hold();
+                        return;
+                    }
+                    if (!tracked.IsTracking) lostTrack++;
+                    else if (tracked.ResultCount <= tracked.AmbiguousThrough) ambiguous++;
+                    else if (tracked.CameraAgeAtResult > BBPinchIntent.StaleSeconds) expiredInTransit++;
+                    else stalled++;
+                }
                 hand.HasHand = false;
-                // A pinch outlasts a brief miss: dropping it at once read as the fingers opening when the
-                // hand came back, which let go of (and threw) what it held. Past BBHandPinch's grace
-                // the hand counts as lost, and the pinch goes.
-                if (hand.LostSince < 0f)
-                    hand.LostSince = Time.unscaledTime;
-                if (Time.unscaledTime - hand.LostSince > k_PinchKeptSeconds)
-                    hand.Pinch.Reset();
-                hand.Turn.Reset();
+                hand.Cancel();
+                hand.LastResult = -1;
                 return;
             }
-            hand.LostSince = -1f;
-
+            hand.LastGood = now;
+            hand.Pinch.Hold();
             if (tracked.ResultCount != hand.LastResult)
             {
                 hand.LastResult = tracked.ResultCount;
                 UpdateSide(hand);
-                var landmarks = tracked.ImageLandmarks;
-                hand.Turn.Update(PalmGesture.Facing(landmarks[PalmGesture.k_Wrist], landmarks[PalmGesture.k_IndexKnuckle],
-                    landmarks[PalmGesture.k_PinkyKnuckle], tracked.HandednessScore >= 0.5f), Time.unscaledTime);
+#if UNITY_ANDROID && !UNITY_EDITOR
+                hand.VisionPinch = hand.ProcessVision(now);
+#endif
             }
-            var wasPinched = hand.Pinch.IsPinched;
-            UpdatePinch(hand);
-            if (!wasPinched && hand.Pinch.IsPinched)
-                hand.PinchedAt = Time.unscaledTime;
-        }
-
-        // The fingertips' gap in the model's 3D hand shape decides the pinch, except that closed
-        // fingers hide each other and collapse that shape: the tracker then reuses the last one it
-        // trusted, whose fingertips are still together, and a hand that has opened goes on reading as
-        // pinched. The gap in the image over the palm's width there comes straight from the 2D
-        // landmarks, which survive that, so it ends a pinch on its own. It only ever opens a pinch,
-        // never closes one, since it's the noisier of the two when the hand is edge-on.
-        //
-        // And only after a collapse. While the shape still fits, it's the better witness: pressing
-        // the fingertips together hides one behind the other, and on the iPhone the image then
-        // threw one away, reading 1.0 to 1.6 palm-widths open for up to 0.8 s at a time, while the
-        // 3D shape kept them together. Every pinch lost dragging a cube was that.
-        //
-        // A pinch doesn't start while the hand is turning over (HandTurnGate): passing edge-on, the
-        // shape squeezes the fingertips together for a few frames.
-        void UpdatePinch(Hand hand)
-        {
-            var tracked = hand.Tracked;
-            var newResult = tracked.ResultCount != hand.PinchResult;
-            hand.PinchResult = tracked.ResultCount;
-            if (!hand.Pinch.IsPinched)
-            {
-                hand.OpenResults = 0;
-                if (!tracked.ShapeFits)
-                    return;
-                var wouldClose = tracked.PinchDistance < m_PinchDistance;
-                if (wouldClose && hand.Turn.IsTurning)
-                {
-                    if (!hand.LoggedTurn)
-                        Debug.Log($"[Hands] Fingertips {tracked.PinchDistance * 100f:F1} cm apart while the {hand.SideName} hand turned over; not a pinch");
-                    hand.LoggedTurn = true;
-                }
-                else
-                {
-                    hand.Pinch.Update(tracked.PinchDistance);
-                }
-                if (!hand.Turn.IsTurning)
-                    hand.LoggedTurn = false;
-                return;
-            }
-
-            // Pinched: whether this result says the fingers have opened, by the 3D shape while it fits,
-            // by the image's gap once it has collapsed.
-            var opens = tracked.ShapeFits ? tracked.PinchDistance > m_ReleaseDistance : tracked.PinchRatio > m_OpenRatio;
-            if (tracked.ShapeFits && !opens && tracked.PinchRatio > m_OpenRatio)
-                m_IgnoredOpens++;
-            if (!opens)
-            {
-                hand.OpenResults = 0;
-                hand.LoggedEdge = false;
-                return;
-            }
-            if (!newResult)
-                return;
-            // Near the image's edge the fingers are often partly out of view, and read open as the hand
-            // leaves it: that's a hand being lost, not let go, so the pinch holds. Either the hand comes
-            // back into view or it's lost (and what it held stays where it was).
-            var edge = tracked.EdgeDistance;
-            if (edge < k_EdgeMargin)
-            {
-                if (!hand.LoggedEdge)
-                    Debug.Log($"[Hands] Fingers read open {edge * 100f:F0}% from the image's edge; holding the pinch");
-                hand.LoggedEdge = true;
-                hand.OpenResults = 0;
-                return;
-            }
-            // And only once it lasts: a single result can be a glitch.
-            if (++hand.OpenResults < k_OpenResults)
-                return;
-            if (!tracked.ShapeFits)
-                Debug.Log($"[Hands] Fingers opened to {tracked.PinchRatio:F2} of the palm's width; ending the pinch, " +
-                          "whose 3D shape had collapsed");
-            hand.Pinch.Reset();
-            hand.OpenResults = 0;
+            if (hand.VisionPinch) return;
+            var points = tracked.ImageLandmarks;
+            hand.Pinch.Observe(tracked.ResultCount, now, tracked.ObservedAt, tracked.MetricGap,
+                tracked.PinchRatio, tracked.Presence, tracked.ShapeFits, tracked.EdgeDistance,
+                BBPinchIntent.Facing(points[0], points[5], points[17]));
         }
 
         void UpdateSide(Hand hand)
@@ -437,10 +389,11 @@ namespace CardboardXR.Hands
                 if (device != null)
                     status += $", device pinch {device.pinchValue.ReadValue():F2} (touched {device.pinchTouched.isPressed})";
             }
-            status += $"; {m_EarlyUpdates} early and {m_BeforeRenderUpdates} before-render updates; {m_IgnoredOpens} frames " +
-                      "the image read open fingers while the 3D shape held the pinch";
+            status += $"; {m_EarlyUpdates} early and {m_BeforeRenderUpdates} before-render updates" +
+                $"; pose drops lost={lostTrack} overlap={ambiguous} late={expiredInTransit} stalled={stalled}";
+            expiredInTransit = stalled = ambiguous = lostTrack = 0;
             Debug.Log(status);
-            m_EarlyUpdates = m_BeforeRenderUpdates = m_IgnoredOpens = 0;
+            m_EarlyUpdates = m_BeforeRenderUpdates = 0;
         }
 
         void OnUpdatedHands(XRHandSubsystem subsystem, XRHandSubsystem.UpdateSuccessFlags flags, XRHandSubsystem.UpdateType updateType)

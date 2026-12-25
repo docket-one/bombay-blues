@@ -170,4 +170,63 @@ In Your Room the rear camera texture is sampled within a tracked hand mesh. Its 
 
 The display uses 35% of the lens separation during passthrough and restores the normal separation on exit. The background is a single camera plane. The tracked geometry estimates hand boundaries. Neither pixel-accurate segmentation nor environmental depth reconstruction is provided. Check for double images and outline shift with a headset before accepting visual alignment.
 
-On an unlocked QA phone, launch with the Android integer extra `qaRoom=1` to exercise eight seconds of passthrough after Home. The RoomQA log shows drawn frames, images accepted by the hand tracker, frames matched against the displayed camera during initialization, peak hands, and eye separation before and after exit. A zero peak cannot validate hand alignment. No recording is needed.
+On an unlocked QA phone, launch with the Android integer extra `qaRoom=1` to exercise approximately eighteen seconds of passthrough after Home. The RoomQA log shows drawn frames, images accepted by the hand tracker, frames matched against the displayed camera during initialization, peak hands, and eye separation before and after exit. A zero peak cannot validate hand alignment. No recording is needed.
+
+### Room toolbar and placement
+
+1. Open Your Room. The launcher should remain at its usual distance with a translucent panel and compact app icons. Look down to find the toolbar. Turn the palm toward the camera and pinch to bring the toolbar back in front. Controls opens Quick settings.
+2. Slowly move the camera sideways facing a textured, well-lit table. Choose Scan and check that Stop is available even while localizing. Check the surface count. The full scan times out after 75 seconds if localization stalls. Hand tracking stays enabled in passthrough.
+3. Pin the launcher after tracking starts. Move sideways and verify the window stays in place. Change pages without losing the pin. Pinch and drag the header to detach, then press Pin again. Recenter or closing Apps releases the pin.
+4. Choose Clock after the scan has found a horizontal surface. Point at the interior of the table and pinch. Pick up the clock by grip or pinch and release it above another scanned area. Check the clock returns to its last surface for an invalid drop. Remove clears it. Anchors live for this room session.
+5. Return Home and verify the room toolbar, clock and scanning are gone. Check full stereo separation and the original Home dock. The QA launch option qaRoom=1 tests toolbar state, scan start and end, hand pause state, tracking, frame count and return. It attempts one launcher anchor during tracking and reports whether it was located. It never simulates a physical pinch or saves camera imagery.
+
+### Your Room hand acceptance
+
+1. Hold the phone in landscape. Show one whole hand about 30–50 cm from the rear camera. Pass the hand across a panel. Camera pixels inside the tracked outline should cover the panel in both eyes. Check gaps between fingers, edges and tracking delay. The cutout is a landmark approximation.
+2. Aim the index fingertip at Controls. The white dot should turn mint. Push forward about 4 cm without leaving the control. Confirm one settings panel opens and holding still does not select again. Repeat by closing and releasing a pinch. Check that holding the palm toward you does not steal the button pinch.
+3. Check dragging on the window header, slider adjustment and recovery from a lost hand. Check the normal Home hand after exit.
+4. The RoomQA foreground counter counts frames for which the renderer was submitted, not verified pixels. Hover counts require a tracked hand and an interactive target. Compare these with click counts and the wearer's report. Zero hands, missing highlight or a failed activation leaves acceptance open.
+
+### Cinema return without capture
+
+On the connected QA phone with Cinema already installed, run `python -B unity/Tools/check_cinema_return.py --power`. The QA launch plays the bundled film twice, without enabling ScreenSnap, opening the photo picker or sharing the screen. The runner prints numeric Android samples and checks both decode progress and Home returns. Remove `--power` for normal power management. Both modes retain Android's real thermal limits.
+
+The covered interval runs from the end of the fade to the new scene being ready. Total exit time also includes the outward fade. Compare the covered interval with the prior 733 ms on the same G57. Check the Home resume flag on memory-rich devices. Low memory must release the parked scene. Keep a separate result for actual recording cadence. A successful playback transition cannot establish encoded video timestamps, battery drain or long-session stability.
+
+### Repeated Cinema playback
+
+Use `python -B unity/Tools/check_cinema_return.py --sustained` to check four separate launches of the bundled 1080p film in the same process. This does not start ScreenSnap. Five advancing decoder samples per visit, four successful returns with the recorder idle, and no detected crash or severe thermal pressure are required. Report actual thermal state and memory through the run. Median FPS comes from five-second Unity intervals after decoder startup. The idle camera rate measures CPU conversions only in intervals with zero hand placements, not sensor FPS or battery consumption.
+
+Compare repeated runs under matched power and starting temperature conditions. Avoid interpreting this short QA check as evidence of long-term stability or battery life. A thermal interruption is an incomplete run. Do not override thermal status to keep the measurement going.
+
+### Thermal forecast checks
+
+Run the Unity EditMode PowerBudgetTests and `python -B unity/Tools/test_cinema_return.py` for local checks. The Android policy reads the 10-second forecast no more often than every 10 seconds. The trigger of 0.88 is a provisional tuning choice from one Moto G57 trace. Other phones may report different values or no forecast at all.
+
+| Trigger | Eye resolution per axis | Frame rate ceiling |
+| --- | --- | --- |
+| Normal | Configured | Configured |
+| Light pressure or battery saver | 88% | 60 fps |
+| Android moderate, or light with forecast at least 0.88 | 76% | 60 fps |
+| Severe, very low discharging battery or low memory | 69% | 30 fps |
+| Critical heat or worse | 60% | 30 fps |
+
+Existing lower frame targets take precedence. Recovery requires 30 seconds below the current tier for each step. For a later authorized hardware run, compare the individual thermal changes with actual Android status, rendered FPS, small text legibility, and hand reacquisition. The budget can increase before the reported status changes. A forecast alone does not establish that a device overheated.
+
+### Continuous Cinema playback and battery
+
+The movie target is three hours of sustained viewing. Start with a six-minute unplugged check, followed by 30 minutes and 180 minutes on approved devices. The QA-only trial repeats one installed 1080p clip using a single player. It does not exercise long-file seeking, variable frame rates, HDR, every codec or headset ventilation. Validate those separately with representative full-length, authorized films. Record initial thermal state, room temperature if known, brightness, headset, sound output, hand tracking, battery state and device model for comparisons.
+
+Use an unlocked, cool QA device with Cinema installed. Verify the exact APK with `python -B unity/Tools/verify_qa.py --only`. Check that no capture or other session is active. Launch the QA activity with integer extras `dof=3`, `demo=0` (confirm Cinema is still first in DemoCatalog) and `qaMovieSeconds=360`, `1800` or `10800`. Add a fresh increasing integer with PowerShell `--ei qaMovieRun $([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())` for each launch. Replayed trials are ignored. In this mode gaze and player controls are blocked. Use Android Home or reconnect USB to interrupt. Clock drift over two seconds ends a continuous test. Do not combine with other QA launch modes. Wait for the MovieQA ready event before disconnecting USB. The app waits up to 90 seconds for disconnection. The test closes itself when finished or interrupted, including severe thermal status, low battery, stalled playback or reconnection. Reconnect after it closes.
+
+Before starting another session, run `python -B unity/Tools/movie_endurance.py`. The tool reads only MovieQA events. The three values for temperature, memory and heap are initial, peak and final samples. Unity FPS describes rendering, not film FPS. Verify progress and check decoder and audio errors separately. Missing terminal events, long gaps and partial trials do not count as passes. A missing or inconsistent charge delta does not establish drain. A measured charge delta includes the whole phone. Never extrapolate the six-minute result to a three-hour guarantee.
+
+#### Continuous-file diagnostic
+
+Run `python -B unity/Tools/make_movie_fixture.py unity/Builds/BombayBlues-Cinema-3h.mp4` on the QA PC with FFmpeg, ffprobe and a monospace font (override with `--font`). Confirm 259200 frames, 1920×1080 H.264 at 24 fps and 10800 seconds on both streams. The clock and moving bar change on every frame. A brief stereo pulse coincides with SYNC every second. The generator refuses to overwrite files. Keep the output local and outside the APK, store and Git.
+
+With a separately approved device window, check available space and stage only this diagnostic file under the same basename in `/sdcard/Android/data/com.bombayblues.vr.qa/files/`. Check its SHA256 against the PC copy. Add integer extra `qaMovieClock=1` to the trial launch above. This mode waits for unplug before starting the player. A missing file or incompatible duration or frame rate ends the test. It never substitutes the trailer. Use the shorter durations to check the same file from the start before reserving the device for the full run. Keep ScreenSnap off.
+
+The report identifies the source. For the clock, check no frame reversals and at most two seconds of sampled deviation from elapsed time. The three-hour clock also requires the playback end event. These coarse samples can detect interruptions and accumulated delay. They cannot certify audio sync or smooth presentation between samples. Check the pulse against the visible cue at the start, middle and end, then repeat with a representative high-motion feature to evaluate real decoding load. Preserve the results before launching another session.
+
+The offline report divides playback into approximately five-minute intervals using observed sample boundaries. Compare Unity render FPS, battery temperature, private and shared memory apportioned to the process (PSS), peak Android status and peak rendering budget across intervals. The first sampled status of at least 2 and the first budget level of at least 2 are reported separately. A forecast can trigger a reduction early. An incomplete session withholds all charge deltas. A USB start timeout has zero samples and must be repeated.

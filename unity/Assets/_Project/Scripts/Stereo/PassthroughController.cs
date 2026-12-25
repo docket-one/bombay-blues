@@ -62,15 +62,13 @@ namespace CardboardXR.Stereo
 
         public bool IsOn => m_On;
         public const float RoomBaseline = .35f;
-        static readonly int RoomImage = Shader.PropertyToID("_BBRoomImage");
+        static readonly int RoomPlane = Shader.PropertyToID("_BBRoomPlane");
         static readonly int RoomCamera = Shader.PropertyToID("_BBRoomCamera");
-        static readonly int RoomFrustum = Shader.PropertyToID("_BBRoomFrustum");
         static readonly int RoomVisible = Shader.PropertyToID("_BBRoomVisible");
 
         static void ClearRoomImage()
         {
             Shader.SetGlobalFloat(RoomVisible, 0f);
-            Shader.SetGlobalTexture(RoomImage, Texture2D.blackTexture);
         }
         // Advance only after a usable frame has been drawn. Hand inference can
         // legitimately reject the same frame when its pose timestamp differs.
@@ -160,6 +158,15 @@ namespace CardboardXR.Stereo
             Debug.Log(on ? "[Passthrough] On" : "[Passthrough] Off");
         }
 
+        // Preserve the full camera field, without upscaling smaller provider images.
+        public static int RoomHeight(int standard, int source, int level)
+        {
+            int baseline = Mathf.Max(16, standard);
+            int desired = level >= PowerBudget.Moderate ? baseline :
+                Mathf.Max(baseline, level == 0 ? 1080 : 900);
+            return source < 16 ? baseline : Mathf.Min(source, desired);
+        }
+
         void OnCameraFrame(ARCameraFrameEventArgs args)
         {
             var source = m_CameraManager.cameraMaterial;
@@ -172,6 +179,8 @@ namespace CardboardXR.Stereo
             if (!TryWidenDisplayTransform(args.displayMatrix.Value, out var widened, out var min, out var max))
                 return;
 
+            // AR providers can publish the same frame more than once per display refresh.
+            if (m_HasImage && args.timestampNs > 0 && args.timestampNs == m_LastStamp) return;
             if (m_CameraMaterial == null)
             {
                 m_CameraMaterial = new Material(source) { name = "Passthrough Camera" };
@@ -182,7 +191,10 @@ namespace CardboardXR.Stereo
             m_CameraMaterial.SetMatrix(k_DisplayTransformId, widened);
 
             var size = max - min;
-            EnsureTexture(Screen.width * size.x / (Screen.height * size.y));
+            var image = args.textures[0];
+            int shortEdge = image ? Mathf.Min(image.width, image.height) : 0;
+            EnsureTexture(Screen.width * size.x / (Screen.height * size.y),
+                RoomHeight(m_TextureHeight, shortEdge, PowerBudget.Current));
             DrawCameraImage();
             if (!args.timestampNs.HasValue || args.timestampNs != m_LastStamp)
             {
@@ -247,9 +259,8 @@ namespace CardboardXR.Stereo
             return true;
         }
 
-        void EnsureTexture(float aspect)
+        void EnsureTexture(float aspect, int height)
         {
-            var height = Mathf.Max(16, m_TextureHeight);
             var width = Mathf.Max(16, Mathf.RoundToInt(height * aspect));
             if (m_Texture != null && m_Texture.width == width && m_Texture.height == height)
                 return;
@@ -371,11 +382,10 @@ namespace CardboardXR.Stereo
             var step = 1f - Mathf.Exp(-Time.unscaledDeltaTime / k_FocusSeconds);
             m_ShownDistance = Mathf.Exp(Mathf.Lerp(Mathf.Log(m_ShownDistance), Mathf.Log(target), step));
             var d = m_ShownDistance;
-            // Project the live texture back onto only the tracked hand silhouette.
-            // This uses the exact off-centre frustum of the widened camera quad.
+            // Project hand markers onto the same plane as the live camera.
+            var origin = m_ArCamera.transform.position;
+            Shader.SetGlobalVector(RoomPlane, new Vector4(origin.x, origin.y, origin.z, d));
             Shader.SetGlobalMatrix(RoomCamera, m_ArCamera.transform.worldToLocalMatrix);
-            Shader.SetGlobalVector(RoomFrustum, new Vector4(m_FrustumCenter.x, m_FrustumCenter.y, m_FrustumSize.x, m_FrustumSize.y));
-            Shader.SetGlobalTexture(RoomImage, m_Texture);
             Shader.SetGlobalFloat(RoomVisible, 1f);
             var screen = m_Screen.transform;
             screen.SetLocalPositionAndRotation(new Vector3(m_FrustumCenter.x * d, m_FrustumCenter.y * d, d), Quaternion.identity);

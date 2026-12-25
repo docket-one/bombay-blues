@@ -36,6 +36,27 @@ namespace CardboardXR.Hands
 
         // Goes up by one with each result placed.
         public int ResultCount { get; internal set; }
+        public float ObservedAt { get; internal set; }
+        public float CameraAgeAtResult { get; internal set; }
+        internal int AmbiguousThrough = -1;
+        public float VisionGap { get; internal set; }
+        public Vector3 MeasuredJoint(int index) =>
+            ResultJoints[index] != Vector3.zero ? ResultJoints[index] : Joints[index];
+
+        // Preserve ownership briefly without accepting any input from a late frame.
+        public bool CanHold(float now, float lastGood) => IsTracking && ResultCount > AmbiguousThrough &&
+            now >= lastGood && now - lastGood <= .18f;
+
+        public float MetricGap { get; internal set; }
+        // Validate capture latency when a result arrives. Between results the
+        // relevant clock is the time since delivery. Counting camera latency
+        // again on every render dropped a live hand at 20 Hz input / 60 Hz UI.
+        public static bool RecentResult(float ageAtDelivery, float sinceDelivery) =>
+            ageAtDelivery >= 0 && ageAtDelivery <= BombayBlues.Hands.BBPinchIntent.StaleSeconds &&
+            sinceDelivery >= 0 && sinceDelivery <= .125f;
+
+        public bool FreshAt(float now) => IsTracking && ResultCount > AmbiguousThrough &&
+            RecentResult(CameraAgeAtResult, now - ObservedAt);
 
         // For the latest result: the thumb and index fingertips' distance in the image over the palm's
         // size there, from the model's 2D landmarks, its most reliable output; its hand presence
@@ -89,6 +110,8 @@ namespace CardboardXR.Hands
         internal readonly OneEuroFilter DepthFilter;
         // The latest result's smoothed joints, their image's time, and the palm's smoothed speed, which
         // every joint is moved on by (see HandTracker.PredictJoints).
+        internal readonly BombayBlues.Hands.BBHandContour Contour = new();
+        internal readonly Vector3[] ObservedJoints = new Vector3[HandGeometry.JointCount];
         internal readonly Vector3[] ResultJoints = new Vector3[HandGeometry.JointCount];
         internal Vector3 HandSpeed;
         internal readonly PalmStabilizer Stabilizer = new();
@@ -132,6 +155,7 @@ namespace CardboardXR.Hands
             DepthFilter.Reset();
             HandSpeed = Vector3.zero;
             Stabilizer.Reset();
+            Contour.Reset();
             HasGoodShape = false;
         }
 

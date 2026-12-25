@@ -34,6 +34,9 @@ namespace CardboardXR.Stereo
             m_LastGcCount = GC.CollectionCount(0);
         }
 
+        public static float HitchThreshold(float configuredMs, int targetFps) =>
+            Mathf.Max(configuredMs, 1500f / (targetFps > 0 ? targetFps : 60));
+
         void Update()
         {
             FrameTimingManager.CaptureFrameTimings();
@@ -42,7 +45,8 @@ namespace CardboardXR.Stereo
             var collections = gcCount - m_LastGcCount;
             m_LastGcCount = gcCount;
 
-            if (deltaTime * 1000f > m_HitchMilliseconds && m_PendingHitch == null)
+            if (Debug.isDebugBuild && m_PendingHitch == null &&
+                deltaTime * 1000f > HitchThreshold(m_HitchMilliseconds, Application.targetFrameRate))
             {
                 m_PendingHitch = $"{deltaTime * 1000f:F1} ms at {DateTime.Now:HH:mm:ss.fff}, frame {Time.frameCount}, " +
                                  $"GCs {collections}, heap {GC.GetTotalMemory(false) / 1e6:F1} MB";

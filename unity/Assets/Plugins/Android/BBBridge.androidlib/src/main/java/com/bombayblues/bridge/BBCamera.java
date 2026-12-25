@@ -65,6 +65,14 @@ public final class BBCamera {
     private final ByteBuffer[] frames = new ByteBuffer[3];
     private final long[] stamps = new long[3];
     private volatile int published = -1;
+    // Skip YUV conversion when inference is searching slowly. A burst of requests
+    // restores full camera cadence without closing or reconfiguring Camera2.
+    private volatile long lastRequest, fullRateUntil;
+    private volatile long lastConverted, deferUntil;
+
+    public void deferConversion(int milliseconds) {
+        deferUntil = SystemClock.elapsedRealtimeNanos() + Math.min(280, Math.max(0, milliseconds)) * 1000000L;
+    }
     private volatile int count;
     private int width, height;
     private float fx, fy, cx, cy;
@@ -300,14 +308,20 @@ public final class BBCamera {
     }
 
     private void onImage(ImageReader r) {
-        Image image = r.acquireLatestImage();
+        Image image;
+        try { image = r.acquireLatestImage(); }
+        catch (IllegalStateException closed) { return; }
         if (image == null) return;
         try {
             long start = SystemClock.elapsedRealtimeNanos();
+            if (start < deferUntil) return; // finally still closes the acquired image
+            if (published >= 0 && start > fullRateUntil &&
+                (start - lastConverted < 55000000L || start - lastRequest > 400000000L)) return;
             int target = (published + 1 + 3) % 3;
             convert(image, frames[target]);
             stamps[target] = image.getTimestamp() + clockOffsetNs;
             published = target;
+            lastConverted = start;
             count++;
             convertNanos = SystemClock.elapsedRealtimeNanos() - start;
         } finally {
@@ -375,7 +389,15 @@ public final class BBCamera {
     public float convertMs() { return convertNanos / 1e6f; }
 
     /** The newest finished frame's buffer index, or -1 before the first. */
-    public int latest() { return published; }
+    public int latest() {
+        long now = SystemClock.elapsedRealtimeNanos();
+        deferUntil = 0;
+        if (now - lastRequest < 115000000L) fullRateUntil = now + 250000000L;
+        lastRequest = now;
+        int index = published;
+        // Frames retained during a long gap must not act as new hand input.
+        return index >= 0 && now - lastConverted > 120000000L ? -1 : index;
+    }
     public ByteBuffer frame(int index) { return frames[index]; }
     public long stamp(int index) { return stamps[index]; }
 

@@ -54,7 +54,7 @@ namespace CardboardXR.Stereo
             {
                 Debug.Log($"[Perf] No thermal or battery readings: {e.Message}");
             }
-            SampleThreads(out _);
+            if (Debug.isDebugBuild) SampleThreads(out _);
             m_LastTime = Time.realtimeSinceStartupAsDouble;
             m_NextLog = Time.unscaledTime + m_Interval;
         }
@@ -116,6 +116,7 @@ namespace CardboardXR.Stereo
             m_PreviousFrame = now;
             var seconds = now - m_LastTime;
             m_LastTime = now;
+            if (!Debug.isDebugBuild) return;
             m_GroupTicks.Clear();
             if (!SampleThreads(out var totalTicks) || seconds <= 0)
                 return;
@@ -192,7 +193,7 @@ namespace CardboardXR.Stereo
             try
             {
                 var status = m_PowerManager.Call<int>("getCurrentThermalStatus");
-                var headroom = m_PowerManager.Call<float>("getThermalHeadroom", 10);
+                var headroom = PowerBudget.Forecast;
                 return $"thermal status {status}, headroom {headroom:F2}";
             }
             catch (Exception e)

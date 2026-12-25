@@ -86,7 +86,7 @@ def thermal_status():
         raise RuntimeError("Cannot determine device thermal status")
     return int(match[1])
 
-def run(folder,seconds=30,offline=False,pan=False,cross=False):
+def run(folder,seconds=30,offline=False,pan=False,cross=False,power=False):
     if thermal_status()>=2:
         raise RuntimeError("Wait for the device to cool before launching the QA trial")
     if re.search(r"ServiceRecord.*(BBProjection|BBSnapSound)",adb("shell","dumpsys","activity","services",PKG)):
@@ -102,7 +102,7 @@ def run(folder,seconds=30,offline=False,pan=False,cross=False):
     old=captures()
     adb("shell","am","force-stop",PKG)
     print(adb("shell","am","start","-W","-n",PKG+"/com.unity3d.player.UnityPlayerGameActivity",
-              "--ei","qaStore","1","--ei","qaCross","1" if cross else "0",
+              "--ei","qaPower","1" if power else "0","--ei","qaStore","1","--ei","qaCross","1" if cross else "0",
               "--ei","qaInstallCinema","1" if cross and not offline else "0",
               "--ei","qaCurve","1" if cross else "0","--ei","qaPan","1" if pan else "0","--ei","qaDuration",str(seconds),"--ei","dof","3"),flush=True)
     pid=adb("shell","pidof","-s",PKG).strip()
@@ -136,6 +136,8 @@ def run(folder,seconds=30,offline=False,pan=False,cross=False):
             raise RuntimeError("Smoke test timed out")
     finally:
         monitor.wait(timeout=seconds+70)
+    if power and ("QA simulated minimum=2" not in log or "[Thermal] Applied fps=30" not in log):
+        raise RuntimeError("Did not exercise the simulated power reduction")
     if cross:
         routes=re.findall(r"\[Snap\] Now recording ([a-z-]+)",log)
         if routes!=["home","cinema","home"] or "[Cinema] Curve chart" not in log:
@@ -169,5 +171,6 @@ if __name__=="__main__":
     parser.add_argument("--offline",action="store_true",help="Disconnect the QA content origin before launch")
     parser.add_argument("--pan",action="store_true",help="Off-headset only. Script the Beach camera during the capture.")
     parser.add_argument("--cross",action="store_true",help="Record through Home and the Cinema QA grid. Installs Cinema from the QA Store if missing unless --offline.")
+    parser.add_argument("--power",action="store_true",help="Simulate reduced rendering budgets without changing Android temperature state.")
     args=parser.parse_args()
-    run(args.folder,args.seconds,args.offline,args.pan,args.cross)
+    run(args.folder,args.seconds,args.offline,args.pan,args.cross,args.power)

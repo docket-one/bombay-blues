@@ -28,6 +28,7 @@ namespace BombayBlues.UI
         // The Quick settings "UI sounds" switch.
         public static bool Enabled { get; set; } = true;
 
+        public static bool MediaMenu { get; set; }
         static AudioSource[] s_Voices;
         static AudioClip[] s_Clips;
         static int s_Next;

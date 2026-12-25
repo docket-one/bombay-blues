@@ -10,6 +10,7 @@ namespace CardboardXR.Hands
         // The whole image, fitted into the square detector input.
         public static void SampleLetterbox(NativeArray<byte> rgba, int width, int height, Letterbox letterbox, float[] output)
         {
+            var pixels = rgba.Reinterpret<Color32>(1);
             var size = letterbox.inputSize;
             var i = 0;
             for (var y = 0; y < size; y++)
@@ -17,7 +18,7 @@ namespace CardboardXR.Hands
                 for (var x = 0; x < size; x++)
                 {
                     var image = (new Vector2(x + 0.5f, y + 0.5f) - letterbox.offset) / letterbox.scale;
-                    Sample(rgba, width, height, image, output, ref i);
+                    Sample(pixels, width, height, image, output, ref i);
                 }
             }
         }
@@ -25,6 +26,7 @@ namespace CardboardXR.Hands
         // The region, upright, into a size x size input.
         public static void SampleRegion(NativeArray<byte> rgba, int width, int height, HandRegion region, int size, float[] output)
         {
+            var pixels = rgba.Reinterpret<Color32>(1);
             var first = region.CropToImage(new Vector2(0.5f / size, 0.5f / size));
             var stepX = region.CropToImage(new Vector2(1.5f / size, 0.5f / size)) - first;
             var stepY = region.CropToImage(new Vector2(0.5f / size, 1.5f / size)) - first;
@@ -33,12 +35,12 @@ namespace CardboardXR.Hands
             {
                 var rowStart = first + stepY * y;
                 for (var x = 0; x < size; x++)
-                    Sample(rgba, width, height, rowStart + stepX * x, output, ref i);
+                    Sample(pixels, width, height, rowStart + stepX * x, output, ref i);
             }
         }
 
         // At a point in image pixels, where pixel centers are at +0.5.
-        static void Sample(NativeArray<byte> rgba, int width, int height, Vector2 point, float[] output, ref int i)
+        static void Sample(NativeArray<Color32> rgba, int width, int height, Vector2 point, float[] output, ref int i)
         {
             var fx = point.x - 0.5f;
             var fy = point.y - 0.5f;
@@ -56,12 +58,12 @@ namespace CardboardXR.Hands
             output[i++] = color.z / 255f;
         }
 
-        static void Add(NativeArray<byte> rgba, int width, int height, int x, int y, float weight, ref Vector3 color)
+        static void Add(NativeArray<Color32> rgba, int width, int height, int x, int y, float weight, ref Vector3 color)
         {
             if (weight <= 0f || x < 0 || y < 0 || x >= width || y >= height)
                 return;
-            var p = (y * width + x) * 4;
-            color += new Vector3(rgba[p], rgba[p + 1], rgba[p + 2]) * weight;
+            var pixel = rgba[y * width + x];
+            color += new Vector3(pixel.r, pixel.g, pixel.b) * weight;
         }
     }
 }

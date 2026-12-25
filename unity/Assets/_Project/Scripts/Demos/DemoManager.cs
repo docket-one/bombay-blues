@@ -45,10 +45,14 @@ namespace CardboardXR.Demos
             Debug.Log("[Demos] Released inactive Home on low memory");
         }
 
+        // Thermal throttling alone does not mean RAM is scarce. Rebuilding Home on a
+        // throttled CPU costs more than resuming its suspended, static environment.
+        public static bool CanKeepHome(bool lowMemory, int ramMB) => !lowMemory && ramMB >= 5500;
+
         bool ParkHome(Scene scene)
         {
             // Only the static single-environment Home is eligible. Never retain an app.
-            if (memoryPressure || SystemInfo.systemMemorySize < 5500 || scene.rootCount != 1 ||
+            if (!CanKeepHome(memoryPressure, SystemInfo.systemMemorySize) || scene.rootCount != 1 ||
                 scene.path != m_Catalog.LobbyScenePath) return false;
             var root = scene.GetRootGameObjects()[0];
             if (!root.TryGetComponent<VirtualEnvironment>(out var environment) ||
@@ -72,6 +76,7 @@ namespace CardboardXR.Demos
 
         // The scene shown now is about to be left: overlays opened for it close (Bombay Blues' shell).
         public event System.Action Leaving;
+        public event System.Action<string> LoadFailed;
 
         // Each demo's own log lines ([Video] and so on: its scene's name) go to the session log too,
         // so a new demo's do without listing its tag anywhere.
@@ -95,6 +100,17 @@ namespace CardboardXR.Demos
                 yield break;
             }
             var index = LaunchOptions.GetInt("demo", -1);
+#if DEVELOPMENT_BUILD && UNITY_ANDROID && !UNITY_EDITOR
+            if (index == 0 && Application.identifier == "com.bombayblues.vr.qa")
+            {
+                int seconds = LaunchOptions.GetInt("qaMovieSeconds", 0);
+                if (seconds != 0 && !LaunchOptions.ArmMovieTrial(seconds, LaunchOptions.GetInt("qaMovieRun", 0)))
+                {
+                    Debug.LogWarning("[MovieQA] Ignoring invalid or repeated trial");
+                    index = -1;
+                }
+            }
+#endif
             if (m_Catalog.TryGet(index, out var entry) && StoreFiles.Ready(entry.Id))
             {
                 Debug.Log($"[Demos] Starting in demo {index} ({entry.Id}), from the launch option");
@@ -139,7 +155,14 @@ namespace CardboardXR.Demos
 #endif
             if (m_Busy || m_Current == null)
                 return;
+            Debug.Log($"[Demos] Exit requested app={m_Current.Id} budget={PowerBudget.Current}");
             StartCoroutine(Switch(null));
+        }
+
+        static AsyncOperation TryLoad(string path)
+        {
+            try { return SceneManager.LoadSceneAsync(path, LoadSceneMode.Additive); }
+            catch (System.Exception e) { Debug.LogException(e); return null; }
         }
 
         // Unloads what's loaded and loads the demo, or the lobby for null.
@@ -148,6 +171,7 @@ namespace CardboardXR.Demos
             if (next != null && !StoreFiles.Ready(next.Id))
             {
                 Debug.LogWarning("[Store] Install first: " + next.Id);
+                LoadFailed?.Invoke(next.Title + " is unavailable. Check the Store");
                 yield break;
             }
             m_Busy = true;
@@ -161,6 +185,8 @@ namespace CardboardXR.Demos
                 else
                     yield return m_Fade.FadeTo(1f, k_FadeOutSeconds);
             }
+            string failure = null;
+            var blackStart = Time.realtimeSinceStartupAsDouble;
             var fromDemo = m_Current != null;
             yield return Unload(restore: next == null);
 
@@ -170,6 +196,7 @@ namespace CardboardXR.Demos
                 if (StoreFiles.Active == null)
                 {
                     Debug.LogError("[Store] Mount failed: " + next.Id);
+                    failure = next.Title + " could not open. Check its installation in the Store";
                     m_Core.Apply(CoreState.Resolve(m_Core.State, m_Catalog.LobbyRequirements));
                     next = null;
                 }
@@ -187,43 +214,66 @@ namespace CardboardXR.Demos
                     m_Core.Boundary.ScanRoom();
             }
 
-            var path = next != null ? next.ScenePath : m_Catalog.LobbyScenePath;
-            if (next == null && releasingHome != null)
+            string path;
+            Scene scene;
+            while (true)
             {
-                yield return releasingHome;
-                releasingHome = null;
-            }
-            if (next == null && parkedHome)
-            {
-                var home = parkedHome;
-                parkedHome = null;
-                home.Suspend(false);
-                Debug.Log("[Demos] Resumed Home");
-            }
-            else
-            {
-                var loading = SceneManager.LoadSceneAsync(path, LoadSceneMode.Additive);
-                if (loading == null)
+                path = next != null ? next.ScenePath : m_Catalog.LobbyScenePath;
+                if (next == null && releasingHome != null)
                 {
-                    Debug.LogError($"[Demos] Couldn't load {path}: is it in the build?");
+                    yield return releasingHome;
+                    releasingHome = null;
+                }
+                if (next == null && parkedHome)
+                {
+                    var home = parkedHome;
+                    parkedHome = null;
+                    home.Suspend(false);
+                    Debug.Log("[Demos] Resumed Home");
+                }
+                else
+                {
+                    var loading = TryLoad(path);
+                    if (loading != null) yield return loading;
+                }
+                scene = SceneManager.GetSceneByPath(path);
+                if (scene.IsValid() && scene.isLoaded) break;
+                Debug.LogError($"[Demos] Scene unavailable {path}");
+                if (next == null)
+                {
                     m_Busy = false;
-                    if (m_Fade != null)
-                        m_Fade.Alpha = 0f;
+                    if (m_Fade != null) m_Fade.Alpha = 0f;
+                    LoadFailed?.Invoke("Home could not load. Restart Bombay Blues");
                     yield break;
                 }
-                yield return loading;
+                failure = next.Title + " could not load. Returned to Home";
+                StoreFiles.Unmount();
+                m_Core.Apply(m_BeforeDemo);
+                next = null;
             }
 
-            var scene = SceneManager.GetSceneByPath(path);
             // What the demo creates goes into its own scene, so unloading it cleans up.
             SceneManager.SetActiveScene(scene);
             m_LoadedScene = path;
             m_Current = next;
+            bool enterFailed = false;
             foreach (var demo in Demos(scene))
-                demo.OnDemoEnter(m_Core);
+            {
+                try { demo.OnDemoEnter(m_Core); }
+                catch (System.Exception e) { Debug.LogException(e); enterFailed = true; break; }
+            }
+            if (enterFailed && next != null)
+            {
+                m_Busy = false;
+                yield return Switch(null);
+                LoadFailed?.Invoke(next.Title + " could not start. Returned to Home");
+                yield break;
+            }
             Debug.Log($"[Demos] {(next != null ? next.Title : "Lobby")} loaded in {Time.realtimeSinceStartup - started:F1} s");
+            Debug.Log($"[Demos] Transition coveredMs={(Time.realtimeSinceStartupAsDouble-blackStart)*1000:F1} budget={PowerBudget.Current}");
             m_Busy = false;
             Loaded?.Invoke(next);
+            if (failure != null) LoadFailed?.Invoke(failure);
             if (m_Fade != null)
                 m_Fading = StartCoroutine(FadeIn());
         }
@@ -253,7 +303,10 @@ namespace CardboardXR.Demos
 
             var scene = SceneManager.GetSceneByPath(m_LoadedScene);
             foreach (var demo in Demos(scene))
-                demo.OnDemoExit(m_Core);
+            {
+                try { demo.OnDemoExit(m_Core); }
+                catch (System.Exception e) { Debug.LogException(e); }
+            }
 
             var leaving = m_Current;
             m_Current = null;

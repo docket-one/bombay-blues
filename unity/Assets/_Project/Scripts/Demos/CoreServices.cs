@@ -26,6 +26,7 @@ namespace CardboardXR.Demos
         public GazePointer Gaze => m_Gaze;
         public HandTracker HandTracker => m_HandTracker;
         public bool ControllerActive { get; set; }
+        public System.Func<bool> CaptureBusy { get; set; }
         public DemoManager Demos => m_Demos;
         // The head: where the user is and which way they look.
         public Transform Head => m_Fusion.transform;

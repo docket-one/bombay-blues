@@ -3,10 +3,18 @@ from io import StringIO
 import unittest
 
 from monitor_android import record_frames, temperature
-from summarize_android import parse
+from summarize_android import parse, drain_mah
 
 
 class TelemetryTests(unittest.TestCase):
+    def test_charge_delta_requires_unplugged_foreground_samples(self):
+        rows = [dict(elapsed_s=str(i*150), powered="False", foreground="True",
+                     charge_uah=str(3000000-i*12345)) for i in range(3)]
+        self.assertEqual(drain_mah(rows), 24.69)
+        self.assertIsNone(drain_mah(rows[:2]))
+        for field, value in (("powered","True"), ("foreground","False"), ("charge_uah","")):
+            self.assertIsNone(drain_mah([rows[0], dict(rows[1], **{field:value}), rows[2]]))
+
     def test_pid_filter_redaction_and_midnight(self):
         def frame(stamp, pid):
             return (f"12-17 {stamp}  {pid} 1001 I Unity   : [Frames] 59.9 fps (target 60), "

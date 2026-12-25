@@ -32,6 +32,60 @@ namespace CardboardXR.Stereo.Tests
         static void AssertDirection(Vector3 expected, Vector3 actual, string what) =>
             Assert.That(Vector3.Angle(expected, actual), Is.LessThan(1f), $"{what}: expected {expected}, got {actual}");
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ThumbOppositionDoesNotRollOverAtThePalmNormal(bool right)
+        {
+            var l = RightHandPalmDown();
+            if (!right) l = l.Select(v => new Vector3(-v.x,v.y,v.z)).ToArray();
+            l[3] = l[2] + .025f * Vector3.down;
+            l[4] = l[3] + .02f * Vector3.down;
+            l[3].z -= .00015f;
+            var a = Joint(Build(l,right),XRHandJointID.ThumbProximal);
+            l[3].z += .00030f;
+            var b = Joint(Build(l,right),XRHandJointID.ThumbProximal);
+            Assert.That(Quaternion.Angle(a.rotation,b.rotation), Is.LessThan(3f));
+            AssertDirection(l[3]-l[2],b.rotation*Vector3.forward,"thumb bends toward palm");
+        }
+
+        [Test]
+        public void ThumbDoesNotSnapStraightOnDeepBends()
+        {
+            var l = RightHandPalmDown();
+            var along = (l[2]-l[1]).normalized;
+            Quaternion previous = Quaternion.identity;
+            for (int degrees=90; degrees<=180; degrees++)
+            {
+                float a = degrees * Mathf.Deg2Rad;
+                l[3] = l[2] + .025f * (along * Mathf.Cos(a) + Vector3.down * Mathf.Sin(a));
+                var rotation = Joint(Build(l,true),XRHandJointID.ThumbProximal).rotation;
+                if (degrees > 90) Assert.Less(Quaternion.Angle(previous,rotation),6f);
+                previous = rotation;
+            }
+        }
+
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        public void IsolatedThumbOutlierDoesNotStretchMeshOrRewriteGestureInput(int index)
+        {
+            var l = RightHandPalmDown();
+            var tip = l[4];
+            l[index] += Vector3.right * .24f;
+            var original = l.ToArray();
+            var joints = Build(l,true);
+            var previous = l[0];
+            for (int j=2; j<=5; j++)
+            {
+                var distance = Vector3.Distance(previous,joints[j].position);
+                Assert.That(distance,Is.InRange(.008f,.065f));
+                previous = joints[j].position;
+            }
+            Assert.That(Vector3.Distance(previous,tip),Is.LessThan(.026f));
+            CollectionAssert.AreEqual(original,l);
+        }
+
         [Test]
         public void Layout_MatchesXRHands()
         {

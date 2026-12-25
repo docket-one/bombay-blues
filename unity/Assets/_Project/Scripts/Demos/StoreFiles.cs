@@ -54,7 +54,10 @@ namespace CardboardXR.Demos
 #if UNITY_ANDROID && !UNITY_EDITOR
             var item = Request(entry.Id);
             if (!item.Installed || !File.Exists(item.bundle)) yield break;
-            var op = AssetBundle.LoadFromFileAsync(item.bundle);
+            AssetBundleCreateRequest op = null;
+            try { op = AssetBundle.LoadFromFileAsync(item.bundle); }
+            catch (Exception e) { Debug.LogException(e); }
+            if (op == null) yield break;
             yield return op;
             loaded = op.assetBundle;
             if (!loaded || !Array.Exists(loaded.GetAllScenePaths(), path =>

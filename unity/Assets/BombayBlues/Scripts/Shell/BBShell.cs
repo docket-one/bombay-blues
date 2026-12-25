@@ -22,7 +22,7 @@ namespace BombayBlues.Shell
     //              launcher leaves the room, the clock and the dock (idle);
     //   Experience something from the launcher is open; the launcher and clock step aside, the dock stays.
     // Recenter (palm hold, quick settings, Settings) re-runs a 1 s version and places Home at the new
-    // forward. The hand is the cursor (BBHandCursor); when it isn't seen, a toast says to look and hold.
+    // forward. The hand is the cursor (BBHandCursor); when it isn't seen, a toast explains tap fallback.
     // Logs [Shell].
     [DefaultExecutionOrder(-55)]
     public class BBShell : MonoBehaviour
@@ -47,6 +47,7 @@ namespace BombayBlues.Shell
         BBLauncher m_Launcher;
         BBClock m_Clock;
         BBDock m_Dock;
+        BBRoomDesk desk;
         BBQuickSettings m_Quick;
         BBPalmMenu m_Palm;
         RectTransform m_Logo;
@@ -60,22 +61,51 @@ namespace BombayBlues.Shell
         bool m_PadConnected;
 
         float menuStart = -1;
+        float handLostAt = float.PositiveInfinity;
+        const string HandLostNotice = "Hand not seen. Look at a control and tap.";
         ScreenSnap snap;
+        BBCompanion companion;
+        BBPhonePanel phonePanel;
         readonly BBPadFocus padFocus = new();
         Transform ActivePanel() => snap && snap.PanelOpen ? snap.PanelRoot :
-            m_Quick && m_Quick.IsOpen ? m_Quick.PanelRoot : null;
+            m_Quick && m_Quick.IsOpen ? m_Quick.PanelRoot : companion && companion.Open ? companion.Root : phonePanel ? phonePanel.Root : null;
 
         void OpenQuick()
         {
+            if (m_Core.Gaze.TrialInputBlocked) return;
+            phonePanel.Close();
+            companion.Close();
             if (snap.PanelOpen) snap.Close();
             m_Quick.Open();
         }
+        int shownBudget;
         void Update()
         {
+            int budget = CardboardXR.Stereo.PowerBudget.Current;
+            if (budget != shownBudget && m_State is State.Home or State.Experience)
+            {
+                if (budget >= PowerBudget.Severe && budget > shownBudget)
+                    BBToasts.Show("apps", budget >= PowerBudget.Critical ? "Phone very hot. Take a cooling break" : "Reducing load to protect your phone");
+                shownBudget = budget;
+            }
             if (m_State != State.Home && m_State != State.Experience)
                 return;
+            if (m_Core.Gaze.TrialInputBlocked) return;
             if (m_Viewer && m_Viewer.Scanning) { m_LastArTime = Time.unscaledTime; return; }
+            if (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+            {
+                m_Core.Gaze.CancelPress();
+                if (phonePanel && phonePanel.Root) phonePanel.Close();
+                else GoHome();
+                return;
+            }
             var pad = UnityEngine.InputSystem.Gamepad.current;
+            // Pairing alone must never disable tracking.
+            if (!m_PadConnected && pad != null && !(pad.dpad.ReadValue().sqrMagnitude > .25f ||
+                pad.buttonSouth.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame ||
+                pad.startButton.wasPressedThisFrame || pad.selectButton.wasPressedThisFrame ||
+                pad.leftStickButton.wasPressedThisFrame || pad.rightTrigger.wasPressedThisFrame))
+                pad = null;
             if (m_PadConnected != (pad != null))
             {
                 padFocus.Clear(m_Core.Gaze);
@@ -87,7 +117,7 @@ namespace BombayBlues.Shell
                 if (m_Cursor) m_Cursor.enabled = !m_PadConnected;
                 if (m_Palm) m_Palm.enabled = !m_PadConnected;
                 m_Core.HandTracker.enabled = !m_PadConnected && m_HandsOn;
-                BBToasts.Show("apps", m_PadConnected ? "Gamepad connected. Select for Home" : "Gamepad disconnected. Look and hold");
+                BBToasts.Show("apps", m_PadConnected ? "Gamepad connected. Select for Home" : "Gamepad disconnected. Look and tap");
                 Debug.Log($"[Shell] Gamepad connected: {m_PadConnected}");
             }
             if (pad != null)
@@ -137,6 +167,8 @@ namespace BombayBlues.Shell
                         padFocus.Clear(m_Core.Gaze);
                         if (snap.PanelOpen) snap.Close();
                         else if (m_Quick.IsOpen) m_Quick.Close();
+                        else if (companion.Open) companion.Close();
+                        else if (phonePanel.Root) phonePanel.Close();
                         else if (!m_Launcher.TryBack()) GoHome();
                         return;
                     }
@@ -168,6 +200,7 @@ namespace BombayBlues.Shell
 
         void RestoreHomeCamera()
         {
+            desk.Leave();
             m_YourRoom = false;
             m_Core.Apply(new CoreState(false, false, m_HandsOn));
         }
@@ -192,8 +225,19 @@ namespace BombayBlues.Shell
             m_Clock.Initialize();
 
             snap = gameObject.AddComponent<ScreenSnap>();
+            m_Core.CaptureBusy = () => !snap || snap.Busy;
             snap.Initialize(m_Core);
+            companion = gameObject.AddComponent<BBCompanion>();
+            companion.Initialize();
+            m_Launcher.BuildSide = parent => companion.Side(parent,Head);
+            phonePanel = gameObject.AddComponent<BBPhonePanel>();
+            m_Launcher.Shortcut = OpenApp;
             m_Quick = gameObject.AddComponent<BBQuickSettings>();
+            m_Quick.OpenSide = people => {
+                phonePanel.Close();
+                float yaw = BBFollow.HeadingOf(Head,m_ZeroYaw);
+                companion.Show(people,Head,yaw);
+            };
             m_Quick.Initialize(head, GoHome, () => Recenter(), ToggleYourRoom, () => m_YourRoom, ToggleHands, () => m_HandsOn, OpenLessons, snap.Open);
             GazePointer.SystemPanel = ActivePanel;
             PinchRouter.OverlayOpen = () => ActivePanel() != null;
@@ -204,25 +248,49 @@ namespace BombayBlues.Shell
                 ("home", GoHome),
                 ("apps", ToggleLauncher),
                 ("recenter", () => Recenter()),
-                ("brightness", () => m_Quick.Open()),
+                ("brightness", OpenQuick),
+                ("volume", () => m_Quick.OpenSide(false)),
+                ("profile", () => m_Quick.OpenSide(true)),
             });
 
+            desk = gameObject.AddComponent<BBRoomDesk>();
+            desk.Initialize(m_Core, m_Launcher, Recenter, OpenQuick, GoHome);
             m_Palm = gameObject.AddComponent<BBPalmMenu>();
-            m_Palm.Initialize(m_Core.Fusion, m_Core.HandTracker, () => GazePointer.IsInteractive(m_Core.Gaze.Target),
-                OpenQuick, () => Recenter());
+            m_Palm.Initialize(m_Core.Fusion, m_Core.HandTracker, () =>
+                {
+                    var target = m_Core.Gaze.Target;
+                    return target && (GazePointer.IsInteractive(target) || target.GetComponentInParent<BBWindow>());
+                },
+                () =>
+                {
+                    if (!m_YourRoom) { OpenQuick(); return; }
+                    m_Quick.Close();
+                    snap.Close();
+                    desk.Summon();
+                }, () => Recenter());
 
             gameObject.AddComponent<BBToasts>().Initialize(head);
             BuildLogo();
             BuildCountdown();
 
             m_Core.Demos.Loaded += OnLoaded;
-            m_Core.Demos.Leaving += () => m_Quick.Close();
+            m_Core.Demos.LoadFailed += ReportLoadFailure;
+            m_Core.Demos.Leaving += () => { m_Quick.Close(); desk.Leave(); };
             if (m_Cursor != null)
                 m_Cursor.ActiveChanged += OnHandChanged;
         }
 
+        void ReportLoadFailure(string reason) => BBToasts.Show("apps", reason);
+
         void OnDestroy()
         {
+            if (m_Cursor) m_Cursor.ActiveChanged -= OnHandChanged;
+            if (m_Core && m_Core.Demos)
+            {
+                m_Core.CaptureBusy = null;
+                m_Core.Demos.Loaded -= OnLoaded;
+                m_Core.Demos.LoadFailed -= ReportLoadFailure;
+            }
             if (GazePointer.SystemPanel == ActivePanel)
             {
                 if (m_Core) m_Core.ControllerActive = false;
@@ -233,6 +301,8 @@ namespace BombayBlues.Shell
 
         void OnLoaded(DemoCatalog.Entry entry)
         {
+            if (companion) companion.Close();
+            if (phonePanel) phonePanel.Close();
             padFocus.Clear(m_Core.Gaze);
             if (m_State == State.Waiting)
             {
@@ -250,6 +320,7 @@ namespace BombayBlues.Shell
             if (entry != null)
             {
                 m_State = State.Experience;
+                desk.Leave();
                 m_YourRoom = false;
                 m_Launcher.Close();
                 m_Clock.Show(false);
@@ -281,19 +352,70 @@ namespace BombayBlues.Shell
             yield return Countdown(3);
             m_State = State.Home;
 #if DEVELOPMENT_BUILD
+            if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaCinemaReturn", 0) == 1)
+            {
+                var demos = m_Core.Demos;
+                if (!StoreFiles.Ready("cinema"))
+                {
+                    Debug.LogError("[ReturnQA] Cinema unavailable");
+                    yield break;
+                }
+                bool sustained = LaunchOptions.GetInt("qaSustained", 0) == 1;
+                for (int run = 1; run <= (sustained ? 4 : 2); run++)
+                {
+                    m_Core.Gaze.RequireNewAim();
+                    demos.Enter(demos.Catalog.IndexOf("cinema"));
+                    yield return new WaitForSecondsRealtime(sustained ? 38 : 14);
+                    if (demos.Current?.Id != "cinema" || snap.Busy)
+                    {
+                        Debug.LogError("[ReturnQA] Unexpected state");
+                        yield break;
+                    }
+                    double exit = Time.realtimeSinceStartupAsDouble;
+                    demos.ExitToLobby();
+                    while (m_State != State.Home && Time.realtimeSinceStartupAsDouble-exit < 10) yield return null;
+                    Debug.Log($"[ReturnQA] run={run} home={m_State == State.Home} exitMs={(Time.realtimeSinceStartupAsDouble-exit)*1000:F1} snapBusy={snap.Busy}");
+                    if (m_State != State.Home) yield break;
+                    yield return new WaitForSecondsRealtime(2);
+                }
+                Debug.Log("[ReturnQA] Complete");
+                yield break;
+            }
             if (Application.identifier == "com.bombayblues.vr.qa" && LaunchOptions.GetInt("qaRoom", 0) == 1)
             {
+                SessionLog.KeepTag("[RoomQA]");
                 m_Core.Gaze.RequireNewAim();
                 ToggleYourRoom();
-                float end = Time.unscaledTime + 8f;
-                int peakHands = 0;
+                yield return new WaitForSecondsRealtime(2f);
+                if (desk.Active) desk.ToggleScan();
+                Debug.Log($"[RoomQA] toolbar={desk.Active} scan={m_Core.Boundary.FullScan} handsPaused={m_Core.Boundary.PausesHands}");
+                float end = Time.unscaledTime + 16f;
+                int beforeDraw = BBRoomHand.RenderFrames, beforeHover = BBHandCursor.RoomHoverFrames;
+                int peakHands = 0, peakUpward = 0;
+                float travel = 0;
+                bool horizontal = false;
+                bool triedPin = false, located = false;
                 while (Time.unscaledTime < end)
                 {
                     peakHands = Mathf.Max(peakHands, m_Core.HandTracker.TrackedCount);
+                    peakUpward = Mathf.Max(peakUpward,m_Core.Boundary.UpwardSurfaces);
+                    travel = Mathf.Max(travel,m_Core.Boundary.ScanTravel);
+                    horizontal |= m_Core.Boundary.HorizontalDetection;
+                    if (!triedPin && m_Core.Boundary.TrackingRoom && desk.Active)
+                    {
+                        triedPin = true;
+                        desk.TogglePin();
+                    }
+                    located |= desk.WindowLocated;
                     yield return null;
                 }
+                Debug.Log($"[RoomQA] horizontal={horizontal} travelCm={Mathf.RoundToInt(travel*100)} peakUpward={peakUpward}");
+                Debug.Log($"[RoomQA] markerFrames={BBRoomHand.RenderFrames-beforeDraw} hoverFrames={BBHandCursor.RoomHoverFrames-beforeHover}");
+                Debug.Log($"[RoomQA] attemptedPin={triedPin} located={located} needsLight={m_Core.Fusion.NeedsLight}");
                 Debug.Log($"[RoomQA] detectorImages={m_Core.HandTracker.ArImageCount} cameraRelative={m_Core.HandTracker.CameraRelativeImages} peakHands={peakHands}");
                 Debug.Log($"[RoomQA] active={m_Core.Passthrough.IsOn} frames={m_Core.Passthrough.DrawnFrames} baseline={m_Core.Rig.EyeSeparation} hands={m_Core.HandTracker.TrackedCount}");
+                if (desk.Active && m_Core.Boundary.FullScan) desk.ToggleScan();
+                Debug.Log($"[RoomQA] tracking={m_Core.Boundary.TrackingRoom} surfaces={m_Core.Boundary.SurfaceCount} scanEnded={!m_Core.Boundary.FullScan}");
                 if (m_YourRoom) ToggleYourRoom();
                 Debug.Log($"[RoomQA] restored baseline={m_Core.Rig.EyeSeparation}");
                 yield break;
@@ -320,6 +442,8 @@ namespace BombayBlues.Shell
         // "Look straight ahead", counting down from seconds; at Go, recenters and builds Home in front.
         IEnumerator Countdown(int seconds)
         {
+            companion.Close();
+            phonePanel.Close();
             m_State = State.Countdown;
             m_Recentering = true;
             m_Quick.Close();
@@ -371,6 +495,12 @@ namespace BombayBlues.Shell
         // Home: the launcher open ahead at the zero frame, the clock and the dock.
         void ShowHome()
         {
+            if (m_YourRoom)
+            {
+                desk.Unpin();
+                desk.Summon();
+                return;
+            }
             m_Launcher.Open(m_ZeroCenter, m_ZeroYaw);
             m_Clock.Show(true);
             m_Dock.Show(true);
@@ -390,6 +520,8 @@ namespace BombayBlues.Shell
 
         void GoHome()
         {
+            companion.Close();
+            phonePanel.Close();
             padFocus.Clear(m_Core.Gaze);
             snap.Close();
             m_Quick.Close();
@@ -416,40 +548,30 @@ namespace BombayBlues.Shell
                 m_Launcher.Open(Head.position, BBFollow.HeadingOf(Head, m_ZeroYaw));
         }
 
-        // The launcher's top level (design.md 3.3). Categories with nothing in them stay hidden, and so
-        // do Phone apps, Memories and Record until they're built (design.md 1.1: no fake features).
-        BBLauncher.Tile[] TopLevelTiles()
+        void OpenApp(string name)
         {
-            var tiles = new System.Collections.Generic.List<BBLauncher.Tile>();
-            var launcher = m_Launcher;
-            void Category(string category, string title, string line, string art, bool page)
+            switch (name)
             {
-                if (!launcher.HasCategory(category))
-                    return;
-                tiles.Add(new BBLauncher.Tile
-                {
-                    Title = title, Line = line, Art = BBArt.Tile(art),
-                    Open = page ? () => launcher.OpenCategory(category, title) : () => m_Core.Demos.Enter(launcher.First(category)),
-                });
+                case "Browser": case "Files": case "Phone apps": case "YouTube":
+                    phonePanel.Show(name,Head,()=>m_Launcher.Access("mirror"),()=>m_Launcher.Access("cinema"));
+                    break;
+                case "Cinema": case "Media": m_Launcher.Access("cinema"); break;
+                case "Mirror": m_Launcher.Access("mirror"); break;
+                case "Escapes": m_Launcher.OpenCategory("escape","Escapes"); break;
+                case "Gestures": m_Launcher.Access("hand-lessons"); break;
+                case "ScreenSnap": snap.Open(); break;
+                case "Music": m_Quick.OpenSide(false); break;
+                case "Friends": m_Quick.OpenSide(true); break;
             }
-            #if UNITY_ANDROID && !UNITY_EDITOR
-            tiles.Add(new BBLauncher.Tile { Title = "Store", Line = "Browse and install", Art = BBArt.Tile("cinema"), Open = () => launcher.OpenCategory("*", "Store") });
-            tiles.Add(new BBLauncher.Tile { Title = "Library", Line = "Installed on this phone", Art = BBArt.Tile("escape"), Open = () => launcher.OpenCategory("+", "Library") });
-#else
-            Category("cinema", "Cinema", "Your private theatre", "cinema", false);
-            Category("escape", "Escapes", "Scenery and guided breathing", "escape", true);
-            Category("memories", "Memories", "Your photos, life-size", "memories", false);
-#endif
-            tiles.Add(new BBLauncher.Tile
-            {
-                Title = "Your room", Line = "See around you", Art = BBArt.Tile("your-room"), Open = ToggleYourRoom,
-            });
-            tiles.Add(new BBLauncher.Tile
-            {
-                Title = "Settings", Line = "Comfort and controls", Art = BBArt.Tile("settings"), Open = launcher.OpenSettings,
-            });
-            return tiles.ToArray();
         }
+
+        BBLauncher.Tile[] TopLevelTiles() => new BBLauncher.Tile[]
+        {
+            new() { Title = "Library", Open = () => m_Launcher.OpenCategory("+", "Library") },
+            new() { Title = "Store", Open = () => m_Launcher.OpenCategory("*", "Store") },
+            new() { Title = "Your room", Open = ToggleYourRoom },
+            new() { Title = "Settings", Open = m_Launcher.OpenSettings }
+        };
 
         // Your room: Home in passthrough, the penthouse giving way to the camera's view, which needs
         // ARCore's 6DoF; off again puts the penthouse back in 3DoF.
@@ -514,9 +636,18 @@ namespace BombayBlues.Shell
             }
             m_LastArImage = m_Core.Passthrough.DrawnFrames;
             m_LastArTime = Time.unscaledTime;
-            m_YourRoom = !m_YourRoom;
+            if (m_YourRoom)
+            {
+                RestoreHomeCamera();
+                ShowHome();
+                return;
+            }
+            m_YourRoom = true;
             m_Core.Apply(new CoreState(m_YourRoom, m_YourRoom, m_HandsOn));
-            BBToasts.Show(m_YourRoom ? "room" : "home", m_YourRoom ? "Your room: the penthouse steps aside" : "Back in the penthouse");
+            m_Quick.Close();
+            m_Clock.Show(false);
+            m_Dock.Show(false);
+            desk.Enter();
             Debug.Log($"[Shell] Your room {(m_YourRoom ? "on" : "off")}");
         }
 
@@ -535,8 +666,23 @@ namespace BombayBlues.Shell
 
         void OnHandChanged(bool handIsCursor)
         {
-            if (!handIsCursor && m_HandsOn && m_State == State.Home)
-                BBToasts.Show("hand", "Hand not seen: raise it in front of you, or look and hold");
+            handLostAt = !handIsCursor && m_HandsOn && m_State == State.Home && !m_PadConnected
+                ? Time.unscaledTime : float.PositiveInfinity;
+            if (handIsCursor) BBToasts.Dismiss(HandLostNotice);
+        }
+
+        void UpdateHandNotice()
+        {
+            if (!m_HandsOn || m_PadConnected || m_State != State.Home || !Application.isFocused ||
+                !m_Cursor || m_Cursor.IsActive)
+            {
+                handLostAt = float.PositiveInfinity;
+                BBToasts.Dismiss(HandLostNotice);
+                return;
+            }
+            if (Time.unscaledTime - handLostAt < .5f) return;
+            handLostAt = float.PositiveInfinity;
+            BBToasts.Show("hand", HandLostNotice);
         }
 
         // The wordmark in the display face and the line under it.
@@ -585,6 +731,8 @@ namespace BombayBlues.Shell
             try
             {
                 yield return Send(default);
+                if (m_PadConnected) { Debug.LogError("[PadQA] Idle pad stole input"); yield break; }
+                yield return Send(stick);
                 if (!m_PadConnected) { Debug.LogError("[PadQA] Detection failed"); yield break; }
                 demos.Enter(demos.Catalog.IndexOf("cinema"));
                 float deadline = Time.realtimeSinceStartup + 20;
@@ -729,9 +877,18 @@ namespace BombayBlues.Shell
 
         void LateUpdate()
         {
+            UpdateHandNotice();
+            if (companion && m_Core && m_Core.Demos)
+            {
+                var id = m_Core.Demos.Current?.Id;
+                bool home = m_State is State.Intro or State.Home or State.Countdown && id == null;
+                bool menu = home || id == "hand-lessons" || BBSound.MediaMenu;
+                companion.Mix(menu && !phonePanel.Root, m_YourRoom || m_Quick.IsOpen || !home || snap.PanelOpen,
+                    m_Core.Gaze.TrialInputBlocked || snap.Busy || (!menu && id != null));
+            }
             if (m_Core && m_Core.Gaze)
                 m_Core.Gaze.Dwell((m_State == State.Home || m_State == State.Experience) &&
-                    Application.isFocused && !m_PadConnected && (!m_Cursor || !m_Cursor.IsActive));
+                    Application.isFocused && !m_HandsOn && !m_PadConnected && (!m_Cursor || !m_Cursor.IsActive));
             if (m_Countdown != null && m_Countdown.gameObject.activeSelf && m_State == State.Countdown)
                 BBPlace.Around(m_Countdown, Head.position, BBFollow.HeadingOf(Head, 0f), -Mathf.DeltaAngle(0f, Head.eulerAngles.x), k_LogoDistance);
         }

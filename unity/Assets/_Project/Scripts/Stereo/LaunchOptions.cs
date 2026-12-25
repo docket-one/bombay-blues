@@ -18,6 +18,27 @@ namespace CardboardXR.Stereo
     {
         public const string k_EnvironmentPrefix = "CARDBOARDXR_";
 
+        static int pendingMovieSeconds;
+
+        // Android may recreate the activity with the original launch extras.
+        public static bool ArmMovieTrial(int seconds, int run)
+        {
+            const string key = "QA.LastMovieRun";
+            pendingMovieSeconds = 0;
+            if (seconds is not (360 or 1800 or 10800) || run <= PlayerPrefs.GetInt(key, 0)) return false;
+            PlayerPrefs.SetInt(key, run);
+            PlayerPrefs.Save();
+            pendingMovieSeconds = seconds;
+            return true;
+        }
+
+        public static int TakeMovieTrial()
+        {
+            int seconds = pendingMovieSeconds;
+            pendingMovieSeconds = 0;
+            return seconds;
+        }
+
         public static int GetInt(string name, int fallback)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
