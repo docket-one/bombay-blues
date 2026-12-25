@@ -56,7 +56,7 @@ Mannequin and Mako are run by the computer. **Lesson:** a good monster is one cl
 
 [The fastest player](https://www.youtube.com/watch?v=8h-l7FSqDZs) (23 s, 6 million views, checked frame by frame) and [100% of GILLA](https://www.youtube.com/watch?v=I8BqIsGS7AQ) (41 min, transcript read in full, moments looked at).
 
-- **Moving is the show.** The short is nothing but running: no monster, no talk. One push roughly every quarter second, hands landing low in view, and turns taken by shoving off a wall at speed.
+- **Moving is the show.** The short is nothing but running: no monster, no talk. About three pushes a second (measured again on the founder's word that "the stride is longer with less steps"), one hand in view at a time and a float between, at roughly 9 to 10 m/s judging by doorways. Hands land low in view, and turns taken by shoving off a wall at speed.
 - **That is our hardest problem.** At that pace a hand is on the floor for a few camera frames, low and blurred. The first roadmap test must therefore include fast pushes, not only slow ones, and a push must still count when the hand is lost for a moment after it lands.
 - **Players invent the games:** teacher and class, red light green light, duck duck goose, quiz or be caught, voting someone out as the shapeshifter. The game gives them only a room, chairs, a monster and voices.
 - **Caught players can turn into monsters,** ending with the last survivor hunted by everyone. This keeps people playing after they are caught.
@@ -130,7 +130,7 @@ The yellow Halls: patterned wallpaper, carpet, square ceiling lights. Low corrid
 1. **You are small and your arms are long.** The monkey's eyes are low and its arms reach further than yours, so a hand at chest height, in plain view, already touches the ground.
 2. **A stroke is a pull towards you, not a push behind you.** Reach forward, open hand, draw back a hand's length. The game finishes the stroke if the hand leaves view or blurs.
 3. **Walls and floors reach for the hand.** Within a hand's width it sticks, with a puff, a slap sound and a flash at the palm in place of a buzz.
-4. **Rhythm makes speed, not effort.** Two or three easy strokes a second reach top speed, and you glide between them. GILLA needs about four.
+4. **Rhythm makes speed, not effort.** At top speed the monkey bounds: 9.6 m/s, one hand down every 2.7 m, 3.5 times a second (a monster 10.2 m/s, every 5 m). **You do not make every one of those.** One easy stroke about every half second keeps the run going and the body puts in the hands between. Speed is kept by rhythm, direction by where you look, and your hands decide the moments that matter: go, stop, jump, push off a wall, grab.
 
 | Move | Hands (first choice) | Bluetooth controller | Neither |
 |---|---|---|---|
@@ -146,6 +146,7 @@ The yellow Halls: patterned wallpaper, carpet, square ceiling lights. Low corrid
 | **Hunter:** catch | close the hand on somebody | R1 | tap |
 | **Hunter:** strike, bellow | fist and look; two quick pinches | R2; X | hold; by itself every 45 s |
 
+- **Steering at that speed:** a tenth of a second is a metre at 9.6 m/s, so the game helps with timing, never with direction: a push off a wall counts from a quarter second before you touch it, a jump counts a tenth of a second after the edge, and corners are rounded so a near miss slides along instead of stopping dead. Beginners start on "Calm", 5 m/s. Not yet tried by a person.
 - **Sitting down works for everything.** No move needs leaning, crouching or turning right round.
 - **A lost hand never stops you:** you keep gliding for half a second, the hand turns to an outline, and the stick or button takes over at once if used.
 - **Comfort:** the edges darken with speed, no camera roll on walls (the world stays level by default, tilt is a choice), turning in steps, and a "Calm" speed.

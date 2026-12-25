@@ -373,6 +373,9 @@ namespace ProjectBootstrap
                     foreach (var (key, (worst, when)) in s_Jerk)
                         if (worst > 0.05f)
                             Debug.Log($"[Hunter] jerk {worst * 100f:F0} cm: {key} at {when:F2}");
+                    foreach (var (key, step) in s_Steady)
+                        if (step.Item3 > 0.5f)
+                            Debug.Log($"[Hunter] flat out {key}: {step.Item4 / step.Item3:F1} m/s, {step.Item2 / step.Item3:F1} steps a second, {step.Item4 / Mathf.Max(1, step.Item2):F2} m each");
                     Debug.Log($"[Hunter] running, the hips are {s_Hips / Mathf.Max(1, s_HipsCount) * 100f:F1} cm ahead of the chest");
                     Debug.Log($"[Hunter] a planted hand slid at most {s_Slid * 100f:F1} cm, {s_SlidAt}");
                     Debug.Log($"[Hunter] a body and its physics: {s_Cost / Mathf.Max(1, s_Steps):F3} ms each frame here");
@@ -424,6 +427,8 @@ namespace ProjectBootstrap
         // How far the hips are ahead of the chest while running: below nought is behind, as it should be.
         static float s_Hips;
         static int s_HipsCount;
+        // Flat out: hands put down, seconds, metres.
+        static readonly Dictionary<string, (int, int, float, float)> s_Steady = new();
 
         static void Measure(string clip, int who, HunterMover me)
         {
@@ -432,6 +437,10 @@ namespace ProjectBootstrap
             {
                 s_Hips += Vector3.Dot(me.Body.Joint("Hips").position - me.Body.Joint("Chest").position, flat.normalized) / me.Body.Size;
                 s_HipsCount++;
+                var step = s_Steady.GetValueOrDefault(clip + who, (me.Steps, 0, 0f, 0f));
+                if (flat.magnitude > me.Top * 0.93f) step = (me.Steps, step.Item2 + me.Steps - step.Item1, step.Item3 + 0.5f / k_Rate, step.Item4 + flat.magnitude * 0.5f / k_Rate);
+                else step.Item1 = me.Steps;
+                s_Steady[clip + who] = step;
             }
             foreach (var joint in new[] { "Head", "Hips", "ForeL", "ForeR", "HandL", "HandR" })
             {

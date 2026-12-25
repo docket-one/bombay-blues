@@ -110,6 +110,7 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 
 - **Built:** a customisable monkey and a monster on one skeleton ([record](references/gilla.md)). They run, jump, grab, throw, get knocked over and get up, with fur, separate fingers and moving faces.
 - **Founder's corrections, done:** walls are slapped and jumped off, up and along, never climbed (at most seven pushes before a floor; the limit is ours). The chest and arms lead and the lower body follows after, 11 to 13 cm behind while running; a spring error had thrown it ahead. The monster has two long clawed fingers and a thumb. The founder has not yet given a verdict on the new film.
+- **Longer, fewer, faster strides** (founder: "the stride is longer with less steps"): 9.6 m/s with a hand down every 2.7 m, 3.5 times a second; it was 6.8 m/s at about twice the steps for the distance. The monster does 10.2 m/s. Hand and stick controls for it are written in the record, not built or tried.
 - **Voice:** mouths follow the player's microphone and a shout becomes a scream. Every monkey sounds like a child, a monster deep, about 40 ms late. Sending voices to friends is not built.
 - **Monsters studied up close, hands too:** a weapon hand, power and weakness is designed for each of ours. None is built.
 - **Checks:** EditMode 439/439. A planted hand slides 0.0 cm. A body and its physics cost 0.11 to 0.16 ms a frame on the PC; fur drawing and the phone are not measured. The microphone was tried with recordings, never with a person speaking live.

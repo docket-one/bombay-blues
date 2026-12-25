@@ -31,6 +31,8 @@ namespace BombayBlues.Experiences
             public bool Down;
             // Through the swing, 0..1, and how long the swing takes. Down: how long it has lain there.
             public float Part, Time;
+            // The beat it lands on: one whole beat after the other hand.
+            public float Due;
             // Comes from the air, not from a step: straight to its place, taking the body's speed with it.
             public bool Fresh;
             public HunterSpring Loose;
@@ -44,13 +46,15 @@ namespace BombayBlues.Experiences
         int m_Hops, m_Side;
         Vector3 m_Slap;
         Vector3 m_Up = Vector3.up, m_Wall, m_Push, m_Spin, m_LastSpeed, m_LeanBy, m_Ledge;
-        float m_Yaw, m_YawSpeed, m_Crouch, m_Coyote, m_Hold, m_Dizzy, m_AirTime, m_WallTime, m_WallRest, m_NearWall, m_Beat, m_Windup, m_MantleTime, m_Knocks;
+        float m_Yaw, m_YawSpeed, m_Crouch, m_Coyote, m_Hold, m_Dizzy, m_AirTime, m_WallTime, m_WallRest, m_NearWall, m_Beat, m_Windup, m_MantleTime, m_Knocks, m_LastDue;
         bool m_Jumped, m_WasGrab, m_WasThrow, m_Leap;
         HunterDial m_Height;
         Rigidbody m_Thing;
         HunterMover m_Holder;
 
         public Vector3 At, Speed;
+        // Hands put down so far, for measuring.
+        public int Steps { get; private set; }
         public State Now = State.Ground;
         public float Top, Gain, JumpHigh, Weight;
         // Whom this one has in its hand.
@@ -67,7 +71,7 @@ namespace BombayBlues.Experiences
             body.Ready();
             m_Body = body;
             m_Size = body.Size;
-            (Top, Gain, JumpHigh, Weight) = body.Heavy ? (7.4f, 15f, 2.6f, 420f) : (6.8f, 26f, 2.5f, 32f);
+            (Top, Gain, JumpHigh, Weight) = body.Heavy ? (10.2f, 17f, 2.6f, 420f) : (9.6f, 30f, 2.5f, 32f);
             Put(floor, yaw);
         }
 
@@ -172,13 +176,15 @@ namespace BombayBlues.Experiences
                 m_Coyote = 0.10f;
                 // The arms are springs: they give when it lands and push it back up.
                 var stride = Mathf.Clamp01(flat.magnitude / Top);
-                var bob = Mathf.Sin(m_Beat * 2f * Mathf.PI) * 0.045f * m_Size * stride;
+                // Thrown up by each hand and floating to the next: lowest as one lands, highest half way.
+                var since = Mathf.Repeat(m_Beat - Mathf.Max(m_Hands[0].Down ? m_Hands[0].Due : -1e6f, m_Hands[1].Down ? m_Hands[1].Due : -1e6f, m_LastDue), 1f);
+                var bob = (4f * since * (1f - since) - 0.6f) * 0.075f * m_Size * stride;
                 var high = stand * (1f - 0.10f * stride - 0.24f * m_Crouch) + bob;
-                float w = 2f * Mathf.PI * 3.3f * Mathf.Pow(m_Size, -0.35f);
+                float w = 2f * Mathf.PI * Mathf.Lerp(3.3f, 5f, stride) * Mathf.Pow(m_Size, -0.35f);
                 Speed.y += (w * w * (high - under) - 2f * 0.62f * w * Speed.y) * dt;
                 Speed.y = Mathf.Clamp(Speed.y, -14f, 6f);
                 // Each push speeds it up a little more than the glide between.
-                var push = Gain * (0.8f + 0.4f * Mathf.Abs(Mathf.Sin(m_Beat * Mathf.PI)));
+                var push = Gain * (0.8f + 0.4f * Mathf.Clamp01(1f - since * 1.6f));
                 var gain = Vector3.Dot(want, flat) < 0f || want.sqrMagnitude < 0.01f ? Gain * 1.25f : push;
                 flat = Vector3.MoveTowards(flat, want, gain * dt);
             }
@@ -488,8 +494,9 @@ namespace BombayBlues.Experiences
             var planting = Now == State.Ground;
             // The pushing arm stays on the wall until the body has flown out of its reach.
             var pushing = Now == State.Wall || Now == State.Air && m_Hops > 0 && m_AirTime < 0.17f && m_WallRest > 0f;
-            // How often a hand comes down: faster and longer strides together.
-            var stride = Mathf.Lerp(0.62f, 1.45f, Mathf.Clamp01(speed / Top)) * m_Size;
+            // Long bounds, few of them (founder, 25 December: "the stride is longer with less steps"): flat out a hand comes
+            // down between three and four times a second, and nothing touches the floor in between.
+            var stride = Mathf.Lerp(0.60f, 2.75f, Mathf.Clamp01(speed / Top)) * Mathf.Pow(m_Size, 0.7f);
             m_Beat += speed * dt / stride;
             var busy = m_Thing != null || Victim != null || m_Windup > 0f;
             for (var side = 0; side < 2; side++)
@@ -539,15 +546,16 @@ namespace BombayBlues.Experiences
                     var home = Home(side, Vector3.zero);
                     var off = Vector3.ProjectOnPlane(hand.At - home, normal);
                     var behind = -Vector3.Dot(off, way);
-                    var limit = pace > 0.6f ? (0.20f + 0.055f * Mathf.Min(pace, 7f) / Mathf.Sqrt(m_Size)) * m_Size : 0.15f * m_Size;
+                    var limit = pace > 0.6f ? (0.20f + 0.048f * Mathf.Min(pace, 10f) / Mathf.Sqrt(m_Size)) * m_Size : 0.15f * m_Size;
                     var late = pace > 0.6f ? behind > limit : off.magnitude > limit;
-                    var far = Vector3.Distance(hand.At, shoulder) > m_Body.Reach * 1.10f;
+                    var far = Vector3.Distance(hand.At, shoulder) > m_Body.Reach * (behind > 0f || pace < 0.6f ? 1.10f : 1.30f);
                     // One hand stays down unless it is running flat out or can't reach.
-                    if (late && (other.Down || other.Part > 0.62f || busy) || far)
+                    if (late && (other.Down || other.Part > 0.62f || busy || pace > Top * 0.45f) || far)
                     {
                         hand.Down = false;
                         (hand.From, hand.FromUp, hand.Part, hand.Fresh) = (hand.At, hand.Up, 0f, false);
-                        hand.Time = Mathf.Clamp(0.27f - 0.022f * pace / Mathf.Sqrt(m_Size), 0.105f, 0.27f) * Mathf.Sqrt(m_Size);
+                        hand.Due = Mathf.Clamp(busy ? m_Beat + 1f : other.Due + 1f, m_Beat + 0.3f, m_Beat + 1.75f);
+                        hand.Time = Mathf.Clamp((hand.Due - m_Beat) * stride / Mathf.Max(pace, 0.8f), 0.12f * Mathf.Sqrt(m_Size), 0.60f * Mathf.Sqrt(m_Size));
                     }
                 }
                 if (!hand.Down)
@@ -555,7 +563,11 @@ namespace BombayBlues.Experiences
                     hand.Part += dt / Mathf.Max(0.05f, hand.Time);
                     // Aim ahead: where the shoulder will be when it lands, and half a push further.
                     var left = Mathf.Max(0f, 1f - hand.Part) * hand.Time;
-                    var ahead = going * left + way * ((0.17f + 0.045f * Mathf.Min(pace, 7f) / Mathf.Sqrt(m_Size)) * m_Size);
+                    var ahead = going * left + way * ((0.17f + 0.042f * Mathf.Min(pace, 10f) / Mathf.Sqrt(m_Size)) * m_Size);
+                    // Never further than the arm is long when it comes down.
+                    var drop = Mathf.Max(0f, shoulder.y - (At.y - m_Body.Stand));
+                    var longest = Mathf.Sqrt(Mathf.Max(0.01f, m_Body.Reach * m_Body.Reach * 1.10f - drop * drop));
+                    ahead = going * left + Vector3.ClampMagnitude(ahead - going * left, longest);
                     var from = Home(side, Vector3.zero) + ahead;
                     if (Ray(from + normal * 0.55f * m_Size, -normal, 1.7f * m_Size, out var hit) && Vector3.Dot(hit.normal, normal) > 0.45f)
                         (hand.Goal, hand.GoalUp) = (hit.point, hit.normal);
@@ -582,6 +594,8 @@ namespace BombayBlues.Experiences
                     {
                         hand.Down = true;
                         hand.Time = 0f;
+                        hand.Due = m_LastDue = m_Beat;
+                        Steps++;
                         (hand.At, hand.Up) = (hand.Goal, hand.GoalUp);
                         hand.Point = Point(hand.Up, side);
                         Heard?.Invoke(Sound.Slap, hand.At, Mathf.Clamp01(0.15f + pace / Top));
