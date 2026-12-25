@@ -99,11 +99,25 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **Dust built** to follow the ground and the force ("impact and surface dependent"). Seen on film on gravel, grass, a slide and a wall.
 - **Noted, not built, by the founder's order:** seven points for [Night Circuit](references/night-circuit.md) (no help, 20 rivals, status low, damage and crashes, penalties, pits, fastest lap); one way to fly and stronger acceleration for [Drone Racer](references/drone-racing.md), which is the co-founder's; better body movement for [GFC](references/gfc.md), with free sources found and their licences read.
 - **Eight circuits:** layouts drawn (`tools/art/circuit/circuits.py`), scenery not started.
-- **Hunter Inbound:** [record](references/gilla.md). The two bodies, a customisable monkey and a monster on one skeleton, now run, jump, push off walls (up them and along them, never climbing), grab, throw, get knocked over and get up, with fur, separate fingers and moving faces. Mouths follow the player's voice (loudness, "aa", "oo", "ee", "s") and a shout becomes a scream. Every monkey sounds like a child and a monster deep, changed on the speaker's phone about 40 ms late; sending voices to friends is not built. The chest and arms lead and the lower body follows after, measured 11 cm behind while running (a spring error had thrown it ahead). The monster has two long clawed fingers and a thumb; every monster's weapon hand is designed in the record, not built. A body and its physics cost 0.17 ms a frame on the computer; the phone is not measured. 435 editor tests pass. **Not playable yet.** Tried only in a bare test room with a computer's voice. Next: six fully decorated maps (founder: floors, walls, ceilings and props), sounds, the see-through alert, ways to be caught, bots. `HunterFilm` stops after about 750 pictures in one run, cause unknown: film two clips at a time.
+- **Hunter Inbound:** started; see the next entry.
 - **The Dome:** stays open through a hiccup, hall sound on a PC, edge softened less. The softer edge has not been looked at by the founder.
 - **NCS songs:** a list to download by hand (`design/music/ncs/songs.html`); they stay on this PC until NCS says yes.
 - **Heat and crashes on the phone:** [answer and budget](phone-vr-benchmarks.md). No PC game has run on the phone. One rival car is 40,752 triangles, so 20 of them cannot go there as they are.
 - **Checks:** EditMode 422/422, then 3/3 new dust tests. A pretend keyboard raced a whole race in the editor. Nothing on a phone.
 - Next, for the founder to choose: measure Night Circuit on the phone, the seven points, the eight circuits, or GFC's bodies.
+
+## 2026-12-25 | lane/founder | 0080c1e, 2c12c9b, b4bd83a | Hunter Inbound's monkey and monster
+
+- **Built:** a customisable monkey and a monster on one skeleton ([record](references/gilla.md)). They run, jump, grab, throw, get knocked over and get up, with fur, separate fingers and moving faces.
+- **Founder's corrections, done:** walls are slapped and jumped off, up and along, never climbed (at most seven pushes before a floor; the limit is ours). The chest and arms lead and the lower body follows after, 11 to 13 cm behind while running; a spring error had thrown it ahead. The monster has two long clawed fingers and a thumb. The founder has not yet given a verdict on the new film.
+- **Voice:** mouths follow the player's microphone and a shout becomes a scream. Every monkey sounds like a child, a monster deep, about 40 ms late. Sending voices to friends is not built.
+- **Monsters studied up close, hands too:** a weapon hand, power and weakness is designed for each of ours. None is built.
+- **Checks:** EditMode 439/439. A planted hand slides 0.0 cm. A body and its physics cost 0.11 to 0.16 ms a frame on the PC; fur drawing and the phone are not measured. The microphone was tried with recordings, never with a person speaking live.
+- **Known flaws:** your own hands cross for a moment on landing; a thin crease shows at a sharply bent elbow. `HunterFilm` stops after about 750 pictures in one run, cause unknown: film two clips at a time.
+- **Not playable yet:** seen only in a bare test room.
+- **The Dome on the phone:** a test build (com.bombayblues.vr.qa) with the Dome is installed on the Moto G57 Power for recording a trailer. Nothing is recorded, and there is no result for CF-004 or the crashes yet. The Dome is not in the normal app build.
+- **PC disk:** 56 GB free after a clean-up the founder approved. Unity's cache in the `lane/qa-device` copy is gone, so its first opening will be slow; its 4 unpushed commits are untouched.
+- **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December.
+- Next: the Regal picture palace, the first of six maps, decorated on floor, walls, ceiling and props and shown in six directions. Then sounds, the see-through alert, ways to be caught, and bots, so one person can play as monkey or monster. Server choice and prices go to the founder before anything goes online.
 
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
