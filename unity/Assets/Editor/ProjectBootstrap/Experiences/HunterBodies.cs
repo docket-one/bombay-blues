@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using BombayBlues.Experiences;
 using UnityEditor;
 using UnityEngine;
@@ -10,7 +12,7 @@ namespace ProjectBootstrap
     internal static class HunterBodies
     {
         internal const string Folder = "Assets/_Project/Demos/Hunter";
-        static readonly string[] s_Faces = { "Smile", "Frown", "Brows up", "Brows down", "Round", "Puff" };
+        static readonly string[] s_Faces = { "Smile", "Frown", "Brows up", "Brows down", "Round", "Puff", "Worry", "Sneer", "Squeezed", "Pulled wide", "To one side", "Tongue" };
 
         // The monsters and what each has for a right arm, from what the Grinner's bare hands do up to the loudest.
         internal static readonly string[] Monsters = { "Grinner", "Tinker", "Crusher", "Hook", "Climber", "Whisper", "Bellows" };
@@ -43,7 +45,7 @@ namespace ProjectBootstrap
             var drawn = new SkinnedMeshRenderer[levels];
             for (var level = 0; level < levels; level++)
             {
-                var mesh = Read(file, poses);
+                var mesh = Read(file, poses, names);
                 mesh.name = $"{who} {level}";
                 mesh = StereoBuilder.SaveAsset(mesh, $"{Folder}/{mesh.name}.asset");
                 var go = new GameObject($"Skin {level}");
@@ -79,6 +81,16 @@ namespace ProjectBootstrap
             return body;
         }
 
+        // What tools and all other loose things are painted with: one for all, or the first ones lose theirs.
+        internal static Material Metal()
+        {
+            var metal = AssetDatabase.LoadAssetAtPath<Material>(Folder + "/Tools.mat");
+            if (metal == null)
+                metal = NatureKit.Material("Tools", "BombayBlues/Hunter Room", Folder);
+            metal.SetTexture("_Strands", Strands());
+            return metal;
+        }
+
         // Hangs a monster's tool on its joints: what tools/art/hunter/tools.py made.
         internal static HunterBody Equip(HunterBody bare, string monster)
         {
@@ -86,10 +98,7 @@ namespace ProjectBootstrap
             body.name = monster;
             var fields = new SerializedObject(body);
             using var file = new BinaryReader(File.OpenRead("Assets/Editor/ProjectBootstrap/Hunter/tools.bytes"));
-            var metal = AssetDatabase.LoadAssetAtPath<Material>(Folder + "/Tools.mat");
-            if (metal == null)
-                metal = NatureKit.Material("Tools", "BombayBlues/Hunter Room", Folder);
-            metal.SetTexture("_Strands", Strands());
+            var metal = Metal();
             string Word() => System.Text.Encoding.ASCII.GetString(file.ReadBytes(8)).TrimEnd('\0');
             var count = file.ReadInt32();
             for (var part = 0; part < count; part++)
@@ -147,7 +156,7 @@ namespace ProjectBootstrap
 
         static Vector3 Three(BinaryReader file) => new(file.ReadSingle(), file.ReadSingle(), file.ReadSingle());
 
-        static Mesh Read(BinaryReader file, Matrix4x4[] poses)
+        static Mesh Read(BinaryReader file, Matrix4x4[] poses, string[] names)
         {
             int count = file.ReadInt32(), skin = file.ReadInt32(), extra = file.ReadInt32();
             Vector3[] Threes()
@@ -173,23 +182,37 @@ namespace ProjectBootstrap
             for (var i = 0; i < count; i++)
                 eyes[i] = new Vector2(file.ReadSingle(), file.ReadSingle());
             var which = Whole(count * 4);
-            var weights = new BoneWeight[count];
+            var all = new List<HunterCuts.Point>(count);
             for (var i = 0; i < count; i++)
-                weights[i] = new BoneWeight
-                {
-                    boneIndex0 = which[i * 4], boneIndex1 = which[i * 4 + 1], boneIndex2 = which[i * 4 + 2], boneIndex3 = which[i * 4 + 3],
-                    weight0 = file.ReadSingle(), weight1 = file.ReadSingle(), weight2 = file.ReadSingle(), weight3 = file.ReadSingle(),
-                };
-            var mesh = new Mesh { vertices = points, normals = normals, colors = colors, uv = eyes };
-            mesh.SetUVs(1, points);
-            mesh.boneWeights = weights;
+                all.Add(new HunterCuts.Point { At = points[i], Normal = normals[i], Tint = colors[i], Eye = eyes[i], Joints = Enumerable.Range(i * 4, 4).Select(k => (which[k], file.ReadSingle())).ToArray(), Faces = new Vector3[s_Faces.Length] });
+            for (var face = 0; face < s_Faces.Length; face++)
+            {
+                var moved = Threes();
+                for (var i = 0; i < count; i++)
+                    all[i].Faces[face] = moved[i];
+            }
+            var others = Whole(extra * 3);
+            var cut = new HunterCuts(names, all, Whole(skin * 3), others);
+            var made = cut.Points;
+            var mesh = new Mesh { indexFormat = made.Count > 65000 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16 };
+            mesh.SetVertices(made.ConvertAll(p => p.At));
+            mesh.SetNormals(made.ConvertAll(p => p.Normal));
+            mesh.SetColors(made.ConvertAll(p => p.Tint));
+            mesh.SetUVs(0, made.ConvertAll(p => p.Eye));
+            // Where it rests, and which cell it belongs to (an end: and which one it shows when that is gone).
+            mesh.SetUVs(1, made.ConvertAll(p => new Vector4(p.At.x, p.At.y, p.At.z, p.Own + 16 * p.Other)));
+            mesh.boneWeights = made.ConvertAll(p =>
+            {
+                (int joint, float weight) J(int k) => k < p.Joints.Length ? p.Joints[k] : (0, 0f);
+                return new BoneWeight { boneIndex0 = J(0).joint, boneIndex1 = J(1).joint, boneIndex2 = J(2).joint, boneIndex3 = J(3).joint, weight0 = J(0).weight, weight1 = J(1).weight, weight2 = J(2).weight, weight3 = J(3).weight };
+            }).ToArray();
             mesh.bindposes = poses;
-            foreach (var face in s_Faces)
-                mesh.AddBlendShapeFrame(face, 100f, Threes(), null, null);
+            for (var face = 0; face < s_Faces.Length; face++)
+                mesh.AddBlendShapeFrame(s_Faces[face], 100f, made.Select(p => p.Faces[face]).ToArray(), null, null);
             // The furry skin comes last: the shells are drawn over the last part.
             mesh.subMeshCount = 2;
-            mesh.SetTriangles(Whole(extra * 3), 0);
-            mesh.SetTriangles(Whole(skin * 3), 1);
+            mesh.SetTriangles(cut.Extra, 0);
+            mesh.SetTriangles(cut.Skin, 1);
             mesh.RecalculateBounds();
             return mesh;
         }

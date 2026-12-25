@@ -2,7 +2,7 @@
 
 First checked 24 December 2026, extended 25 December for the founder: "check out multiple videos of gilla, maps, interactions, character, monster types, tools, map assets, microphone settings, playing mode; here there is only 2 types of character, monster and survivor (they can be colored and props can be added)." For slot 10 in the [roadmap](../launch-roadmap.md).
 
-**Status, 25 December: bodies, movement, tools, voice and one map are built and filmed; nobody can play it yet.** The three tests in the roadmap still come before any level is built to play.
+**Status, 25 December: bodies, movement, tools, voice, one map, all 27 deaths, damage, blood and frightened faces are built and filmed; nobody can play it yet.** The three tests in the roadmap still come before any level is built to play.
 
 **What GILLA is.** Free multiplayer horror for Quest. You move by pushing off floors and walls with your arms, loot, hide, and are hunted by things that hear your voice. Released 10 November 2026, comfort Intense, 787 MB. ([fan guide](https://gilla.org/gilla-vs-gorilla-tag))
 
@@ -75,19 +75,45 @@ Mannequin and Mako are run by the computer. **Lesson:** a good monster is one cl
 
 ### All 27, and what each becomes in ours
 
-*Built so far:* caught, carried, flung, hit by a tool, dizzy, and the scared faces. *Not built:* stretching and shaking free, the sack, coming back as a helper, and every danger that belongs to a place.
+**The founder's decision, 25 December: "monster damage on player, blood mechanics, and so on 27 types of deaths (video shared earlier) etc have to added - expression rich character".** This replaces our own earlier choice of no blood and no torn bodies. All 27 are made one by one, on our own characters, stylised, and only ever on monkeys and monsters.
 
-They are really six ideas with many props. Ours keeps the ideas, the comedy and the panic, with no blood, wounds or torn bodies.
+| # | In the video | Ours | Who or what does it |
+|---|---|---|---|
+| 1 | three punches | a bruise, a shut eye, then down | Grinner, bare hands |
+| 2 | neck stretched till it snaps | the head is drawn off like rubber, face and all | Grinner |
+| 3 | slammed on wall and floor | swung by one arm, left, right, down | Grinner, Hook |
+| 4 | stabbed with the saw | run through and lifted | Tinker, Climber |
+| 5 | head sawn off | the same, and the head goes on looking | Tinker |
+| 6 | head bitten off | swallowed to the shoulders | Bellows, Grinner |
+| 7 | smashed by the hammer | flat as a coin, then a stain | Crusher |
+| 8 | thrown at a wall | hits, sticks, slides down leaving a streak | Grinner, Hook |
+| 9 | both arms off, then killed ("jelly bean") | the same | Grinner |
+| 10 | pulled in half with both hands | the same, at the waist | Grinner, Hook |
+| 11 | sawn in half the long way | the same | Tinker |
+| 12 | saw started when it is already inside | quiet first, then the motor | Tinker |
+| 13 | arms sawn off one at a time ("surgery") | the same | Tinker |
+| 14 | thrown up and sliced in the air ("fruit ninja") | the same | Whisper's nails, Tinker |
+| 15 | arms off, then skewered ("shawarma") | the same, turned on the spit | Climber, Tinker |
+| 16 | infected | bitten, shakes, bursts into a monster; the old head is left over | a monster's bite |
+| 17 | the shapeshifter | a friend whose eyes glow for a moment, then grows | Shapeshifter mode |
+| 18 | slammed into another player | both are hurt | Grinner, Hook |
+| 19 | several monsters at once | one to each arm | any two |
+| 20 | the shark | dragged under, the water turns red | flooded cellar |
+| 21 | the screamer | very long arms; screams you to bits | Night Shift |
+| 22 | Big Ted | our own big bear, Bhalu: a hug that does not stop | Night Shift |
+| 23 | the little one | Chhota, knee high: jumps on your face | Night Shift |
+| 24 | dynamite from a friend | passed on with a smile, then everything goes everywhere | any player |
+| 25 | the one that moves when you look away | a marble usher; snaps your neck when you blink | Night Shift |
+| 26 | a broken door that falls | the same | the map |
+| 27 | arms off, then the lab door comes down | the fire shutter | Grinner and the map |
 
-| GILLA's | The idea | Ours |
-|---|---|---|
-| 1 three punches; 3 slam on a wall or floor; 8 throw at a wall; 18 slam into another player | A body as something to throw | The monster flings you. You bounce, squash flat for a moment and slide off, dizzy for 2 s. Three knocks and you are caught. Flung into a friend, you both tumble |
-| 2 stretch the neck; 10 pull in half; 9 "jelly bean", arms off first; 15 "shawarma" | Slow, held, the victim still talking | Held by one arm, you stretch like rubber. **You can fight it:** kick, or shake free once a round |
-| 4, 5, 11, 12, 13, 14 the chainsaw, six ways; 7 the hammer | A loud tool with a tell | Its fists. It roars and winds up before it strikes, one second of warning, and a fist sticks in wood if it misses |
-| 6 bitten head | Eaten | Stuffed whole into its sack. You see out through the cloth, dim and red, and can still talk |
-| 16 infected; 17 the shapeshifter; 19 two monsters at once | Friends turn on you | Caught players return as small helpers that point you out. Shapeshifter stays its own mode |
-| 20 the shark; 21 the screamer; 22 Big Ted; 23 the small one; 25 the angel that moves when you look away | A place with its own danger | Night Shift: something in the flooded cellar, and a cinema cut-out that moves only when nobody looks |
-| 24 dynamite handed over by a friend; 26, 27 a falling door | The room, and betrayal | A smoke flare to pass on, a fire shutter to drop, a chandelier to cut. The Hunter can be trapped by them too |
+*Built 25 December:* all 27 play from the first grab to the last drop (`HunterDeaths.cs`), 3 to 8 seconds each, and a test plays every one to its end. The flooded cellar, the wooden door and the shutter stand only in the film yard so far, not in a map. No sounds yet.
+
+**Damage.** You have three thirds. A punch takes one, a hard slam up to half, a tool half or more. It shows on you: bruises, cuts that run, an eye swollen shut, blood dripping behind you that a monster can follow. It stays until you are whole again. A monster wears what it did on its arms and face.
+
+**Blood.** Drops fly, fall and leave splashes where they really land; raw ends show flesh and bone; pools grow; parts lie about and can be picked up. Everything is painted by the phone from a few numbers, with a fixed limit on drops and splashes.
+
+**"Blood" can be switched off.** Then nothing changes in play, but monkeys are soft toys: cotton comes out instead, ends are white stuffing and nothing stains. *Downside, said plainly:* with blood and torn limbs the store ratings go from the 7+ to 12+ we aimed at to about 16+ or 18+, on Android and iOS, even with a switch, because stores rate the strongest thing inside. It also touches the whole app's rating, since games are part of one app.
 
 ### Faces
 
@@ -96,13 +122,13 @@ They are really six ideas with many props. Ours keeps the ideas, the comedy and 
 - **Hurt:** the face stays damaged until the round ends, so others can read how badly you are doing.
 - **Eyes give the shapeshifter away:** players line up and check each other's.
 
-**Ours:** eyes big enough to read across a hall, driven by what happens to you: calm, listening (turns to a noise), scared (Hunter within 8 m), held, dizzy, relieved. Lids and brows do most of the work. Dust, ruffled fur and a dented prop show how you are doing in place of wounds.
+**Ours:** eyes big enough to read across a hall, driven by what happens to you. Twelve moods, each unlike the others: calm, happy, scared, terror, crying, shock, pain, angry, dizzy, strangled, hungry, dead. *The founder, 25 December:* "the player has to be more scared - when the monster is there - fear, crying and so on ... i see a lot of similar looking onces - please remove those". So nine look-alikes went, and a test refuses any two faces that come close to each other. Nobody is calm with a monster within 18 m: fear grows with every step it takes and is complete at 5 m. Chased for three seconds, or after a friend's death, a monkey cries as it runs. Brows, teeth, tears that fall, sweat, chattering, shaking and cowering do the work. Each mood is made of seventeen parts that spring by themselves. Two eyes need not agree. Friends who see you die show it; so does the monster that did it.
 
 ### Being caught, and coming back
 
 What we saw: the colour drains from your view and you stay with your own body for a few seconds, able to look; then you are in the lobby, still grey for a moment before colour returns. In infection you get up as a monster instead. **Weak spot:** in a hunt you then only watch.
 
-**Ours:** caught → the sack (you can still talk, and friends hear where you are) → the den. A friend can pull you out for 30 s. After that you come back as a small helper and play on. Nobody waits.
+**Ours:** your view goes grey and slides back a step, upright and slow, so you see your own end without being spun about (a view that tumbles makes people sick in a headset). Three seconds later you are whole again, grey for a moment, and play on as a small helper. Nobody waits.
 
 ### The see-through alert
 
@@ -192,7 +218,7 @@ GILLA has one ape for survivors with colours, hats and paid bundles. Its model a
 
 **Survivor: a monkey, laid out like a person** (founder, 25 December: people control a body like their own, and want to see their hands). Kept as simple as GILLA's player (founder, same day: "match that, don't complicate"): a tall soft head, a bare grey face and belly patch, sleepy eyes that bulge when frightened, thick fur in one bright colour, a pill of a body, no legs, and two thick arms that carry it. Each hand has two fingers and a thumb: your index finger moves one, your other three the second. The model is our own work; none of theirs is used. Your head turns its head. **The body is solid, in one piece** (founder, 25 December: "ensure the body of monster and players is stiff", "hands way too big", "torso, head, arm ratio is not proper"; an earlier version bent at the neck and back, from our misreading of "it is stiff in one piece"). Nothing in the torso bends. The bounce is in how the whole body moves: thrown up by each push, tipped from hand to hand, its low end swinging back at speed. The torso is a rounded block about as wide as the head and 1.3 heads tall; the arms are just long enough to hold it a hand's breadth off the floor; hands are little wider than the arms. **When both arms are up, the torso rests on the floor.** In your own view the bounce is under half, for comfort. **You choose its colour and props:** hats, glasses, backpacks and more, worn on the head, face, back and hands, and seen by everyone. Once a round you can shake yourself free when held.
 
-**Hunter: a monster on the same skeleton, about three metres tall.** The same movement, physics and **speed** (founder, 25 December: "speed of monster = speed of player"), far heavier: thrown things knock survivors about and barely move it. It has its own faces: a grin when it spots you, a roar when hit. It bellows to set off the see-through alert. No gore: it stuffs you in its sack and carries you to its den, where friends can pull you out. Black fur, long arms, ember eyes in empty sockets and a fixed grin in a face like a pale cracked mask, with hands to match. The shape is our own.
+**Hunter: a monster on the same skeleton, about three metres tall.** The same movement, physics and **speed** (founder, 25 December: "speed of monster = speed of player"), far heavier: thrown things knock survivors about and barely move it. It has its own faces: a grin when it spots you, a roar when hit. It bellows to set off the see-through alert. Black fur, long arms, ember eyes in empty sockets and a fixed grin in a face like a pale cracked mask, with hands to match. The shape is our own.
 
 **The body speaks:** the mouth moves with your microphone; eyes, lids and brows show fear, surprise, anger and pain by themselves; every monkey always sounds like a child (founder, 25 December), a monster deep and large; the change is made on the speaker's own phone, so the real voice is never sent. *Built 25 December:* the phone itself listens for how loud, how open ("aa"), round ("oo"), wide ("ee") and hissed ("s") each moment is, and shapes the mouth to match. A shout well above your usual voice, lasting more than a moment, becomes a scream: a monkey is all eyes, a monster all teeth, and the head is thrown back and shakes. Only those six numbers describe a face, so friends need no extra data. Tried with a computer's voice and a made-up scream, not yet with people or on the phone.
 
@@ -212,7 +238,7 @@ GILLA has one ape for survivors with colours, hats and paid bundles. Its model a
 | Whisper | long nails | silent, nearly unseen while still | thrown things stagger it twice as long |
 | Bellows | its own huge voice | its alert comes twice as often, and a shout pushes you back | everyone hears where it is |
 
-**Survivors get powers too** (founder, same day). You pick one before a round; it recharges, and none can hurt a monkey: **Spring** (one giant leap), **Sticky** (hang from a ceiling for ten seconds), **Decoy** (a copy of you runs off, screaming), **Mimic** (throws a voice to another room), **Smoke**, **Strong arm** (throws twice as hard, enough to stagger a monster), **Medic** (frees a held friend from a distance).
+**Survivors get powers too** (founder, same day). You pick one before a round; it recharges, and none can hurt a monkey (dynamite is a thing you find, not a power): **Spring** (one giant leap), **Sticky** (hang from a ceiling for ten seconds), **Decoy** (a copy of you runs off, screaming), **Mimic** (throws a voice to another room), **Smoke**, **Strong arm** (throws twice as hard, enough to stagger a monster), **Medic** (frees a held friend from a distance).
 
 Nothing that wins is sold. GILLA sells its strongest monsters and its players complain that one is "overpowered"; ours are earned by playing.
 
@@ -272,12 +298,12 @@ Behind one interface (a room that tells who is in it, and passes messages), so b
 
 Read: [mode guide](https://gillavrhub.wiki/guides/be-the-monster/), [another](https://www.gillavrgames.wiki/en/game-modes/gilla-vr-be-the-monster), [Photon's pricing](https://www.photonengine.com/pricing), [its free 100](https://doc.photonengine.com/fusion/v2/troubleshooting/faq), [plan prices from a third party](https://crux.supercraft.host/blog/photon-fusion-pricing-2026/), [voice](https://www.photonengine.com/voice/pricing), [Nakama against Photon](https://heroiclabs.com/comparison/photon/).
 
-**What we do better:** rounds start at once and work offline with bots; a hit counts only where the hand was; no gore, aiming for 7+ to 12+; places worth looking at; full play on a simple controller, sitting down.
+**What we do better:** rounds start at once and work offline with bots; a hit counts only where the hand was; blood that can be switched off; places worth looking at; full play on a simple controller, sitting down.
 
 **Risks and what they cost**
 - One rear camera sees hands only in front of you. Pushing off behind you will not work; the [controls](#controls-for-our-headset) are built around that.
 - A 10-player voice room needs a server, accounts, reporting and an age gate. None exists yet.
-- No gore will lose some of GILLA's audience. We think it wins a larger one, and the ratings above agree.
+- Blood wins GILLA's audience and loses a younger one: Lethal Ape, rated 7+ with no gore, is the best rated of its kind. The founder has chosen blood (25 December).
 
 ## What was watched and read
 

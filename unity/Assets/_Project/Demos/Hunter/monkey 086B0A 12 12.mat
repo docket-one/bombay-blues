@@ -29,6 +29,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Cells: 1023
     - _Crack: 0
     - _Fine: 8.5
     - _Glow: 0
@@ -36,8 +37,11 @@ Material:
     - _Own: 0
     - _Pupil: 0.5
     - _Shell: 0.9166667
+    - _Stone: 0
     m_Colors:
     - _Bare: {r: 0.26999995, g: 0.24999997, b: 0.23499995, a: 1}
+    - _EyeAt: {r: 0, g: 0, b: 0, a: 0}
+    - _Feel: {r: 0, g: 0, b: 1, a: 0}
     - _Fur: {r: 0.03, g: 0.42, b: 0.04, a: 1}
     - _Iris: {r: 0.94, g: 0.94, b: 0.9, a: 1}
     - _Lag: {r: 0, g: 0, b: 0, a: 0}

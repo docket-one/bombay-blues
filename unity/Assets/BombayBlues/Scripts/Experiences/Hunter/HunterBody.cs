@@ -24,7 +24,8 @@ namespace BombayBlues.Experiences
         public enum Carries { Nothing, InFist, ForHand, OnArm }
 
         static readonly string[] s_Torso = { "Hips", "Belly", "Waist", "Chest", "Neck", "Head", "Crown" };
-        static readonly int s_Lag = Shader.PropertyToID("_Lag"), s_Pupil = Shader.PropertyToID("_Pupil"), s_Own = Shader.PropertyToID("_Own");
+        static readonly int s_Lag = Shader.PropertyToID("_Lag"), s_Pupil = Shader.PropertyToID("_Pupil"), s_Own = Shader.PropertyToID("_Own"),
+            s_Cells = Shader.PropertyToID("_Cells"), s_Wound = Shader.PropertyToID("_Wound"), s_Deep = Shader.PropertyToID("_Deep"), s_Feel = Shader.PropertyToID("_Feel"), s_EyeAt = Shader.PropertyToID("_EyeAt");
 
         [SerializeField] SkinnedMeshRenderer[] m_Levels;
         [SerializeField] Transform[] m_Joints;
@@ -56,6 +57,19 @@ namespace BombayBlues.Experiences
         [NonSerialized] public float Stretch = 1f;
         // How hard the tool works, 0..1: a blade turns by it.
         [NonSerialized] public float Work;
+        // Which pieces of the body are still there, a bit each: see Cell.
+        [NonSerialized] public int Cells = Whole;
+        // Somebody pulls the head away from the shoulders, metres.
+        [NonSerialized] public Vector3 Neck;
+
+        // Left halves are the even bits, right ones the odd.
+        public const int Head = 3, Trunk = 12, Hips = 48, ArmL = 64 + 256, ArmR = 128 + 512, ForeL = 256, ForeR = 512, Lefts = 0b0101010101, Rights = 0b1010101010, Whole = 1023;
+        public static int Limb(int side) => side == 0 ? ArmL : ArmR;
+
+        // Marks on the skin: where at rest and how wide; how deep (below nought: blood that is somebody else's), and a bruise.
+        public const int Marks = 12;
+        readonly Vector4[] m_Wound = new Vector4[Marks], m_Deep = new Vector4[Marks];
+        int m_Marks;
 
         struct Arm
         {
@@ -88,11 +102,18 @@ namespace BombayBlues.Experiences
 
         public float Size => m_Size;
         public bool Heavy => m_Heavy;
+        public Vector3 HeadAt => m_Spine[5].At + m_HeadTurn * Vector3.up * (0.14f * m_Size);
+        public Quaternion HeadTurn => m_HeadTurn;
+        public Quaternion TorsoTurn => m_SpineTurn[3];
         public float Reach => m_Arms[0].Upper + m_Arms[0].Lower;
         // How high the chest rides when standing on both hands.
         public float Stand => m_Rest[Find("Chest")].y;
         // And when the torso rests on the floor.
-        public float Sit => Stand - m_Under;
+        public float Sit => Stand - m_Under * m_Grown;
+        // The working end of its right arm: a blade's middle, a hammer's face, the ends of the nails.
+        public Vector3 Tip => m_Wheel != null ? m_Wheel.position : m_Joints[m_Arms[1].Hand].position + m_Joints[m_Arms[1].Hand].forward * ((m_Carries == Carries.ForHand ? 0.12f : 0.22f) * m_Size);
+        // Where a piece came away: neck, shoulder, elbow, waist.
+        public Vector3 End(int cells) => (cells & Trunk) != 0 || (cells & Hips) != 0 ? m_Spine[1].At : (cells & Head) != 0 ? m_Spine[4].At : (cells & (64 | 128)) != 0 ? Shoulder((cells & Lefts) != 0 ? 0 : 1) : m_Joints[m_Arms[(cells & Lefts) != 0 ? 0 : 1].Fore].localPosition;
         public Carries Tool => m_Carries;
         public Vector3 Shoulder(int side) => m_Spine[3].At + m_SpineTurn[3] * (m_Rest[m_Arms[side].Up] - m_Rest[m_Torso[3]]);
         public Vector3 EyesAt => m_Spine[5].At + m_HeadTurn * ((m_Rest[m_Eyes[0]] + m_Rest[m_Eyes[1]]) * 0.5f - m_Rest[m_Torso[5]]);
@@ -124,8 +145,94 @@ namespace BombayBlues.Experiences
                 m_Arms[side] = arm;
             }
             m_Block = new MaterialPropertyBlock();
+            m_Made = m_Rest;
+            m_Rest0 = (Vector3[])m_Rest.Clone();
+            m_Size0 = m_Size;
             Place();
         }
+
+        // As sculpted, which is where marks on the skin are measured; and as shaped since.
+        Vector3[] m_Made, m_Rest0;
+        float m_Size0, m_Grown = 1f;
+
+        // Bigger or smaller than it was made, everywhere at once.
+        public void Grow(float times)
+        {
+            Ready();
+            m_Grown = times;
+            m_Size = m_Size0 * times;
+            m_Rest = Array.ConvertAll(m_Rest0, p => p * times);
+            for (var side = 0; side < 2; side++)
+            {
+                ref var arm = ref m_Arms[side];
+                arm.Upper = Vector3.Distance(m_Rest[arm.Up], m_Rest[arm.Fore]);
+                arm.Lower = Vector3.Distance(m_Rest[arm.Fore], m_Rest[arm.Hand]);
+                arm.Heel = new Vector3(0f, m_Rest[arm.Hand].y, -0.7f * (m_Rest[arm.Finger].z - m_Rest[arm.Hand].z));
+            }
+        }
+
+        // Other bodies from the same bones: longer arms, another head, a wider or thinner torso.
+        public void Shape(float arms, float head, float wide)
+        {
+            Ready();
+            (m_HeadSize, m_Wide) = (head, wide);
+            var lift = 0f;
+            for (var side = 0; side < 2; side++)
+            {
+                var arm = m_Arms[side];
+                var from = m_Rest0[arm.Up];
+                var by = (m_Rest0[arm.Hand] - from) * (arms - 1f);
+                foreach (var joint in new[] { arm.Up2, arm.Fore, arm.Fore2 })
+                    m_Rest0[joint] = from + (m_Rest0[joint] - from) * arms;
+                m_Rest0[arm.Hand] += by;
+                for (var i = 0; i < m_FingerCount * 4; i++)
+                    m_Rest0[arm.Finger + i] += by;
+                for (var i = 0; i < 3; i++)
+                    m_Rest0[arm.Thumb + i] += by;
+                lift = -by.y;
+            }
+            for (var i = 0; i < m_Rest0.Length; i++)
+                m_Rest0[i].y += lift;
+            m_Under += lift;
+            Grow(m_Grown);
+        }
+
+        float m_HeadSize = 1f, m_Wide = 1f;
+
+        // Flattened between two things: the whole body scaled about a place. One: as it was.
+        public void Press(Vector3 about, Vector3 scale)
+        {
+            transform.localScale = scale;
+            transform.localPosition = about - Vector3.Scale(scale, about);
+        }
+
+        // Where a place in the room is on the body when it rests, by the nearest joint that is still there.
+        public Vector3 OnSkin(Vector3 at)
+        {
+            var best = 0;
+            var near = float.MaxValue;
+            for (var i = 0; i < m_Joints.Length; i++)
+            {
+                var far = (m_Joints[i].localPosition - at).sqrMagnitude;
+                if (far < near && m_Joints[i].localScale.x > 0.1f * m_Grown)
+                    (best, near) = (i, far);
+            }
+            return m_Made[best] + Quaternion.Inverse(m_Joints[best].localRotation) * (at - m_Joints[best].localPosition) / m_Grown;
+        }
+
+        // deep: 0.2 a bruise, 0.5 a cut, 1 to the bone, below nought only a stain.
+        public void Mark(Vector3 rest, float wide, float deep)
+        {
+            var i = m_Marks++ % Marks;
+            m_Wound[i] = new Vector4(rest.x, rest.y, rest.z, wide * m_Size0);
+            // The last number: how far the blood has run, 0..1.
+            m_Deep[i] = new Vector4(deep > 0.3f || deep < 0f ? 1f : 0f, Mathf.Max(0f, deep), deep is > 0f and <= 0.3f ? 1f : 0f, 0f);
+        }
+
+        public void Mark(string joint, Vector3 off, float wide, float deep) => Mark(m_Made[Find(joint)] + off * m_Size0, wide, deep);
+
+        public void Clean() => (m_Marks, m_Cleaned) = (0, true);
+        bool m_Cleaned;
 
         // Puts every joint where it would rest, with no springs left moving.
         public void Place()
@@ -163,7 +270,7 @@ namespace BombayBlues.Experiences
         void Put(int joint, Vector3 at, Quaternion turn, Vector3 scale)
         {
             m_Joints[joint].SetLocalPositionAndRotation(at, turn);
-            m_Joints[joint].localScale = scale;
+            m_Joints[joint].localScale = scale * m_Grown;
         }
 
         // After whoever drives it has set the chest, the look and the hands.
@@ -183,7 +290,8 @@ namespace BombayBlues.Experiences
         {
             // Smaller things swing faster.
             var pace = Mathf.Pow(m_Size, -0.45f);
-            var chest = Chest + Speed * (back * whole);
+            // Fear shakes all of it, not only the face.
+            var chest = Chest + Speed * (back * whole) + (Own ? Vector3.zero : new Vector3(Mathf.Sin(m_Breath * 23f), 0.4f * Mathf.Sin(m_Breath * 31f), Mathf.Sin(m_Breath * 27f)) * (0.011f * m_Size * Face.Shiver));
             // One solid piece (founder, 25 December: "ensure the body is stiff"): nothing in the back bends. The bounce is in how
             // the whole of it moves: thrown up by the arms, swung from the shoulders, tipped from hand to hand.
             m_Twist.Follow(Mathf.DeltaAngle(0f, Facing - m_Twist.At) + m_Twist.At, 4.5f * pace, 0.55f, dt);
@@ -198,13 +306,13 @@ namespace BombayBlues.Experiences
             for (var i = 0; i < 6; i++)
             {
                 m_SpineTurn[i] = i < 4 ? block : Quaternion.Slerp(block, m_HeadTurn, i == 4 ? 0.3f : 0.5f);
-                (m_Spine[i].At, m_Spine[i].Speed) = (chest + block * (m_Rest[m_Torso[i]] - m_Rest[m_Torso[3]]) * tall, Speed);
+                (m_Spine[i].At, m_Spine[i].Speed) = (chest + block * (m_Rest[m_Torso[i]] - m_Rest[m_Torso[3]]) * tall + Neck * (i < 4 ? 0f : i == 4 ? 0.42f : 1f), Speed);
             }
             // Screaming throws the head back and shakes it; a loud word makes it nod.
             var scream = Face.Scream;
             var shake = new Vector3(Mathf.Sin(m_Breath * 97f), Mathf.Sin(m_Breath * 61f), Mathf.Sin(m_Breath * 79f)) * (1.6f * scream);
             m_Nod.Follow(Own ? 0f : Mathf.Clamp(m_Heave * 0.35f, -7f, 9f), 3.4f * pace, 0.38f, dt);
-            var look = Look * Quaternion.Euler(-15f * scream - 2.5f * Face[HunterFace.Part.Jaw] + shake.x + m_Nod.At, shake.y, shake.z);
+            var look = Look * Quaternion.Euler(-15f * scream - 2.5f * Face[HunterFace.Part.Jaw] + shake.x + m_Nod.At, shake.y, shake.z) * (Own ? Quaternion.identity : Quaternion.Euler(Face.Nod));
             m_HeadTurn = Quaternion.Slerp(m_HeadTurn, look, 1f - Mathf.Exp(-22f * pace * dt));
             m_Lag.Follow(Vector3.zero, Vector3.zero, 3f, 0.4f, dt);
             m_Lag.At = Vector3.ClampMagnitude(m_Lag.At - (Speed - m_LastSpeed) * 0.10f, 1f);
@@ -268,39 +376,29 @@ namespace BombayBlues.Experiences
 
         void Pose(float dt)
         {
-            m_Breath += dt * (Face.Now is HunterFace.Mood.Scared or HunterFace.Mood.Held ? 3.1f : 1.1f) * Mathf.Pow(m_Size, -0.5f);
+            m_Breath += dt * (1.1f + 2.6f * Face.Shiver) * Mathf.Pow(m_Size, -0.5f);
             var breath = 1f + 0.06f * Face.Scream + 0.022f * Mathf.Sin(m_Breath * 2f * Mathf.PI * 0.45f);
             var wide = 1f / Mathf.Sqrt(Mathf.Clamp(1f + m_Squash.At, 0.55f, 1.5f) * Mathf.Lerp(1f, Stretch, 0.7f));
             for (var i = 0; i < 5; i++)
-                Put(m_Torso[i], m_Spine[i].At, m_SpineTurn[i], new Vector3(wide, 1f, wide) * (i is 2 or 3 ? breath : 1f));
-            var head = Own ? 0.001f : 1f;
-            var headAt = m_Spine[5].At;
-            Vector3 OnHead(int joint) => headAt + m_HeadTurn * ((m_Rest[joint] - m_Rest[m_Torso[5]]) * head);
-            Put(m_Torso[5], headAt, m_HeadTurn, Vector3.one * head);
-            Put(m_Torso[6], OnHead(m_Torso[6]), m_HeadTurn, Vector3.one * head);
-            Put(m_Jaw, OnHead(m_Jaw), m_HeadTurn * Quaternion.Euler(Mathf.Clamp(Face[HunterFace.Part.Jaw], -0.05f, 1.25f) * (m_Heavy ? 40f : 34f), 0f, 0f), Vector3.one * head);
-            var bulge = Mathf.Clamp(Face[HunterFace.Part.Bulge], 0.8f, 1.9f);
+                Put(m_Torso[i], m_Spine[i].At, m_SpineTurn[i], new Vector3(wide * m_Wide, 1f, wide * m_Wide) * (i is 2 or 3 ? breath : i == 4 ? 1f / Mathf.Sqrt(1f + Neck.magnitude / (0.10f * m_Size)) : 1f));
+            var head = Own ? 0.001f : m_HeadSize;
+            PoseHead(m_Joints, m_Spine[5].At, m_HeadTurn, head);
             for (var side = 0; side < 2; side++)
-            {
-                var out_ = m_HeadTurn * new Vector3(side == 0 ? -0.10f : 0.10f, 0.10f, 1f) * ((bulge - 1f) * 0.034f * m_Size * head);
-                var look = Face.Eye(side);
-                var eye = OnHead(m_Eyes[side]) + out_;
-                Put(m_Eyes[side], eye, m_HeadTurn * Quaternion.Euler(-look.y, look.x, 0f), Vector3.one * (bulge * head));
-                float up = Mathf.Lerp(-8f, 58f, Mathf.InverseLerp(0f, 1f, Face[HunterFace.Part.LidUp])) - Mathf.Max(0f, -Face[HunterFace.Part.LidUp]) * 42f;
-                Put(m_Lids[side * 2], eye, m_HeadTurn * Quaternion.Euler(up - look.y * 0.3f, 0f, (side == 0 ? 1f : -1f) * (Face[HunterFace.Part.BrowDown] * 16f - Face[HunterFace.Part.BrowUp] * 6f)), Vector3.one * (bulge * head));
-                Put(m_Lids[side * 2 + 1], eye, m_HeadTurn * Quaternion.Euler(Mathf.Lerp(52f, -30f, Face[HunterFace.Part.LidLow]), 0f, 0f), Vector3.one * (bulge * head));
                 PoseArm(ref m_Arms[side], side);
-            }
             if (m_Wheel != null)
                 m_Wheel.localRotation = Quaternion.AngleAxis(m_Turning = Mathf.Repeat(m_Turning + dt * Mathf.Lerp(140f, 1700f, Work), 360f), m_Axle);
             for (var level = 0; level < m_Levels.Length; level++)
             {
                 if (level < 2 && m_Levels[level].enabled)
-                    for (var i = 0; i < 6; i++)
-                        m_Levels[level].SetBlendShapeWeight(i, Mathf.Clamp(Face[(HunterFace.Part)((int)HunterFace.Part.Smile + i)], -0.3f, 1.6f) * 100f);
+                    PoseSkin(m_Levels[level]);
             }
+            if (m_Cleaned)
+                Array.Clear(m_Wound, 0, Marks);
+            m_Cleaned = false;
+            for (var i = 0; i < Marks; i++)
+                m_Deep[i].w = Mathf.MoveTowards(m_Deep[i].w, 1f, dt * 0.55f);
+            Dress(m_Block, Cells);
             m_Block.SetVector(s_Lag, m_Lag.At);
-            m_Block.SetFloat(s_Pupil, Face[HunterFace.Part.Pupil]);
             m_Block.SetFloat(s_Own, Own ? 1f : 0f);
             foreach (var level in m_Levels)
             {
@@ -311,20 +409,145 @@ namespace BombayBlues.Experiences
             }
         }
 
-        // Its own colours: each player's choice.
-        public void Dye(Color fur, Color tips)
+        // What the skin shows: which pieces are there, marks, tears, red eyes. For the body and for any piece off it.
+        public void Dress(MaterialPropertyBlock block, int cells)
         {
+            block.SetFloat(s_Cells, cells);
+            block.SetVectorArray(s_Wound, m_Wound);
+            block.SetVectorArray(s_Deep, m_Deep);
+            block.SetFloat(s_Pupil, Face[HunterFace.Part.Pupil]);
+            block.SetVector(s_Feel, new Vector4(Face.Tears, Face.Red, m_Size0, 0f));
+            block.SetVector(s_EyeAt, m_Made[m_Eyes[1]]);
+        }
+
+        public void PoseSkin(SkinnedMeshRenderer skin)
+        {
+            for (var i = 0; i < HunterFace.Shapes; i++)
+                skin.SetBlendShapeWeight(i, Mathf.Clamp(Face.Shape(i), -0.8f, 1.6f) * 100f);
+        }
+
+        // The head with its jaw, eyes and lids; `joints` are the body's own, or a lost head's.
+        public void PoseHead(Transform[] joints, Vector3 at, Quaternion turn, float size)
+        {
+            Vector3 OnHead(int joint) => at + turn * ((m_Rest[joint] - m_Rest[m_Torso[5]]) * size);
+            void Set(int joint, Vector3 place, Quaternion way, float scale)
+            {
+                joints[joint].SetLocalPositionAndRotation(place, way);
+                joints[joint].localScale = Vector3.one * (scale * m_Grown);
+            }
+            Set(m_Torso[5], at, turn, size);
+            Set(m_Torso[6], OnHead(m_Torso[6]), turn, size);
+            Set(m_Jaw, OnHead(m_Jaw), turn * Quaternion.Euler(Mathf.Clamp(Face[HunterFace.Part.Jaw], -0.05f, 1.35f) * (m_Heavy ? 40f : 34f), 0f, 0f), size);
+            var bulge = Mathf.Clamp(Face[HunterFace.Part.Bulge], 0.8f, 2.1f);
+            for (var side = 0; side < 2; side++)
+            {
+                var out_ = turn * new Vector3(side == 0 ? -0.10f : 0.10f, 0.10f, 1f) * ((bulge - 1f) * 0.034f * m_Size * size);
+                var look = Face.Eye(side);
+                var eye = OnHead(m_Eyes[side]) + out_;
+                Set(m_Eyes[side], eye, turn * Quaternion.Euler(-look.y, look.x, 0f), bulge * size);
+                var lid = Face.Lid(side);
+                float up = Mathf.Lerp(-8f, 58f, Mathf.InverseLerp(0f, 1f, lid)) - Mathf.Min(86f, Mathf.Max(0f, -lid) * 60f);
+                var tilt = Face[HunterFace.Part.BrowDown] * 16f - Face[HunterFace.Part.BrowUp] * 6f - Face[HunterFace.Part.Worry] * 15f;
+                Set(m_Lids[side * 2], eye, turn * Quaternion.Euler(up - look.y * 0.3f, 0f, (side == 0 ? -1f : 1f) * tilt), bulge * size);
+                Set(m_Lids[side * 2 + 1], eye, turn * Quaternion.Euler(Mathf.Lerp(52f, -30f, Mathf.Max(Face[HunterFace.Part.LidLow], Face.Swollen[side] * 0.6f)), 0f, 0f), bulge * size);
+            }
+        }
+
+        // A piece that has come off, as it lay at that moment. Its face, if it has one, goes on as long as the owner's does.
+        public HunterPiece Part(int cells)
+        {
+            Pose(0f);
+            var go = new GameObject("Piece");
+            go.transform.SetParent(transform.parent, false);
+            var bones = new Transform[m_Joints.Length];
+            for (var i = 0; i < bones.Length; i++)
+            {
+                bones[i] = new GameObject(m_Names[i]).transform;
+                bones[i].SetParent(go.transform, false);
+                bones[i].SetLocalPositionAndRotation(m_Joints[i].localPosition, m_Joints[i].localRotation);
+                bones[i].localScale = m_Joints[i].localScale;
+            }
+            // Its own middle, so it can be thrown and spin.
+            Vector3 a, b;
+            if ((cells & Head) != 0 && (cells & Trunk) == 0) (a, b) = (m_Spine[5].At, m_Spine[5].At + m_HeadTurn * Vector3.up * (0.16f * m_Size));
+            else if ((cells & (Trunk | Hips)) != 0) (a, b) = ((cells & Hips) != 0 ? m_Spine[0].At : m_Spine[2].At, (cells & Trunk) != 0 ? m_Spine[3].At : m_Spine[1].At);
+            else
+            {
+                var arm = m_Arms[(cells & Lefts) != 0 ? 0 : 1];
+                (a, b) = ((cells & (64 | 128)) != 0 ? m_Joints[arm.Up].localPosition : m_Joints[arm.Fore].localPosition, (cells & (256 | 512)) != 0 ? m_Joints[arm.Hand].localPosition : m_Joints[arm.Fore].localPosition);
+            }
+            var middle = (a + b) / 2f;
+            foreach (var bone in bones)
+                bone.localPosition -= middle;
+            go.transform.localPosition = middle;
+            var skins = new SkinnedMeshRenderer[1];
             foreach (var level in m_Levels)
             {
-                var coat = level.sharedMaterials;
-                for (var i = 0; i < coat.Length; i++)
-                {
-                    coat[i] = new Material(coat[i]);
-                    coat[i].SetColor("_Fur", fur);
-                    coat[i].SetColor("_Tips", tips);
-                }
-                level.sharedMaterials = coat;
+                if (!level.enabled)
+                    continue;
+                var skin = skins[0] = new GameObject("Skin").AddComponent<SkinnedMeshRenderer>();
+                skin.transform.SetParent(go.transform, false);
+                (skin.sharedMesh, skin.bones, skin.rootBone, skin.sharedMaterials, skin.quality) = (level.sharedMesh, bones, go.transform, level.sharedMaterials, level.quality);
+                (skin.shadowCastingMode, skin.receiveShadows, skin.forceMatrixRecalculationPerRender) = (UnityEngine.Rendering.ShadowCastingMode.Off, false, level.forceMatrixRecalculationPerRender);
+                skin.localBounds = new Bounds(Vector3.zero, Vector3.one * (2.2f * m_Size));
             }
+            var piece = go.AddComponent<HunterPiece>();
+            piece.Begin(this, cells, bones, skins[0], a - middle, b - middle, (cells & (Head | Trunk | Hips)) != 0 ? 0.13f * m_Size : 0.055f * m_Size, m_Spine[5].At - middle, m_HeadTurn);
+            return piece;
+        }
+
+        public Color Fur { get; private set; } = new(0.03f, 0.42f, 0.04f);
+
+        // Eyes of another colour, alight or not; bare skin of another colour.
+        public void Paint(Color eyes, float glow, Color? skin = null)
+        {
+            Coats();
+            foreach (var level in m_Levels)
+                foreach (var coat in level.sharedMaterials)
+                {
+                    coat.SetColor("_Iris", eyes);
+                    coat.SetFloat("_Glow", glow);
+                    if (skin is { } color)
+                        coat.SetColor("_Bare", color);
+                }
+        }
+
+        // Its own colours: each player's choice. And how long the hair is, metres; none at all is marble.
+        public void Dye(Color fur, Color tips, float? hair = null)
+        {
+            Coats();
+            Fur = fur;
+            foreach (var level in m_Levels)
+                foreach (var coat in level.sharedMaterials)
+                {
+                    coat.SetColor("_Fur", fur);
+                    coat.SetColor("_Tips", tips);
+                    if (hair is { } far)
+                    {
+                        coat.SetFloat("_Long", far);
+                        coat.SetFloat("_Stone", far <= 0f ? 1f : 0f);
+                    }
+                }
+        }
+
+        // From now on nobody else's change with them.
+        void Coats()
+        {
+            if (m_Coated)
+                return;
+            m_Coated = true;
+            foreach (var level in m_Levels)
+                level.sharedMaterials = Array.ConvertAll(level.sharedMaterials, coat => new Material(coat));
+        }
+
+        bool m_Coated;
+
+        void OnDestroy()
+        {
+            if (m_Coated)
+                foreach (var level in m_Levels)
+                    foreach (var coat in level.sharedMaterials)
+                        if (Application.isPlaying) Destroy(coat); else DestroyImmediate(coat);
         }
 
         // 0 near, 1 across a room, 2 far. How many joints move doesn't change: only what is drawn.
