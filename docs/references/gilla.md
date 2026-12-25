@@ -107,7 +107,7 @@ Mannequin and Mako are run by the computer. **Lesson:** a good monster is one cl
 | 26 | a broken door that falls | the same | the map |
 | 27 | arms off, then the lab door comes down | the fire shutter | Grinner and the map |
 
-*Built 25 December:* all 27 play from the first grab to the last drop (`HunterDeaths.cs`), 3 to 8 seconds each, and a test plays every one to its end. The flooded cellar, the wooden door and the shutter stand only in the film yard so far, not in a map. No sounds yet.
+*Built 25 December:* all 27 play from the first grab to the last drop (`HunterDeaths.cs`), 3 to 8 seconds each, and a test plays every one to its end. The flooded cellar, the wooden door and the shutter stand only in the film yard so far, not in a map. No sounds yet. **The founder watched the 27 deaths and the fear film the same day: "these are good".** Keep both as they are.
 
 **Damage.** You have three thirds. A punch takes one, a hard slam up to half, a tool half or more. It shows on you: bruises, cuts that run, an eye swollen shut, blood dripping behind you that a monster can follow. It stays until you are whole again. A monster wears what it did on its arms and face.
 

@@ -443,4 +443,11 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
 - Next: the founder plays it again; then frame rate and heat on the Moto G57.
 
+## 2026-12-25 | lane/founder | f44847e | Hunter Inbound: the deaths and the fear are approved
+
+- **The founder's verdict** on the 27 deaths and the frightened faces: "these are good". No change to either.
+- **Both games together:** EditMode 588/588 on 020f86e.
+- **Open:** which comes first, one playable round on the PC (controller or keyboard, one computer monster, the Regal) or the hand-running test on the phone. Nothing is being built until the founder says.
+- **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
