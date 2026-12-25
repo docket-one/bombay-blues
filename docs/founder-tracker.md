@@ -398,4 +398,16 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 has no phone result yet.
 - Next: the founder's word on both; then Hunter Inbound playable by one person with hands, controller and simple bots.
 
+## 2026-12-25 | lane/founder | f44847e | Hunter Inbound: damage, blood, all 27 deaths, frightened faces
+
+- **All 27 deaths from the founder's video** are made one by one and filmed: 1 punched, 2 neck stretched, 3 slammed, 4 stabbed, 5 head sawn, 6 head bitten, 7 hammered flat, 8 thrown at a wall, 9 arms then killed, 10 pulled in half, 11 sawn in half, 12 sawn from inside, 13 arm by arm, 14 sliced in the air, 15 skewered, 16 infected, 17 shapeshifter, 18 into another, 19 many at once, 20 shark, 21 screamer, 22 bear, 23 little one, 24 dynamite, 25 statue, 26 falling door, 27 shutter.
+- **Damage:** three punches kill, a tool does more. Bruises, running cuts, a swollen eye and a trail of drops show it.
+- **Blood:** drops, splashes, pools, raw ends and loose parts, with fixed limits (320 drops, 200 splashes). It can be switched off: cotton instead. No menu row for that yet.
+- **Faces, the founder's correction:** 21 moods cut to 12 that differ; fear grows as a monster nears, with crying, tears, sweat, chattering, shaking and cowering. A test refuses look-alikes.
+- **Downsides:** blood raises the store rating of the whole app to about 16+ or 18+, even with the switch. No sounds. The cellar, door and shutter are not in a map. Nobody can play it yet. Never run on a phone.
+- **Checks:** EditMode 565/565, one of them for each death from start to end. Every death filmed and looked at. A body and its physics cost about 0.12 ms a frame on the PC.
+- **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
+- **Night Circuit** (damage, pits, 20 cars, circuits) is being built in its own session in the same folder; its files are not in this commit.
+- Next: Hunter Inbound playable by one person with hands, controller and simple bots; each tool's own power; sounds.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
