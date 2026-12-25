@@ -121,4 +121,14 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December.
 - Next: the Regal picture palace, the first of six maps, decorated on floor, walls, ceiling and props and shown in six directions. Then sounds, the see-through alert, ways to be caught, and bots, so one person can play as monkey or monster. Server choice and prices go to the founder before anything goes online.
 
+## 2026-12-25 | lane/founder | Hunter Inbound's first map: the Regal
+
+- **Built:** lobby with two stairs and a gallery, hall with rows to crawl under, balcony and four boxes, stage and backstage. All floors, walls, ceilings and props carry our own drawings. [Six directions of five spots](../reports/screens/hunter-regal/six-directions.jpg); how it is made and what it copies from life is in [the record](references/gilla.md).
+- **Size:** 60,514 triangles in six pieces with one material; light worked out beforehand.
+- **Tried by computer-driven bodies:** a monkey and a monster ran from the street doors to backstage without getting stuck, and a monkey jumped along the hall's wall.
+- **Not built:** projection room, roof and neon sign; projector beam, swaying curtains, things to knock, open or throw; design.md's "something moving in every quarter" is met only in the lobby towards the street and in the hall towards the screen.
+- **Not checked:** the phone, both eyes, a person playing.
+- **Checks:** EditMode 440/440, one new (the map's size, solids and light).
+- Next: the Regal's moving things and upper rooms, or controls and bots so one person can play in it.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.

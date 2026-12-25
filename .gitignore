@@ -52,3 +52,9 @@ unity/Assets/_Project/Demos/NightCircuit.meta
 
 # NCS songs stay on this PC until NCS has approved each use
 design/music/ncs/
+
+# Built from Editor/ProjectBootstrap/Hunter/regal.bytes by HunterMaps
+unity/Assets/_Project/Demos/Hunter/Regal/*.asset
+unity/Assets/_Project/Demos/Hunter/Regal/*.asset.meta
+unity/Assets/_Project/Demos/Hunter/Regal.unity
+unity/Assets/_Project/Demos/Hunter/Regal.unity.meta

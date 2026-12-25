@@ -17,7 +17,7 @@ namespace ProjectBootstrap
     {
         const string k_Armed = "Bombay.HunterFilm", k_Yard = HunterBodies.Folder + "/Yard.unity";
         const float k_Rate = 30f;
-        static readonly (string name, float time)[] s_All = { ("run", 9f), ("wall", 6.5f), ("wallrun", 5f), ("throw", 7f), ("monster", 9f), ("face", 12f), ("own", 6f), ("talk", 11.6f), ("growl", 11.6f) };
+        static readonly (string name, float time)[] s_All = { ("run", 9f), ("wall", 6.5f), ("wallrun", 5f), ("throw", 7f), ("monster", 9f), ("face", 12f), ("own", 6f), ("talk", 11.6f), ("growl", 11.6f), ("regal", 8f), ("regalwall", 5.5f), ("regalown", 8f) };
 
         static string s_Folder, s_Clips;
         static HunterBody s_Monkey, s_Monster;
@@ -34,6 +34,22 @@ namespace ProjectBootstrap
         static Material s_Room, s_Shade;
         static Vector3 s_Eye, s_Aim;
         static HunterMover.State s_Was;
+        static readonly Vector3 s_Regal = new(0, 0, 100);
+        // From the street doors, through the hall and its aisle, onto the stage.
+        static readonly Vector3[] s_Route = { new(1.5f, 0, -11), new(5.6f, 0, -2.5f), new(5.6f, 0, 2.5f), new(4.1f, 0, 11), new(4.1f, 0, 31), new(4.6f, 1.1f, 37), new(9.4f, 1.1f, 41) };
+        static readonly int[] s_Leg = new int[2];
+
+        // The way to the next corner of the route.
+        static Vector3 Along(int who, Vector3 at)
+        {
+            var leg = s_Leg[who];
+            if (leg >= s_Route.Length)
+                return Vector3.zero;
+            var to = Vector3.ProjectOnPlane(s_Route[leg] + s_Regal - at, Vector3.up);
+            if (to.magnitude < 1.4f)
+                s_Leg[who]++;
+            return to.normalized;
+        }
 
         static HunterFilm() => EditorApplication.playModeStateChanged += state =>
         {
@@ -60,6 +76,8 @@ namespace ProjectBootstrap
             StereoBuilder.EnsureFolder(HunterBodies.Folder);
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             Yard();
+            if (clips > 0 && arguments[clips + 1].Contains("regal"))
+                HunterMaps.Regal().transform.position = s_Regal;
             EditorSceneManager.SaveScene(scene, k_Yard);
             AssetDatabase.SaveAssets();
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -139,9 +157,6 @@ namespace ProjectBootstrap
             s_Target = new RenderTexture(960, 640, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
             s_Camera.targetTexture = s_Target;
             s_Image = new Texture2D(960, 640, TextureFormat.RGB24, false);
-            Shader.SetGlobalMatrix("_HunterFrom", Matrix4x4.identity);
-            Shader.SetGlobalVector("_HunterSun", new Vector4(0.45f, 0.72f, -0.52f, 0.85f));
-            Shader.SetGlobalVector("_HunterHaze", new Vector4(0.42f, 0.44f, 0.46f, 0.004f));
         }
 
         static HunterMover Actor(bool monster, Vector3 at, float yaw, Color? fur = null)
@@ -200,6 +215,15 @@ namespace ProjectBootstrap
             s_Cast.Clear();
             s_Shades.Clear();
             (s_Eye, s_Hit) = (Vector3.zero, false);
+            (s_Leg[0], s_Leg[1]) = (0, 0);
+            foreach (var light in Object.FindObjectsByType<HunterLight>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                light.enabled = clip.StartsWith("regal");
+            if (!clip.StartsWith("regal"))
+            {
+                Shader.SetGlobalMatrix("_HunterFrom", Matrix4x4.identity);
+                Shader.SetGlobalVector("_HunterSun", new Vector4(0.45f, 0.72f, -0.52f, 0.85f));
+                Shader.SetGlobalVector("_HunterHaze", new Vector4(0.42f, 0.44f, 0.46f, 0.004f));
+            }
             switch (clip)
             {
                 case "run": Actor(false, new Vector3(-4, 0, -4), 0f); break;
@@ -218,6 +242,12 @@ namespace ProjectBootstrap
                 case "talk": Actor(false, Vector3.zero, 180f, new Color(0.75f, 0.28f, 0.02f)); break;
                 case "growl": Actor(true, Vector3.zero, 180f); break;
                 case "own": Actor(false, new Vector3(-6, 0, -13), 0f); break;
+                case "regal":
+                    Actor(false, s_Regal + new Vector3(0, 0, -13), 0f, new Color(0.80f, 0.45f, 0.02f));
+                    Actor(true, s_Regal + new Vector3(-3f, 0, -14.5f), 0f);
+                    break;
+                case "regalwall": Actor(false, s_Regal + new Vector3(12.9f, 0, 14), 0f, new Color(0.04f, 0.16f, 0.75f)); break;
+                case "regalown": Actor(false, s_Regal + new Vector3(0, 0, -13), 0f, new Color(0.80f, 0.45f, 0.02f)); break;
             }
         }
 
@@ -352,6 +382,20 @@ namespace ProjectBootstrap
                     if (t > 1f && t < 5f) (wish.Way, wish.Sprint) = (Quaternion.Euler(0f, 20f * Mathf.Sin(t * 2f), 0f) * Vector3.forward, true);
                     wish.Jump = t is > 3f and < 3.3f;
                     break;
+                case "regal":
+                case "regalown":
+                    me.Body.Own = clip == "regalown";
+                    if (t > (who == 0 ? 0.6f : 1.1f)) Go(Along(who, me.At));
+                    // Up onto the stage.
+                    wish.Jump = me.At.z - s_Regal.z is > 32.6f and < 34f;
+                    face.Now = who == 0 ? HunterFace.Mood.Scared : HunterFace.Mood.Angry;
+                    face.Voice = who == 1 ? 0f : 0.5f + 0.5f * Mathf.Sin(t * 13f);
+                    break;
+                case "regalwall":
+                    if (t < 4.6f) Go(new Vector3(0.24f, 0, 1f));
+                    wish.Jump = t is > 0.8f and < 1f or > 2.4f and < 2.6f;
+                    face.Now = HunterFace.Mood.Alert;
+                    break;
             }
             return wish;
         }
@@ -366,6 +410,9 @@ namespace ProjectBootstrap
             }
             if (s_Clip < 0 || s_Time >= s_All[s_Clip].time)
             {
+                foreach (var one in s_Cast)
+                    if (s_All[s_Clip].name.StartsWith("regal"))
+                        Debug.Log($"[Hunter] {s_All[s_Clip].name}: {(one.Body.Heavy ? "the monster" : "the monkey")} ended at {one.At - s_Regal}");
                 do s_Clip++;
                 while (s_Clip < s_All.Length && s_Clips != "" && Array.IndexOf(s_Clips.Split(','), s_All[s_Clip].name) < 0);
                 if (s_Clip >= s_All.Length)
@@ -486,9 +533,10 @@ namespace ProjectBootstrap
                     }
                 }
             var lead = s_Cast[clip == "throw" ? 1 : 0];
-            if (clip == "own")
+            if (clip.EndsWith("own"))
             {
-                s_Camera.transform.SetPositionAndRotation(lead.Body.EyesAt + Vector3.up * 0.02f, Quaternion.Euler(24f, 0f, 0f));
+                var look = clip == "own" ? Quaternion.Euler(24f, 0f, 0f) : Quaternion.Euler(8f, lead.Yaw, 0f);
+                s_Camera.transform.SetPositionAndRotation(lead.Body.EyesAt + Vector3.up * 0.02f, look);
                 s_Camera.fieldOfView = 92f;
             }
             else
@@ -500,6 +548,8 @@ namespace ProjectBootstrap
                     "wallrun" => (new Vector3(3.0f, 0.7f, 1.6f), lead.At, 46f),
                     "throw" => (new Vector3(0.2f, 1.1f, -4.6f), new Vector3(0.1f, 0.6f, 0f), 58f),
                     "monster" => (new Vector3(4.2f, 1.4f, -4.4f), lead.At + Vector3.right * 0.6f, 54f),
+                    "regal" => (s_Time < 2.6f ? new Vector3(-1.2f, 1.5f, 4.4f) : new Vector3(-0.3f, 1.7f, -5.2f), lead.At + Vector3.up * 0.4f, 62f),
+                    "regalwall" => (new Vector3(-3.6f, 1.2f, -2.4f), lead.At, 60f),
                     "talk" => (new Vector3(-0.35f, 0.35f, -1.55f), new Vector3(0f, 0.78f, 0f), 38f),
                     "growl" => (new Vector3(-0.7f, 0.2f, -2.9f), new Vector3(0f, 1.95f, 0f), 40f),
                     _ => (new Vector3(0.1f, 0.6f, -4.1f), new Vector3(0.45f, 1.45f, 0.6f), 44f),
