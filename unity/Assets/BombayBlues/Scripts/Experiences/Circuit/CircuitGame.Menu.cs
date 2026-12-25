@@ -228,8 +228,8 @@ namespace BombayBlues.Experiences
 
         void Say(string text, float seconds = 1.2f, Color? color = null) => (m_Said.text, m_SaidFor, m_Said.color) = (text, seconds, color ?? BBTheme.OnSurface);
 
-        // What the car wants you to know, once each time it starts.
-        int m_Told;
+        // What the car wants you to know, once each time it starts; how whole it was, and since when it has a new knock.
+        int m_Told, m_Whole = 100, m_Struck;
 
         void Warn(CircuitCar you)
         {
@@ -237,7 +237,7 @@ namespace BombayBlues.Experiences
             void If(bool now, string text, Color color)
             {
                 var bit = 1 << many++;
-                if (now && (m_Told & bit) == 0 && m_Crash < 0f)
+                if (now && (m_Told & bit) == 0 && !m_Watch.On)
                 {
                     m_Told |= bit;
                     Say(text, 3.2f, color);
@@ -279,7 +279,7 @@ namespace BombayBlues.Experiences
         // What stands there while nothing else is being said.
         (string, Color) Standing()
         {
-            if (m_Mode != Mode.Racing || m_Crash >= 0f)
+            if (m_Mode != Mode.Racing || m_Watch.On)
                 return ("", BBTheme.OnSurface);
             var you = m_Stage.Cars[0];
             var pad = Gamepad.current != null;
@@ -334,7 +334,10 @@ namespace BombayBlues.Experiences
                 m_Rubber[i].color = wheel.Lost ? s_None : wheel.Burst ? Mathf.Repeat(m_Clock * 3f, 1f) < 0.5f ? s_Bad : s_None : wheel.Wear < 0.5f ? Color.Lerp(s_Better, s_Warn, wheel.Wear * 1.2f) : Color.Lerp(s_Warn, s_Bad, wheel.Wear * 2f - 1f);
             }
             m_Car.text = m_Outside ? $"{you.Speed * 3.6f:0} km/h" : $"Car {whole}%";
-            m_Car.color = m_Outside || whole > 60 ? BBTheme.OnSurface : whole > 35 ? s_Warn : s_Bad;
+            // A knock shows here for a moment.
+            m_Struck = whole < m_Whole - 1 ? 16 : Mathf.Max(0, m_Struck - 1);
+            m_Whole = m_Struck is 0 or 16 ? whole : m_Whole;
+            m_Car.color = m_Outside || whole > 60 ? m_Struck > 0 ? s_Warn : BBTheme.OnSurface : whole > 35 ? s_Warn : s_Bad;
         }
     }
 }

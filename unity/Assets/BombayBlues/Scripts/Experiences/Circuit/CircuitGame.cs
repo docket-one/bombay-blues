@@ -160,9 +160,8 @@ namespace BombayBlues.Experiences
             m_Times = new CircuitTimes(m_Stage.Cars, m_Line.Length, Laps);
             m_Referee = new CircuitReferee(m_Line, m_Stage.Cars, wet) { Ruled = Rule };
             m_Pits = m_Stage.Pits = new CircuitPits(m_Line, m_Stage.Cars, m_Stage.Pilots, m_Times, Laps, wet) { Sped = Sped };
-            (m_Time, m_Stuck, m_Record, m_Limiter, m_Told, m_Lost) = (0f, 0f, false, false, 0, 0);
-            (m_Crash, m_Still) = (-1f, null);
-            m_Halt = new CircuitHalt();
+            (m_Time, m_Stuck, m_Record, m_Limiter, m_Told) = (0f, 0f, false, false, 0);
+            (m_Halt, m_Watch, m_Still) = (new CircuitHalt(), new CircuitWatch(), null);
             Dim(0f);
             m_Hands = new CircuitHands();
         }
@@ -189,7 +188,8 @@ namespace BombayBlues.Experiences
                 // A pinch still on the accelerator is no answer.
                 if (m_Open < 0.7f)
                     return;
-                (m_Tow, m_Crash) = (0f, -1f);
+                m_Tow = 0f;
+                m_Watch.Stop();
                 Show(Mode.Towing);
                 Say("Towed to the pits", 9f);
                 return;
@@ -238,7 +238,7 @@ namespace BombayBlues.Experiences
             if (m_Mode is not (Mode.Paused or Mode.Broken) || !Sure(Retire))
                 return;
             m_Stage.Cars[0].Retire();
-            m_Times.Out[0] = true;
+            m_Times.Out[0] = m_Times.Home[0] == 0f;
             Finish();
         }
 
@@ -327,8 +327,8 @@ namespace BombayBlues.Experiences
             else if (m_Mode is not (Mode.Paused or Mode.Broken) && !system)
             {
                 Watch(dt);
-                // A crash is watched at a quarter of the speed, by everyone.
-                var slow = m_Crash >= 0f && m_Slowly ? dt * 0.25f : dt;
+                // A big moment is watched slowly, and the whole race with it.
+                var slow = dt * m_Watch.Rate(m_Pits.Stops[0]);
                 m_Clock += slow;
                 if (m_Mode == Mode.Countdown)
                     Counting(dt);
@@ -393,21 +393,24 @@ namespace BombayBlues.Experiences
             }
             var you = m_Stage.Cars[0];
             m_Stuck = you.Speed < 3f && m_Time > 4f && !you.Out && m_Pits.Stops[0].Now == CircuitPits.Step.Away ? m_Stuck + dt : 0f;
-            // Hit hard, or a wheel torn off: seen from outside.
-            var lost = you.Lost & 0xF0 & ~m_Lost;
-            m_Lost = you.Lost;
-            if (m_Crash < 0f && (you.Hit > 12f || lost != 0))
-                Crash(true);
             // It can't be raced any more: stopped for you, seen from outside, and then you are asked. The last metres to the flag
             // may be rolled.
             var why = m_Halt.Why;
             var left = Laps * m_Line.Length - m_Times.Gone[0];
-            if (m_Halt.Follow(you, dt, m_Pits.Yours || left is > 0f and < 400f && you.Speed > 15f) && m_Crash < 0f)
-                Crash(false);
+            if (m_Halt.Follow(you, dt, m_Pits.Yours || m_Times.Home[0] > 0f || left is > 0f and < 400f && you.Speed > 15f) && !m_Watch.On)
+                // Seen for a moment, unless you have just watched it break.
+                if (m_Watch.Quiet)
+                {
+                    Show(Mode.Broken);
+                    return;
+                }
+                else
+                    m_Watch.Begin(CircuitMoment.Finished);
             if (m_Halt.Why == CircuitEnd.None)
                 Warn(you);
             else if (m_Halt.Why != why)
                 Say(CircuitHalt.Say(you, m_Halt.Why, s_Corners) + ": stopping", CircuitHalt.Most + 1f, s_Bad);
+            m_Watch.Look(you, m_Pits.Stops[0], dt);
             if (!lapped)
                 return;
             float lap = m_Times.LastLap, best = PlayerPrefs.GetFloat(LapKey, 0f), own = m_Times.BestLap[0];
@@ -425,7 +428,9 @@ namespace BombayBlues.Experiences
                     PlayerPrefs.SetFloat(RaceKey, total);
                     m_Record = true;
                 }
-                Finish();
+                // Winning is worth seeing.
+                if (Place() != 1 || !m_Watch.Begin(CircuitMoment.Win))
+                    Finish();
                 return;
             }
             var word = mark == CircuitTimes.Mark.Fastest ? "   Fastest lap" : mark == CircuitTimes.Mark.Best ? "   Your best" : "";
@@ -439,29 +444,39 @@ namespace BombayBlues.Experiences
             Show(Mode.Done);
         }
 
-        // ---- A crash: your eyes leave the car in the dark, before it spins, and watch from beside the road, not moving ----
+        // ---- A big moment (CircuitWatch): your eyes leave the car in the dark and watch from beside the road, not moving ----
 
-        const float k_Out = 0.16f, k_Seen = 3.9f, k_Back = 4.1f, k_Whole = 4.35f;
+        const float k_Out = 0.16f;
         CircuitHalt m_Halt;
-        float m_Crash = -1f, m_Tow;        // seconds since the crash, and since the tow began (as you live them)
-        bool m_Slowly;                     // a crash; else a car that has given up, seen for a moment only
-        int m_Lost;
+        CircuitWatch m_Watch;
+        float m_Tow;                       // seconds since the tow began, as you live them
         Matrix4x4? m_Still;
 
         static void Dim(float dark) => Shader.SetGlobalFloat("_BBEnvDim", dark);
 
-        void Crash(bool slowly) => (m_Crash, m_Slowly) = (0f, slowly);
-
-        // Near where the car will have slid to, on the open side of it, level and at head height; it comes towards you and stops.
-        Matrix4x4 Beside()
+        // Near where the car will be at the end of it, on the open side, level and at head height; it comes towards you. The crew is
+        // seen from the wall across the lane.
+        Matrix4x4 Beside(CircuitMoment moment)
         {
             var car = m_Stage.Cars[0];
-            // One that has only lost a wheel slides on further than one that has hit a wall.
-            var (round, across) = m_Line.Locate(car.At + car.Going * (car.Unfit == CircuitEnd.None || car.Speed < 25f ? 0.6f : 0.85f), car.Round);
-            across = Mathf.Clamp(across, 2f - m_Line.Wall(round, -1), m_Line.Wall(round, 1) - 2f);
-            var side = across > 0f ? -1f : 1f;
-            // Never beyond the wall.
-            var beside = Mathf.Clamp(across + side * 6.5f, 1.2f - m_Line.Wall(round + 4f, -1), m_Line.Wall(round + 4f, 1) - 1.2f);
+            if (moment == CircuitMoment.Pits)
+            {
+                var stand = m_Line.Point(car.Round + 4.6f, -m_Line.Base - 1.5f, 1.65f);
+                var to = m_Line.Point(car.Round, car.Across) - stand;
+                to.y = 0f;
+                return Matrix4x4.TRS(stand, Quaternion.LookRotation(to), Vector3.one);
+            }
+            // Driven on it follows the road; thrown about it slides straight on, further if it has only lost a wheel.
+            // The winner doesn't slow down.
+            var far = car.Speed * (moment == CircuitMoment.Win ? 0.95f : 0.8f);
+            var (round, across) = Steady(car) ? (car.Round + far, m_Line.Line(car.Round + far))
+                : m_Line.Locate(car.At + car.Going * (car.Unfit == CircuitEnd.None || car.Speed < 25f ? 0.6f : 0.85f), car.Round);
+            float left = m_Line.Wall(round + 4f, -1), right = m_Line.Wall(round + 4f, 1);
+            // Never beyond the wall, nor behind the one along the pits.
+            if (m_Line.Parted(round + 4f) && car.Across > -m_Line.Base)
+                left = m_Line.Base;
+            across = Mathf.Clamp(across, 2f - left, right - 2f);
+            var beside = Mathf.Clamp(across + (across > 0f ? -1f : 1f) * (moment == CircuitMoment.Win ? 5f : 6.5f), 1.2f - left, right - 1.2f);
             var eye = m_Line.Point(round + 4f, beside, 1.75f);
             var way = Vector3.Lerp(car.At, m_Line.Point(round, across), 0.7f) - eye;
             way.y = 0f;
@@ -470,36 +485,41 @@ namespace BombayBlues.Experiences
 
         void Watch(float dt)
         {
-            if (m_Crash < 0f)
+            if (!m_Watch.On)
                 return;
-            var before = m_Crash;
-            m_Crash += dt;
-            if (before < k_Out && m_Crash >= k_Out)
+            var car = m_Stage.Cars[0];
+            var moment = m_Watch.Moment;
+            var beat = m_Watch.Move(dt, m_Pits.Stops[0], m_Mode == Mode.Racing && m_Halt.Why != CircuitEnd.None);
+            if (beat == CircuitBeat.Look)
             {
-                m_Still = Beside();
+                m_Still = Beside(moment);
                 m_Hud.gameObject.SetActive(false);
             }
-            var car = m_Stage.Cars[0];
-            // It ends here: the menu comes up in front of the wreck, and nothing goes dark again.
-            if (car.Unfit != CircuitEnd.None && !m_Pits.Yours && m_Crash > (m_Slowly ? k_Seen - 0.2f : 1.5f))
-            {
-                m_Crash = -1f;
-                Dim(0f);
+            // The menu comes up in front of the wreck, and nothing goes dark again.
+            else if (beat == CircuitBeat.Ask)
                 Show(Mode.Broken);
-                return;
-            }
-            if (before < k_Back && m_Crash >= k_Back)
+            else if (beat == CircuitBeat.Back)
             {
                 m_Still = null;
                 m_Hud.gameObject.SetActive(!Choosing);
+                if (moment == CircuitMoment.Win)
+                    Finish();
+                else if (moment != CircuitMoment.Pits && m_Mode == Mode.Racing)
+                    Return(car);
             }
-            Dim(m_Crash < k_Out ? m_Crash / k_Out : m_Crash < 2f ? Mathf.InverseLerp(k_Out + 0.25f, k_Out, m_Crash) : m_Crash < k_Back ? Mathf.InverseLerp(k_Seen, k_Back, m_Crash) : Mathf.InverseLerp(k_Whole, k_Back, m_Crash));
-            if (m_Crash >= k_Whole)
-            {
-                m_Crash = -1f;
-                Dim(0f);
-            }
+            Dim(m_Watch.Dark);
         }
+
+        // Yours again: on the road, straight, and no faster than this place allows. What is broken stays broken.
+        void Return(CircuitCar car)
+        {
+            if (!m_Line.InPits(car.Round, car.Across))
+                car.Put(car.Round, Mathf.Clamp(car.Across, -4f, 4f), Mathf.Clamp(car.Speed, 14f, Mathf.Max(14f, m_Stage.Pilots[0].Fast(car.Round) * 0.65f)));
+            (m_Hands, m_Stuck) = (new CircuitHands(), 0f);
+        }
+
+        // On the road and pointing along it: it can be kept there while you watch. A car thrown about just brakes.
+        bool Steady(CircuitCar car) => car.Speed > 5f && Mathf.Abs(car.Across) < 8f && Mathf.Abs(car.Slide) < 0.4f && Vector3.Dot(car.Ahead, m_Line.Along(car.Round)) > 0.8f;
 
         // The tow, in the dark: the others race on, as many seconds as it takes, run through as fast as the phone or PC can
         // without stopping your head. You open your eyes in your box with the crew at work.
@@ -518,7 +538,7 @@ namespace BombayBlues.Experiences
                 m_Still = null;
                 m_Pits.Tow(0);
                 m_Referee.Carried(0, m_Stage.Cars[0].Round);
-                (m_Hands, m_Stuck, m_Lost) = (new CircuitHands(), 0f, 0);
+                (m_Hands, m_Stuck) = (new CircuitHands(), 0f);
             }
             const float step = 1f / 45f;
             var spent = Time.realtimeSinceStartup;
@@ -530,13 +550,11 @@ namespace BombayBlues.Experiences
                 m_Times.Follow(m_Stage.Cars, m_Time);
                 m_Pits.Move(step);
                 m_Referee.Watch(m_Stage.Cars, m_Line.Length, step);
+                m_Watch.Look(m_Stage.Cars[0], m_Pits.Stops[0], step);
             }
             if (m_Pits.Stops[0].Time < 0f)
                 return;
-            m_Lost = m_Stage.Cars[0].Lost;
-            // Out of the dark, as after a crash.
-            m_Crash = k_Back;
-            m_Slowly = false;
+            m_Watch.Wake();
             Show(Mode.Racing);
             Say("In your box", 1.2f);
         }
@@ -580,7 +598,7 @@ namespace BombayBlues.Experiences
             {
                 if (pause || pad?.buttonEast.wasPressedThisFrame == true)
                     Show(Mode.Paused);
-                else if (m_Mode == Mode.Racing && m_Crash < 0f && Either(pad?.buttonNorth.wasPressedThisFrame, keys?.rKey.wasPressedThisFrame))
+                else if (m_Mode == Mode.Racing && !m_Watch.On && Either(pad?.buttonNorth.wasPressedThisFrame, keys?.rKey.wasPressedThisFrame))
                     Back();
                 else if (Either(pad?.dpad.down.wasPressedThisFrame, keys?.lKey.wasPressedThisFrame))
                     Say((m_Limiter = !m_Limiter) ? "Pit limiter on" : "Pit limiter off", 1.2f);
@@ -649,8 +667,19 @@ namespace BombayBlues.Experiences
             float turn = 0f, gas = 0f, brake = 0f;
             var slide = false;
             car.Limiter = m_Limiter;
-            // While you watch from outside, or are towed, nobody drives: the brakes are on.
-            if (m_Crash >= 0f && m_Still != null || m_Mode is Mode.Done or Mode.Towing)
+            // While you watch it is kept on the road; you get it back when you sit in it again.
+            if (m_Watch.Watching && !pilot.Held && m_Watch.Moment != CircuitMoment.Pits && Steady(car))
+            {
+                var bold = pilot.Bold;
+                pilot.Bold = (m_Watch.Moment == CircuitMoment.Win) ? 0.8f : 0.5f;
+                pilot.Drive(car);
+                pilot.Bold = bold;
+                if (m_Halt.Why != CircuitEnd.None)
+                    (car.Throttle, car.Brake) = (0f, 1f);
+                return;
+            }
+            // Thrown about, or towed, nobody drives: the brakes are on.
+            if (m_Watch.Watching || m_Mode is Mode.Done or Mode.Towing)
             {
                 m_Hands.Take(car, true, 0f, 0f, 1f, false, Mathf.Min(Time.deltaTime, 0.05f));
                 return;

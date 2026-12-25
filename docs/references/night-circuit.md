@@ -82,7 +82,7 @@ Their words, first: "Night circuit is superb", with seven points. Then, after a 
 | Overheating | A holed radiator cools less | Steam, then dark smoke in your mirrors, power falling away. Lift off and it cools |
 | Engine on fire | Left overheating after two warnings, or an extreme hit from behind | Flames, power gone, wing burning. The crew can put it out if you reach them in time; if not, the car is done |
 | Brake failure | Discs over 950 degrees fade; over 1200 the pads burn away | They glow orange, smoke, and then stop the car half as well |
-| Crash in slow motion | You watch it from beside the road, at a quarter speed, for four seconds. The rule is in design.md 7.3 | The view goes dark before the car spins and never turns or tumbles |
+| Slow motion | Only for big moments, see below. The rule is in design.md 7.3 | The view goes dark first and never turns or tumbles |
 | Pit crew, tyres, fuel | A lane with an 80 km/h limit and a limiter button, your own box, a crew of our own. Tyres and fuel at the same time; damage takes longer. Held until the lane is clear | Three tyres: soft (red), hard (white), rain (blue). Fuel is weight. You start with too little to finish, and the crew fills what you need |
 | 20 opponents, one setting | 21 cars. The Rivals button is gone | They queue, pass, defend, stop for tyres, break and burn by the same rules |
 | Multiple maps | Royal Park and the eight below, chosen in the menu | Each has its own land, buildings, light and record |
@@ -93,7 +93,7 @@ Their words, first: "Night circuit is superb", with seven points. Then, after a 
 - **Far cars are simpler** (4,000 triangles, 41,000 near).
 - **The pit crew is one body in one set of poses,** in overalls and closed helmets, so nobody has a face. Only two crews are drawn at once: yours and the nearest rival's.
 - **Repairs are quicker than real ones,** and a burnt engine comes back at three quarters of its power.
-- **The brakes are held for you** while you watch a crash.
+- **The car is driven for you** for the second of racing that a slow view takes.
 - **Nothing here has run on a phone.** 21 cars, their smoke and two mirrors are the heaviest thing we have built. If the phone can't keep 60 a second, far cars and smoke get simpler before the number of cars drops.
 
 **Dust, 25 December** ("does not follow physics, it should be impact and surface dependent"): **built.** Each wheel raises what its load and scraping would lift from the ground under it. Rolling on tarmac: nothing. Wheelspin and slides: rubber smoke. Gravel: tan dust and stones, more with speed. Grass: soil only once torn. Rain: mud and stones, no dust. Walls: broken carbon, dust and sparks by how hard you hit. Passing cars stir it. Shortcut: clouds are flat pictures that face you, so they look thin if you are right inside one.
@@ -160,6 +160,26 @@ Rivals follow the same rules: one that is finished pulls off, retires and is tak
 Played in the real game: [a wheel lost, the panel, the crew, the flag](../../reports/screens/night-circuit/cant-go-on.jpg) at Red Hills in rain and at Royal Park, and retiring at Neon Docks.
 
 **What it costs:** a car now takes hits that would wreck a real one, so careless driving is punished less. The tow is not shown, only dark for a second or two while the others race on. Smoke and flames stand still behind the panel.
+
+## Slow motion only for the big moments, 25 December
+
+The founder: "ok good - not every small damage % needs a slo mo, only failures, critical breakdowns, pit crew and similar". Until now any hit over 43 km/h started it, though since the tougher car such a hit does little.
+
+| Starts the slow view | Never starts it |
+|---|---|
+| a wheel torn off | hits, scrapes and spins, at any speed, that break none of these |
+| a tyre bursting, from a hit or worn out | a bent or lost wing, a torn side panel, a bent arm |
+| the engine catching fire, or dying | overheating, smoke, glowing brakes |
+| no brakes left on two wheels or more | running out of fuel: the car is stopped first, then shown for a moment |
+| your crew changing the wheels | the crew after a tow: you have just had a view |
+| winning the race | any other place, records, penalties |
+
+- **One event, one view.** What breaks in the same crash, or within ten seconds of racing after a view, starts no other. You still read what it was.
+- **The car is looked after** while you watch: it follows the road and slows down. You get it back on the road, straight, no faster than the place allows.
+- **The crew:** seen from beside the box, slow while the wheels come off and go on, normal in between, about five seconds. The race clock slows with it, so the stop costs the same. You are back in the seat a second and a half before the crew is done.
+- **Counted in the real game:** five laps of Red Hills by day and seven of Royal Park in rain, each with a pit stop and three staged knocks: one view each, the crew. Three laps with a wheel lost and a tyre burst: two views, one each. A win: one. [The four views](../../reports/screens/night-circuit/slow-moments.jpg).
+- **What it costs:** a spin that breaks nothing big is now lived from the seat, which can make people queasy; before, it was dark by then. A stop lasts two to three seconds longer for you, not for the race. A second failure within ten seconds is told, not shown.
+- **Small damage** shows by sound, sparks, parts, and the car's number in the row under your view, which turns amber for a moment.
 
 ## What people like and dislike
 

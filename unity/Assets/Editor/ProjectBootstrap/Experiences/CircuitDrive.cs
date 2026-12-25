@@ -13,9 +13,10 @@ namespace ProjectBootstrap
 {
     // Plays Night Circuit's PC version for real, on a pretend keyboard: the circuit fetched from its scene, menu, countdown,
     // a pause, a trip back to the road, a pit stop with the limiter, a crash, a wheel torn off and the tow to the
-    // pits, every lap, the flag, the results. With -retire 1 the race is given up instead. Fails if the race doesn't finish,
+    // pits, every lap, the flag, the results. With -retire 1 the race is given up instead; with -knocks 1 nothing big breaks,
+    // only three knocks, and with -win 1 the rivals give up. Counts the slow views, and fails if a knock starts one. Fails if the race doesn't finish,
     // you never stopped for tyres in a full race, or the broken car was not asked about.
-    //   Unity -batchmode -projectPath unity -executeMethod ProjectBootstrap.CircuitDrive.Run -film <folder> [-place 0] [-weather 0] [-long 1] [-retire 1]
+    //   Unity -batchmode -projectPath unity -executeMethod ProjectBootstrap.CircuitDrive.Run -film <folder> [-place 0] [-weather 0] [-long 1] [-retire 1] [-knocks 1] [-win 1]
     [InitializeOnLoad]
     internal static class CircuitDrive
     {
@@ -61,7 +62,8 @@ namespace ProjectBootstrap
             var circuit = CircuitPlace.All[place];
             PlayerPrefs.DeleteKey($"bb.circuit.best.{circuit.Id}.{weather}");
             PlayerPrefs.DeleteKey($"bb.circuit.race.{circuit.Id}.{weather}.{(long1 == 1 ? circuit.Laps : 3)}");
-            SessionState.SetBool(k_Armed + ".Retire", Said("retire", "0") == "1");
+            foreach (var one in new[] { "retire", "knocks", "win" })
+                SessionState.SetBool(k_Armed + one, Said(one, "0") == "1");
             DeskBuild.Scene("circuit");
             EditorApplication.isPlaying = true;
         }
@@ -180,22 +182,42 @@ namespace ProjectBootstrap
                 if (s_Towed > 0 && ++s_After is 25 or 200)
                     Snap($"after-tow-{s_After}");
                 // On the second lap a wheel goes.
-                if (mode == "Racing" && !s_Torn && Get<CircuitTimes>("m_Times").Lap[0] == 1 && Get<CircuitLine>("m_Line").Pits(car.Round) < 0f && car.Speed > 40f && car.Round > 700f)
+                if (mode == "Racing" && !s_Torn && !Knocks && !Wins && Get<CircuitTimes>("m_Times").Lap[0] == 1 && Get<CircuitLine>("m_Line").Pits(car.Round) < 0f && car.Speed > 40f && car.Round > 700f)
                 {
                     s_Torn = true;
                     car.Tear(1);
                 }
                 // On the last lap somebody hits you, to see the view leave the car.
-                if (mode == "Racing" && !s_Crashed && Get<CircuitTimes>("m_Times").Lap[0] == Laps - 1 && Get<CircuitLine>("m_Line").Pits(car.Round) < 0f && car.Speed > 40f && car.Round % Get<CircuitLine>("m_Line").Length > 600f)
+                if (mode == "Racing" && !s_Crashed && !Knocks && !Wins && Get<CircuitTimes>("m_Times").Lap[0] == Laps - 1 && Get<CircuitLine>("m_Line").Pits(car.Round) < 0f && car.Speed > 40f && car.Round % Get<CircuitLine>("m_Line").Length > 600f)
                 {
                     s_Crashed = true;
-                    car.Hit = 13f;
                     car.Pop(1);
                     car.FrontWing = 0.3f;
                     car.Turning += 2.5f;
                 }
-                if (Get<float>("m_Crash") is >= 0f and var crash && (int)(crash / 0.6f) != (int)((crash - 1f / 30f) / 0.6f))
-                    Snap($"crash-{crash * 10f:00}");
+                // A knock on each of three laps: hard to miss, and nothing to watch.
+                if (Knocks && mode == "Racing" && s_Knocks <= Get<CircuitTimes>("m_Times").Lap[0] && s_Knocks < 3 && Get<CircuitLine>("m_Line").Pits(car.Round) < 0f && car.Speed > 40f && car.Round > 500f)
+                {
+                    s_Knocks++;
+                    (car.Hit, car.FrontWing) = (20f, car.FrontWing - 0.12f);
+                    car.Sideways += 2.5f;
+                    s_Knocked = 3;
+                }
+                if (s_Knocked > 0 && --s_Knocked == 0)
+                    Snap("knock-" + s_Knocks);
+                if (Wins && mode == "Racing" && time > 30f)
+                    for (var i = 1; i < stage.Cars.Length; i++)
+                        stage.Cars[i].Retire();
+                var watch = Get<CircuitWatch>("m_Watch");
+                if (watch.Seen > s_Views)
+                {
+                    (s_Views, s_View) = (watch.Seen, 0);
+                    s_Moments.Add($"{watch.Moment} at {time:F0} s");
+                    if (s_Knocked > 0)
+                        throw new Exception("a knock started the slow view");
+                }
+                if (watch.On && ++s_View % 16 == 0)
+                    Snap($"watch-{s_Views}-{watch.Moment}-{s_View:000}");
                 s_Fast = Mathf.Max(s_Fast, car.Speed);
                 foreach (var wheel in car.Wheels)
                     s_Off += wheel.On is CircuitGround.Grass or CircuitGround.Gravel ? 1f / 120f : 0f;
@@ -203,7 +225,8 @@ namespace ProjectBootstrap
             else if (s_Races++ == 0)
             {
                 s_Tick = 0;
-                if (s_Broken == 0)
+                Debug.Log($"[Drive] slow views: {s_Views} ({string.Join(", ", s_Moments)}), {s_Knocks} knocks staged");
+                if (s_Broken == 0 && !Knocks && !Wins)
                     throw new Exception("a car without a wheel was not asked about");
             }
             else if (s_Tick == 45)
@@ -222,10 +245,15 @@ namespace ProjectBootstrap
 
         static CircuitPilot s_Eye;
         static bool s_Crashed, s_Torn;
+        static int s_Knocked;
         static int s_Broken, s_Towed, s_After;
         static float s_AskedAt;
         static readonly System.Diagnostics.Stopwatch s_Tow = new();
-        static bool Retires => SessionState.GetBool(k_Armed + ".Retire", false);
+        static bool Retires => SessionState.GetBool(k_Armed + "retire", false);
+        static bool Knocks => SessionState.GetBool(k_Armed + "knocks", false);
+        static bool Wins => SessionState.GetBool(k_Armed + "win", false);
+        static int s_Knocks, s_Views, s_View;
+        static readonly System.Collections.Generic.List<string> s_Moments = new();
         static float s_Held, s_Press;
 
         static System.Collections.Generic.List<Key> Drive(CircuitCar car)
