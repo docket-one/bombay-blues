@@ -432,4 +432,15 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
 - Next: the founder plays it again; then frame rate and heat on the Moto G57.
 
+## 2026-12-25 | lane/founder | d6b0391 | Night Circuit: slow motion only for the big moments
+
+- **The founder:** "not every small damage % needs a slo mo, only failures, critical breakdowns, pit crew and similar". Until now any hit over 43 km/h started it.
+- **Starts it now:** a wheel torn off, a tyre bursting, fire, a dead engine, no brakes on two wheels, a car that can't go on, your crew changing the wheels, and winning. No hit does, however hard, unless it breaks one of these. One event is one view.
+- **While you watch** the car is kept on the road, and you get it back straight and at a fair speed. The crew's view slows the race clock too, so the stop costs the same, and you are back before you may go.
+- **Checks:** EditMode 606/606. In the real game: five laps of Red Hills and seven of Royal Park in rain, each with a stop and three knocks, gave one view each, the crew. A lost wheel and a burst tyre gave one each, a win one.
+- **Downsides:** a spin that breaks nothing big is now lived from the seat, which can make people queasy in a headset. A stop lasts two to three seconds longer for you, not for the race. Nothing has run on a phone.
+- **PC build** renewed and opened for the founder: `unity/Builds/NightCircuit-PC` (not in git).
+- **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
+- Next: the founder plays it again; then frame rate and heat on the Moto G57.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
