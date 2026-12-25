@@ -7,8 +7,10 @@ namespace BombayBlues.Experiences
     public sealed class CircuitPilot
     {
         readonly CircuitLine m_Line;
-        readonly float[] m_Fast;
-        public float Beside, Bold = 1f;      // metres off the racing line; how near the limit
+        readonly float[] m_Corner, m_Drop;   // what the car can do in each metre's bend; how steeply it falls there
+        readonly float m_Grip;
+        float[] m_Fast;
+        public float Beside, Bold = 1f;      // metres off the racing line; how much of its own pace it uses
         public bool Held;                    // waiting on the grid or in the pits, brakes on, engine up
         public bool Shows;                   // hangs the tail out in corners
         public bool Pit;                     // comes in at the next chance
@@ -18,8 +20,8 @@ namespace BombayBlues.Experiences
         {
             m_Line = line;
             var n = (int)line.Length;
-            m_Fast = new float[n];
-            float grip = 1.62f * (1f - 0.46f * wet), down = 2.55f / 800f;
+            (m_Corner, m_Drop) = (new float[n], new float[n]);
+            float grip = m_Grip = 1.62f * (1f - 0.46f * wet), down = 2.55f / 800f;
             Vector3 Along(float i) => line.Point(i, line.Line(i));
             for (var i = 0; i < n; i++)
             {
@@ -28,19 +30,36 @@ namespace BombayBlues.Experiences
                 var bend = Mathf.Abs(Vector2.SignedAngle(new Vector2(back.x, back.z), new Vector2(on.x, on.z))) * Mathf.Deg2Rad * 2f / (back.magnitude + on.magnitude);
                 var dip = (on.y / on.magnitude - back.y / back.magnitude) / 7f;
                 var spare = bend - grip * Mathf.Min(down * 0.92f + dip, 0.0075f);
-                m_Fast[i] = Mathf.Min(96f, spare <= 0.0004f ? 96f : Mathf.Sqrt(grip * 9.81f / spare));
+                m_Corner[i] = Mathf.Min(96f, spare <= 0.0004f ? 96f : Mathf.Sqrt(grip * 9.81f / spare));
             }
+            for (var i = 0; i < n; i++)
+                m_Drop[i] = 9.81f * (line.Height(i, 0f) - line.Height(i + 3f, 0f)) / 3f;
+            Learn(1f);
+        }
+
+        // Another driver who has learnt the same circuit.
+        public CircuitPilot(CircuitPilot like)
+        {
+            (m_Line, m_Corner, m_Drop, m_Grip) = (like.m_Line, like.m_Corner, like.m_Drop, like.m_Grip);
+            Learn(1f);
+        }
+
+        // How good this driver is, 1 the best: slower through corners and earlier on the brakes, but flat out on a straight like
+        // everybody else.
+        public void Learn(float pace)
+        {
+            var n = m_Corner.Length;
+            m_Fast = new float[n];
+            for (var i = 0; i < n; i++)
+                m_Fast[i] = m_Corner[i] >= 96f ? 96f : Mathf.Min(96f, m_Corner[i] * pace);
+            const float down = 2.55f / 800f;
             for (var pass = 0; pass < 2; pass++)
                 for (var i = n - 1; i >= 0; i--)
                 {
                     var v = m_Fast[(i + 1) % n];
-                    var drop = 9.81f * (line.Height(i, 0f) - line.Height(i + 3f, 0f)) / 3f;
-                    m_Fast[i] = Mathf.Min(m_Fast[i], Mathf.Sqrt(v * v + 2f * Mathf.Max(3f, 0.62f * grip * (9.81f + down * v * v) + 0.0011f * v * v - drop)));
+                    m_Fast[i] = Mathf.Min(m_Fast[i], Mathf.Sqrt(v * v + 2f * Mathf.Max(3f, 0.62f * pace * m_Grip * (9.81f + down * v * v) + 0.0011f * v * v - m_Drop[i])));
                 }
         }
-
-        // Another driver who has learnt the same circuit.
-        public CircuitPilot(CircuitPilot like) => (m_Line, m_Fast) = (like.m_Line, like.m_Fast);
 
         public float Fast(float round) => m_Fast[(int)Mathf.Repeat(round, m_Fast.Length) % m_Fast.Length] * Bold;
 
@@ -165,6 +184,7 @@ namespace BombayBlues.Experiences
                 (car.Steer, car.Brake, car.Throttle, car.Drifting) = (0f, 1f, 0.7f, false);
                 return;
             }
+            car.Hand = null;
             var look = 7f + car.Speed * 0.36f;
             var pitting = false;
             float across = 0f, slow = 999f;

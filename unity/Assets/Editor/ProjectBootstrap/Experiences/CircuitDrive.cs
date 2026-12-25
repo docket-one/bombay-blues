@@ -160,7 +160,7 @@ namespace ProjectBootstrap
                 var pits = Get<CircuitPits>("m_Pits");
                 ref var stop = ref pits.Stops[0];
                 // Halfway, in for tyres and fuel; the limiter goes on at the line and off again after.
-                if (mode == "Racing" && stop.Made == 0 && Get<CircuitTimes>("m_Times").Lap[0] >= Laps / 2 && Laps > 3 && Get<CircuitLine>("m_Line").Pits(car.Round) < 0f && car.Round > 600f)
+                if (mode == "Racing" && stop.Made == 0 && Get<CircuitTimes>("m_Times").Lap[0] >= Laps / 2 && Get<CircuitLine>("m_Line").Pits(car.Round) < 0f && car.Round > 600f)
                     s_Eye.Pit = true;
                 if (stop.Made > s_Stops)
                 {
@@ -203,6 +203,12 @@ namespace ProjectBootstrap
                     car.Sideways += 2.5f;
                     s_Knocked = 3;
                 }
+                // The wheel you see, with a key held down.
+                if (mode == "Racing" && s_Press != 0f && Mathf.Abs(s_Held) > 0.75f && car.Speed > 30f && s_Steered < 4 && time > s_Next)
+                {
+                    s_Next = time + 7f;
+                    Snap($"steer-{s_Steered++}-{(s_Press > 0f ? "right" : "left")}");
+                }
                 if (s_Knocked > 0 && --s_Knocked == 0)
                     Snap("knock-" + s_Knocks);
                 if (Wins && mode == "Racing" && time > 30f)
@@ -232,8 +238,9 @@ namespace ProjectBootstrap
             else if (s_Tick == 45)
             {
                 Snap("results");
-                if (Laps > 3 && s_Stops == 0 && !Retires)
-                    throw new Exception("no pit stop in a full race");
+                if (s_Stops == 0 && !Retires)
+                    throw new Exception("no pit stop");
+                Debug.Log($"[Drive] rivals who stopped: {System.Linq.Enumerable.Count(Get<CircuitPits>("m_Pits").Stops, s => s.Made > 0) - 1} of 20, their best lap {System.Linq.Enumerable.Min(System.Linq.Enumerable.Where(System.Linq.Enumerable.Skip(Get<CircuitTimes>("m_Times").BestLap, 1), b => b > 0f)):F1}");
                 var home = Get<CircuitTimes>("m_Times").Home;
                 Debug.Log($"[Drive] finished in {time:F1} s, best lap {Get<CircuitTimes>("m_Times").BestLap[0]:F1}, penalties {Get<CircuitReferee>("m_Referee").Penalty[0]:F0} s, car {car.Health * 100f:F0}%, fastest {s_Fast * 3.6f:F0} km/h, off the road {s_Off:F1} s, {s_Stops} stops, {car.Fuel:F0} kg left, tyres {car.Rubber * 100f:F0}%, home {string.Join(" ", Array.ConvertAll(home, h => h.ToString("F0")))}, place {typeof(CircuitGame).GetMethod("Place", k_Any).Invoke(s_Game, null)}, tested in {s_Watch.Elapsed.TotalSeconds:F0} s");
                 EditorApplication.Exit(0);
@@ -244,8 +251,10 @@ namespace ProjectBootstrap
         static int Laps => (int)typeof(CircuitGame).GetProperty("Laps", k_Any).GetValue(s_Game);
 
         static CircuitPilot s_Eye;
+        static bool s_Learnt;
         static bool s_Crashed, s_Torn;
-        static int s_Knocked;
+        static int s_Knocked, s_Steered;
+        static float s_Next;
         static int s_Broken, s_Towed, s_After;
         static float s_AskedAt;
         static readonly System.Diagnostics.Stopwatch s_Tow = new();
@@ -258,7 +267,10 @@ namespace ProjectBootstrap
 
         static System.Collections.Generic.List<Key> Drive(CircuitCar car)
         {
-            s_Eye ??= new CircuitPilot(Get<CircuitLine>("m_Line"), car.Wet) { Bold = 0.62f, Box = CircuitPits.BoxOf(0) };
+            s_Eye ??= new CircuitPilot(Get<CircuitLine>("m_Line"), car.Wet) { Box = CircuitPits.BoxOf(0) };
+            if (!s_Learnt)
+                s_Eye.Learn(0.80f);
+            s_Learnt = true;
             s_Eye.Held = Get<CircuitStage>("m_Stage").Pilots[0].Held;
             var (steer, gas, brake, drifting) = (car.Steer, car.Throttle, car.Brake, car.Drifting);
             s_Eye.Mind(car, Get<CircuitStage>("m_Stage").Cars, 1f / 30f);

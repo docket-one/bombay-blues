@@ -84,11 +84,11 @@ Their words, first: "Night circuit is superb", with seven points. Then, after a 
 | Brake failure | Discs over 950 degrees fade; over 1200 the pads burn away | They glow orange, smoke, and then stop the car half as well |
 | Slow motion | Only for big moments, see below. The rule is in design.md 7.3 | The view goes dark first and never turns or tumbles |
 | Pit crew, tyres, fuel | A lane with an 80 km/h limit and a limiter button, your own box, a crew of our own. Tyres and fuel at the same time; damage takes longer. Held until the lane is clear | Three tyres: soft (red), hard (white), rain (blue). Fuel is weight. You start with too little to finish, and the crew fills what you need |
-| 20 opponents, one setting | 21 cars. The Rivals button is gone | They queue, pass, defend, stop for tyres, break and burn by the same rules |
+| 20 opponents, one setting | 21 cars, each driver with a pace of their own (26 December). The Rivals button is gone | They queue, pass, defend, stop for tyres, break and burn by the same rules |
 | Multiple maps | Royal Park and the eight below, chosen in the menu | Each has its own land, buildings, light and record |
 
 **Shortcuts, and what they cost**
-- **A full race is 5 to 7 laps, 7 to 10 minutes,** and tyres and fuel go much faster than on a real car, so that a stop matters. A short race of 3 laps has no need to stop.
+- **A full race is 5 to 7 laps, 7 to 10 minutes,** and tyres and fuel go much faster than on a real car, so that a stop matters. Since 26 December everybody stops once in the 3-lap race too.
 - **Broken parts are bent and hidden pieces, not torn metal.** Bodywork does not crumple by where it was hit; it dents and scrapes all over.
 - **Far cars are simpler** (4,000 triangles, 41,000 near).
 - **The pit crew is one body in one set of poses,** in overalls and closed helmets, so nobody has a face. Only two crews are drawn at once: yours and the nearest rival's.
@@ -131,7 +131,7 @@ The founder, after playing it: "nice additions - effects are exactly what i want
 
 We take: a tow that costs time and lets you go on (what that player asked for), and hits up to 130 km/h that only bend things. We do better: the game itself says when the car is finished.
 
-**The limits.** Speeds are straight into the wall or car; a glancing hit counts for less. One crash counts once for each part, by its hardest blow, however often the car bounces.
+**The limits, before the founder doubled the damage on 26 December (see below).** Speeds are straight into the wall or car; a glancing hit counts for less. One crash counts once for each part, by its hardest blow, however often the car bounces.
 
 | | Before | Now |
 |---|---|---|
@@ -181,6 +181,31 @@ The founder: "ok good - not every small damage % needs a slo mo, only failures, 
 - **What it costs:** a spin that breaks nothing big is now lived from the seat, which can make people queasy; before, it was dark by then. A stop lasts two to three seconds longer for you, not for the race. A second failure within ten seconds is told, not shown.
 - **Small damage** shows by sound, sparks, parts, and the car's number in the row under your view, which turns amber for a moment.
 
+## Walls, steering, rivals and damage, 26 December
+
+The founder, after playing 3-lap races: "i was able to pass through walls and boundaries; steer does not follow my arrows i think; also make it competitive, i feel the other drivers are slower than me, also they are not forced to pit; multiple damage by 2x, you got the thing correct, just the current rate of damage has to be 2x".
+
+All of it was true, and each had a cause in the code.
+
+| Reported | What it was | Now |
+|---|---|---|
+| Through walls | Outside a tight corner the game lost track of how far out a car was, on five circuits: Red Hills, Temple Esses, Old Aerodrome, Lake Bowl, Desert Star. At Temple Esses and Red Hills one barrier also crossed itself. In a slow picture a car could jump the thin pit wall | None of about 19,000 test cars thrown at the walls of all nine circuits gets through; before, about 1 in 40 did. The two barriers stand up to 10 m nearer for a short stretch |
+| Steering | The car's slide control took every normal corner for a slide and steered against the key. The steering wheel you see showed that: with right held at 144 km/h it went to 18 degrees and back to 3, then 21 to the left on letting go. The stability control followed the road's bend, not the driver. A bent arm pulled about as hard as you can steer at speed | The wheel you see turns with your key and stays there, 26 degrees over at high speed and 42 at low (more, and your arm hides the dash). Slide control starts at 6 degrees of slide, stability follows your steering, the key takes effect a quarter sooner ([seen from the seat](../../reports/screens/night-circuit/steering.jpg)), a bent arm pulls by a third of your steering at most |
+| Rivals too slow | All drove at 0.67 of what the car can do, on straights too. Your best laps were 8 to 21 seconds quicker than theirs | From 0.88 at the front of the grid to 0.74 at the back, flat out on straights. Your best laps are 0.73 to 0.89 |
+| Not forced to pit | In a 3-lap race no rival planned a stop | **Everybody makes one stop in every race, you too.** Without it: +30 s at the flag. You start with too little fuel to finish |
+| Damage 2x | | Every hit and scrape takes twice as much |
+
+**Damage now,** straight into a wall at 130 km/h: front wing off at the second hit (was the fourth), a tyre and wheel gone at the third on the same corner (was the fifth and sixth). What one extreme hit does alone has not moved: wing and tyre at 180, wheel at 210, fire from behind at 200. Heat, tyre wear and fuel have not changed.
+
+**Measured, whole races on all nine circuits,** 3 laps dry and in rain, and full length dry: all 20 rivals stop, once, bar four who stop twice in the longest race; nobody is lost. A driver as good as the founder's average, starting 11th, comes home anywhere from 1st to 18th in the short races and 6th to 13th in the long ones.
+
+**Shortcuts, and what they cost**
+- **The rivals never slow down or hurry for you.** That is honest, but whoever learns the circuit well will one day win every time. Then the front of the field must get quicker.
+- **A rival who gets stuck is put back on the road** after six seconds, as you can do with R. If it happens near you, you see it jump.
+- **The compulsory stop makes the 3-lap race 12 to 20 seconds longer.**
+- The steering helps less in a small slide than before, so the tail is a little livelier.
+
+
 ## What people like and dislike
 
 | Source | Liked | Disliked |
@@ -229,9 +254,9 @@ No free car model may be shared in a public repository: the good ones carry mark
 
 | | Hands | Controller | Keyboard |
 |---|---|---|---|
-| Steer | hold the wheel with both hands and turn it | left stick | A, D |
-| Accelerate | right pinch, further forward is more | right trigger | W |
-| Brake | left pinch | left trigger | S |
+| Steer | hold the wheel with both hands and turn it | left stick | Left and Right, or A, D |
+| Accelerate | right pinch, further forward is more | right trigger | Up or W |
+| Brake | left pinch | left trigger | Down or S |
 | Pit limiter, on or off | | D-pad down | L |
 | Tyres for the next stop | | D-pad up | T |
 | Back on the road | | Y | R |

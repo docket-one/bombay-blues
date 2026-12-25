@@ -16,7 +16,9 @@ namespace BombayBlues.Experiences
         enum Mode { Ready, Countdown, Racing, Paused, Broken, Towing, Done }
 
         const int k_Sprint = 3, k_Row = 10;     // a sprint's laps; you start eleventh
-        const float k_Bold = 0.67f;             // every rival drives at this one setting
+        // The best rival and the slowest, of what the car can do. Measured against the founder's own best laps, which are 0.73 to 0.89.
+        // Nobody waits for you and nobody is hurried along: they drive the same race wherever you are.
+        const float k_Quickest = 0.88f, k_Slowest = 0.74f;
         static readonly string[] s_Names = { "You", "Kiran", "Zoya", "Mateo", "Ines", "Tomas", "Aiko", "Ravi", "Lena", "Otto", "Nadia", "Hugo", "Priya", "Sven", "Maya", "Luca", "Farah", "Owen", "Tara", "Emil", "Noor" };
         const string k_Weather = "bb.circuit.weather", k_Place = "bb.circuit.place", k_Long = "bb.circuit.long", k_Best = "bb.circuit.best.", k_Race = "bb.circuit.race.";
 
@@ -145,12 +147,12 @@ namespace BombayBlues.Experiences
             {
                 var row = i == 0 ? k_Row : i <= k_Row ? i - 1 : i;
                 var at = m_Line.Length - 8f * row - 4.2f;
-                places[i] = (at, (row % 2 == 0 ? 3.1f : -3.1f) - m_Line.Line(at), 0f, i == 0 ? 1f : k_Bold + 0.004f * (i * 7 % 5 - 2), false);
+                places[i] = (at, (row % 2 == 0 ? 3.1f : -3.1f) - m_Line.Line(at), 0f, i == 0 ? 1f : Mathf.Lerp(k_Quickest, k_Slowest, (i - 1f) / (places.Length - 2f)) + 0.006f * (i * 7 % 5 - 2), false);
             }
             m_Stage.Grid(m_Condition, places);
-            // Enough to reach the stop in a race; all of it in a sprint.
+            // Enough to reach the stop, never the flag.
             var need = Laps * m_Line.Length * CircuitPits.PerMetre * 1.1f + 1.5f;
-            var fuel = Mathf.Min(CircuitCar.Tank, Laps < 5 ? need : need * 0.62f);
+            var fuel = Mathf.Min(CircuitCar.Tank, Laps < 5 ? need * 0.75f : need * 0.62f);
             for (var i = 0; i < places.Length; i++)
             {
                 m_Stage.Cars[i].Fresh(i == 0 ? m_Tyre : wet > 0f ? CircuitTyre.Rain : i % 2 == 0 ? CircuitTyre.Hard : CircuitTyre.Soft, fuel);
@@ -159,7 +161,7 @@ namespace BombayBlues.Experiences
             }
             m_Times = new CircuitTimes(m_Stage.Cars, m_Line.Length, Laps);
             m_Referee = new CircuitReferee(m_Line, m_Stage.Cars, wet) { Ruled = Rule };
-            m_Pits = m_Stage.Pits = new CircuitPits(m_Line, m_Stage.Cars, m_Stage.Pilots, m_Times, Laps, wet) { Sped = Sped };
+            m_Pits = m_Stage.Pits = new CircuitPits(m_Line, m_Stage.Cars, m_Stage.Pilots, m_Times, Laps, wet) { Sped = Sped, Skipped = Skipped };
             (m_Time, m_Stuck, m_Record, m_Limiter, m_Told) = (0f, 0f, false, false, 0);
             (m_Halt, m_Watch, m_Still) = (new CircuitHalt(), new CircuitWatch(), null);
             Dim(0f);
@@ -304,6 +306,8 @@ namespace BombayBlues.Experiences
                 Say("+5 s   Too fast in the pits", 3f, s_Bad);
         }
 
+        void Skipped(int who) => m_Referee.Penalty[who] += CircuitPits.Missed;
+
         void Update()
         {
             if (m_Core == null)
@@ -434,7 +438,7 @@ namespace BombayBlues.Experiences
                 return;
             }
             var word = mark == CircuitTimes.Mark.Fastest ? "   Fastest lap" : mark == CircuitTimes.Mark.Best ? "   Your best" : "";
-            Say(Clock(lap) + word + (m_Times.Lap[0] == Laps - 1 ? "   Final lap" : ""), 3f, mark == CircuitTimes.Mark.Fastest ? s_Fastest : mark == CircuitTimes.Mark.Best ? s_Better : null);
+            Say(Clock(lap) + word + (m_Times.Lap[0] == Laps - 1 ? m_Pits.Owes(0) ? $"   Final lap, no stop: +{CircuitPits.Missed:0} s" : "   Final lap" : m_Times.Lap[0] == Laps - 2 && m_Pits.Owes(0) ? "   Pit this lap" : ""), 3.5f, mark == CircuitTimes.Mark.Fastest ? s_Fastest : mark == CircuitTimes.Mark.Best ? s_Better : null);
         }
 
         void Finish()

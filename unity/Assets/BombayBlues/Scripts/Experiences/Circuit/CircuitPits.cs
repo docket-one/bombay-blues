@@ -22,6 +22,9 @@ namespace BombayBlues.Experiences
 
         public const float Limit = 80f / 3.6f, Flow = 11f;      // m/s; kg a second
         const int k_Yours = 5;
+        // Everybody stops for tyres once in a race, you too. Who comes home without has this added to their time (s).
+        public const float Missed = 30f;
+        public const int Shortest = 3;                          // laps; in less there is no time for it
 
         readonly CircuitLine m_Line;
         readonly CircuitCar[] m_Cars;
@@ -30,28 +33,30 @@ namespace BombayBlues.Experiences
         readonly int m_Laps;
         readonly float m_Wet;
         readonly float[] m_Burnt, m_Fuel;
-        readonly bool[] m_Told;
+        readonly bool[] m_Told, m_Judged;
         readonly int[] m_Plan;
         readonly float[] m_Stood;
+        readonly int[] m_Freed;
 
         public readonly Stop[] Stops;
         // What you want next: the crew has these ready.
         public CircuitTyre Next;
-        // Too fast in the lane.
-        public System.Action<int> Sped;
+        // Too fast in the lane; came home without a stop.
+        public System.Action<int> Sped, Skipped;
 
         public CircuitPits(CircuitLine line, CircuitCar[] cars, CircuitPilot[] pilots, CircuitTimes times, int laps, float wet)
         {
             (m_Line, m_Cars, m_Pilots, m_Times, m_Laps, m_Wet) = (line, cars, pilots, times, laps, wet);
             var n = cars.Length;
             (Stops, m_Burnt, m_Fuel, m_Told, m_Plan, m_Stood) = (new Stop[n], new float[n], new float[n], new bool[n], new int[n], new float[n]);
+            (m_Judged, m_Freed) = (new bool[n], new int[n]);
             // A third to two thirds of the way in; team mates never on the same lap.
             int from = Mathf.Max(1, Mathf.RoundToInt(laps * 0.34f)) - 1, over = Mathf.Max(1, Mathf.RoundToInt(laps * 0.62f) - from);
             for (var i = 0; i < n; i++)
             {
                 pilots[i].Box = BoxOf(i);
                 m_Fuel[i] = cars[i].Fuel;
-                m_Plan[i] = laps < 5 ? -1 : from + ((i - 1) % 10 * 2 + (i - 1) / 10 + over) % over;
+                m_Plan[i] = laps < Shortest ? -1 : from + ((i - 1) % 10 * 2 + (i - 1) / 10 + over) % over;
             }
             Next = Other(cars[0].Tyre);
         }
@@ -71,6 +76,9 @@ namespace BombayBlues.Experiences
             return Mathf.Min(CircuitCar.Tank, left * each * 1.1f + 1.5f);
         }
 
+        // Still has its stop to make.
+        public bool Owes(int car) => m_Laps >= Shortest && Stops[car].Made == 0;
+
         public bool Yours => Stops[0].Now is Step.Work or Step.Wait;
 
         public void Move(float seconds)
@@ -83,11 +91,20 @@ namespace BombayBlues.Experiences
                 m_Fuel[i] = car.Fuel;
                 // A dead car is pushed into its garage at once, or craned off the road after a while.
                 m_Stood[i] = car.Speed < 1f && !pilot.Held ? m_Stood[i] + seconds : 0f;
+                // Stuck but whole: back on the road, as you may at any time. Three times at most.
+                if (i != 0 && m_Stood[i] > 6f && m_Freed[i] < 3 && car.Unfit == CircuitEnd.None && !car.Out && !m_Line.InPits(car.Round, car.Across) && Free(i))
+                    (m_Stood[i], m_Freed[i]) = (0f, m_Freed[i] + 1);
                 // A rival that can't race on, or can't get going again. Yours is for you to say (CircuitGame).
                 if (i != 0 && (car.Unfit != CircuitEnd.None && stop.Now is Step.Away or Step.Lane || m_Stood[i] > (m_Line.InPits(car.Round, car.Across) ? 25f : 15f)))
                     car.Retire();
                 if (i != 0 && car.Out && m_Stood[i] > (m_Line.InPits(car.Round, car.Across) ? 4f : 14f))
                     car.Gone = true;
+                if (m_Times.Home[i] > 0f && !m_Judged[i])
+                {
+                    m_Judged[i] = true;
+                    if (Owes(i))
+                        Skipped?.Invoke(i);
+                }
                 if (car.Gone)
                     continue;
                 var behind = m_Line.InPits(car.Round, car.Across) && m_Line.Parted(car.Round);
@@ -146,7 +163,8 @@ namespace BombayBlues.Experiences
             foreach (var wheel in car.Wheels)
                 hurt |= wheel.Pads < 0.25f || wheel.Arm < 0.55f;
             var dry = car.Fuel < m_Line.Length * PerMetre * 1.35f;
-            pilot.Pit = m_Times.Lap[i] == m_Plan[i] && Stops[i].Made == 0 || hurt || dry && Needs(i) > car.Fuel;
+            // Its own lap for it, or the last chance.
+            pilot.Pit = Owes(i) && (m_Times.Lap[i] == m_Plan[i] || left == 1) || hurt || dry && (Needs(i) - 1.5f) / 1.1f > car.Fuel;
         }
 
         // missed: how far off its marks; the crew has to carry everything over.
@@ -220,6 +238,28 @@ namespace BombayBlues.Experiences
                 if (i == 0)
                     Next = Other(car.Tyre);
             }
+        }
+
+        // Where nobody stands, here or just ahead, rolling.
+        bool Free(int i)
+        {
+            var car = m_Cars[i];
+            for (var on = 0f; on <= 40f; on += 8f)
+                foreach (var across in new[] { 0f, 3.6f, -3.6f })
+                {
+                    var (at, clear) = (m_Line.Point(car.Round + on, across), true);
+                    foreach (var other in m_Cars)
+                    {
+                        var gap = other.At - at;
+                        gap.y = 0f;
+                        clear &= other == car || other.Gone || gap.magnitude > 7f && !(other.Speed > 14f && Mathf.Repeat(car.Round + on - other.Round, m_Line.Length) < 45f);
+                    }
+                    if (!clear)
+                        continue;
+                    car.Put(car.Round + on, across, 14f);
+                    return true;
+                }
+            return false;
         }
 
         // Nobody coming down the lane.

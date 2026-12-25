@@ -255,7 +255,10 @@ namespace BombayBlues.Experiences
                 body.Wheels[w].localRotation = Quaternion.Euler(car.Wheels[w].Turned * Mathf.Rad2Deg, 0f, 0f);
                 hub.localRotation *= Quaternion.Euler(0f, ((w < 2 ? car.Wheeled : 0f) + car.Wheels[w].Toe * 1.6f) * Mathf.Rad2Deg, (w % 2 == 0 ? -1f : 1f) * 13f * (1f - car.Wheels[w].Arm));
             }
-            body.Steering.localRotation = Quaternion.Euler(14f, 0f, 0f) * Quaternion.Euler(0f, 0f, -Mathf.Clamp(car.Wheeled * Mathf.Rad2Deg * 7.5f, -78f, 78f));
+            // Yours follows your hands, a little less at speed, and never so far that an arm hides the dash. The front wheels turn
+            // too little at speed to be seen.
+            var over = car.Hand is { } hand ? hand * Mathf.Lerp(42f, 26f, Mathf.InverseLerp(15f, 70f, car.Speed)) : Mathf.Clamp(car.Wheeled * Mathf.Rad2Deg * 7.5f, -78f, 78f);
+            body.Steering.localRotation = Quaternion.Euler(14f, 0f, 0f) * Quaternion.Euler(0f, 0f, -over);
             body.Steering.localPosition = CircuitBody.Wheel + new Vector3(Shake(which + 3f), Shake(which + 4f), 0f) * rough * 1.2f;
             body.Reach();
         }
@@ -354,7 +357,7 @@ namespace BombayBlues.Experiences
 
         int m_Served = -1;
 
-        // Puts cars out, yours first: how far round, how far off the line, how fast (of what the place allows), how bold, hanging the tail out or not.
+        // Puts cars out, yours first: how far round, how far off the line, how fast (of what the place allows), how good a driver, hanging the tail out or not.
         public void Grid(int condition, params (float round, float beside, float speed, float bold, bool shows)[] places)
         {
             Weather(condition);
@@ -367,7 +370,9 @@ namespace BombayBlues.Experiences
             {
                 var (round, beside, speed, bold, shows) = places[i];
                 Pilots[i] = i == 0 ? new CircuitPilot(m_Line, condition == 2 ? 1f : 0f) : new CircuitPilot(Pilots[0]);
-                (Pilots[i].Beside, Pilots[i].Bold, Pilots[i].Shows) = (beside, bold, shows);
+                (Pilots[i].Beside, Pilots[i].Shows) = (beside, shows);
+                if (bold < 1f)
+                    Pilots[i].Learn(bold);
                 Cars[i] = new CircuitCar(m_Line) { Wet = condition == 2 ? 1f : 0f };
                 Cars[i].Fresh(condition == 2 ? CircuitTyre.Rain : CircuitTyre.Hard, CircuitCar.Tank);
                 Cars[i].Put(round, m_Line.Line(round) + beside, Mathf.Min(Pilots[i].Fast(round) * speed, 90f));

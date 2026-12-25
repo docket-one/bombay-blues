@@ -141,7 +141,50 @@ namespace BombayBlues.Experiences
                 m_Wall[side] = Smooth(m_Wall[side], 5);
                 for (var i = 0; i < count; i++)
                     m_Wall[side][i] += wall;
+                Unfold(side, wall);
             }
+        }
+
+        // Between two quick bends there may be less room than a barrier wants. It must never stand nearer to another piece of the
+        // same road than to its own, or it crosses itself, and a car slips through where it does.
+        void Unfold(int side, float least)
+        {
+            var count = m_At.Length;
+            var most = new float[count];
+            var folds = false;
+            for (var i = 0; i < count; i++)
+            {
+                var along = Along(i * m_Every);
+                var out1 = new Vector3(along.z, 0f, -along.x).normalized * (side == 0 ? -1f : 1f);
+                // Inside a corner it stays well short of the middle that corner turns round.
+                var inside = (side == 0 ? -1f : 1f) * m_Bend[i];
+                most[i] = Mathf.Min(m_Wall[side][i], inside > 0.01f ? Mathf.Max(least, 0.8f / inside) : 999f);
+                for (var fits = false; !fits && most[i] > least; most[i] -= fits ? 0f : 0.5f)
+                {
+                    var p = m_At[i] + out1 * most[i];
+                    fits = true;
+                    for (var k = -30; k <= 30 && fits; k++)
+                    {
+                        var gap = m_At[(i + k + count) % count] - p;
+                        gap.y = 0f;
+                        fits = gap.magnitude > most[i] - 0.1f;
+                    }
+                }
+                folds |= most[i] < m_Wall[side][i];
+            }
+            if (!folds)
+                return;
+            // Narrow for a little before and after too, so it closes in gently.
+            var near = new float[count];
+            for (var i = 0; i < count; i++)
+            {
+                near[i] = m_Wall[side][i];
+                for (var k = -6; k <= 6; k++)
+                    near[i] = Mathf.Min(near[i], Mathf.Max(least, most[(i + k + count) % count] - (most[(i + k + count) % count] < m_Wall[side][(i + k + count) % count] ? 1.5f : 0f)));
+            }
+            var soft = Smooth(near, 5);
+            for (var i = 0; i < count; i++)
+                m_Wall[side][i] = Mathf.Min(m_Wall[side][i], soft[i]);
         }
 
         // The way round that turns least: wide in, close at the middle of a corner, wide out. Every fourth place slides
@@ -257,15 +300,35 @@ namespace BombayBlues.Experiences
 
         public bool Street;
 
-        // Which part of the circuit a point is at, starting from where it was a moment ago.
+        // Which part of the circuit a point is at, starting from where it was a moment ago. The step allows for the bend: without
+        // that it swung ever further to and fro outside a tight corner, and cars drove through the wall there.
         public (float at, float across) Locate(Vector3 p, float near)
         {
-            for (var i = 0; i < 4; i++)
+            var left = 0f;
+            for (var i = 0; i < 6; i++)
             {
                 var way = Along(near);
                 way.y = 0f;
                 var gone = p - Middle(near);
-                near += Mathf.Clamp(Vector3.Dot(gone, way) / way.sqrMagnitude, -30f, 30f);
+                gone.y = 0f;
+                left = Vector3.Dot(gone, way) / way.sqrMagnitude;
+                if (Mathf.Abs(left) < 0.002f)
+                    break;
+                var across = (gone.x * way.z - gone.z * way.x) / way.magnitude;
+                near += Mathf.Clamp(left / Mathf.Max(1f - across * Bend(near), 0.35f), -30f, 30f);
+            }
+            // Where the bend itself changes that may still miss: then look at every metre nearby.
+            if (Mathf.Abs(left) > 0.3f)
+            {
+                var (best, least) = (near, float.MaxValue);
+                for (var k = -40f; k <= 40f; k += 1f)
+                {
+                    var gone = p - Middle(near + k);
+                    gone.y = 0f;
+                    if (gone.sqrMagnitude < least)
+                        (best, least) = (near + k, gone.sqrMagnitude);
+                }
+                near = best;
             }
             var along = Along(near);
             var side = new Vector3(along.z, 0f, -along.x).normalized;

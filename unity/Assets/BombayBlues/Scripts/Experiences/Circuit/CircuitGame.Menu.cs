@@ -164,7 +164,7 @@ namespace BombayBlues.Experiences
             m_Title.text = m_Mode switch { Mode.Paused => "Paused", Mode.Broken => "This car can't go on", Mode.Done => m_Times.Home[0] <= 0f ? "Retired" : Place() == 1 ? "You won" : $"Finished {Ordinal(Place())}", _ => Circuit.Name };
             m_Detail.text = broken ? $"{CircuitHalt.Say(m_Stage.Cars[0], m_Stage.Cars[0].Unfit, s_Corners)}.\nA tow costs {CircuitPits.Towing:0} s and the repair.\n{(m_Pits.Way(0) < 0f ? "You drive this lap again from the pits." : "You keep your lap and race on from the pits.")}"
                 : done ? $"{Circuit.Name}, {Laps} laps\nYour best lap {(m_Times.BestLap[0] > 0f ? Clock(m_Times.BestLap[0]) : "didn't count")}{(m_Record ? "   New record" : "")}"
-                : $"{Circuit.Known}\n{Circuit.Line.Length / 1000f:0.0} km, {Laps} laps, 20 rivals\n{(best > 0f ? "Best lap " + Clock(best) : "No lap time set yet")}{(race > 0f ? "   Best race " + Clock(race) : "")}";
+                : $"{Circuit.Known}\n{Circuit.Line.Length / 1000f:0.0} km, {Laps} laps, 20 rivals, one pit stop each\n{(best > 0f ? "Best lap " + Clock(best) : "No lap time set yet")}{(race > 0f ? "   Best race " + Clock(race) : "")}";
             m_Go.Text = broken ? "Tow to pits" : m_Mode == Mode.Paused ? "Resume" : done ? "Race again" : m_Eager && !here ? "Loading" : "Race";
             m_End.Text = racing ? m_Asked == End ? "Press again to leave" : "Change race" : done ? "Change race" : "Leave";
             m_WeatherButton.Text = s_Weather[m_Condition];
@@ -189,8 +189,8 @@ namespace BombayBlues.Experiences
             }
             m_Hint.text = (Gamepad.current != null
                 ? "Right trigger: accelerate    Left trigger: brake    Left stick: steer    X: drift    Y: back on the road\nD-pad down: pit limiter    D-pad up: next tyres    Start: pause    R1: outside view"
-                : "W: accelerate    S: brake    A and D: steer    Space: drift    R: back on the road\nL: pit limiter    T: next tyres    Esc: pause    C: outside view    Mouse: look round")
-                + "\nPits for tyres, fuel and repairs: left, before the start line. Under 80 km/h, and stop on the marks.";
+                : "Arrows or W A S D: drive    Space: drift    R: back on the road\nL: pit limiter    T: next tyres    Esc: pause    C: outside view    Mouse: look round")
+                + $"\nEverybody pits once, or gets +{CircuitPits.Missed:0} s: left, before the start line. Under 80 km/h, and stop on the marks.";
         }
 
         // In the order they finish; those still out show no time yet.
@@ -302,7 +302,7 @@ namespace BombayBlues.Experiences
             var arm = 1f;
             foreach (var wheel in you.Wheels)
                 arm = Mathf.Min(arm, wheel.Arm);
-            var wants = you.Rubber < 0.3f || you.Fuel < m_Pits.Needs(0) / 1.1f - 1.5f && you.Fuel < m_Line.Length * CircuitPits.PerMetre * 1.6f || you.FrontWing < 0.6f || you.RearWing < 0.6f || arm < 0.6f || you.Fire > 0f || you.Hot > 126f;
+            var wants = m_Pits.Owes(0) || you.Rubber < 0.3f || you.Fuel < m_Pits.Needs(0) / 1.1f - 1.5f && you.Fuel < m_Line.Length * CircuitPits.PerMetre * 1.6f || you.FrontWing < 0.6f || you.RearWing < 0.6f || arm < 0.6f || you.Fire > 0f || you.Hot > 126f;
             if (wants && m_Times.Lap[0] < Laps - 1 && ToPits(you) is var left && left > 0f)
                 return ($"Pits on the left {left:0} m", s_Warn);
             return (m_Stuck > 2.5f ? pad ? "Press Y to go back on the road" : "Press R to go back on the road" : "", BBTheme.OnSurface);

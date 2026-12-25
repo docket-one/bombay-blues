@@ -20,22 +20,28 @@ namespace CardboardXR.Stereo.Tests
             public CircuitPits Pits;
             public float Time, Hardest;
             public int Early, Sped;
+            public bool Stubborn;           // yours never stops
+            public readonly System.Collections.Generic.List<int> Skipped = new();
+            readonly int Laps;
 
             public Race(CircuitLine line, int laps, float wet)
             {
                 const int many = 21;
+                Laps = laps;
                 (Cars, Pilots) = (new CircuitCar[many], new CircuitPilot[many]);
                 for (var i = 0; i < many; i++)
                 {
                     Pilots[i] = i == 0 ? new CircuitPilot(line, wet) : new CircuitPilot(Pilots[0]);
-                    (Pilots[i].Bold, Pilots[i].Beside) = (0.67f + 0.004f * (i * 7 % 5 - 2), 0.25f * (i * 3 % 5 - 2));
+                    Pilots[i].Beside = 0.25f * (i * 3 % 5 - 2);
+                    // As CircuitGame.Line has them; yours like one in the middle.
+                    Pilots[i].Learn(i == 0 ? 0.81f : Mathf.Lerp(0.88f, 0.74f, (i - 1f) / 19f) + 0.006f * (i * 7 % 5 - 2));
                     Pilots[i].Box = CircuitPits.BoxOf(i);
                     Cars[i] = new CircuitCar(line) { Wet = wet };
-                    Cars[i].Fresh(wet > 0f ? CircuitTyre.Rain : i % 2 == 0 ? CircuitTyre.Hard : CircuitTyre.Soft, laps < 5 ? 40f : 32f);
+                    Cars[i].Fresh(wet > 0f ? CircuitTyre.Rain : i % 2 == 0 ? CircuitTyre.Hard : CircuitTyre.Soft, laps < 5 ? 30f : 32f);
                     Cars[i].Put(line.Length - 8f * i - 4.2f, i % 2 == 0 ? 3.1f : -3.1f, 0f);
                 }
                 Times = new CircuitTimes(Cars, line.Length, laps);
-                Pits = new CircuitPits(line, Cars, Pilots, Times, laps, wet) { Sped = _ => Sped++ };
+                Pits = new CircuitPits(line, Cars, Pilots, Times, laps, wet) { Sped = _ => Sped++, Skipped = Skipped.Add };
             }
 
             public void Go(float until)
@@ -46,7 +52,9 @@ namespace CardboardXR.Stereo.Tests
                         if (!Cars[i].Gone)
                         {
                             // Nobody plans the first car's stop: that one is yours. Asked for well before the way in, not beside its wall.
-                            Pilots[0].Pit |= Times.Lap[0] == 2 && Pits.Stops[0].Made == 0 && Cars[0].Round is > 1000f and < 2000f;
+                            if (Stubborn)
+                                Cars[0].Fuel = Mathf.Max(Cars[0].Fuel, 20f);
+                            Pilots[0].Pit |= !Stubborn && Times.Lap[0] == (Laps < 5 ? 1 : 2) && Pits.Stops[0].Made == 0 && Cars[0].Round is > 1000f and < 2000f;
                             Pilots[i].Mind(Cars[i], Cars, k_Frame);
                             Pilots[i].Drive(Cars[i]);
                         }
@@ -113,6 +121,18 @@ namespace CardboardXR.Stereo.Tests
             var stopped = Enumerable.Range(0, 21).Count(i => race.Pits.Stops[i].Made > 0);
             Assert.GreaterOrEqual(stopped, 18);
             Assert.LessOrEqual(race.Sped, 1, "they keep to the pits' speed limit");
+        }
+
+        // "they are not forced to pit": in the short race the founder plays, nobody ever did.
+        [Test]
+        public void InAShortRaceEveryRivalStopsAndWhoeverDoesNotPays()
+        {
+            var race = new Race(CircuitPlace.All[6].Line, 3, 0f) { Stubborn = true };
+            race.Go(330f);
+            Assert.GreaterOrEqual(Enumerable.Range(1, 20).Count(i => race.Pits.Stops[i].Made > 0), 19);
+            Assert.LessOrEqual(Enumerable.Range(1, 20).Count(i => race.Pits.Stops[i].Made > 1), 3, "and not twice for nothing");
+            Assert.Greater(race.Times.Home[0], 0f);
+            CollectionAssert.AreEqual(new[] { 0 }, race.Skipped);
         }
 
         [Test]

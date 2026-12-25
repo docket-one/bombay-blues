@@ -35,6 +35,7 @@ namespace BombayBlues.Experiences
 
         // What the driver asks for.
         public float Throttle, Brake, Steer;      // Steer: -1 left .. 1 right
+        public float? Hand;                       // how far you hold the steering wheel over, -1 .. 1, for it to be seen; null: a pilot drives
         public bool Drifting, Help = true;        // Help: no wheelspin or locked wheels unless drifting
 
         public readonly Wheel[] Wheels = new Wheel[4];     // front left, front right, back left, back right
@@ -52,6 +53,7 @@ namespace BombayBlues.Experiences
         public Bump Struck;                                // the hardest hit since CircuitDust last saw one
         public float Wet;
         readonly CircuitLine m_Line;
+        bool m_Pitted;                                     // on the garages' side of the pit wall; only its open ends let you change sides
 
         float Mass => k_Dry + Fuel;
 
@@ -72,6 +74,7 @@ namespace BombayBlues.Experiences
         {
             var along = m_Line.Along(round);
             (Round, Across) = (round, across);
+            m_Pitted = across < -m_Line.Base - 0.25f;
             At = Vector3.Scale(m_Line.Point(round, across), new Vector3(1f, 0f, 1f));
             Yaw = Mathf.Atan2(along.x, along.z);
             (Forward, Sideways, Turning) = (speed, 0f, speed * m_Line.Bend(round));
@@ -140,7 +143,16 @@ namespace BombayBlues.Experiences
             var most = Mathf.Lerp(0.36f, 0.075f, Mathf.InverseLerp(8f, 80f, Speed));
             var want = Mathf.Clamp(Steer, -1f, 1f) * most;
             if (Help && Speed > 6f)
-                want = Mathf.Clamp(Mathf.Lerp(want, Steer * 0.15f, m_Loose) + Slide * Mathf.Lerp(0.55f, 1f, m_Loose), -0.50f, 0.50f);      // steers into a slide, as a driver does
+            {
+                // Steers into a slide, as a driver does. A few degrees are only how a tyre corners: they are no slide, and
+                // catching those turned the wheels back against the player's own key.
+                var slid = Mathf.Sign(Slide) * Mathf.Max(0f, Mathf.Abs(Slide) - Mathf.Lerp(0.10f, 0f, m_Loose));
+                want = Mathf.Clamp(Mathf.Lerp(want, Steer * 0.15f, m_Loose) + slid * Mathf.Lerp(0.8f, 1f, m_Loose), -0.50f, 0.50f);
+            }
+            // How fast the car should come round: as the driver steers, and along the road only in a drift.
+            var asked = Forward * Mathf.Lerp(Mathf.Clamp(Steer, -1f, 1f) * most / (3.6f * (1f + Speed * Speed * 0.00012f)), bend, m_Loose);
+            // A bent arm pulls, but never as hard as you can steer: at speed the wheels turn far less too.
+            var pulled = Mathf.Lerp(1f, 0.35f, Mathf.InverseLerp(8f, 60f, Speed));
             for (var n = 0; n < steps; n++)
             {
                 Wheeled = Mathf.MoveTowards(Wheeled, want, 2.6f * dt);
@@ -180,7 +192,7 @@ namespace BombayBlues.Experiences
                     w.Load = squash <= 0f ? 0f : Mathf.Max(0f, k_Spring * squash + Mathf.Clamp(k_Damper * speed, -9000f, 9000f) + (squash > 0.07f ? (squash - 0.07f) * 900000f : 0f));
                     w.Squash = squash;
                     // The tyre.
-                    var steer = (i < 2 ? Wheeled : 0f) + w.Toe;
+                    var steer = (i < 2 ? Wheeled : 0f) + w.Toe * pulled;
                     float cs = Mathf.Cos(steer), ss = Mathf.Sin(steer);
                     float u = Forward - Turning * r, v = Sideways + Turning * f, along = u * cs + v * ss, side = v * cs - u * ss;
                     var (grip, hold) = w.On switch { CircuitGround.Kerb => (0.92f, 60f), CircuitGround.Grass => (0.42f, 420f), CircuitGround.Gravel => (0.48f, 2100f), _ => (1f, 32f) };
@@ -230,13 +242,14 @@ namespace BombayBlues.Experiences
                 turn -= 900f * Turning * Mathf.Clamp01(Speed / 20f);
                 if (Help && Speed > 9f)
                 {
-                    // Drifting: holds the tail out at a driver's angle. Gripping: catches it before it comes round.
+                    // Drifting: holds the tail out at a driver's angle. Gripping: catches it before it comes round,
+                    // and stops turning when the driver does.
                     var aim = -Mathf.Sign(Mathf.Abs(Steer) > 0.08f ? Steer : -Slide) * Mathf.Lerp(0.26f, 0.50f, Mathf.Abs(Steer)) * m_Loose;
                     var free = Mathf.Lerp(0.10f, 0f, m_Loose);
                     var off1 = Slide - aim;
                     off1 = Mathf.Sign(off1) * Mathf.Max(0f, Mathf.Abs(off1) - free);
-                    var hurry = Mathf.Lerp(Mathf.InverseLerp(0.05f, 0.25f, Mathf.Abs(off1)), 1f, m_Loose);
-                    turn += Mathf.Clamp(off1 * 70000f - (Turning - Forward * bend) * 15000f * hurry, -32000f, 32000f);
+                    var hurry = Mathf.Lerp(Mathf.Lerp(0.45f, 1f, Mathf.InverseLerp(0.05f, 0.25f, Mathf.Abs(off1))), 1f, m_Loose);
+                    turn += Mathf.Clamp(off1 * 70000f - (Turning - asked) * 15000f * hurry, -32000f, 32000f);
                 }
                 // Standing with the brakes on, it stands.
                 if (Speed < 1f && Brake > 0.1f)
@@ -279,7 +292,9 @@ namespace BombayBlues.Experiences
         void Walls(float seconds)
         {
             (Round, Across) = m_Line.Locate(At, Round);
-            if (Mathf.Abs(Across) < 6f)
+            if (!m_Line.Parted(Round))
+                m_Pitted = Across < -m_Line.Base - 0.25f;
+            if (Mathf.Abs(Across) < 6f && !m_Pitted)
                 return;
             var touching = 0;
             foreach (var corner in s_Corners)
@@ -290,13 +305,15 @@ namespace BombayBlues.Experiences
                 var deep = Mathf.Abs(x) - m_Line.Wall(s, side);
                 // The wall between road and pits holds from both sides.
                 if (side < 0 && m_Line.Parted(s))
-                    if (Across > -m_Line.Base - 0.4f)
+                    if (!m_Pitted)
                         deep = -x - m_Line.Base;
                     else if (m_Line.Base + 0.8f + x is var back && back > deep)
                         (deep, side) = (back, 1);
                 deep += 0.05f;
                 if (deep <= 0f)
                     continue;
+                // No further back than it can have come since the last time.
+                deep = Mathf.Min(deep, (Speed + Mathf.Abs(Turning) * 3f) * seconds + 0.3f);
                 var along = m_Line.Along(s);
                 var into = new Vector3(along.z, 0f, -along.x).normalized * side;
                 At -= into * deep;
@@ -307,7 +324,7 @@ namespace BombayBlues.Experiences
             if (touching == 0)
                 return;
             // But never through: that takes a crash.
-            var ground = Speed * seconds * 0.0005f;
+            var ground = Speed * seconds * 0.0005f * k_Rate;
             int side1 = touching < 0 ? 0 : 1;
             FrontWing = Mathf.Max(Mathf.Min(FrontWing, 0.4f), FrontWing - ground);
             Radiator[side1] = Mathf.Max(Mathf.Min(Radiator[side1], 0.6f), Radiator[side1] - ground * 0.5f);

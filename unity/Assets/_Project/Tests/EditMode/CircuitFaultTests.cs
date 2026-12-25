@@ -218,15 +218,16 @@ namespace CardboardXR.Stereo.Tests
 
         static bool AnyBurst(CircuitCar car) => System.Array.Exists(car.Wheels, w => w.Burst);
 
-        // The founder: "even 2-3 crashes lead to fire or i loose a tire very quickly".
+        // The founder: "even 2-3 crashes lead to fire or i loose a tire very quickly"; then, with that cured, "multiple damage
+        // by 2x". Two ordinary bad crashes only bend it.
         [Test]
-        public void ThreeOrdinaryCrashesBendTheCarAndNoMore([Values(0f, 1f)] float backwards)
+        public void OrdinaryCrashesBendTheCarAndNoMore([Values(0f, 1f)] float backwards)
         {
             foreach (var speed in new[] { 40f, 80f, 125f })
             {
                 var car = Car(0f);
                 var whole = car.Health;
-                for (var i = 0; i < 3; i++)
+                for (var i = 0; i < (speed > 100f ? 2 : 3); i++)
                 {
                     Crash(car, speed, backwards > 0f);
                     Assert.Less(car.Health, whole, "each one shows");
@@ -260,7 +261,7 @@ namespace CardboardXR.Stereo.Tests
                 Crash(car, 125f);
                 needed++;
             }
-            Assert.That(needed, Is.InRange(5, 9));
+            Assert.That(needed, Is.InRange(3, 4));
             var once = Car(0f);
             Crash(once, 240f);
             Assert.AreNotEqual(0, once.Lost & 0xF0);

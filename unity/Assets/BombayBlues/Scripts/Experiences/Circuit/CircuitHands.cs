@@ -22,7 +22,8 @@ namespace BombayBlues.Experiences
         {
             // Letting the wheel back is much quicker than turning it: measured, that alone took a fifth to a third
             // off the trips over the grass when driving with keys.
-            m_Steer = Mathf.MoveTowards(m_Steer, turn, seconds * (Mathf.Abs(turn) < Mathf.Abs(m_Steer) || turn * m_Steer < 0f ? 12f : 3.6f));
+            m_Steer = Mathf.MoveTowards(m_Steer, turn, seconds * (Mathf.Abs(turn) < Mathf.Abs(m_Steer) || turn * m_Steer < 0f ? 12f : 5f));
+            car.Hand = m_Steer;
             m_Gas = Mathf.MoveTowards(m_Gas, gas, seconds * 6f);
             m_Brake = Mathf.MoveTowards(m_Brake, brake, seconds * 8f);
             car.Steer = m_Steer * Mathf.Lerp(Most(car), 1f, car.Drifting ? 1f : 0f);

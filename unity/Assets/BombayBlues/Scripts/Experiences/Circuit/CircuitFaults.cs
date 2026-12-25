@@ -221,6 +221,9 @@ namespace BombayBlues.Experiences
         // Measured: of the drivers who miss a corner and brake late, one in ten hits the wall at 130.
         public const float Brush = 5f, Bad = 36.1f, Bursts = 50f, Burns = 55.6f, Tears = 58.3f;
 
+        // How fast damage adds up. The founder played it at 1 and asked for twice that. What one extreme hit does at once stays.
+        const float k_Rate = 2f;
+
         float Take(CircuitPart part, float much)
         {
             ref var took = ref m_Took[(int)part];
@@ -235,8 +238,8 @@ namespace BombayBlues.Experiences
             if (into <= Brush)
                 return;
             m_Since = 0f;
-            // 1 for a bad crash, 0.56 at 90 km/h, 0.2 at 50.
-            var much = Mathf.Pow((into - Brush) / (Bad - Brush), 1.3f);
+            // Before the rate: 1 for a bad crash, 0.56 at 90 km/h, 0.2 at 50.
+            var much = k_Rate * Mathf.Pow((into - Brush) / (Bad - Brush), 1.3f);
             if (ahead > 1.6f)
             {
                 FrontWing = into > Bursts ? 0f : Mathf.Max(0f, FrontWing - Take(CircuitPart.FrontWing, much * 0.27f));
