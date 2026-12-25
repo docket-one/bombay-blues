@@ -13,27 +13,40 @@ namespace BombayBlues.Experiences
         readonly Vector3[] m_At;
         readonly float[] m_Bend, m_Line, m_High, m_Bank;
         readonly float m_Every;
+        readonly float[][] m_Wall = new float[2][];      // how far the barrier stands from the middle, left and right
 
-        // Royal Park: our own fast park circuit, in the spirit of Milan's. Long straights, two chicanes, two
-        // right-handers in the trees, a left-right-left and one long last corner. Milan's is nearly flat; ours climbs through
-        // the woods, tips over a crest and dives 24 m to a dip.
-        public static CircuitLine RoyalPark() => new(new Vector2[]
-        {
-            new(0, 0), new(0, 200), new(0, 420), new(0, 620), new(2, 690), new(16, 733), new(44, 764), new(56, 806), new(58, 880),
-            new(74, 990), new(128, 1096), new(226, 1168), new(350, 1196), new(450, 1198), new(500, 1186), new(536, 1156), new(580, 1140), new(660, 1138),
-            new(742, 1128), new(798, 1080), new(812, 1006), new(812, 930), new(790, 858), new(726, 806), new(620, 728), new(500, 636), new(400, 540),
-            new(326, 446), new(290, 382), new(288, 326), new(312, 276), new(310, 218), new(284, 160), new(270, 60), new(262, -80), new(256, -230),
-            new(238, -340), new(182, -420), new(98, -440), new(28, -388), new(3, -290), new(0, -150),
-        }, new Vector2[]
-        {
-            // Metres round, metres high.
-            new(0, 7), new(330, 9), new(620, 3), new(790, 1), new(960, 5), new(1180, 16), new(1400, 22), new(1570, 16), new(1740, 9), new(1900, 13),
-            new(2080, 25), new(2250, 31), new(2410, 27), new(2640, 8), new(2820, 3), new(2960, 8), new(3110, 15), new(3280, 13), new(3500, 5), new(3720, 2), new(3920, 5), new(4080, 7),
-        });
+        // The pits, on the left beside the start: a lane behind the wall, and a box for each two cars.
+        public const float PitWide = 11.5f, PitRamp = 55f, PitBox = 12f, PitLane = 3.3f, PitStand = 7.8f;
+        public const int PitBoxes = 11;
+        public readonly float Base, PitIn, PitLong;
 
-        CircuitLine(Vector2[] points, Vector2[] heights)
+        // Straights and corners one after another: x = degrees (right +) and y = radius, or x = 0 and y = metres straight on.
+        internal static System.Collections.Generic.List<Vector3> Walk(Vector2[] pieces)
         {
-            // Through the points, then walked in even steps.
+            var rough = new System.Collections.Generic.List<Vector3>();
+            var (at, way) = (Vector3.zero, 0f);
+            foreach (var piece in pieces)
+            {
+                var turn = piece.x * Mathf.Deg2Rad;
+                var far = turn == 0f ? piece.y : Mathf.Abs(turn) * piece.y;
+                var steps = Mathf.Max(2, Mathf.CeilToInt(far));
+                for (var i = 0; i < steps; i++)
+                {
+                    rough.Add(at);
+                    way += turn / steps / 2f;
+                    at += new Vector3(Mathf.Sin(way), 0f, Mathf.Cos(way)) * (far / steps);
+                    way += turn / steps / 2f;
+                }
+            }
+            // The last few centimetres that don't meet are spread over everything.
+            for (var i = 0; i < rough.Count; i++)
+                rough[i] -= at * (i / (float)rough.Count);
+            return rough;
+        }
+
+        // A smooth curve through the points.
+        internal static System.Collections.Generic.List<Vector3> Through(Vector2[] points)
+        {
             var rough = new System.Collections.Generic.List<Vector3>();
             for (var i = 0; i < points.Length; i++)
             {
@@ -50,6 +63,14 @@ namespace BombayBlues.Experiences
                     rough.Add(new Vector3(p.x, 0f, p.y));
                 }
             }
+            return rough;
+        }
+
+        // wall: how close the barriers stand; runoff: how much further back outside a corner; heights: metres round, metres
+        // high; bank: how much corners tip in.
+        internal CircuitLine(System.Collections.Generic.List<Vector3> rough, Vector2[] heights, float wall = 12.5f, float runoff = 16f, float pitBack = 195f, float pitOn = 95f, float bank = 1f)
+        {
+            Base = wall;
             for (var i = 0; i < rough.Count; i++)
                 Length += Vector3.Distance(rough[i], rough[(i + 1) % rough.Count]);
             var count = Mathf.RoundToInt(Length / k_Step);
@@ -68,12 +89,8 @@ namespace BombayBlues.Experiences
             for (var i = 0; i < count; i++)
                 bend[i] = Vector3.SignedAngle(m_At[i] - m_At[(i - 2 + count) % count], m_At[(i + 2) % count] - m_At[i], Vector3.up) * Mathf.Deg2Rad / (2f * m_Every);
             m_Bend = Smooth(bend, 4);
-            // Wide in, close at the middle of the corner, wide out.
-            float[] near = Smooth(bend, 9), far = Smooth(bend, 34);
-            m_Line = new float[count];
-            for (var i = 0; i < count; i++)
-                m_Line[i] = Mathf.Clamp((near[i] - far[i] * 1.25f) * 430f, -4.9f, 4.9f);
-            m_Line = Smooth(m_Line, 9);
+            var far = Smooth(bend, 34);
+            m_Line = Racing(m_At, 5.0f);
             // Straight ramps between the heights, rounded over 45 m each way; corners tip in toward their middle.
             m_High = new float[count];
             for (int i = 0, k = 0; i < count; i++)
@@ -88,9 +105,74 @@ namespace BombayBlues.Experiences
             m_Bank = new float[count];
             for (var i = 0; i < count; i++)
             {
-                m_Bank[i] = Mathf.Clamp(far[i] * 9f, -0.09f, 0.09f);
+                m_Bank[i] = Mathf.Clamp(far[i] * 9f, -0.09f, 0.09f) * bank;
                 m_At[i].y = m_High[i];
             }
+            (PitIn, PitLong) = (Length - pitBack, pitBack + pitOn);
+            for (var side = 0; side < 2; side++)
+            {
+                m_Wall[side] = new float[count];
+                for (var i = 0; i < count; i++)
+                {
+                    var most = 0f;
+                    for (var k = -40f; k <= 40f; k += 10f)
+                        most += Mathf.Max(0f, (side == 0 ? 1f : -1f) * Bend(i * m_Every + k)) / 9f;
+                    var back = Mathf.Min(runoff, most * 1500f);
+                    // Where another stretch of road comes close, each has half of what lies between.
+                    var (at, along) = (m_At[i], Along(i * m_Every));
+                    for (var j = 0; j < count; j += 2)
+                    {
+                        var apart = Mathf.Abs(i - j) * m_Every;
+                        if (Mathf.Min(apart, Length - apart) < 70f)
+                            continue;
+                        var gap = m_At[j] - at;
+                        gap.y = 0f;
+                        if (gap.sqrMagnitude < 3600f && (gap.x * along.z - gap.z * along.x > 0f) == (side == 1))
+                            back = Mathf.Min(back, Mathf.Max(0f, gap.magnitude / 2f - 1.2f - wall));
+                    }
+                    if (side == 0)
+                    {
+                        // The pits have no gravel before them, only the way in.
+                        var s = Mathf.Repeat(i * m_Every - PitIn + 60f, Length) - 60f;
+                        back *= s < PitLong + 60f ? Mathf.Max(Mathf.InverseLerp(-20f, -60f, s), Mathf.InverseLerp(PitLong + 20f, PitLong + 60f, s)) : 1f;
+                    }
+                    m_Wall[side][i] = back;
+                }
+                m_Wall[side] = Smooth(m_Wall[side], 5);
+                for (var i = 0; i < count; i++)
+                    m_Wall[side][i] += wall;
+            }
+        }
+
+        // The way round that turns least: wide in, close at the middle of a corner, wide out. Every fourth place slides
+        // across the road until the line through its neighbours bends as little as it can.
+        static float[] Racing(Vector3[] at, float room)
+        {
+            const int every = 4;
+            var n = at.Length / every;
+            Vector2[] middle = new Vector2[n], out1 = new Vector2[n], p = new Vector2[n];
+            var x = new float[n + 1];
+            for (var i = 0; i < n; i++)
+            {
+                Vector3 a = at[i * every], way = at[(i * every + 1) % at.Length] - at[(i * every - 1 + at.Length) % at.Length];
+                p[i] = middle[i] = new Vector2(a.x, a.z);
+                out1[i] = new Vector2(way.z, -way.x).normalized;
+            }
+            for (var pass = 0; pass < 1500; pass++)
+                for (var i = 0; i < n; i++)
+                {
+                    Vector2 a = p[(i - 2 + n) % n], b = p[(i - 1 + n) % n], c = p[i], d = p[(i + 1) % n], e = p[(i + 2) % n];
+                    x[i] = Mathf.Clamp(x[i] - 1.5f * Vector2.Dot(out1[i], a + e - 4f * (b + d) + 6f * c) / 6f, -room, room);
+                    p[i] = middle[i] + out1[i] * x[i];
+                }
+            x[n] = x[0];
+            var line = new float[at.Length];
+            for (var i = 0; i < line.Length; i++)
+            {
+                var k = Mathf.Min(i / (float)every, n - 0.001f);
+                line[i] = Mathf.Lerp(x[(int)k], x[(int)k + 1], k - (int)k);
+            }
+            return Smooth(line, 3);
         }
 
         static float[] Smooth(float[] from, int reach)
@@ -127,17 +209,53 @@ namespace BombayBlues.Experiences
         public float Height(float at, float across = 0f)
         {
             var (a, b, t) = Find(at);
-            return Mathf.Lerp(m_High[a], m_High[b], t) - Mathf.Clamp(across, -11f, 11f) * Mathf.Lerp(m_Bank[a], m_Bank[b], t);
+            return Mathf.Lerp(m_High[a], m_High[b], t) - Mathf.Clamp(across, -12f, 12f) * Mathf.Lerp(m_Bank[a], m_Bank[b], t);
         }
 
-        // How far the barrier stands from the middle: further back on the outside of a corner.
+        // How far the barrier stands from the middle: further back on the outside of a corner, and round the pits.
         public float Wall(float at, int side)
         {
-            var most = 0f;
-            for (var k = -40f; k <= 40f; k += 10f)
-                most += Mathf.Max(0f, -side * Bend(at + k)) / 9f;
-            return 12.5f + Mathf.Min(16f, most * 1500f);
+            var (a, b, t) = Find(at);
+            var wall = Mathf.Lerp(m_Wall[side < 0 ? 0 : 1][a], m_Wall[side < 0 ? 0 : 1][b], t);
+            if (side > 0)
+                return wall;
+            var s = Pits(at);
+            return s < 0f ? wall : wall + PitWide * Mathf.SmoothStep(0f, 1f, Mathf.Min(s, PitLong - s) / (PitRamp * 0.8f));
         }
+
+        // Metres since the way into the pits, or -1 if they aren't beside you here.
+        public float Pits(float at)
+        {
+            var s = Mathf.Repeat(at - PitIn, Length);
+            return s < PitLong ? s : -1f;
+        }
+
+        // Whether the wall between road and pits stands here.
+        public bool Parted(float at) => Pits(at) is var s && s > PitRamp && s < PitLong - PitRamp;
+
+        // Behind that wall, or on the way to it.
+        public bool InPits(float at, float across) => across < -Base + 0.3f && Pits(at) >= 0f;
+
+        // Where a car stops: metres round, across the box's middle.
+        public float Box(int which) => Mathf.Repeat(PitIn + PitLong / 2f + (which - (PitBoxes - 1) / 2f) * PitBox, Length);
+
+        // What the ground is. kerb: which way the corner turns, if hard enough to have kerbs.
+        public CircuitGround On(float at, float across, float kerb)
+        {
+            var a = Mathf.Abs(across);
+            if (a < 6.5f)
+                return CircuitGround.Road;
+            if (across < 0f && Pits(at) >= 0f && (!Parted(at) || a > Base))
+                return CircuitGround.Road;
+            if (across * kerb > 0f && a < 9.6f)
+                return a < 7.75f ? CircuitGround.Kerb : CircuitGround.Road;
+            // Streets are paved from wall to wall.
+            if (a < 6.8f || Street)
+                return CircuitGround.Road;
+            return a > 11f && Wall(at, across < 0f ? -1 : 1) > Base + 4.5f ? CircuitGround.Gravel : CircuitGround.Grass;
+        }
+
+        public bool Street;
 
         // Which part of the circuit a point is at, starting from where it was a moment ago.
         public (float at, float across) Locate(Vector3 p, float near)

@@ -18,9 +18,9 @@ namespace BombayBlues.Experiences
             source.Play();
         }
 
-        public void Hear(CircuitCar car, float wet, CircuitSound.Other[] others, float loud)
+        public void Hear(CircuitCar car, float wet, CircuitSound.Other[] others, float loud, float gun = 0f)
         {
-            m_Sound.Hear(car, wet, others);
+            m_Sound.Hear(car, wet, others, gun);
             m_Loud = loud;
         }
 

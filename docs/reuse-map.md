@@ -58,4 +58,4 @@ Licences read through the GitHub API. **None of these has been added to the app.
 | blaineam/Afterglow | ⛔ AGPL | Avoid |
 | Unity XR-Interaction-Toolkit-Examples, BoatAttack, googlevr/cardboard, keijiro/KinoGlitch | ❓ Licence not clear from the API | Don't use until read |
 | google-research/football, `third_party/gfootball_engine` movements | ✅ Unlicense, read in the file | **In use:** GFC's 283 body movements, 0.29 MB packed |
-| Quaternius Universal Base Characters, Standard | ✅ CC0, read in the file | **In use:** GFC's player bodies, reshaped |
+| Quaternius Universal Base Characters, Standard | ✅ CC0, read in the file | **In use:** GFC's player bodies, reshaped; Night Circuit's pit crew |

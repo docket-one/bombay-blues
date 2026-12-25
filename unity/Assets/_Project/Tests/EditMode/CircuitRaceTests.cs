@@ -9,7 +9,7 @@ namespace CardboardXR.Stereo.Tests
     public class CircuitRaceTests
     {
         const float k_Frame = 1f / 60f;
-        readonly CircuitLine m_Line = CircuitLine.RoyalPark();
+        readonly CircuitLine m_Line = CircuitPlace.All[0].Line;
 
         CircuitCar Car(float round, float across, float speed)
         {
@@ -86,7 +86,7 @@ namespace CardboardXR.Stereo.Tests
                 if (pilot.Fast(s) < least)
                     (slow, least) = (s, pilot.Fast(s));
             var over = 11f * -Mathf.Sign(m_Line.Bend(slow));
-            var said = Watched(slow - 160f, slow + 160f, s => Mathf.Abs(s - slow) is < 60f or > 90f and < 130f ? over : 0f, 60f, out var referee);
+            var said = Watched(slow - 160f, slow + 160f, s => Mathf.Abs(s - slow) is < 60f or > 90f and < 130f ? over : 0f, 85f, out var referee);
             CollectionAssert.Contains(said, CircuitReferee.Why.CutWarning);
             Assert.AreEqual(CircuitReferee.Why.CutWarning, said[0]);
             Assert.AreEqual(CircuitReferee.Cost * (said.Count - 1), referee.Penalty[0]);
@@ -127,10 +127,10 @@ namespace CardboardXR.Stereo.Tests
         [Test]
         public void HitsCostSpeedAndABrushDoesNot()
         {
-            float Reach(float health)
+            float Reach(float engine)
             {
                 var car = Car(10f, 0f, 40f);
-                car.Health = health;
+                car.Engine = engine;
                 var pilot = new CircuitPilot(m_Line, 0f) { Bold = 9f };
                 for (var i = 0; i < 60 * 6; i++)
                 {

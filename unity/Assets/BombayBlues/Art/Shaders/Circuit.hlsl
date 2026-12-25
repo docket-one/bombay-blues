@@ -6,6 +6,9 @@ float4x4 _CircuitFrom, _CircuitTo;   // world to circuit, circuit to world
 float4 _CircuitVelocity;             // your car's (m/s, circuit space)
 float4 _CircuitWay;                  // which way the track runs where you are, and w = how far round you are (m)
 float _CircuitTime, _CircuitNight, _CircuitWet, _BBEnvDim;
+// Each circuit's own (CircuitTrack): its grass, dry grass and gravel, what stands round the horizon (a: how high), and
+// open water: which way (xz), a city's towers instead of woods (y), how much of the horizon it takes (w).
+half4 _CircuitGround, _CircuitDry, _CircuitStones, _CircuitHills, _CircuitSea;
 TEXTURE2D(_Detail);
 SAMPLER(sampler_Detail);
 SAMPLER(sampler_linear_repeat_aniso8);
@@ -50,7 +53,7 @@ half CircuitPool(float along, float across)
 half3 CircuitMirror(float3 d, half rough)
 {
     half3 sky = CircuitSky(float3(d.x, max(d.y, 0.0), d.z));
-    half3 trees = lerp(lerp(half3(0.050, 0.085, 0.030), half3(0.085, 0.105, 0.095), _CircuitWet), half3(0.010, 0.012, 0.018), _CircuitNight);
+    half3 trees = lerp(lerp(_CircuitHills.rgb * 0.66, half3(0.085, 0.105, 0.095), _CircuitWet), half3(0.010, 0.012, 0.018), _CircuitNight);
     half3 ground = lerp(lerp(half3(0.17, 0.17, 0.17), half3(0.10, 0.11, 0.12), _CircuitWet), half3(0.075, 0.072, 0.070), _CircuitNight);
     float edge = 0.02 + rough * 0.35;
     float line1 = 0.10 + 0.05 * sin(atan2(d.x, d.z) * 9.0 + _CircuitWay.w * 0.05);

@@ -8,7 +8,7 @@ namespace BombayBlues.Experiences
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class CircuitMarks : MonoBehaviour
     {
-        const int k_Pieces = 6000, k_Tyres = 32;
+        const int k_Pieces = 6000, k_Tyres = 128;
         const float k_Step = 0.35f, k_Half = 0.17f;
 
         struct Vertex
@@ -37,6 +37,14 @@ namespace BombayBlues.Experiences
             m_Mesh.SetTriangles(triangles, 0, false);
             m_Mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 8000f);
             GetComponent<MeshFilter>().sharedMesh = m_Mesh;
+        }
+
+        // A clean road.
+        public void Clear()
+        {
+            System.Array.Clear(m_Vertices, 0, m_Vertices.Length);
+            System.Array.Clear(m_LastLevel, 0, m_LastLevel.Length);
+            (m_Next, m_From, m_To, Laid) = (0, 0, m_Vertices.Length, 0);
         }
 
         // Call every frame for each sliding tyre with where it touches the road. level: 0 nothing, 1 black.

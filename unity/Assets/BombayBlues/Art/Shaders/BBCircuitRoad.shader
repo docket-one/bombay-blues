@@ -1,8 +1,9 @@
 // The road and the ground beside it. uv0 = metres round the circuit and across it (right +); uv1.x = where the racing
-// line runs, uv1.y = which edge has a kerb; colour r = sun let through, g = gravel, b = plain grass far from the track.
+// line runs, uv1.y = which edge has a kerb; colour r = sun let through, g = gravel, b = plain ground far from the track,
+// a = 0 where it is paved from wall to wall (streets, the pits).
 Shader "BombayBlues/Circuit Road"
 {
-    Properties { [NoScaleOffset] _Detail ("Grain", 2D) = "gray" {}  _Length ("Once round (m)", Float) = 4000 }
+    Properties { [NoScaleOffset] _Detail ("Grain", 2D) = "gray" {}  _Length ("Once round (m)", Float) = 4000  _Pits ("The pits: from, how long, how far out", Vector) = (0,0,12.5,0) }
     SubShader
     {
         Tags { "RenderType" = "Opaque" "Queue" = "Geometry-10" "RenderPipeline" = "UniversalPipeline" }
@@ -17,8 +18,9 @@ Shader "BombayBlues/Circuit Road"
             #include "Circuit.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 float _Length;
+                float4 _Pits;
             CBUFFER_END
-            struct Varyings { float4 positionCS : SV_POSITION; float3 p : TEXCOORD0; float4 at : TEXCOORD1; half3 mark : TEXCOORD2; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 p : TEXCOORD0; float4 at : TEXCOORD1; half4 mark : TEXCOORD2; };
             Varyings vert(float4 positionOS : POSITION, float2 uv0 : TEXCOORD0, float2 uv1 : TEXCOORD1, half4 color : COLOR)
             {
                 Varyings o;
@@ -26,7 +28,7 @@ Shader "BombayBlues/Circuit Road"
                 o.positionCS = TransformWorldToHClip(world);
                 o.p = CircuitPlace(world);
                 o.at = float4(uv0, uv1);
-                o.mark = color.rgb;
+                o.mark = color;
                 return o;
             }
             half Band(float x, float from, float to, float soft) { return smoothstep(from - soft, from + soft, x) * (1.0 - smoothstep(to - soft, to + soft, x)); }
@@ -46,10 +48,12 @@ Shader "BombayBlues/Circuit Road"
                 half road = (1.0 - smoothstep(6.5 - wide, 6.5 + wide, a)) * (1.0 - i.mark.b);
                 // Grass, mown in stripes, with worn edges; gravel in the traps.
                 half stripe = smoothstep(0.48, 0.52, abs(frac(s / 22.0) - 0.5) * 2.0) * (1.0 - i.mark.b);
-                half3 grass = lerp(half3(0.060, 0.092, 0.024), half3(0.150, 0.165, 0.058), saturate(big.b * 0.9 + mid.r * 0.5 - 0.35)) * (0.55 + 0.9 * fine.a) * (0.88 + 0.24 * stripe);
-                half3 stones = half3(0.42, 0.35, 0.26) * (0.50 + 0.95 * fine.r) * (0.85 + 0.3 * mid.g);
+                half3 grass = lerp(_CircuitGround.rgb, _CircuitDry.rgb, saturate(big.b * 0.9 + mid.r * 0.5 - 0.35)) * (0.55 + 0.9 * fine.a) * (0.88 + 0.24 * stripe);
+                half3 stones = _CircuitStones.rgb * (0.50 + 0.95 * fine.r) * (0.85 + 0.3 * mid.g);
                 half trap = smoothstep(0.42, 0.58, i.mark.g + (mid.b - 0.5) * 0.2);
                 half3 color = lerp(grass, stones, trap);
+                half street = 1.0 - i.mark.a;
+                color = lerp(color, half3(0.135, 0.132, 0.130) * (0.74 + 0.50 * fine.a) * (0.80 + 0.40 * mid.g), street);
                 // Kerbs: red and cream blocks, worn grey by tyres; then a strip of painted tarmac.
                 half edge = i.at.w * sign(x) > 0.25 ? 1.0 : 0.0;
                 half kerb = Band(a, 6.5, 7.75, wide) * edge * (1.0 - i.mark.b);
@@ -82,7 +86,20 @@ Shader "BombayBlues/Circuit Road"
                 tar = lerp(tar, half3(0.74, 0.73, 0.70) * (0.75 + 0.35 * mid.a), white * 0.92);
                 color = lerp(color, tar, road);
 
-                half paved = saturate(road + kerb + strip);
+                // The pits: a line between the lane and the boxes, each box's outline and the line to stop on, and where 80 begins and ends.
+                float along1 = frac((s - _Pits.x) / _Length + 1.0) * _Length, out1 = -x - _Pits.z;
+                if (along1 < _Pits.y && out1 > 0.0)
+                {
+                    float box1 = (frac((along1 - _Pits.y * 0.5) / 12.0 + 0.5) - 0.5) * 12.0, which = abs(along1 - _Pits.y * 0.5);
+                    half boxes = step(which, 66.0);
+                    float in1 = out1 - 7.8;
+                    half lines = boxes * saturate(Band(abs(box1), 3.45, 3.62, run) * Band(in1, -1.45, 1.45, wide) + Band(abs(in1), 1.30, 1.45, wide) * Band(box1, -3.6, 3.6, run) + Band(out1, 5.55, 5.70, wide));
+                    half stop = boxes * Band(box1, 2.55, 2.95, run) * Band(in1, -1.3, 1.3, wide);
+                    half limit = Band(abs(which - (_Pits.y * 0.5 - 55.0)), -1.0, 0.25, run) * step(out1, 11.4);
+                    color = lerp(color, half3(0.74, 0.73, 0.70) * (0.75 + 0.35 * mid.a), saturate(lines + limit) * 0.9);
+                    color = lerp(color, half3(0.80, 0.42, 0.03) * (0.75 + 0.35 * mid.a), stop * 0.95);
+                }
+                half paved = saturate(road + kerb + strip + street);
                 half lamp = i.mark.b > 0.5 ? 0.05 : CircuitPool(s, x) * (1.0 - smoothstep(14.0, 34.0, a));
                 float3 n = float3(0, 1, 0);
                 half sun = saturate(i.mark.r + (mid.r - 0.5) * 1.1 * i.mark.r * (1.0 - i.mark.r) * 4.0);

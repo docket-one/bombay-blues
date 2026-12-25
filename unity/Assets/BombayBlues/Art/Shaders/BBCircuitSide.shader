@@ -1,4 +1,5 @@
-// Everything built beside the road. uv1.x = what: 0 painted, 1 people, 2 a board from _Boards, 3 a lamp, 4 windows.
+// Everything built beside the road. uv1.x = what: 0 painted, 1 people, 2 a board from _Boards, 3 a lamp, 4 windows, 5 water,
+// 6 its own light, 7 a house's windows with shutters, 8 ribbed metal.
 // uv1.y = how near the floodlights; colour a = sun let through.
 Shader "BombayBlues/Circuit Side"
 {
@@ -72,10 +73,42 @@ Shader "BombayBlues/Circuit Side"
                     float2 pane = abs(frac(i.uv.xy) - 0.5);
                     half glass = step(max(pane.x, pane.y), 0.44);
                     half3 seen = CircuitMirror(reflect(normalize(i.p - eye), n), 0.05);
-                    half on = step(0.35, CircuitHash(floor(i.uv.xy)));
+                    // Some rooms are lit, each its own brightness, warm or cool, brighter by the ceiling.
+                    half room = CircuitHash(floor(i.uv.xy)), on = smoothstep(0.50, 1.0, room) * lerp(0.45, 1.0, frac(i.uv.y));
+                    half3 lamp = lerp(half3(1.15, 0.66, 0.28), half3(0.62, 0.78, 1.0), step(0.7, frac(room * 57.0)));
                     color = lerp(color, 0.02, glass);
-                    glow = glass * (seen * 0.55 + on * half3(1.1, 0.80, 0.45) * lerp(0.10, 0.85, _CircuitNight));
+                    glow = glass * (seen * 0.55 + on * lamp * lerp(0.10, 0.60, _CircuitNight));
                 }
+                else if (kind == 5)
+                {
+                    // The sea or a lake: slow swell, small ripples, the sky in it.
+                    float2 q = i.p.xz;
+                    half4 slow = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, q * 0.013 + _CircuitTime * 0.006), quick = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, q * 0.071 - _CircuitTime * 0.013);
+                    float3 view = normalize(eye - i.p);
+                    float calm = saturate(1.0 - distance(eye, i.p) / 1500.0);
+                    float3 up = normalize(float3((slow.r - 0.5) * 0.18 + (quick.r - 0.5) * 0.22 * calm, 1.0, (slow.g - 0.5) * 0.18 + (quick.g - 0.5) * 0.22 * calm));
+                    float3 r = reflect(-view, up);
+                    r.y = abs(r.y);
+                    half3 deep = i.color.rgb * CircuitLight(up, 1.0, 0.0);
+                    half3 water = lerp(deep, CircuitSky(r), 0.05 + 0.90 * pow(1.0 - saturate(dot(view, up)), 4.0));
+                    water += half3(1.0, 0.9, 0.7) * pow(saturate(dot(r, k_Sun)), 260.0) * 3.0 * CircuitDay();
+                    return half4(CircuitFinish(water, i.p, eye), 1);
+                }
+                else if (kind == 7)
+                {
+                    float2 pane = abs(frac(i.uv.xy) - 0.5), size = fwidth(i.uv.xy);
+                    half near = saturate(1.6 - max(size.x, size.y) * 3.0);
+                    half glass = step(pane.x, 0.15) * step(pane.y, 0.27) * near, shut = step(pane.x, 0.30) * step(pane.y, 0.28) * near * (1.0 - glass);
+                    half on = step(0.55, CircuitHash(floor(i.uv.xy) + 3.0));
+                    half sill = step(pane.x, 0.32) * step(0.27, frac(i.uv.y) < 0.5 ? pane.y : 0.0) * step(pane.y, 0.31) * near;
+                    half3 blind = lerp(half3(0.13, 0.24, 0.20), color * 0.42, step(0.5, frac(color.r * 37.0)));
+                    color = lerp(lerp(lerp(color, blind, shut), color * 1.25, sill), 0.03, glass);
+                    glow = glass * (CircuitMirror(reflect(normalize(i.p - eye), n), 0.05) * 0.30 + on * half3(1.1, 0.62, 0.26) * lerp(0.04, 0.42, _CircuitNight));
+                }
+                else if (kind == 8)
+                    color *= lerp(0.72 + 0.42 * smoothstep(0.30, 0.55, abs(frac(i.uv.x * 3.0) - 0.5) * 2.0), 0.95, saturate(fwidth(i.uv.x) * 6.0 - 0.6));
+                else if (kind == 6)
+                    glow = color * lerp(0.35, 3.0, _CircuitNight) * (0.92 + 0.08 * sin(_CircuitTime * 9.0 + i.p.x));
                 half3 lit = color * (kind == 1 ? 1.0 : grime) * CircuitLight(n, i.color.a, i.uv.w) + glow;
                 return half4(CircuitFinish(lit, i.p, eye), 1);
             }

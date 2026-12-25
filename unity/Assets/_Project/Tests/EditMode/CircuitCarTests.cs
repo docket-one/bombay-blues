@@ -8,7 +8,7 @@ namespace CardboardXR.Stereo.Tests
     public class CircuitCarTests
     {
         const float k_Frame = 1f / 60f;
-        readonly CircuitLine m_Line = CircuitLine.RoyalPark();
+        readonly CircuitLine m_Line = CircuitPlace.All[0].Line;
 
         float Until(CircuitCar car, float throttle, float brake, System.Func<bool> done)
         {
@@ -85,16 +85,20 @@ namespace CardboardXR.Stereo.Tests
         [Test]
         public void ADriftHangsTheTailOutAndComesBack()
         {
+            // By hand: turn in, power on, tail out; then drive on.
             var car = new CircuitCar(m_Line);
-            var pilot = new CircuitPilot(m_Line, 0f) { Shows = true };
-            car.Put(1540f, m_Line.Line(1540f), pilot.Fast(1540f) * 0.6f);
+            var pilot = new CircuitPilot(m_Line, 0f) { Bold = 0.6f };
+            car.Put(1580f, 0f, 30f);
             var most = 0f;
-            for (var i = 0; i < 480; i++)
+            for (var i = 0; i < 150; i++)
             {
                 pilot.Drive(car);
+                if (i < 50)
+                    (car.Drifting, car.Steer, car.Throttle, car.Brake) = (true, -0.6f, 0.7f, 0f);
                 car.Move(k_Frame);
                 most = Mathf.Max(most, Mathf.Abs(car.Slide) * Mathf.Rad2Deg);
             }
+            Assert.Less(Mathf.Abs(car.Slide) * Mathf.Rad2Deg, 6f);
             Assert.That(most, Is.InRange(10f, 40f));
             Assert.AreEqual(0f, car.Hit);
         }
@@ -121,7 +125,7 @@ namespace CardboardXR.Stereo.Tests
             front.Put(200f, 0f, 45f);
             back.Put(150f, 0f, 70f);
             var all = new[] { front, back };
-            for (var i = 0; i < 60 * 12; i++)
+            for (var i = 0; i < 60 * 25; i++)
             {
                 slow.Mind(front, all, k_Frame);
                 quick.Mind(back, all, k_Frame);

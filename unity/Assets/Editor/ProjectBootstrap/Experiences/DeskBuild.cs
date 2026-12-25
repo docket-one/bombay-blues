@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using BombayBlues.Experiences;
 using CardboardXR.Demos;
 using CardboardXR.Interaction;
@@ -32,6 +33,8 @@ namespace ProjectBootstrap
         {
             var (assets, make, _, _, view) = Pick(game);
             StereoBuilder.EnsureFolder(assets);
+            if (game == "circuit")
+                CircuitStageSetup.Circuits();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             make(assets);
             Desk(assets, view);
@@ -55,7 +58,7 @@ namespace ProjectBootstrap
                 Directory.CreateDirectory(Path.GetDirectoryName(to));
                 PlayerSettings.productName = title;
                 (PlayerSettings.fullScreenMode, PlayerSettings.defaultScreenWidth, PlayerSettings.defaultScreenHeight) = (FullScreenMode.FullScreenWindow, 1920, 1080);
-                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { desk }, locationPathName = to, target = BuildTarget.StandaloneWindows64 });
+                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = game == "circuit" ? CircuitStageSetup.Scenes.Prepend(desk).ToArray() : new[] { desk }, locationPathName = to, target = BuildTarget.StandaloneWindows64 });
                 Debug.Log($"[Desk] {report.summary.result}: {to}, {report.summary.totalSize / 1e6:F0} MB, {report.summary.totalErrors} errors");
                 code = report.summary.result == BuildResult.Succeeded ? 0 : 1;
             }

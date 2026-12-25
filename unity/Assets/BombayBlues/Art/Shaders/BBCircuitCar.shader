@@ -21,11 +21,24 @@ Shader "BombayBlues/Circuit Car"
             float4 _CarDash;    // km/h, gear, how whole the car is
             float4 _CarRace;    // place, lap, seconds to the car in front, laps in all
             float4 _CarParts;   // the three parts of the lap: 0 not driven, 1 slower, 2 your best, 3 the fastest
-            float _CarSun, _CarBrake;
+            float4 _CarTyres;   // front left, front right, back left, back right: how much rubber is left; -1 burst, -2 gone
+            float4 _CarWheel;   // on a wheel only: how worn, how the brake glows, burst, which tyre + 1 (0: not a wheel)
+            float _CarSun, _CarBrake, _CarHurt, _CarNumber;
+            float Bump(float3 p) { return sin(p.x * 31.0 + sin(p.z * 23.0) * 2.0) * sin(p.z * 37.0 + p.y * 19.0); }
             struct Varyings { float4 positionCS : SV_POSITION; float3 p : TEXCOORD0; float3 n : TEXCOORD1; float4 uv : TEXCOORD2; float3 local : TEXCOORD3; half4 color : COLOR; };
             Varyings vert(float4 positionOS : POSITION, float3 normalOS : NORMAL, float2 uv0 : TEXCOORD0, float2 uv1 : TEXCOORD1, half4 color : COLOR)
             {
                 Varyings o;
+                if (_CarWheel.z > 0.5 && uv1.x > 2.0 && uv1.x < 3.0)
+                {
+                    // A burst tyre: torn strips round a bare rim.
+                    float r = length(positionOS.yz), turn = floor((atan2(positionOS.y, positionOS.z) / 6.2832 + 0.5) * 19.0);
+                    float left = lerp(0.245, 0.262 + 0.075 * pow(CircuitHash(float2(turn, 3.0)), 2.0), saturate((r - 0.25) / 0.10));
+                    positionOS.yz *= left / max(r, 0.01);
+                    positionOS.x *= 1.0 + 0.25 * CircuitHash(float2(turn, 7.0));
+                }
+                if (_CarHurt > 0.03 && uv1.x < 2.0)
+                    positionOS.xyz += normalOS * Bump(positionOS.xyz) * 0.030 * _CarHurt * _CarHurt;
                 float3 world = TransformObjectToWorld(positionOS.xyz);
                 o.positionCS = TransformWorldToHClip(world);
                 o.p = CircuitPlace(world);
@@ -52,10 +65,24 @@ Shader "BombayBlues/Circuit Car"
                 n = dot(n, view) < 0.0 ? normalize(n - 2.0 * dot(n, view) * view) : n;
                 int kind = (int)floor(i.uv.z);
                 half3 color = i.color.rgb;
-                half open = lerp(0.34, 1.0, i.color.a);
+                half open = kind == 2 && _CarWheel.w > 0.5 ? 0.86 : lerp(0.34, 1.0, i.color.a);   // a tyre turns, so its shade can't be painted on
                 half rough = 0.5, shine = 0.04, metal = 0.0;
                 half3 glow = 0;
-                if (kind == 0) { color = SAMPLE_TEXTURE2D(_Livery, sampler_Livery, i.uv.xy).rgb; rough = 0.03; shine = 0.05; }
+                if (kind == 0)
+                {
+                    color = SAMPLE_TEXTURE2D(_Livery, sampler_Livery, i.uv.xy).rgb; rough = 0.03; shine = 0.05;
+                    if (_CarNumber > 0.5)
+                    {
+                        // Its number on the nose, in the two digits' own box.
+                        float2 at = (i.uv.xy - float2(0.281, 0.772)) / float2(0.038, 0.042) * float2(100, 80);
+                        half ink = _CarNumber > 9.5 ? max(Digit(float2(at.x, 80 - at.y), float2(26, 40), 78, floor(_CarNumber / 10.0)), Digit(float2(at.x, 80 - at.y), float2(74, 40), 78, fmod(_CarNumber, 10.0))) : Digit(float2(at.x, 80 - at.y), float2(50, 40), 78, _CarNumber);
+                        color = lerp(color, dot(color, 0.33) > 0.35 ? half3(0.03, 0.03, 0.05) : half3(0.88, 0.86, 0.80), ink * step(abs(at.x - 50.0), 60.0) * step(abs(at.y - 40.0), 44.0));
+                    }
+                    // Hit, the paint is scraped down to the weave.
+                    half scrape = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, i.local.zy * float2(0.9, 2.6) + i.local.x).g * 0.6 + SAMPLE_TEXTURE2D(_Detail, sampler_Detail, i.local.xz * 3.1).r * 0.4;
+                    half gone = smoothstep(0.80 - 0.42 * _CarHurt, 0.86 - 0.42 * _CarHurt, scrape) * saturate(_CarHurt * 6.0);
+                    color = lerp(color, 0.035, gone); rough = lerp(rough, 0.5, gone);
+                }
                 else if (kind == 1)
                 {
                     // Woven the way the panel faces, so upright walls are not striped.
@@ -65,6 +92,24 @@ Shader "BombayBlues/Circuit Car"
                     bool plain = max(color.r, max(color.g, color.b)) > 0.12;       // coloured plastic, not weave
                     color = plain ? color : max(color, 0.042) * (0.70 + 0.7 * weave);
                     rough = plain ? 0.3 : 0.22;
+                }
+                else if (kind == 2 && color.r > 0.5 && _CarWheel.w > 0.5)
+                {
+                    // The band on its side says which tyre: soft red, hard white, rain blue.
+                    color = _CarWheel.w < 1.5 ? half3(0.80, 0.045, 0.03) : _CarWheel.w < 2.5 ? half3(0.80, 0.80, 0.78) : half3(0.03, 0.20, 0.85);
+                    rough = 0.6;
+                }
+                else if (kind == 2 && _CarWheel.w > 0.5)
+                {
+                    // Worn, it turns grey and grained, then shows its cords; a rain tyre has grooves.
+                    float round1 = atan2(i.local.y, i.local.z) / 6.2832 + 0.5, side1 = abs(i.local.x) / 0.35;
+                    half top1 = saturate(2.0 * i.local.y * i.local.y / max(dot(i.local.yz, i.local.yz), 0.01) - 0.5);
+                    half grain = lerp(SAMPLE_TEXTURE2D(_Detail, sampler_Detail, i.local.xy * 2.6).g, SAMPLE_TEXTURE2D(_Detail, sampler_Detail, i.local.xz * 2.6).g, top1), tread = smoothstep(0.340, 0.352, length(i.local.yz));
+                    rough = lerp(0.50, 0.85, _CarWheel.x);
+                    color = lerp(0.040, 0.095 * (0.6 + 0.8 * grain), tread * saturate(_CarWheel.x * 1.2)) * (1.0 + 0.4 * grain);
+                    color = lerp(color, half3(0.30, 0.28, 0.24), tread * smoothstep(0.82, 0.97, _CarWheel.x + 0.25 * (grain - 0.5)) * step(0.5, frac(i.local.x * 60.0)));
+                    if (_CarWheel.w > 2.5)
+                        color *= 1.0 - 0.85 * tread * (1.0 - _CarWheel.x) * max(step(frac(round1 * 26.0 + side1 * 3.0), 0.20), step(abs(side1 - 0.12), 0.012));
                 }
                 else if (kind == 2) { rough = 0.62; shine = 0.045; color = max(color, 0.042); color *= 1.0 + 0.5 * SAMPLE_TEXTURE2D(_Detail, sampler_Detail, i.uv.xy * float2(3, 1)).g; }
                 else if (kind == 3) { rough = 0.3; metal = 1.0; }
@@ -94,7 +139,7 @@ Shader "BombayBlues/Circuit Car"
                     ink = max(ink, Digit(at, float2(258, 170), 142, fmod(now, 10.0)));
                     ink = max(ink, Digit(at, float2(64, 375), 90, _CarRace.y));
                     ink = max(ink, Digit(at, float2(152, 375), 90, _CarRace.w));
-                    glow = SAMPLE_TEXTURE2D(_Dash, sampler_Dash, i.uv.xy).rgb + ink * half3(0.87, 0.89, 0.94) + Digit(at, float2(950, 170), 150, _CarRace.x) * half3(0.91, 0.36, 0.03);
+                    glow = SAMPLE_TEXTURE2D(_Dash, sampler_Dash, i.uv.xy).rgb + ink * half3(0.87, 0.89, 0.94) + max(Digit(at, float2(958, 170), 140, fmod(_CarRace.x, 10.0)), _CarRace.x > 9.5 ? Digit(at, float2(872, 170), 140, floor(_CarRace.x / 10.0)) : 0.0) * half3(0.91, 0.36, 0.03);
                     if (_CarRace.z >= 0.0)
                     {
                         float gap = min(floor(_CarRace.z * 10.0 + 0.5), 999.0);
@@ -103,11 +148,18 @@ Shader "BombayBlues/Circuit Car"
                         to = max(to, step(length(at - float2(940, 402)), 7.0));
                         glow += to * half3(0.19, 0.79, 0.27);
                     }
-                    // How whole the car is, and the three parts of the lap.
-                    if (Inside(at, float2(180, 500), float2(lerp(180.0, 1000.0, _CarDash.z), 575)))
-                        glow = _CarDash.z > 0.6 ? half3(0.03, 0.55, 0.15) : _CarDash.z > 0.35 ? half3(0.90, 0.36, 0.03) : half3(0.85, 0.05, 0.03);
+                    // How whole the car is, its fuel, the three parts of the lap, and its tyres.
+                    half3 good = half3(0.03, 0.55, 0.15), warn = half3(0.90, 0.36, 0.03), bad = half3(0.85, 0.05, 0.03);
+                    if (Inside(at, float2(150, 500), float2(lerp(150.0, 494.0, _CarDash.z), 564)))
+                        glow = _CarDash.z > 0.6 ? good : _CarDash.z > 0.35 ? warn : bad;
+                    if (Inside(at, float2(666, 500), float2(lerp(666.0, 1000.0, _CarDash.w), 564)))
+                        glow = _CarDash.w > 0.25 ? half3(0.10, 0.36, 0.75) : _CarDash.w > 0.12 ? warn : bad;
+                    float tyre = floor((at.x - 216.0) / 200.0);
+                    float left = tyre < 0.5 ? _CarTyres.x : tyre < 1.5 ? _CarTyres.y : tyre < 2.5 ? _CarTyres.z : _CarTyres.w, from = 216.0 + tyre * 200.0;
+                    if (tyre > -0.5 && tyre < 3.5 && Inside(at, float2(from + 6, 742), float2(from + 178, 830)))
+                        glow = left < -1.5 ? 0.0 : left < 0.0 ? bad * step(0.5, frac(_CircuitTime * 3.0)) : at.y > lerp(830.0, 742.0, left) ? (left > 0.45 ? good : left > 0.2 ? warn : bad) : glow;
                     float cell = floor((at.x - 30.0) / 326.7);
-                    if (Inside(at, float2(30, 633), float2(1010, 812)) && abs(frac((at.x - 30.0) / 326.7) - 0.5) < 0.465)
+                    if (Inside(at, float2(30, 612), float2(1010, 699)) && abs(frac((at.x - 30.0) / 326.7) - 0.5) < 0.465)
                     {
                         float mark = cell < 0.5 ? _CarParts.x : cell < 1.5 ? _CarParts.y : _CarParts.z;
                         glow = max(glow, mark > 2.5 ? half3(0.40, 0.07, 0.85) : mark > 1.5 ? half3(0.03, 0.45, 0.13) : mark > 0.5 ? half3(0.55, 0.33, 0.02) : 0.0);
@@ -132,6 +184,12 @@ Shader "BombayBlues/Circuit Car"
                     n = normalize(n - CircuitTurn(TransformObjectToWorldDir(slope, false)));
                     // Cloth glows a little where you see it edge on.
                     glow = kind == 10 ? color * 0.16 * pow(1.0 - saturate(dot(n, view)), 3.0) * CircuitLight(n, _CarSun, 0) * open : 0;
+                }
+                if (_CarWheel.y > 0.0 && (kind == 1 || kind == 8))
+                {
+                    // Hot brakes shine through the wheel.
+                    float r = length(i.local.yz), gaps = kind == 1 ? 1.0 : step(0.22, frac(atan2(i.local.y, i.local.z) / 6.2832 * 10.0));
+                    glow += lerp(half3(1.6, 0.10, 0.01), half3(4.5, 1.7, 0.30), _CarWheel.y) * _CarWheel.y * smoothstep(0.09, 0.13, r) * (1.0 - smoothstep(0.185, 0.215, r)) * lerp(gaps, 0.8, saturate(_CarAt.z * 0.2));
                 }
                 half lamp = CircuitPool(_CarAt.x + dot(i.p - eye, _CircuitWay.xyz) * 0.0, _CarAt.y);
                 half3 light = CircuitLight(n, _CarSun, lamp) * open;

@@ -1,0 +1,308 @@
+using System.Text;
+using BombayBlues.UI;
+using CardboardXR.Interaction;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace BombayBlues.Experiences
+{
+    // What you read in Night Circuit: the menu with its map, the results, the one row low in your view, and the calls above it.
+    public sealed partial class CircuitGame
+    {
+        static readonly string[] s_Weather = { "Day", "Night", "Rain" }, s_Tyres = { "Soft", "Hard", "Rain" }, s_Corners = { "Front left", "Front right", "Back left", "Back right" };
+        static readonly Color s_Fastest = new(0.76f, 0.55f, 1f), s_Better = new(0.40f, 0.87f, 0.52f), s_Bad = new(1f, 0.42f, 0.36f), s_Warn = new(1f, 0.72f, 0.30f), s_None = new(1f, 1f, 1f, 0.10f);
+        const int k_Map = 256;
+
+        RectTransform m_Menu, m_Hud;
+        TMP_Text m_Title, m_Detail, m_Hint, m_Place, m_LapText, m_TimeText, m_Gap, m_FuelText, m_Car, m_Said;
+        Image m_Under;
+        readonly Image[] m_Rubber = new Image[4];
+        readonly TMP_Text[] m_Columns = new TMP_Text[8];
+        GameObject m_Results, m_Choices;
+        RawImage m_Map;
+        Texture2D m_Drawn;
+        int m_Mapped = -1;
+        BBButton m_Go, m_End, m_WeatherButton, m_LengthButton, m_TyreButton;
+
+        void BuildMenu()
+        {
+            const float distance = 2.1f;
+            m_Menu = BB.Canvas("Night Circuit menu", transform, new Vector2(680f, 430f), distance, new Color(0.07f, 0.08f, 0.10f, 0.93f));
+            m_Menu.gameObject.AddComponent<GazeCanvas>();
+            // Clear of the car, and with straight ahead below the buttons, so Enter starts the race.
+            m_Menu.localPosition = new Vector3(0f, 0.52f, distance);
+            m_Title = BB.Text("Title", m_Menu, "", BBTheme.Type.Title1, new Vector2(-90f, 178f), new Vector2(430f, 44f), BBTheme.OnSurface, TextAlignmentOptions.Left);
+            m_Detail = BB.Text("Detail", m_Menu, "", BBTheme.Type.Body, new Vector2(-90f, 114f), new Vector2(430f, 76f), BBTheme.OnSurfaceVariant, TextAlignmentOptions.TopLeft);
+            var map = new GameObject("Map", typeof(RectTransform));
+            map.transform.SetParent(m_Menu, false);
+            m_Map = map.AddComponent<RawImage>();
+            m_Map.raycastTarget = false;
+            m_Map.rectTransform.anchoredPosition = new Vector2(236f, 130f);
+            m_Map.rectTransform.sizeDelta = new Vector2(140f, 140f);
+            m_Drawn = new Texture2D(k_Map, k_Map, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+            m_Map.texture = m_Drawn;
+            m_Go = BB.Button("Go", m_Menu, "Race", BBButton.Variant.Filled, new Vector2(-155f, 22f), Go, width: 302f);
+            m_End = BB.Button("End", m_Menu, "Leave", BBButton.Variant.Outlined, new Vector2(155f, 22f), End, width: 302f);
+            var choices = BB.Group("Choices", m_Menu, Vector2.zero, new Vector2(620f, 460f));
+            m_Choices = choices.gameObject;
+            BB.Button("Before", choices, "Circuit before", BBButton.Variant.Outlined, new Vector2(-155f, -44f), () => Turn(-1), width: 302f);
+            BB.Button("After", choices, "Next circuit", BBButton.Variant.Outlined, new Vector2(155f, -44f), () => Turn(1), width: 302f);
+            m_WeatherButton = BB.Button("Weather", choices, "", BBButton.Variant.Outlined, new Vector2(-207f, -110f), NextWeather, width: 199f);
+            m_LengthButton = BB.Button("Length", choices, "", BBButton.Variant.Outlined, new Vector2(0f, -110f), NextLength, width: 199f);
+            m_TyreButton = BB.Button("Tyres", choices, "", BBButton.Variant.Outlined, new Vector2(207f, -110f), NextTyre, width: 199f);
+            m_Hint = BB.Text("Controls", m_Menu, "", BBTheme.Type.Caption, new Vector2(0f, -177f), new Vector2(640f, 66f), BBTheme.OnSurfaceVariant);
+            // After the flag, all twenty-one in two halves: place, who, time, and what else there is to say.
+            var results = BB.Group("Results", m_Menu, new Vector2(0f, -108f), new Vector2(640f, 204f));
+            m_Results = results.gameObject;
+            for (var half = 0; half < 2; half++)
+                for (var column = 0; column < 4; column++)
+                {
+                    var (x, wide) = column switch { 0 => (-150f, 26f), 1 => (-94f, 74f), 2 => (-16f, 78f), _ => (92f, 128f) };
+                    var text = m_Columns[half * 4 + column] = BB.Text("Column", results, "", BBTheme.Type.Caption, new Vector2(x + (half == 0 ? -160f : 164f), 0f), new Vector2(wide, 208f), BBTheme.OnSurface, column is 0 or 2 ? TextAlignmentOptions.TopRight : TextAlignmentOptions.TopLeft);
+                    text.textWrappingMode = TextWrappingModes.NoWrap;
+                    text.overflowMode = TextOverflowModes.Overflow;
+                    text.lineSpacing = 1f;
+                }
+        }
+
+        void OnDestroy()
+        {
+            if (m_Drawn != null)
+                Destroy(m_Drawn);
+        }
+
+        // The circuit from above, its start in amber.
+        void Chart()
+        {
+            if (m_Mapped == m_Which)
+                return;
+            m_Mapped = m_Which;
+            var line = Circuit.Line;
+            Vector2 low = Vector2.one * 9999f, high = -low;
+            for (var s = 0f; s < line.Length; s += 10f)
+            {
+                var p = line.Middle(s);
+                (low, high) = (Vector2.Min(low, new Vector2(p.x, p.z)), Vector2.Max(high, new Vector2(p.x, p.z)));
+            }
+            var scale = (k_Map - 28f) / Mathf.Max(high.x - low.x, high.y - low.y);
+            var ink = new Color32[k_Map * k_Map];
+            for (var i = 0; i < ink.Length; i++)
+                ink[i] = new Color32(247, 243, 238, 0);
+            void Dot(float s, float reach, Color32 color)
+            {
+                var p = line.Middle(s);
+                var at = (new Vector2(p.x, p.z) - (low + high) / 2f) * scale + Vector2.one * (k_Map / 2f);
+                for (var y = (int)(at.y - reach - 1f); y <= at.y + reach + 1f; y++)
+                    for (var x = (int)(at.x - reach - 1f); x <= at.x + reach + 1f; x++)
+                    {
+                        var alpha = (byte)(255f * Mathf.Clamp01(reach + 0.5f - (new Vector2(x, y) - at).magnitude));
+                        ref var here = ref ink[y * k_Map + x];
+                        if (alpha > here.a || color.b < 100 && alpha > 128)
+                            here = new Color32(color.r, color.g, color.b, alpha);
+                    }
+            }
+            for (var s = 0f; s < line.Length; s += 1f / scale)
+                Dot(s, 3.2f, new Color32(247, 243, 238, 255));
+            Dot(0f, 7f, new Color32(233, 162, 59, 255));
+            m_Drawn.SetPixels32(ink);
+            m_Drawn.Apply();
+        }
+
+        // Everything you need while racing in one slim row, low in the view, over the car's nose and never over the road.
+        // It keeps still while the car shakes.
+        void BuildHud()
+        {
+            const float distance = 0.62f;
+            m_Hud = BB.Canvas("Race display", transform, new Vector2(700f, 120f), distance);
+            m_Hud.localPosition = Quaternion.Euler(15.2f, 0f, 0f) * new Vector3(0f, 0f, distance);
+            m_Hud.localRotation = Quaternion.Euler(15.2f, 0f, 0f);
+            BB.Surface("Back", m_Hud, Vector2.zero, new Vector2(566f, 32f), new Color(0.02f, 0.03f, 0.06f, 0.72f), 16f);
+            TMP_Text Cell(string name, float x, float wide) => BB.Text(name, m_Hud, "", BBTheme.Type.Headline, new Vector2(x, 0f), new Vector2(wide, 28f), BBTheme.OnSurface);
+            m_Place = Cell("Place", -242f, 60f);
+            m_LapText = Cell("Lap", -172f, 76f);
+            m_TimeText = Cell("Time", -76f, 116f);
+            m_Gap = Cell("Gap", 24f, 84f);
+            m_FuelText = Cell("Fuel", 114f, 92f);
+            // The four tyres, seen from above.
+            for (var i = 0; i < 4; i++)
+                m_Rubber[i] = BB.Surface("Tyre", m_Hud, new Vector2(i % 2 == 0 ? 173f : 187f, i < 2 ? 6.5f : -6.5f), new Vector2(11f, 11f), s_Better, 3f);
+            m_Car = Cell("Car", 236f, 80f);
+            m_Under = BB.Surface("Under", m_Hud, new Vector2(0f, 41f), new Vector2(300f, 40f), new Color(0.02f, 0.03f, 0.06f, 0.78f), 20f);
+            m_Said = BB.Text("Call", m_Hud, "", BBTheme.Type.Title1, new Vector2(0f, 42f), new Vector2(700f, 40f), BBTheme.OnSurface);
+            // The car leans and shakes under it and must never cut into it.
+            foreach (var graphic in m_Hud.GetComponentsInChildren<Graphic>(true))
+            {
+                if (graphic is TMP_Text text)
+                    text.fontMaterial = new Material(text.fontSharedMaterial) { shader = m_OverText };
+                else
+                    graphic.material = new Material(m_OverShape);
+            }
+        }
+
+        static string Clock(float seconds) => $"{(int)seconds / 60}:{seconds % 60f:00.00}";
+
+        static string Ordinal(int place) => place + (place % 100 is 11 or 12 or 13 ? "th" : (place % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
+
+        void Describe()
+        {
+            float best = PlayerPrefs.GetFloat(LapKey, 0f), race = PlayerPrefs.GetFloat(RaceKey, 0f);
+            bool done = m_Mode == Mode.Done, ready = m_Mode == Mode.Ready, here = m_Loaded == m_Which;
+            m_Title.text = m_Mode switch { Mode.Paused => "Paused", Mode.Done => m_Times.Home[0] <= 0f ? "Out of the race" : Place() == 1 ? "You won" : $"Finished {Ordinal(Place())}", _ => Circuit.Name };
+            m_Detail.text = done ? $"{Circuit.Name}, {Laps} laps\nYour best lap {(m_Times.BestLap[0] > 0f ? Clock(m_Times.BestLap[0]) : "didn't count")}{(m_Record ? "   New record" : "")}"
+                : $"{Circuit.Known}\n{Circuit.Line.Length / 1000f:0.0} km, {Laps} laps, 20 rivals\n{(best > 0f ? "Best lap " + Clock(best) : "No lap time set yet")}{(race > 0f ? "   Best race " + Clock(race) : "")}";
+            m_Go.Text = m_Mode == Mode.Paused ? "Resume" : done ? "Race again" : m_Eager && !here ? "Loading" : "Race";
+            m_End.Text = m_Mode == Mode.Paused ? "End race" : done ? "Change race" : "Leave";
+            m_WeatherButton.Text = s_Weather[m_Condition];
+            m_LengthButton.Text = m_Long ? $"Race: {Circuit.Laps} laps" : $"Sprint: {k_Sprint} laps";
+            m_TyreButton.Text = "Tyres: " + s_Tyres[(int)m_Tyre];
+            // None of it can change halfway round.
+            m_Choices.SetActive(ready);
+            m_Hint.gameObject.SetActive(!done);
+            m_Results.SetActive(done);
+            Chart();
+            if (done)
+                Results();
+            m_Hint.text = (Gamepad.current != null
+                ? "Right trigger: accelerate    Left trigger: brake    Left stick: steer    X: drift    Y: back on the road\nD-pad down: pit limiter    D-pad up: next tyres    Start: pause    R1: outside view"
+                : "W: accelerate    S: brake    A and D: steer    Space: drift    R: back on the road\nL: pit limiter    T: next tyres    Esc: pause    C: outside view    Mouse: look round")
+                + "\nPits for tyres, fuel and repairs: left, before the start line. Under 80 km/h, and stop on the marks.";
+        }
+
+        // In the order they finish; those still out show no time yet.
+        void Results()
+        {
+            var penalty = m_Referee.Penalty;
+            var n = m_Stage.Cars.Length;
+            var order = new int[n];
+            for (var i = 0; i < n; i++)
+            {
+                var row = m_Times.Place(i, m_Time, penalty) - 1;
+                // Two level to the last digit would share a row.
+                for (var j = 0; j < i; j++)
+                    row += m_Times.Place(j, m_Time, penalty) - 1 == row ? 1 : 0;
+                order[Mathf.Min(row, n - 1)] = i;
+            }
+            var columns = new StringBuilder[8];
+            for (var c = 0; c < 8; c++)
+                columns[c] = new StringBuilder();
+            for (var row = 0; row < n; row++)
+            {
+                int i = order[row], half = row < 11 ? 0 : 4;
+                float home = m_Times.Home[i], best = m_Times.BestLap[i];
+                var fastest = m_Times.FastestBy == i;
+                void Put(int column, string text, string color) => columns[half + column].Append("<color=#").Append(color).Append('>').Append(text).Append("</color>\n");
+                var ink = i == 0 ? "F2BE73" : "F7F3EE";
+                Put(0, (row + 1).ToString(), ink);
+                Put(1, s_Names[i], ink);
+                Put(2, home > 0f ? Clock(home + penalty[i]) : m_Times.Out[i] ? "out" : "racing", home > 0f ? ink : "BDB3A7");
+                Put(3, (fastest ? "Fastest " : best > 0f ? "Best " : "") + (best > 0f ? Clock(best) : " ") + (penalty[i] > 0f ? $" <color=#FF6B5C>+{penalty[i]:0}</color>" : ""), fastest ? "C28CFF" : "BDB3A7");
+            }
+            for (var c = 0; c < 8; c++)
+                m_Columns[c].text = columns[c].ToString();
+        }
+
+        void Say(string text, float seconds = 1.2f, Color? color = null) => (m_Said.text, m_SaidFor, m_Said.color) = (text, seconds, color ?? BBTheme.OnSurface);
+
+        // What the car wants you to know, once each time it starts.
+        int m_Told;
+
+        void Warn(CircuitCar you)
+        {
+            var many = 0;
+            void If(bool now, string text, Color color)
+            {
+                var bit = 1 << many++;
+                if (now && (m_Told & bit) == 0 && m_Crash < 0f)
+                {
+                    m_Told |= bit;
+                    Say(text, 3.2f, color);
+                }
+                else if (!now)
+                    m_Told &= ~bit;
+            }
+            float disc = 0f, pads = 1f, arm = 1f, bent = 0f;
+            for (var i = 0; i < 4; i++)
+            {
+                ref var wheel = ref you.Wheels[i];
+                (disc, pads) = (Mathf.Max(disc, wheel.Disc), Mathf.Min(pads, wheel.Pads));
+                if (wheel.Arm < arm && !wheel.Lost)
+                    (arm, bent) = (wheel.Arm, wheel.Toe);
+                If(wheel.Burst && !wheel.Lost, s_Corners[i] + " tyre burst", s_Bad);
+            }
+            var need = m_Pits.Needs(0) - 1.5f;
+            If(you.Rubber is > 0f and < 0.25f, "Tyres nearly finished", s_Warn);
+            If(you.Fuel < need / 1.1f && you.Fuel < m_Line.Length * CircuitPits.PerMetre * 1.4f, "Fuel for one more lap", s_Warn);
+            If(you.Fuel <= 0f, "Out of fuel", s_Bad);
+            If(you.FrontWing < 0.6f, "Front wing broken: it won't turn in", s_Bad);
+            If(you.RearWing < 0.6f, "Rear wing broken: the tail is loose", s_Bad);
+            If(arm < 0.75f, bent > 0f ? "Bent: it pulls to the right" : "Bent: it pulls to the left", s_Warn);
+            If(disc > 1000f, "Brakes too hot: they are fading", s_Warn);
+            If(pads < 0.2f, "Brakes are going", s_Bad);
+            If(you.Hot > 123f && you.Fire <= 0f, "Engine too hot: ease off", s_Warn);
+            If(you.Fire > 0f, "Fire. Pits or pull over", s_Bad);
+        }
+
+        // Metres to the way into the pits when it is just ahead, else -1.
+        float ToPits(CircuitCar you) => Mathf.Repeat(m_Line.PitIn - you.Round, m_Line.Length) is var left && left < 420f ? left : -1f;
+
+        // What stands there while nothing else is being said.
+        (string, Color) Standing()
+        {
+            if (m_Mode != Mode.Racing || m_Crash >= 0f)
+                return ("", BBTheme.OnSurface);
+            var you = m_Stage.Cars[0];
+            var pad = Gamepad.current != null;
+            ref var stop = ref m_Pits.Stops[0];
+            if (stop.Now == CircuitPits.Step.Work)
+                return ($"{Mathf.Max(0f, stop.Need - stop.Time):0.0}   Fuel {you.Fuel / CircuitCar.Tank * 100f:0}%", BBTheme.OnSurface);
+            if (stop.Now == CircuitPits.Step.Wait)
+                return ("Wait: car coming", s_Warn);
+            if (stop.Now == CircuitPits.Step.Lane)
+            {
+                if (you.Speed > CircuitPits.Limit && !m_Limiter)
+                    return (pad ? "80 km/h. D-pad down: limiter" : "80 km/h. L: limiter", s_Warn);
+                var (along, _) = m_Pits.Miss(0);
+                if (!m_Stage.Pilots[0].Been)
+                    return (along < -3.5f ? $"Your box {-along:0} m, on the left" : along < 3.5f ? "Stop here" : "Past your box: go round again", BBTheme.OnSurface);
+                return ("Go", s_Better);
+            }
+            if (m_Limiter && m_Line.Pits(you.Round) < 0f && ToPits(you) < 0f)
+                return (pad ? "Limiter is on. D-pad down" : "Limiter is on. L", s_Warn);
+            var wants = you.Rubber < 0.3f || you.Fuel < m_Pits.Needs(0) / 1.1f - 1.5f && you.Fuel < m_Line.Length * CircuitPits.PerMetre * 1.6f || you.FrontWing < 0.6f || you.RearWing < 0.6f || you.Fire > 0f || you.Hot > 126f;
+            if (wants && m_Times.Lap[0] < Laps - 1 && ToPits(you) is var left && left > 0f)
+                return ($"Pits on the left {left:0} m", s_Warn);
+            return (m_Stuck > 2.5f ? pad ? "Press Y to go back on the road" : "Press R to go back on the road" : "", BBTheme.OnSurface);
+        }
+
+        void Status()
+        {
+            // A dark plate as long as what is said, or none.
+            m_Under.enabled = m_Said.text.Length > 0;
+            m_Under.rectTransform.sizeDelta = new Vector2(m_Said.preferredWidth + 40f, 40f);
+            var you = m_Stage.Cars[0];
+            int place = Place(), lap = Mathf.Min(m_Times.Lap[0] + 1, Laps), whole = Mathf.CeilToInt(you.Health * 100f);
+            float ahead = m_Times.Ahead(0, you.Speed), penalty = m_Referee.Penalty[0], fuel = you.Fuel / CircuitCar.Tank;
+            var marks = m_Times.Marks;
+            (m_Stage.Race, m_Stage.Parts) = (new Vector4(place, lap, ahead, Laps), new Vector4((int)marks[0], (int)marks[1], (int)marks[2], 0f));
+            // Ten times a second is as fast as anybody reads.
+            if (Choosing || (m_Shown -= Time.deltaTime) > 0f)
+                return;
+            m_Shown = 0.1f;
+            m_Place.text = $"{place}<size=72%>/{m_Stage.Cars.Length}</size>";
+            m_LapText.text = $"Lap {lap}/{Laps}";
+            m_TimeText.text = Clock(m_Times.LapTime(m_Time)) + (penalty > 0f ? $" <color=#FF6B5C>+{penalty:0}</color>" : "");
+            m_Gap.text = ahead < 0f ? "Leading" : $"+{Mathf.Min(ahead, 99.9f):0.0} s";
+            m_FuelText.text = $"Fuel {fuel * 100f:0}%";
+            m_FuelText.color = fuel > 0.2f || you.Fuel > m_Pits.Needs(0) / 1.1f - 1.5f ? BBTheme.OnSurface : fuel > 0.1f ? s_Warn : s_Bad;
+            for (var i = 0; i < 4; i++)
+            {
+                ref var wheel = ref you.Wheels[i];
+                m_Rubber[i].color = wheel.Lost ? s_None : wheel.Burst ? Mathf.Repeat(m_Clock * 3f, 1f) < 0.5f ? s_Bad : s_None : wheel.Wear < 0.5f ? Color.Lerp(s_Better, s_Warn, wheel.Wear * 1.2f) : Color.Lerp(s_Warn, s_Bad, wheel.Wear * 2f - 1f);
+            }
+            m_Car.text = m_Outside ? $"{you.Speed * 3.6f:0} km/h" : $"Car {whole}%";
+            m_Car.color = m_Outside || whole > 60 ? BBTheme.OnSurface : whole > 35 ? s_Warn : s_Bad;
+        }
+    }
+}

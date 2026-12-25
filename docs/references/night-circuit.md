@@ -1,6 +1,10 @@
 # Night Circuit: cockpit racing
 
-**Status, 25 December 2026: studied; our car and one circuit, Royal Park, can be looked at** by day, at night and in rain ([first look](../../reports/screens/night-circuit/look-1.jpg), [second](../../reports/screens/night-circuit/look-2.jpg)). **It can be raced on a computer**: three laps against three rivals. The founder played it: "superb", with the list below. Points 1, 3, 5 and 7 of that list are built. Nothing has run on a phone.
+Status, 25 December 2026: **everything on the founder's list is built and playable on the PC. Nothing has run on a phone,** so speed, heat and comfort in the headset are unknown.
+
+Look: [the nine circuits](../../reports/screens/night-circuit/circuits.jpg), [damage](../../reports/screens/night-circuit/damage.jpg), [racing, the pits, night and rain](../../reports/screens/night-circuit/race.jpg). Earlier: [first](../../reports/screens/night-circuit/look-1.jpg), [second](../../reports/screens/night-circuit/look-2.jpg).
+
+Checked by driving the real game with a pretend keyboard driver: whole races with a pit stop at Royal Park by day, Harbour Steps in rain and Neon Docks at night. The other six circuits were raced without pictures and looked at in stills, not driven to the flag in the game.
 
 ## What the founder asked for, 24 December
 
@@ -40,7 +44,7 @@ Compared with the picture at 2:03.
 | Better in ours | dark bar across the top | open view; the crowd and the car behind are easier to read |
 | Better in theirs | wheel and gloves are nearer and larger, with stitching and creases; carbon and paint look real; softer, more natural trees | gloves are plain tubes with a cuff, cockpit sides are dark and bare, trees look drawn |
 
-**Asked for by the founder on 25 December, all in the look:** vibration, sun and lamp glare, drifting, tyre smoke, dust off the road, skid marks that stay, and rain on a glass in front of you. The glass is a low clear screen fixed to the car, so the drops have a real distance for your eyes; you see it only by what lands on it. Dust is made but no car leaves the road in the film, so it has not been seen.
+**Asked for by the founder on 25 December, all in the look:** vibration, sun and lamp glare, drifting, tyre smoke, dust off the road, skid marks that stay, and rain on a glass in front of you. The glass is a low clear screen fixed to the car, so the drops have a real distance for your eyes; you see it only by what lands on it.
 
 ## Second look, 25 December: the founder's verdict and what changed
 
@@ -54,7 +58,7 @@ Two short films from the founder, both watched: [a lap of what looks like Spa](h
 | Body apart from wheels | four sprung wheels; body, wheels, view and head each move on their own. The film shows 2.4 times the true lean, because the true one is under two degrees |
 | Starting and stopping | 0 to 200 km/h in 5.2 s, 200 to 0 in 70 m. Real cars: about 5 s and 65 m |
 | Grip | the tyre curve below on all four wheels: 4.6 g in corners, 2.5 g in the wet. A driven lap takes 62 s dry, 80 s wet, without leaving the road |
-| Crashes | cars push, spin and share their speed; walls bounce and scrape. No broken parts yet |
+| Crashes | cars push, spin and share their speed; walls bounce and scrape |
 | Rain | on your visor, over everything, straight up in the middle and flatter towards the sides |
 | Sound | engine, gears, rivals passing, wind, road, kerbs, tyres, gravel, rain and hits, all made by us as the car moves |
 | Closer to the video | stitched gloves that really close on the grip, sleeves, padding, switches, a dash showing the true speed and gear, eight darker trees |
@@ -63,33 +67,40 @@ Two short films from the founder, both watched: [a lap of what looks like Spa](h
 - The engine is made from sums, not recorded: right in pitch and rhythm, thinner than a real one.
 - Rain over the whole view paints every pixel twice, which costs most on a phone. Not measured.
 
-## The founder's list after racing it, 25 December: four of seven built
+## The founder's list, 25 December: all of it built
 
-"Night circuit is superb." Seven points, in the founder's words where quoted. **1, 3, 5 and 7 are built** (25 December, with the first part of 4). 2, 6 and the rest of 4 are not.
+Their words, first: "Night circuit is superb", with seven points. Then, after a version with only four of them: "had asked for multiple maps, damage dynamics, pit crew, tyre change and fuel filling, tyre burst and crash, overheating, brake failure, engine catching flames, 20 players etc".
 
-| # | Asked for | What we would do | To watch |
-|---|---|---|---|
-| 1 | "Remove all help" | The Help button goes. You brake, steer and catch slides yourself | In our tests, the keyboard with no help left the road and hit walls often, because a key is all or nothing. The steering itself would be eased for keys, which is feel, not help. It replaces "offer braking help and slide help" below |
-| 2 | "20 opponents, all at same setting" | 20 rivals of one skill, each with their own habits. The Rivals button goes | Needs a longer grid, simpler cars far away, and rivals that queue and pass without a pile-up at the first corner |
-| 3 | "Move all status at bottom (position, fuel and so on)" | One slim row low in the view, just over the dash: place, lap, time, gap, fuel, tyres, damage. The dash's painted numbers become live | It must not cover the road or shake with the car |
-| 4 | "Crash animations, fires, accidents, engine, slow mo, car health (visible effect, including performance)" | Wings, wheels and panels bend and break off. A bent wing loses grip, a bent arm pulls to one side, a hot engine loses power, smokes, then burns. Heavy crashes replay in slow motion | Slow motion while you sit in a spinning car would make people ill. The view should leave the car first, or stay level and dark at the edges |
-| 5 | "I can brute force the game, give some penalties" | Leaning on walls and other cars costs damage. Cutting a corner: a warning, then 5 s. Knocking someone off: 5 s or give the place back. Jumping the start: a drive through the pits | Only when you caused it, and always say why. Rivals get the same rules |
-| 6 | "Pit crew: tyre status, fuel, changeover" | A real stop: speed limit, stop on your marks, crew of our own change tyres and fuel, held until clear. Tyres wear and heat; soft, hard and rain ones. Fuel is weight too | With 3 laps there is no reason to stop. It needs longer races, about 8 laps or more, or faster wear. Crew must look as good as the cars: no crude people |
-| 7 | "Things like fastest lap" | Fastest lap in purple, your best in green, three timed parts of a lap, gap to the car ahead, a results page, and records for each circuit | |
+| Asked for | What it is now | What you see and feel |
+|---|---|---|
+| "Remove all help" | Gone. You brake, steer and catch slides yourself | The car's own traction control, anti-lock brakes and stability stay, as part of the car |
+| Status at the bottom | One slim row low in the view: place, lap, time, gap, fuel, tyres, car | The wheel's screen shows the same, with a block for each tyre |
+| Penalties | A cut corner is a warning, then 5 s. Knocking a rival off: 5 s. Speeding in the pit lane: 5 s | Always says why. Rivals get the same rules |
+| Lap records | Three parts of a lap, fastest in purple, your best in green, results for all 21, records for each circuit and weather | |
+| Damage dynamics | Each part has its own state: two wings, four wheels and their arms, two radiators, engine, brakes | A bent wing droops and turns the car less; a bent arm leans the wheel and pulls to its side; wings, side panels and wheels tear off, tumble and stay on the road; two wheels gone ends your race |
+| Tyre burst | Wear, heat or a hard hit | A bang, torn rubber, sparks from the rim, and that corner hardly grips |
+| Overheating | A holed radiator cools less | Steam, then dark smoke in your mirrors, power falling away. Lift off and it cools |
+| Engine on fire | Over 150 degrees, or a very hard hit from behind | Flames, power gone, wing burning. The crew can put it out if you reach them in time; if not, the car is done |
+| Brake failure | Discs over 950 degrees fade; over 1200 the pads burn away | They glow orange, smoke, and then stop the car half as well |
+| Crash in slow motion | You watch it from beside the road, at a quarter speed, for four seconds. The rule is in design.md 7.3 | The view goes dark before the car spins and never turns or tumbles |
+| Pit crew, tyres, fuel | A lane with an 80 km/h limit and a limiter button, your own box, a crew of our own. Tyres and fuel at the same time; damage takes longer. Held until the lane is clear | Three tyres: soft (red), hard (white), rain (blue). Fuel is weight. You start with too little to finish, and the crew fills what you need |
+| 20 opponents, one setting | 21 cars. The Rivals button is gone | They queue, pass, defend, stop for tyres, break and burn by the same rules |
+| Multiple maps | Royal Park and the eight below, chosen in the menu | Each has its own land, buildings, light and record |
 
-**What was built, 25 December**
-- **Help is gone,** button and all. Shortcut: the car's own traction control, anti-lock brakes and stability stay, as part of the car. Without them our test driver spun 14 to 57 times a lap. Keys turn the wheel and let go of it at a hand's pace.
-- **One slim row** low in the view: place, lap, time with any penalty, gap, car. The wheel's screen shows the same, live, with three lights for the parts of the lap. Fuel and tyres join when pits exist.
-- **Damage:** every hit and every scrape along a wall costs grip and power, for rivals too. No parts break off yet, and nothing burns.
-- **Penalties:** the first cut corner is a warning, then 5 s each. Knocking a rival off is 5 s, if you hit from behind. Jumping the start can't happen: the brakes hold until the lights go out.
-- **Times:** three parts of a lap, purple for the race's fastest, green for your own best, a results table, and records kept for each circuit.
-- **Checked by a computer driver using keys only:** a two-lap race against three rivals, best lap 1:10.1, first place, no penalty, car at 93%. No person had tried this version when it was written.
-
-**Order from here:** the rest of damage (4), then 20 cars (2) once a phone has shown it can draw them, then pits (6).
+**Shortcuts, and what they cost**
+- **A full race is 5 to 7 laps, 7 to 10 minutes,** and tyres and fuel go much faster than on a real car, so that a stop matters. A short race of 3 laps has no need to stop.
+- **Broken parts are bent and hidden pieces, not torn metal.** Bodywork does not crumple by where it was hit; it dents and scrapes all over.
+- **Far cars are simpler** (4,000 triangles, 41,000 near).
+- **The pit crew is one body in one set of poses,** in overalls and closed helmets, so nobody has a face. Only two crews are drawn at once: yours and the nearest rival's.
+- **Repairs are quicker than real ones,** and a burnt engine comes back at three quarters of its power.
+- **The brakes are held for you** while you watch a crash.
+- **Nothing here has run on a phone.** 21 cars, their smoke and two mirrors are the heaviest thing we have built. If the phone can't keep 60 a second, far cars and smoke get simpler before the number of cars drops.
 
 **Dust, 25 December** ("does not follow physics, it should be impact and surface dependent"): **built.** Each wheel raises what its load and scraping would lift from the ground under it. Rolling on tarmac: nothing. Wheelspin and slides: rubber smoke. Gravel: tan dust and stones, more with speed. Grass: soil only once torn. Rain: mud and stones, no dust. Walls: broken carbon, dust and sparks by how hard you hit. Passing cars stir it. Shortcut: clouds are flat pictures that face you, so they look thin if you are right inside one.
 
-**Eight circuits, asked for on 25 December** ("inspired by popular circuits, Monaco and so on"): layouts drawn, scenery not started. They replace the shorter list below.
+**How rivals behave, measured over all nine circuits:** a car stopped in the road is driven round (before, everyone queued behind it for good). They stay off the outer edge when passing, which cut their time on the grass by three quarters. In rain a few still slide off at Royal Park's first chicane, and one that stays stuck in the gravel for 15 seconds is out.
+
+**Eight circuits, asked for on 25 December** ("inspired by popular circuits, Monaco and so on"): **built**, beside Royal Park.
 
 | Ours | Spirit | Length | Known for |
 |---|---|---|---|
@@ -137,17 +148,9 @@ All in km/h. Ours is checked against these numbers.
 
 The usual published shape for grip against slip angle, [Pacejka's formula](https://andresmendes.github.io/openvd/build/html/tire.html): `F = D sin(C arctan(B a - E(B a - arctan(B a))))`. Past its peak the grip falls, which is what makes a slide something you can hold. We write it ourselves; no code is taken.
 
-## First proposed circuits, now replaced by the eight above
+## Light
 
-| Circuit | Spirit | Light |
-|---|---|---|
-| Royal Park | Milan's fast park circuit | day, sunset |
-| Marine Drive | Mumbai's sea front, closed for the race | night, rain |
-| Harbour Steps | a tight street circuit by a marina | day, night |
-| Red Hills | a mountain circuit like the video's | day, rain |
-| Neon Docks | a drift course among containers | night, wet |
-
-Every circuit can be driven by day, at night and in rain. The light shown is the one it is known for.
+Every circuit can be driven by day, at night and in rain.
 
 ## The car and its wheel
 
@@ -163,6 +166,10 @@ No free car model may be shared in a public repository: the good ones carry mark
 | Steer | hold the wheel with both hands and turn it | left stick | A, D |
 | Accelerate | right pinch, further forward is more | right trigger | W |
 | Brake | left pinch | left trigger | S |
+| Pit limiter, on or off | | D-pad down | L |
+| Tyres for the next stop | | D-pad up | T |
+| Back on the road | | Y | R |
+| Pause | | Start | Escape |
 | Slide | brake into the turn, then accelerate; or a flick | the same, or X for the handbrake | Space |
 
 Reviews say a held wheel is the best part of Raceclub and also that losing the grip ruins it. Hands out of sight therefore hold the last angle for a moment and ease straight; they never snap.

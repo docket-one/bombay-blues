@@ -17,6 +17,7 @@ namespace BombayBlues.Experiences
 
         public readonly float[] Gone, Home, BestLap;      // metres raced; when it finished and its best lap (s), 0: not yet
         public readonly int[] Lap;                        // laps done
+        public readonly bool[] Out;                       // didn't get home
         public readonly bool[] Void;                      // this lap won't count as a best one: a corner was cut
         public readonly Mark[] Marks = new Mark[Parts];   // how your latest three parts went
         public float LastLap { get; private set; }        // yours
@@ -29,7 +30,7 @@ namespace BombayBlues.Experiences
             (m_Length, m_Laps) = (length, laps);
             var n = cars.Length;
             (m_Last, m_LapFrom, m_PartFrom, Gone, Home, BestLap) = (new float[n], new float[n], new float[n], new float[n], new float[n], new float[n]);
-            (m_Part, Lap, Void, m_BestPart) = (new int[n], new int[n], new bool[n], new float[n, Parts]);
+            (m_Part, Lap, Void, Out, m_BestPart) = (new int[n], new int[n], new bool[n], new bool[n], new float[n, Parts]);
             for (var i = 0; i < n; i++)
             {
                 m_Last[i] = cars[i].Round;
@@ -47,6 +48,7 @@ namespace BombayBlues.Experiences
             for (var i = 0; i < cars.Length; i++)
             {
                 var half = m_Length / 2f;
+                Out[i] = cars[i].Out && Home[i] == 0f;
                 Gone[i] += Mathf.Repeat(cars[i].Round - m_Last[i] + half, m_Length) - half;
                 m_Last[i] = cars[i].Round;
                 while (Home[i] == 0f)
@@ -106,17 +108,18 @@ namespace BombayBlues.Experiences
         {
             var nearest = float.MaxValue;
             for (var i = 0; i < Gone.Length; i++)
-                if (i != car && Gone[i] > Gone[car])
+                if (i != car && !Out[i] && Gone[i] > Gone[car])
                     nearest = Mathf.Min(nearest, Gone[i] - Gone[car]);
             return nearest == float.MaxValue ? -1f : nearest / Mathf.Max(speed, 15f);
         }
 
         // Racing: by distance. Once you are home: by time with penalties, guessing the rest from their pace so far.
+        // Whoever is out comes after everybody still going, the one who got furthest first.
         public int Place(int car, float time, float[] penalties)
         {
             var place = 1;
             for (var i = 0; i < Gone.Length; i++)
-                if (i != car && (Home[0] > 0f ? Total(i, time) + penalties[i] < Total(car, time) + penalties[car] : Gone[i] > Gone[car]))
+                if (i != car && (Out[i] != Out[car] ? Out[car] : Home[0] > 0f && !Out[car] ? Total(i, time) + penalties[i] < Total(car, time) + penalties[car] : Gone[i] > Gone[car]))
                     place++;
             return place;
         }

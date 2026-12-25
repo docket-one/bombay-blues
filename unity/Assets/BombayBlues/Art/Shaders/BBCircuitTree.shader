@@ -43,9 +43,11 @@ Shader "BombayBlues/Circuit Tree"
                 toward *= dot(toward, CircuitEye() - i.p) < 0.0 ? -1.0 : 1.0;
                 float3 n = normalize(i.right * t.x * i.uv.w + float3(0, 1, 0) * t.z + toward * t.y);
                 float3 view = normalize(CircuitEye() - i.p);
-                half3 lit = leaf.rgb * i.color.rgb * 1.45 * CircuitLight(n, i.color.a, i.uv.z * saturate(1.25 - frac(i.uv.y * 2.0) * 0.7));
+                // A tint above 1.6 is blossom: the leaves keep their light and shade and take its colour.
+                half3 own = i.color.r > 1.6 ? lerp(leaf.rgb, dot(leaf.rgb, half3(0.4, 0.5, 0.1)) * 7.0 * (i.color.rgb - 1.0), smoothstep(0.0, 0.03, leaf.g - leaf.r * 0.9)) : leaf.rgb * i.color.rgb;
+                half3 lit = own * 1.45 * CircuitLight(n, i.color.a, i.uv.z * saturate(1.25 - frac(i.uv.y * 2.0) * 0.7));
                 // Sun coming through the leaves towards you.
-                lit += leaf.rgb * half3(1.35, 1.45, 0.75) * pow(saturate(dot(-view, k_Sun) * 0.5 + 0.5), 3.0) * 0.45 * i.color.a * CircuitDay();
+                lit += own * half3(1.35, 1.45, 0.75) * pow(saturate(dot(-view, k_Sun) * 0.5 + 0.5), 3.0) * 0.45 * i.color.a * CircuitDay();
                 return half4(CircuitFinish(lit, i.p, CircuitEye()), cover);
             }
             ENDHLSL

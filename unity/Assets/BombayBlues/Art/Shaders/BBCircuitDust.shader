@@ -45,7 +45,7 @@ Shader "BombayBlues/Circuit Dust"
                     float3 up = cross(to, side);
                     float turn = corner.w * 6.28, C = cos(turn), S = sin(turn);
                     p = place.xyz + (side * c.x + up * c.y * 0.85) * size;
-                    o.corner = float4(c.x * C - c.y * S, c.x * S + c.y * C, 0, corner.w);
+                    o.corner = float4(c.x * C - c.y * S, c.x * S + c.y * C, -stretch.z, corner.w);
                     // Thins out right in front of your eyes instead of slapping them.
                     o.tint.a *= saturate(far * 0.4 - 0.45);
                     // The side toward the sun is the bright one, and light comes through from behind.
@@ -74,6 +74,15 @@ Shader "BombayBlues/Circuit Dust"
                     return half4(i.tint.rgb * i.tint.rgb * light * face * a * seen, a);
                 }
                 half2 q = c * 0.5 + 0.5;
+                if (i.corner.z < -0.5)
+                {
+                    // Fire: white-yellow where it is born, then orange, then dull red in tongues; it lights itself.
+                    half old = -i.corner.z - 1.0;
+                    half lick = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, q * 0.30 + float2(i.corner.w * 7.0, i.corner.w * 3.0 - _CircuitTime * 0.35)).g;
+                    half body = saturate((1.0 - dot(c, c)) * 1.5 - (1.0 - lick) * (0.7 + 1.1 * old)) * i.tint.a * 1.6;
+                    half3 hot = lerp(half3(2.2, 0.35, 0.03), half3(3.4, 2.0, 0.55), saturate(body * 1.7 - old * 0.9));
+                    return half4(hot * body * seen, body * 0.35);
+                }
                 half4 cloud = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, q * 0.42 + i.corner.w * 5.0);
                 half wisp = SAMPLE_TEXTURE2D(_Detail, sampler_Detail, q * 0.17 + i.corner.w * 9.0).b;
                 half thick = saturate((1.0 - dot(c, c)) * 1.35 - (1.0 - cloud.g) * 0.75 - saturate(0.62 - wisp) * 1.3) * i.tint.a;

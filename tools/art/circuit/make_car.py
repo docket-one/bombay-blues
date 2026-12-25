@@ -152,9 +152,13 @@ tube(b, rim, .017, (.022, .023, .027), CARBON, 10)
 for s in (-1, 1):
     tube(b, [(s*.235, -1.72, .655), (s*.225, -1.85, .70), (s*.17, -1.99, .725), (0, -2.03, .735)], [.03, .05, .055, .055], (.03, .031, .036), CLOTH, 12)
 v0, f0 = len(b.v), len(b.f)
-# Side pods, their mouths and undercut.
-loft(b, [(-1.02, .50, .455, .14, .085, 3.0), (-1.10, .535, .455, .205, .110, 3.4), (-1.5, .555, .425, .235, .135, 3.6), (-2.2, .53, .38, .225, .15, 3.0), (-2.9, .40, .30, .17, .13, 2.6), (-3.45, .24, .24, .09, .08, 2.2)], WHITE, PAINT, 44, 36)
-loft(b, [(-1.016, .535, .452, .115, .058, 3.2), (-1.012, .535, .452, .113, .056, 3.2)], (.004, .004, .005), CARBON, 2, 28)
+# Side pods, their mouths and undercut: apart, since they come off, and what is under them then shows: a radiator each.
+pod, front, tail = Part(), Part(), Part()
+loft(pod, [(-1.02, .50, .455, .14, .085, 3.0), (-1.10, .535, .455, .205, .110, 3.4), (-1.5, .555, .425, .235, .135, 3.6), (-2.2, .53, .38, .225, .15, 3.0), (-2.9, .40, .30, .17, .13, 2.6), (-3.45, .24, .24, .09, .08, 2.2)], WHITE, PAINT, 44, 36)
+loft(pod, [(-1.016, .535, .452, .115, .058, 3.2), (-1.012, .535, .452, .113, .056, 3.2)], (.004, .004, .005), CARBON, 2, 28)
+plate(b, [(-1.22, .16), (-1.30, .50), (-2.05, .46), (-2.05, .14)], .055, lambda y, z, d: (.44 + d + .10*(-1.22 - y) * -.6, y, z), (.16, .165, .175), METAL)
+for q in range(9): tube(b, [(.505 + .0055*q, -1.30 - .088*q, .17), (.505 + .0055*q, -1.34 - .088*q, .47)], .010, COAL, CARBON, 6)
+tube(b, [(.40, -2.05, .40), (.33, -2.45, .44), (.20, -2.75, .42)], .030, STEEL, METAL, 10); tube(b, [(.42, -1.25, .47), (.34, -1.02, .46), (.26, -.95, .42)], .022, COAL, CARBON, 10)
 # Mirrors: housing, glass towards the driver, two stays.
 loft(b, [(-.80, .665, .770, .085, .030, 3.2), (-.84, .665, .770, .112, .046, 3.6), (-.90, .665, .770, .116, .049, 4.0)], WHITE, PAINT, 8, 32)
 xs, zs = ring(.665, .770, .106, .040, 4.0, 32)
@@ -168,18 +172,19 @@ for a, e in [((.17, .10, .50), (.70, .02, .49)), ((.21, -.52, .55), (.70, -.03, 
 for a, e in [((.12, -3.45, .45), (.66, -3.58, .50)), ((.14, -3.0, .42), (.66, -3.55, .50)), ((.12, -3.5, .22), (.66, -3.60, .22)), ((.16, -3.0, .24), (.66, -3.56, .22)), ((.05, -3.62, .32), (.66, -3.60, .36))]:
     tube(b, [a, e], .020, COAL, CARBON, 10, .35)
 # Front wing end plates, floor fences, rear wing ends.
-plate(b, [(1.24, .07), (1.24, .16), (1.05, .27), (.72, .30), (.66, .24), (.66, .07)], .012, lambda y, z, d: (.955 + d + .03*(z-.07), y, z), WHITE, PAINT)
+plate(front, [(1.24, .07), (1.24, .16), (1.05, .27), (.72, .30), (.66, .24), (.66, .07)], .012, lambda y, z, d: (.955 + d + .03*(z-.07), y, z), WHITE, PAINT)
 plate(b, [(-.55, .08), (-.62, .30), (-.95, .33), (-1.02, .08)], .010, lambda y, z, d: (.50 + d, y, z), COAL, CARBON)
 plate(b, [(-.66, .08), (-.72, .24), (-1.0, .27), (-1.05, .08)], .010, lambda y, z, d: (.62 + d, y, z), COAL, CARBON)
-plate(b, [(-3.72, .42), (-3.72, .80), (-3.78, .90), (-4.16, .92), (-4.20, .84), (-4.02, .42)], .014, lambda y, z, d: (.485 + d, y, z), WHITE, PAINT)
-b.mirror(v0, f0)
+plate(tail, [(-3.72, .42), (-3.72, .80), (-3.78, .90), (-4.16, .92), (-4.20, .84), (-4.02, .42)], .014, lambda y, z, d: (.485 + d, y, z), WHITE, PAINT)
+b.mirror(v0, f0); front.mirror(0, 0); tail.mirror(0, 0)
+podl = Part(); podl.v = [(-x, y, z) for x, y, z in pod.v]; podl.f = [list(reversed(f)) for f in pod.f]; podl.c, podl.k, podl.u = pod.c, pod.k, pod.u
 # Wings.
-wing(b, .955, 1.26, .085, .24, .016, .06, COAL, CARBON, .16, .02)
-wing(b, .955, 1.06, .115, .15, .014, .28, WHITE, PAINT, .17, .035)
-wing(b, .955, .93, .160, .13, .012, .46, WHITE, PAINT, .17, .045)
-wing(b, .955, .82, .215, .11, .011, .60, COAL, CARBON, .17, .05)
-wing(b, .485, -3.72, .77, .30, .030, .22, COAL, CARBON)
-wing(b, .485, -4.00, .855, .20, .022, .62, WHITE, PAINT)
+wing(front, .955, 1.26, .085, .24, .016, .06, COAL, CARBON, .16, .02)
+wing(front, .955, 1.06, .115, .15, .014, .28, WHITE, PAINT, .17, .035)
+wing(front, .955, .93, .160, .13, .012, .46, WHITE, PAINT, .17, .045)
+wing(front, .955, .82, .215, .11, .011, .60, COAL, CARBON, .17, .05)
+wing(tail, .485, -3.72, .77, .30, .030, .22, COAL, CARBON)
+wing(tail, .485, -4.00, .855, .20, .022, .62, WHITE, PAINT)
 wing(b, .44, -3.70, .44, .18, .018, .20, COAL, CARBON)
 tube(b, [(0, -3.70, .30), (0, -3.80, .55), (0, -3.86, .76)], .022, COAL, CARBON, 8, .5)
 # Floor and air box, camera pod, tail light, aerial on the nose.
@@ -191,6 +196,8 @@ tube(b, [(0, -.62, .655), (0, -.63, .70), (0, -.65, .78)], [.010, .005, .0025], 
 loft(b, [(-.56, 0, .672, .014, .012, 2.4), (-.60, 0, .678, .020, .020, 2.6), (-.67, 0, .676, .020, .018, 2.6)], STEEL, METAL, 6, 14)
 rest = build('Rest', b)
 bpy.ops.object.select_all(action='DESELECT'); rest.select_set(True); body.select_set(True); bpy.context.view_layer.objects.active = body; bpy.ops.object.join(); body.name = body.data.name = 'Body'
+SHELLS = ('Body', 'FrontWing', 'RearWing', 'PodLeft', 'PodRight')
+for n, p in (('FrontWing', front), ('RearWing', tail), ('PodLeft', podl), ('PodRight', pod)): build(n, p)
 
 # ---- Wheels ----
 def wheel(name, r, w, amber):
@@ -408,7 +415,7 @@ build('Cockpit', c)
 # ---- Finish: outward faces, soft edges, sky openness, export ----
 objs = [o for o in bpy.data.objects if o.type == 'MESH']
 for o in objs:
-    if o.name == 'Body':
+    if o.name in SHELLS:
         uv = o.data.uv_layers['UV'].data; kd = o.data.uv_layers['Kind'].data
         for poly in o.data.polygons:
             if kd[poly.loop_start].uv[0] > 1: continue
@@ -417,7 +424,7 @@ for o in objs:
                 q = o.data.vertices[o.data.loops[l].vertex_index].co; along = (q.y + 4.55) / 6
                 uv[l].uv = (.6 + (.2 if poly.center.x < 0 else 0) + min(max(q.z / 1.2, .01), .99) * .2, along) if flank else ((q.x + 1.05) / 2.1 * .6, along)
     bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
-    if o.name != 'Body':
+    if o.name not in SHELLS:
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces); left = set(bm.faces)
         while left:      # an open sleeve can come out inside out: turn each piece the right way
             todo = [left.pop()]; piece = list(todo)
@@ -452,8 +459,17 @@ for o in objs:
     o.data.color_attributes.remove(ao); o.data.color_attributes.active_color = o.data.color_attributes['Col']; o.data.color_attributes.render_color_index = 0
 for n in ('Steering', 'Hands', 'ArmRight', 'ArmLeft'): bpy.data.objects[n].location = (0, 0, 0); bpy.data.objects[n].rotation_euler = (0, 0, 0)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, 'car.blend'))
-far = body.copy(); far.data = body.data.copy(); far.name = 'BodyFar'; sc.collection.objects.link(far)
-dm = far.modifiers.new('d', 'DECIMATE'); dm.ratio = .22; bpy.context.view_layer.objects.active = far; bpy.ops.object.select_all(action='DESELECT'); far.select_set(True); bpy.ops.object.modifier_apply(modifier='d')
-print('PART BodyFar', len(far.data.polygons))
+# Far off, one light shape stands in for the whole car, wheels and driver too.
+bpy.ops.object.select_all(action='DESELECT'); bits = []
+def bit(o, at=(0, 0, 0), flip=False, ratio=1.):
+    q = o.copy(); q.data = o.data.copy(); sc.collection.objects.link(q); q.location = at; q.scale = (-1 if flip else 1, 1, 1)
+    dm = q.modifiers.new('d', 'DECIMATE'); dm.ratio = ratio; bpy.context.view_layer.objects.active = q; bpy.ops.object.select_all(action='DESELECT'); q.select_set(True); bpy.ops.object.modifier_apply(modifier='d'); bpy.ops.object.transform_apply(location=True, scale=True); bits.append(q); return q
+for n in SHELLS: bit(bpy.data.objects[n], ratio=.13)
+for sx in (-1, 1): bit(bpy.data.objects['WheelFront'], (sx*.80, 0, .36), sx < 0, .11); bit(bpy.data.objects['WheelRear'], (sx*.76, -3.6, .36), sx < 0, .11)
+h = Part(); loft(h, [(-1.50, 0, .80, .05, .06, 2), (-1.56, 0, .80, .115, .12, 2), (-1.66, 0, .80, .135, .15, 2), (-1.76, 0, .80, .115, .12, 2), (-1.82, 0, .80, .05, .06, 2)], (.80, .80, .78), CARBON, 6, 10); ho = build('Hat', h); bits.append(ho)
+bpy.ops.object.select_all(action='DESELECT')
+for q in bits: q.select_set(True)
+bpy.context.view_layer.objects.active = bits[0]; bpy.ops.object.join(); far = bits[0]; far.name = far.data.name = 'CarFar'; far.location = (0, 0, 0)
+print('PART CarFar', len(far.data.polygons))
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.fbx(filepath=os.path.join(out, 'Car.fbx'), use_selection=True, object_types={'MESH'}, colors_type='LINEAR', apply_scale_options='FBX_SCALE_ALL', axis_forward='Z', axis_up='Y', bake_space_transform=True, mesh_smooth_type='OFF', use_tspace=False, bake_anim=False)

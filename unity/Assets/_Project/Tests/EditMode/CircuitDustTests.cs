@@ -8,7 +8,7 @@ namespace CardboardXR.Stereo.Tests
     public class CircuitDustTests
     {
         const float k_Frame = 1f / 60f;
-        readonly CircuitLine m_Line = CircuitLine.RoyalPark();
+        readonly CircuitLine m_Line = CircuitPlace.All[0].Line;
 
         static Vector3 Foot(CircuitCar car, int w)
         {

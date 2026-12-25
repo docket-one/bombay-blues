@@ -1,13 +1,16 @@
 using System;
+using System.IO;
 using System.Linq;
 using BombayBlues.Experiences;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace ProjectBootstrap
 {
-    // Puts together what CircuitStage shows: the circuit, four cars, their smoke and lamps, the rain and your visor.
+    // Puts together what CircuitStage shows: twenty-one cars, their smoke and lamps, two pit crews, the rain and your visor;
+    // and saves each circuit as a scene of its own for the game to fetch.
     internal static class CircuitStageSetup
     {
         // Your visor: a piece of a ball that turns with your head and covers all you see, hands and wheel too. uv0 = how far
@@ -60,16 +63,37 @@ namespace ProjectBootstrap
         // The game to try on a PC (DeskBuild).
         internal static void Game(string folder)
         {
-            CircuitSetup.Keep = true;
             var root = new GameObject("Night Circuit game");
             var game = root.AddComponent<CircuitGame>();
             var voice = new GameObject("Voice").AddComponent<CircuitVoice>();
             voice.transform.SetParent(root.transform, false);
-            FootballSetup.Fill(game, ("m_Stage", Build(CircuitLine.RoyalPark(), root.transform)), ("m_Voice", voice));
+            FootballSetup.Fill(game, ("m_Stage", Build(root.transform)), ("m_Voice", voice), ("m_OverText", Shader.Find("TextMeshPro/Mobile/Distance Field Overlay")), ("m_OverShape", Shader.Find("BombayBlues/Over UI")));
         }
 
-        internal static CircuitStage Build(CircuitLine line, Transform parent)
+        internal static string[] Scenes => Array.ConvertAll(CircuitPlace.All, place => $"{CircuitSetup.Folder}/Circuit {place.Id}.unity");
+
+        // Only what has changed is built again: the code that builds it is the measure.
+        internal static void Circuits()
         {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var made = string.Join(" ", new[] { "CircuitPlaceSetup.cs", "CircuitRoadside.cs", "CircuitScenery.cs" }.Select(f => AssetDatabase.GetAssetDependencyHash("Assets/Editor/ProjectBootstrap/Experiences/" + f).ToString()))
+                + AssetDatabase.GetAssetDependencyHash("Assets/BombayBlues/Scripts/Experiences/Circuit/CircuitPlaces.cs") + AssetDatabase.GetAssetDependencyHash("Assets/BombayBlues/Scripts/Experiences/Circuit/CircuitLine.cs");
+            var note = CircuitSetup.Folder + "/circuits.txt";
+            if (Scenes.All(File.Exists) && File.Exists(note) && File.ReadAllText(note) == made)
+                return;
+            for (var i = 0; i < Scenes.Length; i++)
+            {
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                CircuitPlaceSetup.Place(CircuitPlace.All[i], null);
+                EditorSceneManager.SaveScene(scene, Scenes[i]);
+            }
+            File.WriteAllText(note, made);
+            Debug.Log($"[Circuit] nine circuits built in {watch.Elapsed.TotalSeconds:F0} s");
+        }
+
+        internal static CircuitStage Build(Transform parent)
+        {
+            StereoBuilder.EnsureFolder(CircuitSetup.Folder);
             var importer = (ModelImporter)AssetImporter.GetAtPath(CircuitSetup.Art + "Car.fbx");
             if (importer.materialImportMode != ModelImporterMaterialImportMode.None)
             {
@@ -81,7 +105,6 @@ namespace ProjectBootstrap
             root.SetParent(parent, false);
             var world = new GameObject("World").transform;
             world.SetParent(root, false);
-            CircuitSetup.Place(line, world);
 
             var sky = GameObject.CreatePrimitive(PrimitiveType.Sphere).transform;
             sky.GetComponent<Renderer>().sharedMaterial = CircuitSetup.Dress("Sky", "Circuit Sky");
@@ -94,8 +117,9 @@ namespace ProjectBootstrap
             var mine = Paint("car");
             mine.SetTexture("_Dash", CircuitSetup.Picture("dash"));
             var you = CircuitSetup.Build("You", world, mine, true);
-            var rivals = new CircuitBody[3];
-            var rainMaterial = AssetDatabase.LoadAssetAtPath<Material>(CircuitSetup.Folder + "/Rain.mat");
+            const int many = 20;
+            var rivals = new CircuitBody[many];
+            var rainMaterial = CircuitSetup.Dress("Rain", "Circuit Rain");
             void Water(string name, Transform under, int drops, float kind = 0f)
             {
                 var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
@@ -135,9 +159,10 @@ namespace ProjectBootstrap
             var clouds = new GameObject("Dust", typeof(MeshFilter), typeof(MeshRenderer));
             clouds.transform.SetParent(world, false);
             clouds.GetComponent<MeshRenderer>().sharedMaterial = CircuitSetup.Dress("Dust", "Circuit Dust");
-            for (var i = 0; i < 3; i++)
+            var teams = Enumerable.Range(0, 10).Select(i => Paint("rival-" + i)).ToArray();
+            for (var i = 0; i < many; i++)
             {
-                rivals[i] = CircuitSetup.Build("Rival " + i, world, Paint("rival-" + i), false);
+                rivals[i] = CircuitSetup.Build("Rival " + i, world, teams[i % 10], false);
                 Water("Spray", rivals[i].transform, 110, 1f);
                 Lights(rivals[i].transform, true);
             }
@@ -148,13 +173,8 @@ namespace ProjectBootstrap
             behind.transform.SetParent(you.transform, false);
             behind.transform.SetLocalPositionAndRotation(new Vector3(0f, 1.05f, -4.8f), Quaternion.Euler(0f, 180f, 0f));
 
-            var rows = Mathf.FloorToInt(line.Length / CircuitStage.ShadeStep);
-            var shade = new byte[rows * CircuitStage.ShadeAcross];
-            for (var i = 0; i < shade.Length; i++)
-                shade[i] = (byte)(255f * CircuitSetup.Shade(line.Point(i / CircuitStage.ShadeAcross * CircuitStage.ShadeStep, (i % CircuitStage.ShadeAcross - (CircuitStage.ShadeAcross - 1) / 2) * CircuitStage.ShadeWide, 0.6f)));
-
             var stage = root.gameObject.AddComponent<CircuitStage>();
-            FootballSetup.Fill(stage, ("m_World", world), ("m_Sky", sky), ("m_Marks", marks), ("m_Clouds", clouds.GetComponent<MeshFilter>()), ("m_Glass", glass), ("m_Glare", glare), ("m_Behind", behind), ("m_Mine", mine));
+            FootballSetup.Fill(stage, ("m_World", world), ("m_Sky", sky), ("m_Marks", marks), ("m_Clouds", clouds.GetComponent<MeshFilter>()), ("m_Glass", glass), ("m_Glare", glare), ("m_Behind", behind));
             var fields = new SerializedObject(stage);
             void List(string name, Object[] things)
             {
@@ -163,11 +183,8 @@ namespace ProjectBootstrap
                 for (var i = 0; i < things.Length; i++)
                     list.GetArrayElementAtIndex(i).objectReferenceValue = things[i];
             }
-            List("m_Bodies", new Object[] { you, rivals[0], rivals[1], rivals[2] });
-            var bytes = fields.FindProperty("m_Shade");
-            bytes.arraySize = shade.Length;
-            for (var i = 0; i < shade.Length; i++)
-                bytes.GetArrayElementAtIndex(i).intValue = shade[i];
+            List("m_Bodies", new Object[] { you }.Concat(rivals).ToArray());
+            List("m_Crews", new Object[] { CircuitSetup.Crew(world, mine), CircuitSetup.Crew(world, mine) });
             fields.ApplyModifiedPropertiesWithoutUndo();
             return stage;
         }

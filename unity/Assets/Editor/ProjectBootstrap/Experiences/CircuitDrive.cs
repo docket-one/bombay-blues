@@ -11,10 +11,10 @@ using Object = UnityEngine.Object;
 
 namespace ProjectBootstrap
 {
-    // Plays Night Circuit's PC version for real, on a pretend keyboard: menu, countdown, a pause, a trip back
-    // to the road, the flag, the results. Fails if the race doesn't finish. Drives the first and last laps
-    // only, to save time.
-    //   Unity -batchmode -projectPath unity -executeMethod ProjectBootstrap.CircuitDrive.Run -film <folder>
+    // Plays Night Circuit's PC version for real, on a pretend keyboard: the circuit fetched from its scene, menu, countdown,
+    // a pause, a trip back to the road, a pit stop with the limiter, a crash, every lap, the flag, the results. Fails if the
+    // race doesn't finish, or you never stopped for tyres in a full race.
+    //   Unity -batchmode -projectPath unity -executeMethod ProjectBootstrap.CircuitDrive.Run -film <folder> [-place 0] [-weather 0] [-long 1]
     [InitializeOnLoad]
     internal static class CircuitDrive
     {
@@ -24,7 +24,7 @@ namespace ProjectBootstrap
         static string s_Folder;
         static CircuitGame s_Game;
         static Keyboard s_Keys;
-        static int s_Tick, s_Last, s_Paused, s_Races;
+        static int s_Tick, s_Last, s_Paused, s_Races, s_Stops, s_Shot;
         static float s_Fast, s_Off;
         static readonly System.Diagnostics.Stopwatch s_Watch = new();
 
@@ -52,8 +52,14 @@ namespace ProjectBootstrap
             var folder = arguments[Array.IndexOf(arguments, "-film") + 1];
             Directory.CreateDirectory(folder);
             SessionState.SetString(k_Armed, folder);
-            foreach (var key in new[] { "weather", "level", "best.0", "best.1", "best.2", "race.0", "race.1", "race.2" })
-                PlayerPrefs.DeleteKey("bb.circuit." + key);
+            string Said(string what, string or) => Array.IndexOf(arguments, "-" + what) is var i && i >= 0 ? arguments[i + 1] : or;
+            var (place, weather, long1) = (int.Parse(Said("place", "0")), int.Parse(Said("weather", "0")), int.Parse(Said("long", "1")));
+            (int, string)[] set = { (place, "place"), (weather, "weather"), (long1, "long") };
+            foreach (var (value, key) in set)
+                PlayerPrefs.SetInt("bb.circuit." + key, value);
+            var circuit = CircuitPlace.All[place];
+            PlayerPrefs.DeleteKey($"bb.circuit.best.{circuit.Id}.{weather}");
+            PlayerPrefs.DeleteKey($"bb.circuit.race.{circuit.Id}.{weather}.{(long1 == 1 ? circuit.Laps : 3)}");
             DeskBuild.Scene("circuit");
             EditorApplication.isPlaying = true;
         }
@@ -78,8 +84,8 @@ namespace ProjectBootstrap
 
         static void Play()
         {
-            if (s_Watch.Elapsed.TotalSeconds > 200)
-                throw new Exception($"not finished after 200 s: {(s_Game == null ? "no game" : Get<object>("m_Mode") + $", {Get<float>("m_Time"):F0} s raced, {s_Fast * 3.6f:F0} km/h at most")}");
+            if (s_Watch.Elapsed.TotalSeconds > 900)
+                throw new Exception($"not finished after 900 s: {(s_Game == null ? "no game" : Get<object>("m_Mode") + $", {Get<float>("m_Time"):F0} s raced, {s_Fast * 3.6f:F0} km/h at most")}");
             if (s_Game == null)
             {
                 s_Game = Object.FindAnyObjectByType<CircuitGame>();
@@ -87,9 +93,13 @@ namespace ProjectBootstrap
             }
             // The game keeps this PC's play at 60; a test need not wait.
             Application.targetFrameRate = -1;
+            // The circuit is fetched behind the menu.
+            var stage = Get<CircuitStage>("m_Stage");
+            if (stage.Cars.Length == 0)
+                return;
             s_Tick++;
             var mode = Get<object>("m_Mode").ToString();
-            var car = Get<CircuitStage>("m_Stage").Cars[0];
+            var car = stage.Cars[0];
             var time = Get<float>("m_Time");
             var held = new System.Collections.Generic.List<Key>();
             if (mode == "Ready")
@@ -117,42 +127,66 @@ namespace ProjectBootstrap
                     held.Add(Key.Escape);
                 if (time is > 40f and < 40.05f)
                     held.Add(Key.R);
-                if (mode == "Racing" && (int)(time / 7f) != (int)((time - 1f / 30f) / 7f))
+                if (mode == "Racing" && (int)(time / 19f) != (int)((time - 1f / 30f) / 19f))
                     Snap($"race-{(int)time:000}");
+                var pits = Get<CircuitPits>("m_Pits");
+                ref var stop = ref pits.Stops[0];
+                // Halfway, in for tyres and fuel; the limiter goes on at the line and off again after.
+                if (mode == "Racing" && stop.Made == 0 && Get<CircuitTimes>("m_Times").Lap[0] >= Laps / 2 && Laps > 3 && Get<CircuitLine>("m_Line").Pits(car.Round) < 0f && car.Round > 600f)
+                    s_Eye.Pit = true;
+                if (stop.Made > s_Stops)
+                {
+                    s_Stops = stop.Made;
+                    (s_Eye.Pit, s_Eye.Been) = (false, true);
+                }
+                if (s_Eye != null && stop.Now == CircuitPits.Step.Away && s_Eye.Been && Get<CircuitLine>("m_Line").Pits(car.Round) < 0f)
+                    s_Eye.Been = false;
+                var limit = stop.Now != CircuitPits.Step.Away || s_Eye?.Pit == true && Get<CircuitLine>("m_Line").Pits(car.Round) is >= 0f and < 60f;
+                if (limit != Get<bool>("m_Limiter") && s_Tick % 6 < 3 && mode == "Racing")
+                    held.Add(Key.L);
+                if (stop.Now != CircuitPits.Step.Away && ++s_Shot is 40 or 150 or 210 or 270 or 330)
+                    Snap($"pits-{s_Shot}");
+                // On the last lap somebody hits you, to see the view leave the car.
+                if (mode == "Racing" && !s_Crashed && Get<CircuitTimes>("m_Times").Lap[0] == Laps - 1 && Get<CircuitLine>("m_Line").Pits(car.Round) < 0f && car.Speed > 40f && car.Round % Get<CircuitLine>("m_Line").Length > 600f)
+                {
+                    s_Crashed = true;
+                    car.Hit = 13f;
+                    car.Pop(1);
+                    car.FrontWing = 0.3f;
+                    car.Turning += 2.5f;
+                }
+                if (Get<float>("m_Crash") is >= 0f and var crash && (int)(crash / 0.6f) != (int)((crash - 1f / 30f) / 0.6f))
+                    Snap($"crash-{crash * 10f:00}");
                 s_Fast = Mathf.Max(s_Fast, car.Speed);
                 foreach (var wheel in car.Wheels)
                     s_Off += wheel.On is CircuitGround.Grass or CircuitGround.Gravel ? 1f / 120f : 0f;
-                // The middle lap is skipped, for everyone.
-                var times = Get<CircuitTimes>("m_Times");
-                if (times.Lap[0] == 1 && !s_Skipped)
-                {
-                    s_Skipped = true;
-                    for (var i = 0; i < 4; i++)
-                    {
-                        times.Lap[i] += CircuitGame.Laps - 2;
-                        times.Gone[i] += Get<CircuitLine>("m_Line").Length * (CircuitGame.Laps - 2);
-                    }
-                }
             }
             else if (s_Races++ == 0)
                 s_Tick = 0;
             else if (s_Tick == 45)
             {
                 Snap("results");
-                Debug.Log($"[Drive] finished in {time:F1} s, best lap {Get<CircuitTimes>("m_Times").BestLap[0]:F1}, penalties {Get<CircuitReferee>("m_Referee").Penalty[0]:F0} s, car {car.Health * 100f:F0}%, fastest {s_Fast * 3.6f:F0} km/h, off the road {s_Off:F1} s, place {typeof(CircuitGame).GetMethod("Place", k_Any).Invoke(s_Game, null)}, tested in {s_Watch.Elapsed.TotalSeconds:F0} s");
+                if (Laps > 3 && s_Stops == 0)
+                    throw new Exception("no pit stop in a full race");
+                var home = Get<CircuitTimes>("m_Times").Home;
+                Debug.Log($"[Drive] finished in {time:F1} s, best lap {Get<CircuitTimes>("m_Times").BestLap[0]:F1}, penalties {Get<CircuitReferee>("m_Referee").Penalty[0]:F0} s, car {car.Health * 100f:F0}%, fastest {s_Fast * 3.6f:F0} km/h, off the road {s_Off:F1} s, {s_Stops} stops, {car.Fuel:F0} kg left, tyres {car.Rubber * 100f:F0}%, home {string.Join(" ", Array.ConvertAll(home, h => h.ToString("F0")))}, place {typeof(CircuitGame).GetMethod("Place", k_Any).Invoke(s_Game, null)}, tested in {s_Watch.Elapsed.TotalSeconds:F0} s");
                 EditorApplication.Exit(0);
             }
             InputSystem.QueueStateEvent(s_Keys, new KeyboardState(held.ToArray()));
         }
 
+        static int Laps => (int)typeof(CircuitGame).GetProperty("Laps", k_Any).GetValue(s_Game);
+
         static CircuitPilot s_Eye;
-        static bool s_Skipped;
+        static bool s_Crashed;
         static float s_Held, s_Press;
 
         static System.Collections.Generic.List<Key> Drive(CircuitCar car)
         {
-            s_Eye ??= new CircuitPilot(Get<CircuitLine>("m_Line"), car.Wet) { Bold = 0.82f };
+            s_Eye ??= new CircuitPilot(Get<CircuitLine>("m_Line"), car.Wet) { Bold = 0.62f, Box = CircuitPits.BoxOf(0) };
+            s_Eye.Held = Get<CircuitStage>("m_Stage").Pilots[0].Held;
             var (steer, gas, brake, drifting) = (car.Steer, car.Throttle, car.Brake, car.Drifting);
+            s_Eye.Mind(car, Get<CircuitStage>("m_Stage").Cars, 1f / 30f);
             s_Eye.Drive(car);
             var (want, go, stop) = (car.Steer / Mathf.Max(0.05f, CircuitHands.Most(car)) + car.Slide * 6f, car.Throttle > 0.3f, car.Brake > 0.25f);
             (car.Steer, car.Throttle, car.Brake, car.Drifting) = (steer, gas, brake, drifting);
@@ -172,6 +206,8 @@ namespace ProjectBootstrap
         static void Snap(string name)
         {
             var camera = Camera.main != null ? Camera.main : Object.FindAnyObjectByType<GameDesk>().GetComponentInChildren<Camera>();
+            // The mirrors first, as each frame does.
+            Get<CircuitStage>("m_Stage").Behind.Render();
             var target = RenderTexture.GetTemporary(1280, 720, 24);
             var was = camera.targetTexture;
             camera.targetTexture = target;
