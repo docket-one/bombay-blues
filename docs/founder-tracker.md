@@ -421,4 +421,15 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
 - Next: the founder plays it; then frame rate and heat on the Moto G57.
 
+## 2026-12-25 | lane/founder | 6d4a033 | Night Circuit: a tougher car, and a way out when it can't go on
+
+- **The founder's verdict:** effects are right, but two or three crashes lead to a fire or a lost tyre, and a car on one tyre is forced to race on. Both fixed; the effects look as they did.
+- **Measured first:** one missed corner with braking 0.8 s late burst a tyre in 74 of 100, tore off a wheel in 48 and lit a fire in 23. Now none of the three. Up to 130 km/h straight into a wall only bends things, and one crash counts once. Old and new limits are in `docs/references/night-circuit.md`.
+- **When the car is finished** (a wheel gone, two burst tyres, no brakes, a dead engine, an empty tank): it is stopped within six seconds and a panel offers Tow to pits, Retire, Race again or Change race. Retire is in the pause menu too. Rivals pull off and retire.
+- **Checks:** EditMode 598/598; after it, one line that aims the crash camera changed. In the real game: a wheel lost, towed and raced to the flag at Royal Park and at Red Hills in rain, and retired at Neon Docks. Found and fixed on the way: a car crept off its marks in the box, and the panel came back while the crew was still at work.
+- **Downsides:** careless driving is punished less than in a real car. The tow is dark for two seconds, not shown. Hands are not connected to the car yet, so only the panel takes them. Nothing has run on a phone.
+- **PC build** renewed and opened for the founder: `unity/Builds/NightCircuit-PC` (not in git).
+- **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
+- Next: the founder plays it again; then frame rate and heat on the Moto G57.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
