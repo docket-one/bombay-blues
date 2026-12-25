@@ -450,4 +450,17 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **Open:** which comes first, one playable round on the PC (controller or keyboard, one computer monster, the Regal) or the hand-running test on the phone. Nothing is being built until the founder says.
 - **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
 
+## 2026-12-26 | lane/founder | db30dd2 | Night Circuit: solid walls, true steering, faster rivals who pit, twice the damage
+
+- **The founder, after playing:** cars go through walls, steering doesn't follow the arrows, rivals are slower and never forced to pit, damage at twice the rate.
+- **Walls:** outside tight corners on five circuits the game lost track of the car, and two barriers crossed themselves. Fixed. None of about 19,000 test cars gets through a wall on any circuit; before, about 1 in 40 did.
+- **Steering:** slide control and stability control steered against the keys, and a bent arm pulled too hard. Now the car and the wheel you see go the way you press.
+- **Rivals:** 0.88 to 0.74 of what the car can do, was 0.67 for all. The founder's best laps are 0.73 to 0.89. Everybody makes one stop in every race, the player too, or gets +30 s.
+- **Damage:** every hit takes twice as much. What a single extreme hit does alone is unchanged.
+- **Checks:** EditMode 630/630, before one last change to how far the wheel you see turns. Two real 3-lap races, Lake Bowl and Temple Esses: 20 of 20 rivals stopped. 27 whole races without pictures on all nine circuits: nobody lost.
+- **Downsides:** rivals don't adapt to the player, so a very good driver will win every time. A stuck rival is put back on the road and may be seen to jump. The stop makes a 3-lap race 12 to 20 s longer. Nothing has run on a phone.
+- **PC build** renewed: `unity/Builds/NightCircuit-PC` (not in git). Built from a temporary copy with the committed Hunter files, because another session was editing those.
+- **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
+- Next: the founder plays it again; then frame rate and heat on the Moto G57.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
