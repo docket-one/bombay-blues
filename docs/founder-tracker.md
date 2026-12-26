@@ -486,4 +486,20 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **PC build** renewed: `unity/Builds/NightCircuit-PC` (not in git).
 - **Next:** the founder plays it; then frame rate and heat on the Moto G57.
 
+## 2026-12-26 | lane/founder | 1b4c593 | Hunter Inbound: the school, its basketball court, the dunk, thumps, and your own hands
+
+- **The founder:** "add the school map - its the most famous one and make it large", "ensure the basket ball court", "as a monster i want to dunk the players".
+- **Banyan High,** the third building and by far the largest: two floors round a courtyard with a banyan tree, long hall with lockers, classrooms, science room, library, canteen, assembly hall with a stage, pool, gym, and an old end nobody uses. Nights 9 to 12 are in it, so there are twelve. [Twelve rooms](../reports/screens/hunter-game/school.jpg).
+- **The court:** 22 by 12.6 m, painted keys, long arcs, a real basketball, a board that keeps monkeys against monsters. Look at a hoop and throw: two points, three from outside the arc.
+- **The dunk:** a monster holding somebody may carry them to a hoop (6 seconds on the court instead of 1.5) and throw: it leaps, puts them head first through the ring, hangs from the rim, drops down. All seven monsters can; bots do it too. [Pictures](../reports/screens/hunter-game/dunk.jpg). It is a 28th way to go; the approved 27 are untouched.
+- **Thumps and footsteps:** the founder asked for monsters that "come with thumps - like trex thumps" and "normal footstep sounds for players". Monsters thump, and loose things near by hop; the two that sneak don't. Players have ordinary footsteps. The view never shakes.
+- **Your own hands** ("i want to play with hand controls and do actual hand walking and killing"): each arm goes where your real hand goes. Pull with an open hand and that hand stands on the floor while the body passes it, one footfall a pull. Whichever fist you close catches (the left one if the right holds a tool), and they hang from it. Swing a fist and the blow lands at once; swing while you hold somebody and that ends them. The setting for the taking hand is gone.
+- **On the phone's list:** Hunter Inbound is now the seventh title of the Android app, as a signed download.
+- **Fixed on the way:** a piece couldn't be picked up when remains lay round it, or beside a door, so a night could not be won; a piece at the bottom of the pool comes back; throws from 10 m clipped the ring; a raised fire shutter stood in the doorway of the floor above, also at the Lodge; the Lodge's windows flickered like a film.
+- **Checks:** the whole EditMode suite on the PC, 725 of 726. The one that fails is night 5: at the Lodge the bots kept falling into the sea fetching a key that lies at the upstairs veranda railing, and that round ran out of time. Not fixed yet. The app's signed downloads were checked against the build.
+- **Downsides:** nights 8 and 12 have never been survived by bots alone. The school's light picture takes about 16 MB more memory on a phone. The ball helps you aim, so it is easier than real basketball. The board's points buy nothing. The opening trailer doesn't show the school. Sounds were measured, not listened to. **On the Moto G57:** test build installed as an update, the game downloaded and opened, no errors in the first minute. Not played on the phone yet. With the phone lying still, warm and on its cable, it ran at 47 to 49 frames a second, and after about 25 seconds the phone's heat protection took it down to 30, so the 60 frames a second gate is not met.
+- **PC build** renewed: `unity/Builds/HunterInbound-PC` (not in git).
+- **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
+- Next: the founder plays the school and dunks somebody; then hands, comfort, heat and frame rate on the Moto G57; then online.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
