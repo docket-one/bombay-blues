@@ -20,6 +20,10 @@ namespace ProjectBootstrap
             ["drone-works"] = "drive-reusenoise-dnb-mix.ogg",
             ["gfc-menu"] = "epic-tendency.ogg",
             ["gfc-match"] = "drive-dawns-battle.ogg",
+            ["hunter-menu"] = "epic-undercover.ogg",
+            ["hunter-calm"] = "epic-interstellar-noodle.ogg",
+            ["hunter-tense"] = "drive-the-dice-are-thrown.ogg",
+            ["hunter-won"] = "drive-zest.ogg",
             ["dome"] = "epic-toward-isolation.ogg",
         };
 

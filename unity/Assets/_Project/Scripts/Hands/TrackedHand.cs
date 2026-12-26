@@ -111,7 +111,7 @@ namespace CardboardXR.Hands
         // The latest result's smoothed joints, their image's time, and the palm's smoothed speed, which
         // every joint is moved on by (see HandTracker.PredictJoints).
         internal readonly BombayBlues.Hands.BBHandContour Contour = new();
-        internal readonly Vector3[] ObservedJoints = new Vector3[HandGeometry.JointCount];
+        public readonly Vector3[] ObservedJoints = new Vector3[HandGeometry.JointCount];
         internal readonly Vector3[] ResultJoints = new Vector3[HandGeometry.JointCount];
         internal Vector3 HandSpeed;
         internal readonly PalmStabilizer Stabilizer = new();

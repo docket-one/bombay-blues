@@ -12,6 +12,26 @@ namespace ProjectBootstrap
     internal static class HunterBodies
     {
         internal const string Folder = "Assets/_Project/Demos/Hunter";
+
+        // Saved over the one that is there, so that what already uses it goes on using it.
+        internal static T Save<T>(T asset, string path) where T : UnityEngine.Object
+        {
+            var old = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (old == null || old == asset)
+                return StereoBuilder.SaveAsset(asset, path);
+            EditorUtility.CopySerialized(asset, old);
+            // What is on the graphics card is still the old one.
+            if (old is Mesh mesh)
+            {
+                mesh.MarkModified();
+                mesh.UploadMeshData(false);
+            }
+            EditorUtility.SetDirty(old);
+            UnityEngine.Object.DestroyImmediate(asset);
+            return old;
+        }
+
+        internal static Material Paint(string name, string shader, string folder = Folder) => Save(new Material(Shader.Find(shader)) { name = name }, $"{folder}/{name}.mat");
         static readonly string[] s_Faces = { "Smile", "Frown", "Brows up", "Brows down", "Round", "Puff", "Worry", "Sneer", "Squeezed", "Pulled wide", "To one side", "Tongue" };
 
         // The monsters and what each has for a right arm, from what the Grinner's bare hands do up to the loudest.
@@ -47,7 +67,7 @@ namespace ProjectBootstrap
             {
                 var mesh = Read(file, poses, names);
                 mesh.name = $"{who} {level}";
-                mesh = StereoBuilder.SaveAsset(mesh, $"{Folder}/{mesh.name}.asset");
+                mesh = Save(mesh, $"{Folder}/{mesh.name}.asset");
                 var go = new GameObject($"Skin {level}");
                 go.transform.SetParent(root.transform, false);
                 var skin = drawn[level] = go.AddComponent<SkinnedMeshRenderer>();
@@ -86,7 +106,7 @@ namespace ProjectBootstrap
         {
             var metal = AssetDatabase.LoadAssetAtPath<Material>(Folder + "/Tools.mat");
             if (metal == null)
-                metal = NatureKit.Material("Tools", "BombayBlues/Hunter Room", Folder);
+                metal = Paint("Tools", "BombayBlues/Hunter Room");
             metal.SetTexture("_Strands", Strands());
             return metal;
         }
@@ -128,13 +148,16 @@ namespace ProjectBootstrap
                     var go = new GameObject(name);
                     go.transform.SetParent(bone, false);
                     go.transform.localPosition = from - bone.localPosition;
-                    go.AddComponent<MeshFilter>().sharedMesh = StereoBuilder.SaveAsset(mesh, $"{Folder}/{mesh.name}.asset");
+                    go.AddComponent<MeshFilter>().sharedMesh = Save(mesh, $"{Folder}/{mesh.name}.asset");
                     var skin = go.AddComponent<MeshRenderer>();
                     (skin.sharedMaterial, skin.shadowCastingMode, skin.receiveShadows) = (metal, UnityEngine.Rendering.ShadowCastingMode.Off, false);
                     if (axle != Vector3.zero)
                         (fields.FindProperty("m_Wheel").objectReferenceValue, fields.FindProperty("m_Axle").vector3Value) = (go.transform, axle);
                 }
             }
+            // What it wears, by which it is told apart from far off (tools/art/hunter/beasts.py).
+            if (monster switch { "Tinker" => "Goggles", "Crusher" => "Horns", "Hook" => "Cap", "Climber" => "Helmet", "Whisper" => "Hair", "Bellows" => "Topper", _ => null } is { } worn)
+                HunterProps.Make(worn, body.Joint("Head")).transform.localPosition += Vector3.down * (worn is "Cap" or "Topper" ? 0.055f : 0f);
             fields.FindProperty("m_Carries").enumValueIndex = (int)(monster switch
             {
                 "Grinner" => HunterBody.Carries.Nothing,
@@ -224,7 +247,7 @@ namespace ProjectBootstrap
             for (var i = 0; i < all.Length; i++)
             {
                 var name = $"{who} {ColorUtility.ToHtmlStringRGB(fur)} {shells} {i}";
-                var material = all[i] = NatureKit.Material(name, "BombayBlues/Hunter Fur", Folder);
+                var material = all[i] = Paint(name, "BombayBlues/Hunter Fur");
                 material.SetColor("_Fur", fur);
                 material.SetColor("_Tips", tips);
                 material.SetTexture("_Strands", strands);
@@ -291,7 +314,7 @@ namespace ProjectBootstrap
             var texture = new Texture3D(n, n, n, TextureFormat.RGBA32, true) { name = "Strands", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear };
             texture.SetPixels32(colors);
             texture.Apply(true, true);
-            return s_Strands = StereoBuilder.SaveAsset(texture, Folder + "/Strands.asset");
+            return s_Strands = Save(texture, Folder + "/Strands.asset");
         }
     }
 }

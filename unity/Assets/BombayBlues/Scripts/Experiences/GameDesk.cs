@@ -17,6 +17,8 @@ namespace BombayBlues.Experiences
         bool OwnKeys { get; }
         // W and S are an accelerator and a brake, and the arrows go up and down, rather than the two sticks.
         bool Drives { get; }
+        // It turns you itself, all the way round, so your head is only where you turned it.
+        bool Turns => false;
     }
 
     // A game on a PC, to try it without a phone: one flat picture, the mouse for your head, keyboard or controller to
@@ -93,16 +95,16 @@ namespace BombayBlues.Experiences
             if (mouse != null && Cursor.lockState == CursorLockMode.Locked)
             {
                 var moved = mouse.delta.ReadValue() * 0.07f;
-                m_Yaw = Mathf.Clamp(m_Yaw + moved.x, -110f, 110f);
+                m_Yaw = m_Desk.Turns ? Mathf.Repeat(m_Yaw + moved.x, 360f) : Mathf.Clamp(m_Yaw + moved.x, -110f, 110f);
                 m_Pitch = Mathf.Clamp(m_Pitch - moved.y, -70f, 70f);
             }
             // On a desk your head comes back to the middle by itself, as a neck does, while you play.
-            if (!m_Desk.Choosing)
+            if (!m_Desk.Choosing && !m_Desk.Turns)
             {
                 var ease = 1f - Mathf.Exp(-0.8f * Time.deltaTime);
                 (m_Yaw, m_Pitch) = (Mathf.Lerp(m_Yaw, 0f, ease), Mathf.Lerp(m_Pitch, 4f, ease));
             }
-            m_Head.rotation = Quaternion.Euler(m_Pitch, m_Yaw, 0f);
+            m_Head.localRotation = Quaternion.Euler(m_Pitch, m_Yaw, 0f);
             m_Dot.gameObject.SetActive(m_Desk.Choosing);
         }
 #endif

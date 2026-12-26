@@ -22,7 +22,7 @@ namespace BombayBlues.Experiences
             public bool Cower;
         }
 
-        public enum State { Ground, Air, Wall, Tumble, Held, Posed }
+        public enum State { Ground, Air, Wall, Ceiling, Tumble, Held, Posed }
 
         // Somebody else moves it: where the chest and the hands go, in the map. See HunterDeaths.
         public sealed class Pose
@@ -78,6 +78,10 @@ namespace BombayBlues.Experiences
         HunterMover m_Holder;
 
         public Vector3 At, Speed;
+        // Wading, or somebody hanging on to it: this much of its speed is left.
+        public float Slowed = 1f;
+        // The tool runs without being swung.
+        public bool Working;
         // Hands put down so far, for measuring.
         public int Steps { get; private set; }
         public State Now = State.Ground;
@@ -107,7 +111,7 @@ namespace BombayBlues.Experiences
         public void Put(Vector3 floor, float yaw)
         {
             m_Yaw = yaw;
-            At = floor + Vector3.up * m_Body.Stand;
+            m_Sure = At = floor + Vector3.up * m_Body.Stand;
             Speed = Vector3.zero;
             Now = State.Ground;
             for (var side = 0; side < 2; side++)
@@ -120,14 +124,14 @@ namespace BombayBlues.Experiences
             m_Body.Facing = yaw;
             m_Body.Look = Facing;
             m_Body.Place();
-            (m_Limp, m_Posed, m_Up, m_Spin, m_Swung) = (false, null, Vector3.up, Vector3.zero, 0f);
+            (m_Limp, m_Posed, m_Up, m_Spin, m_Swung, m_Stun, Slowed, Working, m_Hops) = (false, null, Vector3.up, Vector3.zero, 0f, 0f, 1f, false, 0);
         }
 
         Quaternion Facing => Quaternion.Euler(0f, m_Yaw, 0f);
         static bool Ray(Vector3 from, Vector3 way, float far, out RaycastHit hit) => Physics.Raycast(from, way, out hit, far, Solid, QueryTriggerInteraction.Ignore);
 
         // Where a hand would stand under its shoulder, a little ahead; your own further, so you see them work.
-        Vector3 Home(int side, Vector3 ahead) => At + Facing * new Vector3((side == 0 ? -0.36f : 0.36f) * m_Size, 0f, (m_Body.Own ? 0.40f : 0.14f) * m_Size) + ahead;
+        Vector3 Home(int side, Vector3 ahead) => At + Facing * new Vector3((side == 0 ? -0.36f : 0.36f) * m_Size, 0f, (m_Body.Own ? 0.54f : 0.14f) * m_Size) + ahead;
 
         // ---- Each step ----
 
@@ -138,12 +142,23 @@ namespace BombayBlues.Experiences
             if (Now == State.Posed)
             {
                 Perform(dt);
+                if (Open(m_Sure, At))
+                    m_Sure = At;
                 Give(wish, dt);
                 return;
             }
             var parts = Mathf.Clamp(Mathf.CeilToInt(dt / 0.0125f), 1, 4);
+            var put = m_Back;
             for (var i = 0; i < parts; i++)
                 Move(wish, dt / parts);
+            // Wedged, and put back to the same point again and again: out, onto the nearest floor.
+            m_Wedged = m_Back > put && Now is not (State.Held or State.Posed) ? m_Wedged + dt : Mathf.Max(0f, m_Wedged - 3f * dt);
+            if (m_Wedged > 0.7f)
+            {
+                m_Wedged = 0f;
+                (At, Speed) = (HunterPlace.Floor(At + Vector3.down * m_Body.Stand) + Vector3.up * m_Body.Stand, Vector3.zero);
+                m_Sure = At;
+            }
             if (m_Flung != null && (m_FlungTime -= dt) <= 0f)
             {
                 m_Flung.gameObject.layer = Layer;
@@ -157,7 +172,8 @@ namespace BombayBlues.Experiences
         {
             m_LastSpeed = Speed;
             var way = Vector3.ProjectOnPlane(wish.Way, Vector3.up);
-            var want = Vector3.ClampMagnitude(way, 1f) * (Top * (wish.Sprint ? 1f : 0.55f) * (m_Thing != null || Victim != null ? 0.88f : 1f));
+            m_Stun -= dt;
+            var want = Vector3.ClampMagnitude(way, 1f) * (Top * (wish.Sprint ? 1f : 0.55f) * (m_Thing != null || Victim != null ? 0.88f : 1f) * (m_Stun > 0f ? 0.15f : Slowed));
             // Both arms up: nothing holds the torso, so it comes to rest on the floor and stays there.
             m_Raised = (wish.Raise || wish.Cower) && Now == State.Ground && m_Thing == null && Victim == null && m_Windup <= 0f && m_Swung <= 0f;
             m_Rest = Mathf.MoveTowards(m_Rest, m_Raised ? 1f : 0f, dt / (m_Raised ? 0.16f : 0.22f));
@@ -181,18 +197,141 @@ namespace BombayBlues.Experiences
             {
                 case State.Held:
                     Hang(dt);
+                    Within();
                     return;
                 case State.Tumble:
                     Roll(dt);
+                    Within();
                     return;
                 case State.Wall:
                     Push(want, wish, dt);
+                    break;
+                case State.Ceiling:
+                    Dangle(want, dt);
                     break;
                 default:
                     Stand(want, wish, dt);
                     break;
             }
             Slide(Speed * dt);
+            Within();
+        }
+
+        // Where it last was with nothing but air between there and here: never through a wall, however it was thrown or let go.
+        Vector3 m_Sure;
+        int m_Back;
+        float m_Wedged;
+
+        void Within()
+        {
+            // Carried along a wall it is pressed against it, not into it.
+            if (Now == State.Held && Physics.Linecast(m_Holder.m_Sure, At, out var hit, Solid, QueryTriggerInteraction.Ignore) && hit.rigidbody == null)
+                At = Vector3.MoveTowards(hit.point, m_Holder.m_Sure, Radius);
+            if (Open(Now == State.Held ? m_Holder.m_Sure : m_Sure, At))
+                m_Sure = At;
+            else if (Now == State.Held)
+                At = m_Sure = m_Holder.m_Sure;
+            else
+                (At, Speed, m_Back) = (m_Sure, Vector3.ClampMagnitude(Speed, 2f), m_Back + 1);
+        }
+
+        // Nothing solid between the two, nor round the second.
+        static bool Open(Vector3 from, Vector3 to)
+        {
+            if (Blocked(from, to))
+                return false;
+            var count = Physics.OverlapSphereNonAlloc(to, 0.02f, s_Near, Solid, QueryTriggerInteraction.Ignore);
+            return !Fixed(count);
+        }
+
+        public static bool Blocked(Vector3 from, Vector3 to) => Physics.Linecast(from, to, out var hit, Solid, QueryTriggerInteraction.Ignore) && hit.rigidbody == null;
+
+        static bool Fixed(int count)
+        {
+            for (var i = 0; i < count; i++)
+                if (s_Near[i].attachedRigidbody == null)
+                    return true;
+            return false;
+        }
+
+        // ---- Under a ceiling, hand over hand ----
+
+        // Up to whatever is overhead, and along it; again to let go. False: nothing to hold on to up there.
+        public bool Cling(bool on)
+        {
+            if (!on)
+            {
+                if (Now == State.Ceiling)
+                    (Now, m_AirTime) = (State.Air, 0f);
+                return true;
+            }
+            if (Now is not (State.Ground or State.Air or State.Wall) || m_Stun > 0f || !Above(out _))
+                return false;
+            LetGo(true);
+            (Now, m_Leap, m_Crouch) = (State.Ceiling, false, 0f);
+            m_Body.Thump(-0.4f);
+            Heard?.Invoke(Sound.Jump, At, 1f);
+            return true;
+        }
+
+        const float k_Overhead = 14f;
+        bool Above(out RaycastHit hit) => Physics.SphereCast(At, Radius * 0.6f, Vector3.up, out hit, k_Overhead, Solid, QueryTriggerInteraction.Ignore) && hit.normal.y < -0.45f && hit.rigidbody == null;
+        // Close enough for its hands.
+        bool m_Hung;
+
+        void Dangle(Vector3 want, float dt)
+        {
+            if (!Above(out var hit) || m_Jumped && m_Hold > 0f && m_Hung)
+            {
+                m_Hold = 0f;
+                Cling(false);
+                return;
+            }
+            var over = hit.point.y - At.y;
+            var stand = m_Body.Stand;
+            m_Hung = over < stand * 1.25f;
+            var flat = Vector3.ProjectOnPlane(Speed, Vector3.up);
+            if (m_Hung)
+            {
+                // Hangs from two springs, and swings a little lower at speed.
+                var w = 2f * Mathf.PI * 3.4f * Mathf.Pow(m_Size, -0.35f);
+                Speed.y += (w * w * (over - stand * 0.96f) - 1.3f * w * Speed.y) * dt;
+                flat = Vector3.MoveTowards(flat, want * 0.85f, Gain * dt);
+            }
+            else
+            {
+                Speed.y = Mathf.MoveTowards(Speed.y, 11f, 60f * dt);
+                flat = Vector3.MoveTowards(flat, want * 0.6f, Gain * 0.5f * dt);
+            }
+            Speed = new Vector3(flat.x, Mathf.Clamp(Speed.y, -9f, 11f), flat.z);
+            m_Hops = 0;
+        }
+
+        // Thrown by its own arms: a pounce, a leap, a rope.
+        public void Launch(Vector3 speed)
+        {
+            if (Now is State.Tumble or State.Held or State.Posed)
+                return;
+            (Speed, Now, m_AirTime, m_Coyote, m_Leap, m_Crouch, m_Hops) = (speed, State.Air, 0f, 0f, false, 0f, 0);
+            m_Body.Thump(-0.4f);
+            Heard?.Invoke(Sound.Jump, At, 1f);
+        }
+
+        float m_Stun;
+        public bool Stunned => m_Stun > 0f;
+
+        // Too heavy to fall over, but it lets go and stands there.
+        public void Stagger(float seconds)
+        {
+            if (Now is State.Held or State.Posed)
+                return;
+            LetGo(true);
+            m_Stun = Mathf.Max(m_Stun, seconds);
+            m_Swung = 0f;
+            m_Body.Thump(0.5f);
+            m_Body.Face.Jolt(0.8f);
+            if (Now == State.Ceiling)
+                Cling(false);
         }
 
         void Stand(Vector3 want, in Wish wish, float dt)
@@ -420,6 +559,22 @@ namespace BombayBlues.Experiences
             }
         }
 
+        // Two bodies can't be in one place: each gives way a little.
+        public void Part(HunterMover other)
+        {
+            var off = Vector3.ProjectOnPlane(At - other.At, Vector3.up);
+            var room = (Radius + other.Radius) * 1.7f;
+            if (off.magnitude >= room || Mathf.Abs(At.y - other.At.y) > 0.6f * (m_Size + other.m_Size) * 0.5f)
+                return;
+            var way = off.sqrMagnitude > 1e-6f ? off.normalized : Facing * Vector3.right;
+            var push = way * Mathf.Min(0.05f, room - off.magnitude);
+            var mine = other.Weight / (Weight + other.Weight);
+            Slide(push * mine);
+            Within();
+            other.Slide(-push * (1f - mine));
+            other.Within();
+        }
+
         static readonly Collider[] s_Near = new Collider[12];
 
         // ---- Moved by somebody else ----
@@ -451,6 +606,9 @@ namespace BombayBlues.Experiences
         {
             var pose = m_Posed;
             m_Swing.Follow(pose.At, Vector3.zero, pose.Hertz, pose.Damping, dt);
+            // However a scene is played, it stays on this side of a wall.
+            if (Physics.Linecast(m_Sure, m_Swing.At, out var wall, Solid, QueryTriggerInteraction.Ignore) && wall.rigidbody == null && Mathf.Abs(wall.normal.y) < 0.3f)
+                m_Swing.At = Vector3.MoveTowards(wall.point, m_Sure, 0.06f);
             (At, Speed) = (m_Swing.At, m_Swing.Speed);
             m_Up = Vector3.Slerp(m_Up, pose.Up.normalized, 1f - Mathf.Exp(-pose.Hertz * 2.2f * dt)).normalized;
             m_Yaw = Mathf.LerpAngle(m_Yaw, pose.Yaw, 1f - Mathf.Exp(-pose.Hertz * 1.6f * dt));
@@ -590,6 +748,17 @@ namespace BombayBlues.Experiences
             Heard?.Invoke(Sound.Grab, At, 1f);
         }
 
+        // Straight into its hand, from a pounce or a rope.
+        public void Seize(HunterMover prey)
+        {
+            if (Now is State.Tumble or State.Held or State.Posed || prey.Now is State.Held or State.Posed)
+                return;
+            LetGo(true);
+            Victim = prey;
+            m_Hands[m_Catch].Loose = new HunterSpring { At = m_Hands[m_Catch].At, Speed = Speed };
+            prey.Caught(this);
+        }
+
         public void Freed(Vector3 speed)
         {
             m_Holder = null;
@@ -625,7 +794,7 @@ namespace BombayBlues.Experiences
         void Hands(in Wish wish, float dt)
         {
             var speed = Speed.magnitude;
-            var planting = Now == State.Ground;
+            var planting = Now == State.Ground || Now == State.Ceiling && m_Hung;
             // The pushing arm stays on the wall until the body has flown out of its reach.
             var pushing = Now == State.Wall || Now == State.Air && m_Hops > 0 && m_AirTime < 0.17f && m_WallRest > 0f;
             // Long bounds, few of them (founder, 25 December: "the stride is longer with less steps"): flat out a hand comes
@@ -669,7 +838,7 @@ namespace BombayBlues.Experiences
                     Free(ref hand, side, wish, dt);
                     continue;
                 }
-                var normal = Vector3.up;
+                var normal = Now == State.Ceiling ? Vector3.down : Vector3.up;
                 var shoulder = m_Body.Shoulder(side);
                 var going = Vector3.ProjectOnPlane(Speed, normal);
                 var pace = going.magnitude;
@@ -699,7 +868,7 @@ namespace BombayBlues.Experiences
                     var left = Mathf.Max(0f, 1f - hand.Part) * hand.Time;
                     var ahead = going * left + way * ((0.17f + 0.042f * Mathf.Min(pace, 10f) / Mathf.Sqrt(m_Size)) * m_Size);
                     // Never further than the arm is long when it comes down.
-                    var drop = Mathf.Max(0f, shoulder.y - (At.y - m_Body.Stand));
+                    var drop = Mathf.Max(0f, Now == State.Ceiling ? At.y + m_Body.Stand - shoulder.y : shoulder.y - (At.y - m_Body.Stand));
                     var longest = Mathf.Sqrt(Mathf.Max(0.01f, m_Body.Reach * m_Body.Reach * 1.10f - drop * drop));
                     ahead = going * left + Vector3.ClampMagnitude(ahead - going * left, longest);
                     var from = Home(side, Vector3.zero) + ahead;
@@ -715,7 +884,7 @@ namespace BombayBlues.Experiences
                     // Leaves slowly, arrives fast: a slap, not a glide.
                     var s = t * t * (3f - 2f * t);
                     s = Mathf.Lerp(s, t * t, 0.25f);
-                    var lift = Mathf.Sin(Mathf.PI * Mathf.Pow(t, 0.85f)) * ((0.13f + 0.018f * pace) * m_Size * (hand.Fresh ? 0f : 1f));
+                    var lift = Mathf.Sin(Mathf.PI * Mathf.Pow(t, 0.85f)) * ((m_Body.Own ? 0.56f + 0.010f * pace : 0.13f + 0.018f * pace) * m_Size * (hand.Fresh ? 0f : 1f));   // your own come up into your view
                     var outward = Facing * new Vector3(side == 0 ? -1f : 1f, 0f, 0f) * (hand.Fresh ? 0f : Mathf.Sin(Mathf.PI * t) * 0.07f * m_Size);
                     hand.At = Vector3.Lerp(hand.From, hand.Goal, s) + normal * lift + outward;
                     // Peels heel first, comes down with the fingers up.
@@ -785,7 +954,7 @@ namespace BombayBlues.Experiences
                 (goal, up, point) = (m_Slap + m_Wall * 0.05f * m_Size, m_Wall, Vector3.up);
                 (hertz, damping) = (6.5f, 0.75f);
             }
-            else if (Now is State.Air or State.Wall)
+            else if (Now is State.Air or State.Wall or State.Ceiling)
             {
                 // Thrown back and down by the push, wide at the top, reaching for the ground before it comes.
                 var rise = Mathf.Clamp(Speed.y / 6f, -1f, 1f);
@@ -858,7 +1027,7 @@ namespace BombayBlues.Experiences
         {
             Swing(wish, dt);
             ref var hand = ref m_Hands[m_Catch];
-            var press = wish.Grab && !m_WasGrab;
+            var press = wish.Grab && !m_WasGrab && m_Stun <= 0f;
             var toss = wish.Throw && !m_WasThrow;
             (m_WasGrab, m_WasThrow) = (wish.Grab, wish.Throw);
             if (Now is State.Tumble or State.Held)
@@ -949,9 +1118,9 @@ namespace BombayBlues.Experiences
 
         void Swing(in Wish wish, float dt)
         {
-            var press = wish.Strike && !m_WasStrike;
+            var press = wish.Strike && !m_WasStrike && m_Stun <= 0f && !Working;
             m_WasStrike = wish.Strike;
-            m_Body.Work = Mathf.MoveTowards(m_Body.Work, m_Swung > 0f || wish.Strike ? 1f : 0f, dt * 4f);
+            m_Body.Work = Mathf.MoveTowards(m_Body.Work, m_Swung > 0f || wish.Strike || Working ? 1f : 0f, dt * (Working ? 1f : 4f));
             if (Now is State.Tumble or State.Held || m_Body.Tool == HunterBody.Carries.Nothing)
             {
                 m_Swung = 0f;
@@ -1008,7 +1177,8 @@ namespace BombayBlues.Experiences
         // Finds somebody in reach to take hold of; set by the game.
         public Func<HunterMover, Vector3, HunterMover> Near;
 
-        Rigidbody Nearest(Vector3 look)
+        // What it would pick up now.
+        public Rigidbody Nearest(Vector3 look)
         {
             var count = Physics.OverlapSphereNonAlloc(At + look * 0.4f * m_Size, m_Body.Reach * 1.25f, s_Near, Solid, QueryTriggerInteraction.Ignore);
             Rigidbody best = null;
@@ -1094,6 +1264,10 @@ namespace BombayBlues.Experiences
                 case State.Air:
                     goal = Vector3.up + flat * 0.012f;
                     break;
+                case State.Ceiling:
+                    // Its own weight swings behind.
+                    goal = Vector3.up + flat * 0.045f;
+                    break;
                 case State.Wall:
                     goal = Vector3.up + m_Wall * 0.30f + flat * 0.012f;
                     break;
@@ -1107,7 +1281,7 @@ namespace BombayBlues.Experiences
             body.Up = m_Up;
             body.Facing = m_Yaw;
             // The shoulder goes with the hand: the one that reaches comes forward.
-            var apart = Now is State.Ground or State.Air or State.Wall ? Vector3.Dot(m_Hands[0].At - m_Hands[1].At, Facing * Vector3.forward) / m_Size : 0f;
+            var apart = Now is State.Ground or State.Air or State.Wall or State.Ceiling ? Vector3.Dot(m_Hands[0].At - m_Hands[1].At, Facing * Vector3.forward) / m_Size : 0f;
             body.Swivel = Mathf.Lerp(body.Swivel, Mathf.Clamp(apart * 26f, -22f, 22f) * (full ? 0.4f : 1f), 1f - Mathf.Exp(-16f * dt));
             body.Wall = m_NearWall > 0f || Now == State.Wall || m_Hops > 0 && m_WallRest > 0f ? m_Wall : Vector3.zero;
             var look = Quaternion.LookRotation(Now == State.Posed ? m_Posed.Look : wish.Look, Vector3.up);

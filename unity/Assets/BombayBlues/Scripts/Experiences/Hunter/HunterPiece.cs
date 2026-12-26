@@ -14,6 +14,14 @@ namespace BombayBlues.Experiences
         Quaternion m_HeadTurn;
         float m_Age, m_Drip, m_Wet = 1f;
         Vector3 m_End;
+        bool m_Alone;
+        Material[] m_Coats;
+
+        void OnDestroy()
+        {
+            foreach (var coat in m_Coats)
+                if (Application.isPlaying) Destroy(coat); else DestroyImmediate(coat);
+        }
 
         public Rigidbody Solid { get; private set; }
         public int Cells => m_Cells;
@@ -21,6 +29,8 @@ namespace BombayBlues.Experiences
         public void Begin(HunterBody of, int cells, Transform[] joints, SkinnedMeshRenderer skin, Vector3 a, Vector3 b, float thick, Vector3 headAt, Quaternion headTurn)
         {
             (m_Of, m_Cells, m_Joints, m_Skin, m_HeadAt, m_HeadTurn, m_Block, m_End) = (of, cells, joints, skin, headAt, headTurn, new MaterialPropertyBlock(), a);
+            // Its own colours: whoever lost it may come back in others.
+            skin.sharedMaterials = m_Coats = System.Array.ConvertAll(skin.sharedMaterials, coat => new Material(coat));
             var round = new GameObject("Solid").AddComponent<CapsuleCollider>();
             round.transform.SetParent(transform, false);
             round.transform.SetLocalPositionAndRotation((a + b) / 2f, Quaternion.FromToRotation(Vector3.up, b - a));
@@ -68,13 +78,18 @@ namespace BombayBlues.Experiences
             if (m_Age > 0.25f && Solid != null && !Solid.isKinematic && gameObject.layer == 0)
                 foreach (var part in GetComponentsInChildren<Transform>())
                     part.gameObject.layer = HunterMover.Layer;
-            if ((m_Cells & HunterBody.Head) != 0)
+            // Once somebody is whole again, what they lost has nothing more to do with them.
+            m_Alone |= m_Age > 0.25f && m_Of.Cells == HunterBody.Whole;
+            if ((m_Cells & HunterBody.Head) != 0 && !m_Alone)
             {
                 m_Of.PoseHead(m_Joints, m_HeadAt, m_HeadTurn, 1f);
                 m_Of.PoseSkin(m_Skin);
             }
-            m_Of.Dress(m_Block, m_Cells);
-            m_Skin.SetPropertyBlock(m_Block);
+            if (!m_Alone)
+            {
+                m_Of.Dress(m_Block, m_Cells);
+                m_Skin.SetPropertyBlock(m_Block);
+            }
             // It goes on dripping for a while.
             m_Wet = Mathf.Max(0f, m_Wet - dt * 0.22f);
             if (HunterBlood.Now != null && (m_Drip -= dt) < 0f && m_Wet > 0f && dt > 0f)

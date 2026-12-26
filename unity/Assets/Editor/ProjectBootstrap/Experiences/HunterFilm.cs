@@ -92,10 +92,10 @@ namespace ProjectBootstrap
 
         static void Yard()
         {
-            var room = NatureKit.Material("Room", "BombayBlues/Hunter Room", HunterBodies.Folder);
+            var room = HunterBodies.Paint("Room", "BombayBlues/Hunter Room");
             room.SetTexture("_Strands", HunterBodies.Strands());
-            NatureKit.Material("Shade", "BombayBlues/Hunter Shade", HunterBodies.Folder);
-            HunterBlood.Make(NatureKit.Material("Blood", "BombayBlues/Hunter Blood", HunterBodies.Folder), null);
+            HunterBodies.Paint("Shade", "BombayBlues/Hunter Shade");
+            HunterBlood.Make(HunterBodies.Paint("Blood", "BombayBlues/Hunter Blood"), null);
             var shaper = new NatureKit.Shaper();
             void Block(Vector3 at, Vector3 size, Color color)
             {
@@ -121,7 +121,7 @@ namespace ProjectBootstrap
             for (var i = 0; i < 5; i++)
                 Block(new Vector3(-4f + 2f * i, 0.3f, -55.1f), new Vector3(0.5f, 6.4f, 0.4f), moss);
             HunterProps.Water(null, 10f, 10f).transform.position = new Vector3(0, -0.2f, -60);
-            NatureKit.Place("Yard", null, shaper.Mesh(), room, HunterBodies.Folder);
+            HunterProps.Put("Yard", null, HunterProps.Keep("Yard", shaper), Vector3.zero, room);
             HunterBodies.Make("monkey", null, new Color(0.03f, 0.42f, 0.04f), new Color(0.20f, 0.85f, 0.16f));
             var bare = HunterBodies.Make("monster", null, new Color(0.085f, 0.060f, 0.058f), new Color(0.50f, 0.36f, 0.30f));
             for (var i = 1; i < HunterBodies.Monsters.Length; i++)

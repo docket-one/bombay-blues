@@ -163,7 +163,7 @@ The yellow Halls: patterned wallpaper, carpet, square ceiling lights. Low corrid
 | Move | Hands (first choice) | Bluetooth controller | Neither |
 |---|---|---|---|
 | Look | turn your head | turn your head; right stick turns 30° at a time | turn your head |
-| Run | draw the ground towards you, hand after hand | left stick; L1 to sprint | hold the headset button: run where you look |
+| Run | draw the ground towards you, hand after hand | left stick, further is faster | hold the headset button: run where you look |
 | Juke, stop | both palms flat to stop; the next stroke, sideways, sends you off | flick the left stick | let go; look away and press |
 | Jump | both hands draw down together | A; hold for higher | tap |
 | Wall run | at speed, stroke the wall beside you: each stroke holds you about a second | L1 towards a wall | runs up by itself at speed |
@@ -228,6 +228,18 @@ GILLA has one ape for survivors with colours, hats and paid bundles. Its model a
 
 **Hands** (from the close look above): every monster gets long clawed hands with two fingers and a thumb, like the monkey's but larger. Its tool replaces or fills the **right** hand and is big enough to know from far off: Tinker a saw bar with metal fingers folding round it, Crusher a drum of a hammer instead of a hand, Hook a winch on the forearm with the hook for a hand, Climber a pick in each fist, Whisper nails as long as the forearm, Bellows a brass horn grown round the wrist. The left hand runs, pushes off and catches. Shapes are our own. *Built 25 December:* all six tools are made (`tools/art/hunter/tools.py`) and worn, and a monster can swing its arm: 0.42 s raised as a warning, then down, and whoever is under it is knocked flying. **Not built:** each tool's own power in the table below; every tool still swings alike.
 
+**A face and an outline for each** (26 December). Until now all seven had one face and differed only in the right hand. The founder asked for faces that can't be mistaken for each other (25 December), so each now has its own colours, eyes, build and set of the mouth, and wears one thing you know it by across a dark room. Arms, speed and reach stay equal for all.
+
+| Monster | On its head | Eyes | Fur and build | Face |
+|---|---|---|---|---|
+| Grinner | nothing | ember | black, as it was | the grin |
+| Tinker | brass goggles, pushed up | green | short soot grey, slim | a lopsided sneer |
+| Crusher | two horns, one broken off | red | dark brown, very wide | heavy brow, mouth turned down |
+| Hook | a captain's cap | sea blue | sea green | crooked jaw, sad brow |
+| Climber | a miner's helmet with a lamp | yellow | short ochre, thin | raised brows, small mouth |
+| Whisper | long wet hair | nearly white | bare grey, thin | a sad round mouth, no smile |
+| Bellows | a showman's top hat | pink | wine red, big head | puffed cheeks |
+
 | Monster | Tool | Power | Weakness |
 |---|---|---|---|
 | Grinner, everyone's first | bare hands | a short pounce | none special, none hidden |
@@ -275,6 +287,96 @@ The founder has seen all of this in GILLA. Of it, the fan guides we found confir
 - **Roles are dealt at random,** but whoever has waited longest for a monster's turn has the best chance, so nobody waits an hour as GILLA's players do.
 - **The lobby is a place to play in:** be a monkey or any monster you own, change at will, try tools and powers, no score.
 - **Alone, with bots:** choose to be a monkey or a monster, how many of each, and how clever they are. Same maps, rules and rewards, no connection needed. **Built first.**
+
+### The rules of the finished game (26 December, before building it)
+
+The founder asked for Hunter Inbound to be completed. These are the numbers and choices it is built to. All are first guesses until people have played.
+
+**Four ways to play, all alone with bots, no connection needed**
+
+| Mode | What you do | It ends |
+|---|---|---|
+| Hunt | Monkeys stay alive while one to three monsters look for them. You choose a side, or take turns | after 2½ minutes (2 at the Lodge, which is smaller) the monkeys win if one is left; the monsters win when none is |
+| Shapeshifter | Everybody looks the same. One of you can turn into a monster for 12 seconds, and back, every 26. Anybody can ring the lobby bell, twice in a round, and all vote | the right one is voted out; or 4 minutes pass; or one monkey is left |
+| Night Shift | Eight nights, four in each place. Find the reels (keys at the Lodge), carry them one at a time to the projector (the desk), start the show and get out. Something is in there with you, a different thing each night. You and three friends share three comebacks, and two more for every monster beyond the first | you are out of the door, or nobody is left |
+| Free play | No clock, no score. Be any monkey, or any monster you have earned, and try everything | when you leave |
+
+**A round of Hunt**
+1. All start as monkeys together for eight seconds. Then the lights drop and whoever is chosen grows into a monster where they stand.
+2. A short dark moment. Monkeys wake in one part of the building, monsters in another, out of sight. Monsters wait five seconds.
+3. 1 monster for up to 5 monkeys, 2 for 6 to 10, or a choice of 1 to 3. Who has waited longest is likeliest to be chosen; you can also just choose your side.
+4. A grab holds for a second and a half. Once a round you can shake free of it. Then comes one of the 27, picked from what this monster can do, never the same twice running, and only those that fit the place: a wall to be thrown at, a friend near by, the shutter.
+5. A tool's blow takes what the damage table says. The blow that would take the last of it ends in one of the 27 too.
+6. Three grey seconds later you are back as a **small helper**: your own body gone to soot with ember eyes. A helper can't kill. It can hold on to a monkey and it can shriek, which shows that monkey to the monsters for four seconds, then rests for 12. Shaken off, it stays away for 8. Two friends caught means two helpers, so the end comes quickly.
+7. Monsters bellow every 45 seconds. A warning tone plays 1.2 seconds before.
+
+**Noise.** Running is heard for 11 m, landing hard for 14, a scream for 20. Going quietly makes none. This is why "quiet" has a button. Bots hear and see by the same rules as you: they need a clear line to see you, and 110 degrees.
+
+**Monsters' powers**
+
+| Monster | Power, first numbers | What it costs |
+|---|---|---|
+| Grinner | a pounce of about 6 m that grabs whom it lands on | 5 s rest |
+| Tinker | one second to start, then the saw cuts at a touch for 3 s and goes through a shut door | everybody hears it; 7 s rest |
+| Crusher | a slam: everyone within 5 m falls over | stuck for 1.2 s after; 8 s rest |
+| Hook | throws a hook 14 m: a monkey comes to its hand, a wall pulls it there | stands still to throw; 3 s to rewind |
+| Climber | up to the ceiling and along it, for as long as it likes | clicks as it goes |
+| Whisper | makes no sound, and fades out when it keeps still | a thrown thing staggers it twice as long |
+| Bellows | bellows every 22 s, and a shout throws back whoever is within 8 m | everybody hears where it is |
+
+**Monkeys' powers**, one each round: Spring (a leap of 6 m up; 14 s rest), Sticky (hang from a ceiling, 10 s; 25 s), Decoy (a copy runs off screaming, 6 s; 25 s), Mimic (your voice, where you look, 20 m away; 15 s), Smoke (nobody sees through it, 7 s; 25 s), Strong arm (throws that knock a monster over, 8 s; 20 s), Medic (frees a held friend up to 10 m away; 30 s).
+
+**Things in each building:** six loose things to throw, two medicine boxes (whole again), two sticks of dynamite (throw it: three seconds, then everything within 3 m; hand it to a friend with a smile: number 24), wooden doors anybody can shut and monsters must break, a fire shutter with a lever, and deep water. A door that is broken falls on whoever stands behind it (26). In the water something wakes after two seconds (20). At the Regal the water is the **flooded orchestra pit** in front of the stage, not a cellar: monsoon water has filled it, you see it from every seat, and it is in the way.
+
+**Night Shift.** Nights 1 to 8: Bhalu; the usher; Chhota; the Screamer; then at the Lodge Bhalu with Chhota; two ushers; the Screamer with an usher; all four. Three reels in nights 1, 2, 5, 6 and 7, four in the others. Bhalu follows the noisiest. The usher moves only when nobody looks at it. Chhota is quick to lose you and comes back from somewhere else. The Screamer hears you from twice as far.
+
+**Points and what they open.** A point for each second you live in a round, 40 for a catch, 25 for shaking free, 50 for lasting a round, 100 for a night. Monsters open at 0 Grinner, 250 Tinker, 600 Crusher, 1,100 Whisper, 1,700 Climber, 2,400 Hook, 3,200 Bellows. All thirteen fur colours and every monkey power are open from the start. Nothing is sold.
+
+**Buttons, settled**
+
+| | Hands | Controller | Keyboard and mouse |
+|---|---|---|---|
+| Run, quietly | strokes; a slow one is quiet | stick all the way; part of the way is quiet | W A S D; Ctrl |
+| Jump | both hands down together | A | Space |
+| Take, catch, doors, lever | close the left hand | R1 | left button |
+| Throw, or swing the tool | open it moving; right fist as a monster | R2 | right button |
+| Power | two quick pinches | X or L1 | Shift or E |
+| Shake free | both fists, a third of a second | B | F |
+| Whistle; bellow as a monster | thumb up | Y | Q |
+| Turn without turning | swipe sideways | right stick, 30 degrees | mouse |
+| Hide your face, and be quiet | both open hands before your face | D-pad down | C |
+| Pause | palm menu | Start | Esc |
+
+With only the headset button: hold it to run where you look, tap to jump, look at something close to take it, tap to shake free, press twice for your power. This changes the controls table above in three places: speed is on the stick instead of L1, there is now a button for powers, and signs are one whistle.
+
+**Second place, the Sea View Lodge:** a stairwell hall three floors tall, corridors that go round it, six guest rooms, a dining room, a kitchen and a verandah over black sea water. Plain ochre walls with one band of block print, red oxide floors, brass numbers.
+
+**Learning.** The first time, one minute alone in the lobby teaches eight things one after the other: run, go quietly, jump, off a wall, take, throw, your power, shaking free. It can be skipped, and played again from the menu.
+
+**Comfort.** Dark edges while you run (off, soft, full), turning in steps or smoothly, and **Calm**: everybody, monsters too, at 55 % of the speed, so nobody is quicker than anybody.
+
+**Your microphone** is off until you turn it on in Settings. Then your monkey's mouth moves with your voice, monsters near by hear you, and as a monster your voice comes out deep. Nothing is recorded or sent.
+
+**How clever the bots are (26 December, after several hundred rounds played by bots alone).** At first monsters won every round. What changed:
+- "Rivals" in Settings now sets only those **against** you. Those on your side are always fair.
+- Everybody can run equally fast. A bot rarely does: a monster runs at 84 % (easy) to 92 % (clever) of what it could.
+- A bot monster that has just had somebody strolls for 18 (easy) to 7 seconds (clever). It sees 10 to 28 m, hears 30 to 80 % as far as a sound carries (a floor between counts as 7 m more), and gives up after 1.5 to 5 seconds.
+- Bot monkeys run where the monster can't cut them off. Bots plan their way again every second and whenever they land, go to the middle of a shut door and open it, and come down when they find themselves bouncing up a wall. Before that, one night in four never ended, because a friend hopped beside a shut door with the last reel.
+- After four minutes of a night your friends go straight for the reels that are left.
+- **Shares, bots alone, 26 December:** 16 hunts at each setting, and 5 of each night.
+
+| | Easy | Normal | Clever |
+|---|---|---|---|
+| Hunts the monkeys win: Regal | 8 of 8 | 3 of 8 | 0 of 8 |
+| Hunts the monkeys win: Lodge | 6 of 8 | 2 of 8 | 1 of 8 |
+
+Nights somebody gets out of, on normal: 5 of 5 in each of nights 1 to 4; then 2, 3 and 2 of 5; night 8 none. Few rounds, and bots, not people: rough. `HunterRoundTests` plays them all again and prints them.
+
+**Said plainly**
+- Bots stand in for people. They don't talk, so Shapeshifter alone is a puzzle about what you saw, not about who is lying.
+- **Online for 11 is not in this.** It needs a provider, accounts, reporting and an age gate, and a decision by the founder. The match only knows "players"; a bot, a person on this phone, or one far away fill the same place.
+- Every monster's catch takes 3 to 8 seconds, so with one monster the others get that long to run. Good for them, slow for you.
+- The numbers were tried against bots, not people.
 
 ### Staying connected on phones
 

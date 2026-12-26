@@ -22,6 +22,7 @@ Shader "BombayBlues/Hunter Fur"
         _Cells ("Pieces still there, a bit each", Float) = 1023
         _Feel ("Tears, red eyes, size", Vector) = (0, 0, 1, 0)
         _EyeAt ("Right eye at rest", Vector) = (0, 0, 0, 0)
+        _Fade ("How far gone", Range(0, 1)) = 0
     }
     SubShader
     {
@@ -37,7 +38,7 @@ Shader "BombayBlues/Hunter Fur"
             #include "Hunter.hlsl"
             TEXTURE3D(_Strands); SAMPLER(sampler_Strands);
             CBUFFER_START(UnityPerMaterial)
-                half4 _Fur, _Tips, _Bare, _Iris, _Seen; float4 _Lag; float _Glow, _Crack, _Long, _Fine, _Shell, _Pupil, _Own, _Cells, _Stone; float4 _Feel, _EyeAt;
+                half4 _Fur, _Tips, _Bare, _Iris, _Seen; float4 _Lag; float _Glow, _Crack, _Long, _Fine, _Shell, _Pupil, _Own, _Cells, _Stone; float4 _Feel, _EyeAt; float _Fade;
             CBUFFER_END
             // Marks: where at rest and how wide; how bloody, how deep, how bruised, how far the blood has run.
             float4 _Wound[12], _Deep[12];
@@ -83,6 +84,9 @@ Shader "BombayBlues/Hunter Fur"
             }
             half4 frag(Varyings i) : SV_Target
             {
+                // Grains of it go missing, not a mist: a phone draws that for nothing. Seen through, it shows whole.
+                if (_Fade > 0.0)
+                    clip(frac(52.9829189 * frac(dot(floor(i.positionCS.xy), float2(0.06711056, 0.00583715)))) - _Fade * (1.0 - HunterSeen(i.at).x));
                 half4 grain = SAMPLE_TEXTURE3D(_Strands, sampler_Strands, i.rest * _Fine);
                 half4 wide = SAMPLE_TEXTURE3D(_Strands, sampler_Strands, i.rest * _Fine * 0.13);
                 half bare = max(_Stone, smoothstep(0.35, 0.65, i.skin.g + (wide.g - 0.5) * 0.25));

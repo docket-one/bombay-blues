@@ -14,7 +14,7 @@ using Object = UnityEngine.Object;
 namespace ProjectBootstrap
 {
     // One game alone as a Windows program, to try without a phone. Not stereo, no hands, and no measure of a phone's speed.
-    //   Unity -batchmode -projectPath unity -buildTarget Win64 -executeMethod ProjectBootstrap.DeskBuild.Run -game gfc|drone|circuit
+    //   Unity -batchmode -projectPath unity -buildTarget Win64 -executeMethod ProjectBootstrap.DeskBuild.Run -game gfc|drone|circuit|hunter
     internal static class DeskBuild
     {
         static bool s_Building;
@@ -25,7 +25,8 @@ namespace ProjectBootstrap
             "gfc" => (new FootballSetup().Folder, new FootballSetup().BuildScene, "GFC", "GFC-PC", 58f),
             "drone" => (new DroneRacerSetup().Folder, new DroneRacerSetup().BuildScene, "Drone Racer", "DroneRacer-PC", 80f),
             "circuit" => (CircuitSetup.Folder, CircuitStageSetup.Game, "Night Circuit", "NightCircuit-PC", 72f),
-            _ => throw new ArgumentException($"-game must be gfc, drone or circuit, not {game}"),
+            "hunter" => (new HunterSetup().Folder, new HunterSetup().BuildScene, "Hunter Inbound", "HunterInbound-PC", 80f),
+            _ => throw new ArgumentException($"-game must be gfc, drone, circuit or hunter, not {game}"),
         };
 
         // The game as it is on a PC, in a new scene.

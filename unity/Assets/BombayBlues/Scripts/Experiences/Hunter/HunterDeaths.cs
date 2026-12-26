@@ -70,9 +70,45 @@ namespace BombayBlues.Experiences
                 HunterDeath.HeadBitten => HeadBitten(), HunterDeath.Hammered => Hammered(), HunterDeath.ThrownAtWall => ThrownAtWall(), HunterDeath.ArmsThenKilled => ArmsThenKilled(), HunterDeath.PulledInHalf => PulledInHalf(),
                 HunterDeath.SawnInHalf => SawnInHalf(), HunterDeath.SawInside => SawInside(), HunterDeath.ArmByArm => ArmByArm(), HunterDeath.SlicedInAir => SlicedInAir(), HunterDeath.Skewered => Skewered(),
                 HunterDeath.Infected => Infected(), HunterDeath.Shapeshifter => Shapeshifter(), HunterDeath.IntoAnother => IntoAnother(), HunterDeath.ManyAtOnce => ManyAtOnce(), HunterDeath.Shark => Shark(),
-                HunterDeath.Screamer => Screamer(), HunterDeath.Bear => Bear(), HunterDeath.LittleOne => LittleOne(), HunterDeath.Dynamite => Dynamite(), HunterDeath.Statue => Statue(),
+                HunterDeath.Screamer => Screamer(), HunterDeath.Bear => Bear(), HunterDeath.LittleOne => LittleOne(), HunterDeath.Dynamite => stage.Other == null ? Blown() : Dynamite(), HunterDeath.Statue => Statue(),
                 HunterDeath.FallingDoor => FallingDoor(), _ => Shutter(),
             };
+        }
+
+        // Not a death: somebody grows into the monster it is, where it stands, and leaves its old skin about.
+        public static HunterDeaths Turned(HunterMover who, Func<Vector3, float, HunterMover> rise, int seed) => new(who, rise, seed);
+
+        HunterDeaths(HunterMover who, Func<Vector3, float, HunterMover> rise, int seed)
+        {
+            (Kind, m_Stage, m_Of, m_Random, m_Yaw) = (HunterDeath.Shapeshifter, new Stage { Of = who, Rise = rise }, who, new System.Random(seed), who.Yaw);
+            m_Ahead = Quaternion.Euler(0f, m_Yaw, 0f);
+            m_Floor = who.At + Vector3.down * who.Body.Stand;
+            m_Of.Life.Directed = true;
+            m_Play = Turning();
+        }
+
+        IEnumerator Turning()
+        {
+            Seize(0f);
+            Plant();
+            var at = m_Of.At;
+            foreach (var p in For(1.3f))
+            {
+                m_Victim.At = at + Round() * (0.05f * p);
+                m_Victim.Up = (Vector3.up + Round() * (0.3f * p)).normalized;
+                m_Victim.Look = (Way(0f, 0.5f * p, 1f) + Round() * (0.5f * p)).normalized;
+                Look(m_Of, p < 0.25f ? Mood.Shock : Mood.Strangled, p > 0.3f ? 1f : 0f);
+                Body.Paint(Color.Lerp(Color.white, new Color(1f, 0.25f, 0.03f), p * 1.6f), p * 2.4f);
+                Body.Grow(1f + 0.25f * p * (1f + 0.3f * Mathf.Sin(m_Clock * 31f)));
+                yield return null;
+            }
+            var risen = m_Stage.Rise(m_Floor, m_Yaw);
+            foreach (var _ in Change(m_Of, risen, false))
+                yield return null;
+            risen.Take(null);
+            (risen.Life.Directed, m_Of.Life.Directed) = (false, false);
+            m_Of.Take(null);
+            Body.Grow(1f);
         }
 
         // Before the bodies are moved on; false when it is over and everybody still alive is free again.
@@ -1873,6 +1909,15 @@ namespace BombayBlues.Experiences
             }
             friend.Take(null);
             friend.Life.Directed = false;
+        }
+
+        // Stood too near one that somebody threw. Wall: where it went off.
+        IEnumerator Blown()
+        {
+            Shatter(m_Stage.Wall, 6.5f);
+            Blood?.Burst(m_Of.At, Vector3.up * 5f + Round() * 2f, 0.8f, 1.1f);
+            foreach (var _ in For(1f))
+                yield return null;
         }
 
         IEnumerator Statue()

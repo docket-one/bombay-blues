@@ -101,6 +101,10 @@ The whole library of 32, with every song's credit and sources, is in `design/mus
 - Drone Racer, Kites: "Spinnin'" by Alex, https://ccmixter.org/files/AlexBeroza/32423, CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Uses "Sticky Bumps (featuring Debbizo)" by spinningmerkaba (CC BY 3.0).
 - Drone Racer, Works: "Reusenoise  (DNB Mix)" by spinningmerkaba, https://ccmixter.org/files/jlbrock44/56531, CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Uses "Last Minute Blues synth 80 bpm" by reusenoise (CC BY 3.0), "Last Minute Blues synth sequence 80 bpm" by reusenoise (CC BY 3.0), "Last Minute Blues x0x bass 80 bpm" by reusenoise (CC BY 3.0).
 - the Dome: "Toward Isolation" by onlymeith, https://ccmixter.org/files/onlymeith/37438, CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Uses "Spatial voyage from A to B" by Hans Atom (CC BY 3.0).
+- Hunter Inbound, menu and trailer: "Undercover" by Kraftamt, https://ccmixter.org/files/Karstenholymoly/40639, CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Uses "Say Ah" by Madam Snowflake (CC BY 3.0).
+- Hunter Inbound, while nobody is near: "Interstellar Noodle" by Doxent Zsigmond, https://ccmixter.org/files/doxent/47699, CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Uses "Noodling again" by debbizo (CC BY 3.0).
+- Hunter Inbound, hunted: "the dice are thrown" by My Free Mickey, https://ccmixter.org/files/myfreemickey/39210, CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Uses "Freedom to Share (stems)" by TheDICE (CC BY 3.0).
+- Hunter Inbound, won: "Zest" by basematic, https://ccmixter.org/files/basematic/34457, CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Uses "zest stems" by urmymuse (CC BY 3.0).
 
 ## UnityMeshSimplifier (editor only)
 

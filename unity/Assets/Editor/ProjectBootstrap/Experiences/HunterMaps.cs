@@ -9,24 +9,29 @@ using UnityEngine.Rendering;
 
 namespace ProjectBootstrap
 {
-    // Hunter Inbound's places, built and lit in Blender (tools/art/regal), read here into meshes, solids and light.
+    // Hunter Inbound's places, built and lit in Blender (tools/art/regal and lodge), read here into meshes, solids and light.
     public static class HunterMaps
     {
-        const string k_From = "Assets/Editor/ProjectBootstrap/Hunter/", k_To = "Assets/_Project/Demos/Hunter/Regal/";
-        static readonly string[] s_Rooms = { "Lobby", "Hall", "Stage" };
+        const string k_From = "Assets/Editor/ProjectBootstrap/Hunter/";
+        // Where this one's meshes and pictures go.
+        static string k_To;
 
-        public static GameObject Regal()
+        public static GameObject Regal() => Build("Regal", new[] { "Lobby", "Hall", "Stage" }, new Color(0.30f, 0.17f, 0.10f, 0.0035f));
+        public static GameObject Lodge() => Build("Lodge", new[] { "Ground", "First", "Second" }, new Color(0.20f, 0.13f, 0.09f, 0.004f));
+
+        static GameObject Build(string place, string[] rooms, Color haze)
         {
+            k_To = $"Assets/_Project/Demos/Hunter/{place}/";
             StereoBuilder.EnsureFolder(k_To.TrimEnd('/'));
-            var material = NatureKit.Material("Regal", "BombayBlues/Hunter Map", k_To.TrimEnd('/'));
-            material.SetTexture("_Art", Picture("regal-art.jpg", true));
-            material.SetTexture("_Lit", Picture("regal-light.png", false));
-            var root = new GameObject("Regal");
-            using var read = new BinaryReader(File.OpenRead(k_From + "regal.bytes"));
+            var material = HunterBodies.Paint(place, "BombayBlues/Hunter Map", k_To.TrimEnd('/'));
+            material.SetTexture("_Art", Picture(place.ToLowerInvariant() + "-art.jpg", true));
+            material.SetTexture("_Lit", Picture(place.ToLowerInvariant() + "-light.png", false));
+            var root = new GameObject(place);
+            using var read = new BinaryReader(File.OpenRead($"{k_From}{place.ToLowerInvariant()}.bytes"));
             var parts = read.ReadInt32();
             for (var part = 0; part < parts; part++)
             {
-                var name = s_Rooms[part % 3] + (part < 3 ? " walls" : " things");
+                var name = rooms[part % 3] + (part < 3 ? " walls" : " things");
                 var mesh = Pieces(read, name);
                 var piece = new GameObject(name) { isStatic = true };
                 piece.transform.SetParent(root.transform, false);
@@ -62,10 +67,9 @@ namespace ProjectBootstrap
             var air = new Texture3D(wide, tall, deep, TextureFormat.RGBAHalf, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "Air" };
             air.SetPixels(colors);
             air.Apply(false);
-            AssetDatabase.DeleteAsset(k_To + "Air.asset");
-            AssetDatabase.CreateAsset(air, k_To + "Air.asset");
+            air = HunterBodies.Save(air, k_To + "Air.asset");
             var light = root.AddComponent<HunterLight>();
-            light.Set(air, corner, new Vector3(wide, tall, deep), new Color(0.30f, 0.17f, 0.10f, 0.0035f));
+            light.Set(air, corner, new Vector3(wide, tall, deep), haze);
             return root;
         }
 
@@ -98,9 +102,7 @@ namespace ProjectBootstrap
             mesh.SetTriangles(corners, 0);
             mesh.RecalculateBounds();
             mesh.UploadMeshData(false);
-            AssetDatabase.DeleteAsset(k_To + name + ".asset");
-            AssetDatabase.CreateAsset(mesh, k_To + name + ".asset");
-            return mesh;
+            return HunterBodies.Save(mesh, k_To + name + ".asset");
         }
 
         static Texture Picture(string file, bool stack)
@@ -116,13 +118,13 @@ namespace ProjectBootstrap
             (settings.wrapMode, settings.filterMode, settings.aniso) = (stack ? TextureWrapMode.Repeat : TextureWrapMode.Clamp, stack ? FilterMode.Trilinear : FilterMode.Bilinear, stack ? 6 : 1);
             import.SetTextureSettings(settings);
             import.maxTextureSize = 4096;
-            import.textureCompression = stack ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Compressed;
+            import.textureCompression = TextureImporterCompression.CompressedHQ;
             import.SetPlatformTextureSettings(new TextureImporterPlatformSettings { name = "Android", overridden = true, maxTextureSize = 4096, format = stack ? TextureImporterFormat.ASTC_6x6 : TextureImporterFormat.ASTC_4x4 });
             import.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<Texture>(path);
         }
 
-        // Unity -batchmode -executeMethod ProjectBootstrap.HunterMaps.Shots -shots <folder>: each room in six directions.
+        // Unity -batchmode -executeMethod ProjectBootstrap.HunterMaps.Shots -shots <folder>: the game's scene is made, and each room of it seen in six directions.
         public static void Shots()
         {
             try
@@ -130,35 +132,16 @@ namespace ProjectBootstrap
                 var arguments = Environment.GetCommandLineArgs();
                 var folder = arguments[Array.IndexOf(arguments, "-shots") + 1];
                 Directory.CreateDirectory(folder);
-                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-                var map = Regal();
-                map.GetComponent<HunterLight>().Apply();
-                EditorSceneManager.SaveScene(scene, "Assets/_Project/Demos/Hunter/Regal.unity");
+                var setup = new HunterSetup();
+                DemoScenes.BuildScene(setup);
                 AssetDatabase.SaveAssets();
-                var camera = new GameObject("Camera").AddComponent<Camera>();
-                (camera.nearClipPlane, camera.farClipPlane, camera.fieldOfView) = (0.05f, 120f, 75f);
-                (camera.clearFlags, camera.backgroundColor) = (CameraClearFlags.SolidColor, Color.magenta);
-                var target = new RenderTexture(960, 640, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
-                var image = new Texture2D(960, 640, TextureFormat.RGB24, false);
-                camera.targetTexture = target;
-                var spots = new (string name, Vector3 at)[] { ("lobby", new(0, 1.1f, -9.5f)), ("gallery", new(-1, 5.9f, -2.2f)), ("hall", new(4.1f, 1.1f, 19)), ("balcony", new(0, 6.0f, 7.5f)), ("backstage", new(1.5f, 2.2f, 41.8f)) };
-                var ways = new (string name, Quaternion turn)[] { ("ahead", Quaternion.identity), ("right", Quaternion.Euler(0, 90, 0)), ("behind", Quaternion.Euler(0, 180, 0)), ("left", Quaternion.Euler(0, 270, 0)), ("up", Quaternion.Euler(-80, 0, 0)), ("down", Quaternion.Euler(75, 0, 0)) };
-                foreach (var (spot, at) in spots)
-                    foreach (var (way, turn) in ways)
-                    {
-                        camera.transform.SetPositionAndRotation(at, turn);
-                        camera.Render();
-                        RenderTexture.active = target;
-                        image.ReadPixels(new Rect(0, 0, 960, 640), 0, 0);
-                        var pixels = image.GetPixels32();
-                        var holes = 0;
-                        foreach (var pixel in pixels)
-                            if (pixel.r > 240 && pixel.g < 20 && pixel.b > 240)
-                                holes++;
-                        if (holes > 40)
-                            Debug.Log($"[Hunter] {spot} {way}: {holes} points see out of the building");
-                        File.WriteAllBytes($"{folder}/{spot}-{way}.jpg", image.EncodeToJPG(92));
-                    }
+                // Seen as the game will load it: Unity keeps drawing a mesh it has just replaced as it was before.
+                var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().path;
+                UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene);
+                EditorUtility.UnloadUnusedAssetsImmediate(true);
+                UnityEditor.SceneManagement.EditorSceneManager.OpenScene(scene);
+                foreach (var place in UnityEngine.Object.FindObjectsByType<HunterPlace>(FindObjectsInactive.Include))
+                    Shots(place, folder);
                 Debug.Log("[Hunter] shots done");
                 EditorApplication.Exit(0);
             }
@@ -167,6 +150,40 @@ namespace ProjectBootstrap
                 Debug.LogError($"[Hunter] {exception}");
                 EditorApplication.Exit(1);
             }
+        }
+
+        static void Shots(HunterPlace place, string folder)
+        {
+            place.gameObject.SetActive(true);
+            place.GetComponent<HunterLight>().Apply();
+            var camera = new GameObject("Camera").AddComponent<Camera>();
+            (camera.nearClipPlane, camera.farClipPlane, camera.fieldOfView) = (0.05f, 120f, 75f);
+            (camera.clearFlags, camera.backgroundColor) = (CameraClearFlags.SolidColor, Color.magenta);
+            var target = new RenderTexture(960, 640, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
+            var image = new Texture2D(960, 640, TextureFormat.RGB24, false);
+            camera.targetTexture = target;
+            var spots = place.name == "Regal"
+                ? new (string name, Vector3 at)[] { ("lobby", new(0, 1.1f, -9.5f)), ("gallery", new(-1, 5.9f, -2.2f)), ("hall", new(4.1f, 1.1f, 19)), ("pit", new(0, 1.1f, 28.8f)), ("balcony", new(-5.5f, 6.0f, 7.5f)), ("backstage", new(1.5f, 2.2f, 41.8f)) }
+                : new (string name, Vector3 at)[] { ("hall", new(1.3f, 1.1f, -1)), ("dining", new(-9, 1.1f, 2)), ("kitchen", new(9.5f, 1.1f, 1.5f)), ("verandah", new(0.8f, 1.1f, 10.4f)), ("gallery", new(6.3f, 5.1f, 1.5f)), ("room", new(-9.5f, 5.1f, -4)), ("above", new(9.5f, 9.1f, 0)) };
+            var ways = new (string name, Quaternion turn)[] { ("ahead", Quaternion.identity), ("right", Quaternion.Euler(0, 90, 0)), ("behind", Quaternion.Euler(0, 180, 0)), ("left", Quaternion.Euler(0, 270, 0)), ("up", Quaternion.Euler(-80, 0, 0)), ("down", Quaternion.Euler(75, 0, 0)) };
+            foreach (var (spot, at) in spots)
+                foreach (var (way, turn) in ways)
+                {
+                    camera.transform.SetPositionAndRotation(at, turn);
+                    camera.Render();
+                    RenderTexture.active = target;
+                    image.ReadPixels(new Rect(0, 0, 960, 640), 0, 0);
+                    var pixels = image.GetPixels32();
+                    var holes = 0;
+                    foreach (var pixel in pixels)
+                        if (pixel.r > 240 && pixel.g < 20 && pixel.b > 240)
+                            holes++;
+                    if (holes > 40)
+                        Debug.Log($"[Hunter] {spot} {way}: {holes} points see out of the building");
+                    File.WriteAllBytes($"{folder}/{place.name}-{spot}-{way}.jpg", image.EncodeToJPG(92));
+                }
+            UnityEngine.Object.DestroyImmediate(camera.gameObject);
+            place.gameObject.SetActive(false);
         }
     }
 }

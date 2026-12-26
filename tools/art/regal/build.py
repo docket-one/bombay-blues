@@ -4,64 +4,7 @@ import bpy, sys, os, json, numpy as np
 from math import pi, sin, cos, sqrt
 A = sys.argv[sys.argv.index('--') + 1:]; OUT = A[0]; MODE = A[1]; SPP = int(A[2]) if len(A) > 2 else 128
 NAMES = 'medallion terrace carpet parquet rayswall lobbywall ceiling lobbyceiling mural posters posters2 signs curtain plain plaster leader'.split(); LAY = {n: i for i, n in enumerate(NAMES)}
-PLAIN = {n: ((i % 4 + .5) / 4, 1 - (i // 4 + .5) / 4) for i, n in enumerate('brass wood velvet black ivory jade brick marble chrome leather paper rust light amber cream deep'.split())}
-v = lambda *a: np.array(a, float); WALLS, THINGS = [], []; SOLID = []; RAMPS = []; LAMPS = []; GLOW = [0.]
-def quad(p, uv, lay, big=True, glow=None):  # p: four corners, seen from outside anticlockwise
-    (WALLS if big else THINGS).append((np.array(p, float), np.array(uv, float), LAY[lay], GLOW[0] if glow is None else glow))
-def solid(a, b): SOLID.append([[(p + q) / 2 for p, q in zip(a, b)], [abs(q - p) for p, q in zip(a, b)]])
-def box(a, b, stuff, big=False, hard=False, skip='', glow=None, tile=None):  # stuff: a plain one, or a layer with tile = metres a picture
-    a, b = v(*a), v(*b); x, y, z = a; X, Y, Z = b
-    F = dict(d=[(x, Y, z), (X, Y, z), (X, y, z), (x, y, z)], u=[(x, y, Z), (X, y, Z), (X, Y, Z), (x, Y, Z)], s=[(x, y, z), (X, y, z), (X, y, Z), (x, y, Z)], n=[(X, Y, z), (x, Y, z), (x, Y, Z), (X, Y, Z)], w=[(x, Y, z), (x, y, z), (x, y, Z), (x, Y, Z)], e=[(X, y, z), (X, Y, z), (X, Y, Z), (X, y, Z)])
-    for k, p in F.items():
-        if k in skip: continue
-        if stuff in PLAIN: quad(p, [PLAIN[stuff]] * 4, 'plain', big, glow)
-        else:
-            p = np.array(p); i, j = ((0, 1) if k in 'ud' else (0, 2) if k in 'sn' else (1, 2)); tu, tv = tile; quad(p, np.c_[p[:, i] / tu, p[:, j] / tv], stuff, big, glow)
-    if hard: solid(a, b)
-def wall(axis, at, lo, hi, z0, z1, face, stuff, tile, holes=(), thick=.4, back=None):  # face +1/-1: the side you see
-    cuts = sorted({lo, hi, *[h for q in holes for h in q[:2]]}); zs = sorted({z0, z1, *[h for q in holes for h in q[2:]]})
-    for a, b in zip(cuts, cuts[1:]):
-        for c, d in zip(zs, zs[1:]):
-            if any(q[0] <= a and b <= q[1] and q[2] <= c and d <= q[3] for q in holes): continue
-            for f, stuff_, til in ((face, stuff, tile),) + (((-face, *back),) if back else ()):
-                o = at if f == face else at - face * thick; P = [(a, c), (b, c), (b, d), (a, d)]; flip = (f > 0) == (axis == 'x'); P = P if flip else [P[1], P[0], P[3], P[2]]
-                pts = [(o, s, t) if axis == 'x' else (s, o, t) for s, t in P]; uv = [((s - lo if flip else hi - s) / til[0], (t - z0) / til[1]) for s, t in P]; uv = [PLAIN[stuff_]] * 4 if stuff_ in PLAIN else uv; quad(pts, uv, 'plain' if stuff_ in PLAIN else stuff_)
-            e = sorted((at, at - face * thick)); solid((e[0], a, c) if axis == 'x' else (a, e[0], c), (e[1], b, d) if axis == 'x' else (b, e[1], d))
-    for a, b, c, d in holes:  # jambs in brass
-        e = sorted((at, at - face * thick)); w = .14
-        for s0, s1, t0, t1 in ((a - .02, a + w, c, d), (b - w, b + .02, c, d), (a, b, d - w, d + .02)) + (((a, b, c - .02, c + w),) if c > z0 + .1 else ()): box((e[0] - .06, s0, t0) if axis == 'x' else (s0, e[0] - .06, t0), (e[1] + .06, s1, t1) if axis == 'x' else (s1, e[1] + .06, t1), 'brass')
-def floor(x, X, y, Y, z, stuff, tile, thick=.4, under=None, cut=1):
-    quad([(x, y, z), (X, y, z), (X, Y, z), (x, Y, z)], [((a - x) / tile[0], (b - y) / tile[1]) for a, b in ((x, y), (X, y), (X, Y), (x, Y))], stuff); solid((x, y, z - thick), (X, Y, z))
-    if under: s, t = under; quad([(x, Y, z - thick), (X, Y, z - thick), (X, y, z - thick), (x, y, z - thick)], [((a - x) / t[0], (b - y) / t[1]) for a, b in ((x, Y), (X, Y), (X, y), (x, y))], s)
-def picture(c, w, h, axis, face, lay, cell=(0, 0, 1, 1), frame='brass', big=True, glow=0):  # flat on a wall
-    a, b = c[1 if axis == 'x' else 0] - w / 2, c[1 if axis == 'x' else 0] + w / 2; o = c[0 if axis == 'x' else 1] + face * .07; P = [(a, c[2] - h / 2), (b, c[2] - h / 2), (b, c[2] + h / 2), (a, c[2] + h / 2)]; U = [(cell[0], cell[1]), (cell[2], cell[1]), (cell[2], cell[3]), (cell[0], cell[3])]
-    if (face > 0) != (axis == 'x'): P = [P[1], P[0], P[3], P[2]]
-    quad([(o, s, t) if axis == 'x' else (s, o, t) for s, t in P], U, lay, big, glow); k = .09; q = sorted((o + face * .03, o - face * .07))
-    for s0, s1, t0, t1 in ((a - k, a, c[2] - h / 2 - k, c[2] + h / 2 + k), (b, b + k, c[2] - h / 2 - k, c[2] + h / 2 + k), (a, b, c[2] + h / 2, c[2] + h / 2 + k), (a, b, c[2] - h / 2 - k, c[2] - h / 2)): box((q[0], s0, t0) if axis == 'x' else (s0, q[0], t0), (q[1], s1, t1) if axis == 'x' else (s1, q[1], t1), frame)
-SIGN = lambda i: (0, 1 - (i + 1) / 8, 1, 1 - i / 8); POST = lambda i: (['posters', 'posters2'][i // 4], ((i % 2) / 2, 1 - (i % 4 // 2 + 1) / 2, (i % 2 + 1) / 2, 1 - (i % 4 // 2) / 2))
-def turned(c, prof, stuff, n=12, glow=0, hard=None):  # a round thing: prof = [(radius, height)]
-    for (r, z), (R, Z) in zip(prof, prof[1:]):
-        for i in range(n): a, b = 2 * pi * i / n, 2 * pi * (i + 1) / n; quad([(c[0] + cos(a) * r, c[1] + sin(a) * r, c[2] + z), (c[0] + cos(b) * r, c[1] + sin(b) * r, c[2] + z), (c[0] + cos(b) * R, c[1] + sin(b) * R, c[2] + Z), (c[0] + cos(a) * R, c[1] + sin(a) * R, c[2] + Z)], [PLAIN[stuff]] * 4, 'plain', False, glow)
-    if hard: solid((c[0] - hard, c[1] - hard, c[2]), (c[0] + hard, c[1] + hard, c[2] + prof[-1][1]))
-def lamp(x, y, z, face, axis='x'):  # frosted cubes, stepped
-    for w, h, d, m, g in ((.30, .95, .16, 'light', 9), (.62, .60, .11, 'amber', 6), (.92, .28, .07, 'light', 6), (.40, 1.10, .05, 'brass', 0)):
-        a = sorted((0, face * d)); box((x + a[0], y - w / 2, z - h / 2) if axis == 'x' else (x - w / 2, y + a[0], z - h / 2), (x + a[1], y + w / 2, z + h / 2) if axis == 'x' else (x + w / 2, y + a[1], z + h / 2), m, glow=g)
-def leaf(c, t, out, up):  # a palm leaf: folded down its middle, bending over
-    P = [(q, c[0] + cos(t) * out * q, c[1] + sin(t) * out * q, c[2] + up * (1.9 * q - 1.15 * q * q)) for q in np.linspace(0, 1, 6)]
-    for (q, x, y, z), (Q, X, Y, Z) in zip(P, P[1:]):
-        w, W = .13 * sin(pi * min(q + .12, 1)), .13 * sin(pi * min(Q + .12, 1)) * (Q < 1)
-        for f in (-1, 1): a = [(x, y, z), (X, Y, Z), (X - sin(t) * W * f, Y + cos(t) * W * f, Z - W * .5), (x - sin(t) * w * f, y + cos(t) * w * f, z - w * .5)]; [quad(k, [PLAIN['jade']] * 4, 'plain', False) for k in (a, a[::-1])]
-def seat(x, y, z, face=1):  # looks at +y
-    box((x - .29, y - .22, z + .30), (x + .29, y + .26, z + .42), 'velvet'); box((x - .29, y - .30, z + .38), (x + .29, y - .20, z + .92), 'velvet'); box((x - .25, y - .33, z + .30), (x + .25, y - .30, z + .90), 'wood', skip='n'); box((x - .29, y - .335, z + .90), (x + .29, y - .20, z + .95), 'brass')
-    box((x - .345, y - .28, z), (x - .295, y + .20, z + .56), 'wood', skip='d')
-def rows(x0, n, y, z): [seat(x0 + i * .69, y, z) for i in range(n)]; e = x0 + (n - 1) * .69; box((e + .295, y - .28, z), (e + .345, y + .20, z + .56), 'wood', skip='d'); solid((x0 - .34, y - .32, z + .30), (e + .34, y + .24, z + .43)); solid((x0 - .34, y - .34, z + .43), (e + .34, y - .20, z + .96)); box((e + .345, y - .1, z + .30), (e + .36, y + .04, z + .44), 'light', glow=2)
-def rail(a, b, z, h=.85):  # brass over jade fins, along x or y
-    a, b = v(*a), v(*b); L = np.linalg.norm(b - a); u = (b - a) / L; w = v(.05, .05); lo, hi = np.minimum(a, b) - w, np.maximum(a, b) + w; box((*lo, z + h - .09), (*hi, z + h), 'brass'); box((*lo, z), (*hi, z + .07), 'brass'); solid((*lo, z), (*hi, z + h))
-    for t in np.arange(.45, L, .9): c = a + u * t; box((*(c - .025), z + .07), (*(c + .025), z + h - .09), 'brass', skip='ud')
-def stairs(x, X, y, Y, z, Z, n=22):
-    for i in range(n): a, b = y + (Y - y) * i / n, y + (Y - y) * (i + 1) / n; h, H = z + (Z - z) * i / n, z + (Z - z) * (i + 1) / n; quad([(x, a, H), (X, a, H), (X, b, H), (x, b, H)], [(x / 3, a / 3), (X / 3, a / 3), (X / 3, b / 3), (x / 3, b / 3)], 'carpet'); quad([(x, a, h), (X, a, h), (X, a, H), (x, a, H)], [PLAIN['marble']] * 4, 'plain'); box((x, a - .02, H - .03), (X, a + .02, H + .012), 'brass')
-    for q, f in ((x, -1), (X, 1)): P = [(q, y, z), (q, Y, z), (q, Y, Z)]; P = P if f > 0 else P[::-1]; quad(P + [P[-1]], [PLAIN['jade']] * 4, 'plain')
-    RAMPS.append([x, X, y, Y, z, Z])
+HERE = os.path.dirname(os.path.abspath(__file__)); run = lambda f: exec(open(os.path.join(HERE, f), encoding='utf8').read(), globals()); run('kit.py')
 # ---- Lobby: x -12..12, y -16..0, 9.6 high ----
 H = 9.6; [floor(*q, 0, 'terrace', (4, 4)) for q in ((-12, 12, -16, -12), (-12, -4, -12, -4), (4, 12, -12, -4), (-12, 12, -4, 0))]; solid((-4, -12, -.4), (4, -4, 0)); quad([(-4, -12, 0), (4, -12, 0), (4, -4, 0), (-4, -4, 0)], [(0, 0), (1, 0), (1, 1), (0, 1)], 'medallion')
 for x in (-12, 12): wall('x', x, -16, 0, 0, H, -np.sign(x), 'lobbywall', (4.8, 4.8))
@@ -73,10 +16,10 @@ for y in (-12, -4): box((-12, y - .16, H - .30), (12, y + .16, H), 'cream', big=
 for x, X, y, Y in ((-12, 12, -16, -15.72), (-12, 12, -.28, 0), (-12, -11.72, -16, 0), (11.72, 12, -16, 0)): box((x, y, H - .62), (X, Y, H - .34), 'brass'); box((x, y, H - .34), (X, Y, H - .30), 'light', glow=5)
 floor(-12, 12, -4.6, 0, 4.8, 'carpet', (3, 3), under=('lobbyceiling', (4, 4.6))); box((-9, -4.75, 4.36), (9, -4.6, 4.86), 'cream', big=True); box((-9, -4.79, 4.36), (9, -4.75, 4.42), 'brass'); rail((-9, -4.6), (9, -4.6), 4.8)
 for s in (-1, 1):
-    x, X = sorted((s * 9, s * 12)); stairs(x, X, -14.6, -4.6, 0, 4.8); n = 12
-    for i in range(n): t = (i + .5) / n; y = -14.6 + 10 * t; z = 4.8 * t; box((s * 9 - .05, y - .38, z + .62), (s * 9 + .05, y + .40, z + .72 + .1), 'brass'); box((s * 9 - .03, y - .03, z), (s * 9 + .03, y + .03, z + .7), 'jade'); solid((s * 9 - .06, y - .42, z), (s * 9 + .06, y + .42, z + .8))
-    box((s * 9 - .22, -15.0, 0), (s * 9 + .22, -14.56, 1.25), 'jade', hard=True); turned((s * 9, -14.78, 1.25), [(0.06, 0), (.30, .16), (.34, .34), (.22, .56), (0, .64)], 'light', 12, glow=8)
-    for i, y in enumerate((-9.6,)): l, c = POST(1 if s < 0 else 6); z = 1.9 + 4.8 * (y + 14.6) / 10 + .9; picture((s * 12, y, z), 1.9, 1.9, 'x', -s, l, c); [lamp(s * 12, y + q, z + .2 + q * .48, -s) for q in (-3, 3)]
+    x, X = sorted((s * 9, s * 12)); stairs(x, X, -13.4, -4.6, 0, 4.8); n = 12
+    for i in range(n): t = (i + .5) / n; y = -13.4 + 8.8 * t; z = 4.8 * t; box((s * 9 - .05, y - .38, z + .62), (s * 9 + .05, y + .40, z + .72 + .1), 'brass'); box((s * 9 - .03, y - .03, z), (s * 9 + .03, y + .03, z + .7), 'jade'); solid((s * 9 - .06, y - .42, z), (s * 9 + .06, y + .42, z + .8))
+    box((s * 9 - .22, -13.8, 0), (s * 9 + .22, -13.36, 1.25), 'jade', hard=True); turned((s * 9, -13.58, 1.25), [(0.06, 0), (.30, .16), (.34, .34), (.22, .56), (0, .64)], 'light', 12, glow=8)
+    for i, y in enumerate((-9.6,)): l, c = POST(1 if s < 0 else 6); z = 1.9 + 4.8 * (y + 13.4) / 8.8 + .9; picture((s * 12, y, z), 1.9, 1.9, 'x', -s, l, c); [lamp(s * 12, y + q, z + .2 + q * .48, -s) for q in (-3, 3)]
     turned((s * 4.0, -4.3, 0), [(.42, 0), (.42, .25), (.30, .32), (.27, 4.0), (.44, 4.2), (.44, 4.36)], 'marble', 14, hard=.3); turned((s * 4.0, -4.3, 0), [(.33, 3.4), (.33, 3.5)], 'brass', 14)
     picture((s * 5.6, 0, 3.55), 3.0, .5, 'y', -1, 'signs', SIGN(4), glow=.5); picture((s * 5.6, 0, 8.3), 3.0, .5, 'y', -1, 'signs', SIGN(5), glow=.7); lamp(s * 2.6, 0, 2.2, -1, 'y'); lamp(s * 8.4, 0, 6.8, -1, 'y')
 picture((0, 0, 7.1), 4.2, 4.2, 'y', -1, 'mural')
@@ -99,7 +42,7 @@ def chandelier(c, k):  # stepped rings of glass
 chandelier((0, -8, 7.6), 1.0)
 [floor(s * 5.6 - 1.6, s * 5.6 + 1.6, -.4, .4, z + .004, 'carpet', (3.2, .8)) for s in (-1, 1) for z in (0, 4.8)]
 # ---- Hall: x -14..14, y .4..36, walls to 9.6 then the ceiling curves in to 13 ----
-floor(-14, 14, .4, 36, 0, 'carpet', (4, 4)); B = 6.0
+[floor(*q, 0, 'carpet', (4, 4)) for q in ((-14, 14, .4, 30), (-14, -10, 30, 36), (10, 14, 30, 36))]; B = 6.0
 for s in (-1, 1):
     wall('x', s * 14, .0, 36, 0, H, -s, 'rayswall', (B, H)); x, X = sorted((s * 12, s * 14)); wall('y', .4, x, X, 0, H, 1, 'jade', (1, 1))
     for i in range(6): lamp(s * 14, 3 + i * B, 1.95, -s)
@@ -112,15 +55,22 @@ for s in (-1, 1):
         for q in np.arange(3): box((min(s * 14, s * (12.4 + q * .4)), y - 1.2 + q * .35, 4.46 - (q + 1) * .32), (max(s * 14, s * (12.4 + q * .4)), y + 1.2 - q * .35, 4.46 - q * .32), 'cream')
 wall('y', .4, -14, 14, H, 13.4, 1, 'cream', (1, 1))
 box((-1.25, .4, 9.72), (1.25, .56, 11.2), 'black'); [box((a - .4, .5, 10.0), (a + .4, .60, 10.6), 'light', glow=g) for a, g in ((-.6, 2), (.6, 12))]; [box((-1.3, .4, z), (1.3, .64, z + .08), 'brass') for z in (9.70, 10.78, 11.18)]; turned((0, .62, 11.0), [(.01, -.01), (.01, .01)], 'brass', 4)
-solid((-14, 0, 13.0), (14, 36, 13.4)); rng = np.random.default_rng(3)
+solid((-14, 0, 13.0), (14, 36, 13.4)); [solid((min(s * x, s * 14.4), 0, z), (max(s * x, s * 14.4), 36, 13.4)) for s in (-1, 1) for x, z in ((14, H), (13, 11.6), (11.5, 12.5))]; rng = np.random.default_rng(3)
 for r in range(4): turned((0, 6 + r * 8, 12.55), [(1.9, .42), (1.9, .30), (1.5, .30), (1.5, .18), (1.05, .18), (1.05, .04), (.5, .04), (.5, -.1), (0, -.1)][::-1], 'cream', 24); turned((0, 6 + r * 8, 12.55), [(1.06, .17), (1.48, .17)], 'light', 24, glow=5); turned((0, 6 + r * 8, 12.55), [(0, -.12), (.5, -.11)], 'amber', 24, glow=8)
-for r in range(14): y = 13 + r * 1.38; y > 31.2 or [rows(x, n, y, 0) for x, n in ((-11.5, 10), (-2.76, 9), (5.3, 10))]
+for r in range(14): y = 13 + r * 1.38; y > 28.4 or [rows(x, n, y, 0) for x, n in ((-11.5, 10), (-2.76, 9), (5.3, 10))]
 floor(-14, 14, .4, 10.6, 4.8, 'carpet', (4, 4), under=('lobbyceiling', (3.5, 3.4)))  # balcony
-for k in range(4): a, b, z = 1.4 + k * 1.9, 3.3 + k * 1.9, 4.8 + (3 - k) * .42; z > 4.81 and [(quad([(x, a if k else .4, z), (X, a if k else .4, z), (X, b, z), (x, b, z)], [(x / 4, a / 4), (X / 4, a / 4), (X / 4, b / 4), (x / 4, b / 4)], 'carpet'), quad([(X, b, z - .42), (x, b, z - .42), (x, b, z), (X, b, z)], [PLAIN['brass']] * 4, 'plain'), solid((x, a if k else .4, 4.8), (X, b, z)), quad([(e, a if k else .4, 4.8), (e, b, 4.8), (e, b, z), (e, a if k else .4, z)][::1 if e > 0 else -1], [PLAIN['jade']] * 4, 'plain')) for x, X, e in ((-14, -7.4, -7.4), (7.4, 14, 7.4), (-3.8, 3.8, 3.8), (-3.8, 3.8, -3.8))[:3]]; [rows(x, n, (a + b) / 2 + .2, z) for x, n in ((-13.4, 8), (-3.2, 10), (8.2, 8))]
+for k in range(4): a, b, z = 1.4 + k * 1.9, 3.3 + k * 1.9, 4.8 + (3 - k) * .42; z > 4.81 and [(quad([(x, a if k else .4, z), (X, a if k else .4, z), (X, b, z), (x, b, z)], [(x / 4, a / 4), (X / 4, a / 4), (X / 4, b / 4), (x / 4, b / 4)], 'carpet'), quad([(X, b, z - .42), (x, b, z - .42), (x, b, z), (X, b, z)], [PLAIN['brass']] * 4, 'plain'), solid((x, a if k else .4, 4.8), (X, b, z)), [quad([(e, a if k else .4, 4.8), (e, b, 4.8), (e, b, z), (e, a if k else .4, z)][::way], [PLAIN['jade']] * 4, 'plain') for e, way in ends]) for x, X, ends in ((-14, -7.4, ((-7.4, 1),)), (7.4, 14, ((7.4, -1),)), (-3.8, 3.8, ((3.8, 1), (-3.8, -1))))]; [rows(x, n, (a + b) / 2 + .2, z) for x, n in ((-13.4, 8), (-3.2, 10), (8.2, 8))]
 box((-14, 10.6, 4.3), (14, 10.78, 5.72), 'cream', big=True, hard=True); [box((-14, 10.78, z), (14, 10.82, z + .08), 'brass') for z in (4.3, 5.64)]
 for x in (-9.5, -3.4, 3.4, 9.5): turned((x, 9.4, 0), [(.5, 0), (.5, .3), (.34, .4), (.30, 3.7), (.52, 4.0), (.52, 4.4)], 'cream', 24, hard=.34); turned((x, 9.4, 0), [(.36, 3.3), (.36, 3.42)], 'brass', 16); turned((x, 9.4, 0), [(.40, 3.55), (.50, 3.75)], 'light', 16, glow=5)
 for x in (-7, 0, 7): turned((x, 4.4, 4.16), [(0, 0), (.55, 0), (.55, .1), (.9, .1), (.9, .2)], 'light', 20, glow=5)
 for i, x in enumerate((-1.6, 1.6)): l, c = POST([1, 6][i]); picture((x, .4, 2.1), 2.0, 2.0, 'y', 1, l, c)
+# The orchestra pit, full of monsoon water: its surface is put in by HunterMaps, .55 down. One can stand on its floor.
+box((-10, 30, -2.2), (10, 35.2, -2.1), 'deep', big=True, skip='dsnwe'); solid((-10, 30, -2.2), (10, 35.2, -1.25)); solid((-10.4, 29.7, -2.2), (-10, 35.2, -.4)); solid((10, 29.7, -2.2), (10.4, 35.2, -.4)); solid((-10, 29.6, -2.2), (10, 30, -.4))
+for a, b in (((-10, 30), (-10, 35.2)), ((10, 35.2), (10, 30)), ((10, 30), (-10, 30)), ((-10, 35.2), (10, 35.2))): quad([(*a, -2.1), (*b, -2.1), (*b, 0), (*a, 0)], [PLAIN['jade']] * 4, 'plain')
+solid((-10, 35.2, -2.2), (10, 35.6, 0))
+for a, b in (((-10.12, 29.88, 0), (10.12, 30.02, .05)), ((-10.12, 30, 0), (-9.98, 35.2, .05)), ((9.98, 30, 0), (10.12, 35.2, .05))): box(a, b, 'brass')
+rail((-10, 29.9), (-3, 29.9), 0, .6); rail((3, 29.9), (10, 29.9), 0, .6)
+for x, y in ((-7.2, 32.4), (-4.1, 33.6), (3.4, 33.4), (6.9, 32.2)): turned((x, y, -2.1), [(.03, 0), (.03, 2.35)], 'brass', 6); box((x - .28, y - .05, .18), (x + .28, y + .03, .56), 'brass'); box((x - .22, y - .07, .24), (x + .22, y - .05, .50), 'paper')  # the band's stands
 # ---- Proscenium, stage and backstage: y 36..46 ----
 wall('y', 36, -14, 14, 0, 13.4, -1, 'cream', (1, 1), [(-10, 10, 1.1, 9.4)], thick=.7, back=('plaster', (12, 12)))
 for k, (m, w) in enumerate((('brass', .14), ('cream', .9), ('brass', .14))):
@@ -139,21 +89,7 @@ for x, y, z, s_, m in ((4, 41.2, 1.1, 1.1, 'wood'), (5.3, 41.5, 1.1, .8, 'rust')
 box((7.2, 45.4, 1.1), (10.4, 45.95, 1.95), 'wood', hard=True); picture((8.8, 46, 3.2), 2.8, 1.8, 'y', -1, 'plain', (.5, .52, .5, .52), 'wood'); [turned((8.8 + cos(t) * 1.65, 45.82, 3.2 + sin(t) * 1.1), [(.09, -.09), (.13, 0), (.09, .09), (0, .12)], 'light', 8, glow=8) for t in np.linspace(0, 2 * pi, 15)[:-1]]; picture((3, 46, 4), 4.4, .56, 'y', -1, 'signs', SIGN(7)); picture((12, 36.7, 3.4), 1.6, 1.6, 'y', 1, *POST(2))
 for x in np.arange(-13, -11, .8): box((x - .03, 45.7, 1.1), (x + .03, 45.76, 12.8), 'paper'); turned((x, 45.7, 1.6), [(.1, 0), (.16, .2), (.16, .6), (.06, .8)], 'leather', 8)
 print('pieces', len(WALLS), len(THINGS), 'triangles', 2 * (len(WALLS) + len(THINGS)), 'solids', len(SOLID))
-# ---- Into Blender ----
-def mesh(name, S):
-    P = np.array([q[0] for q in S]).reshape(-1, 3); m = bpy.data.meshes.new(name); m.from_pydata(P.tolist(), [], np.arange(len(P)).reshape(-1, 4).tolist()); m.uv_layers.new(name='art').data.foreach_set('uv', np.array([q[1] for q in S]).ravel()); o = bpy.data.objects.new(name, m); bpy.context.collection.objects.link(o)
-    keys = sorted({(q[2], q[3]) for q in S}); idx = {k: i for i, k in enumerate(keys)}
-    for lay, glow in keys:
-        t = bpy.data.materials.new('m'); t.use_nodes = True; N = t.node_tree; b = N.nodes['Principled BSDF']; i = N.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(f'{OUT}/{NAMES[lay]}.png', check_existing=True); N.links.new(i.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .55; b.inputs['Specular IOR Level'].default_value = .3
-        if glow: N.links.new(i.outputs[0], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = glow
-        m.materials.append(t)
-    m.polygons.foreach_set('material_index', [idx[(q[2], q[3])] for q in S]); m.update(); return o
-[bpy.data.objects.remove(o) for o in list(bpy.data.objects)]
-wl, th = mesh('Walls', WALLS), mesh('Things', THINGS); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; pr = bpy.context.preferences.addons['cycles'].preferences; pr.compute_device_type = 'OPTIX'; pr.get_devices(); [setattr(d, 'use', d.type == 'OPTIX') for d in pr.devices]; sc.cycles.device = 'GPU'; sc.cycles.samples = SPP; sc.cycles.max_bounces = 6; sc.cycles.diffuse_bounces = 5; sc.cycles.sample_clamp_indirect = 6
-w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[1].default_value = 0
-def area(at, size, power, col, turn=(0, 0, 0)): l = bpy.data.lights.new('l', 'AREA'); l.shape = 'RECTANGLE'; l.size, l.size_y = size; l.energy = power; l.color = col; o = bpy.data.objects.new('l', l); o.location = at; o.rotation_euler = turn; bpy.context.collection.objects.link(o)
-area((0, -8, 7.2), (5, 5), 900, (1, .88, .72)); area((0, 20, 12.3), (12, 20), 1500, (1, .88, .72)); area((0, 38.8, 5.4), (13, 6.5), 500, (.86, .92, 1), (pi / 2, 0, pi)); area((0, 42.5, 8.4), (18, 5), 420, (1, .82, .62)); area((0, 5, 4.2), (20, 6), 260, (1, .86, .68)); area((0, -15.8, 2), (11, 3), 160, (.4, .62, .9), (pi / 2, 0, 0)); area((0, 5, 9.5), (20, 6), 220, (1, .87, .70))
-if MODE == 'look':
-    sc.cycles.use_denoising = True; sc.render.resolution_x, sc.render.resolution_y = 960, 600; sc.view_settings.view_transform = 'AgX'; cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); bpy.context.collection.objects.link(cam); sc.camera = cam; cam.data.lens_unit = 'FOV'; import mathutils
-    for i, (a, b) in enumerate((((0, -14.5, 1.2), (0, 0, 4.0)), ((-3, -2.5, 6.2), (2, -14, 2.5)), ((-4.1, 11, 1.0), (1, 36, 5.6)), ((0, 33.5, 2.2), (0, 2, 5.8)), ((2, 9.6, 6.4), (-3, 36, 6)), ((12, 37.8, 2.4), (-6, 46, 4)))): cam.data.angle = 1.45; cam.location = a; cam.rotation_euler = (mathutils.Vector(b) - mathutils.Vector(a)).to_track_quat('-Z', 'Y').to_euler(); sc.render.filepath = f'{OUT}/look{i}.png'; bpy.ops.render.render(write_still=True)
-else: exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bake.py')).read())
+PLACE = 'regal'; LOW = (-14.5, -16.5, -.25); DIM = (30, 64, 14); ROOM = lambda c: np.where(c[:, 1] < .2, 0, np.where(c[:, 1] < 35.4, 1, 2))
+LIGHTS = [((0, -8, 7.2), (5, 5), 900, (1, .88, .72)), ((0, 20, 12.3), (12, 20), 1500, (1, .88, .72)), ((0, 38.8, 5.4), (13, 6.5), 500, (.86, .92, 1), (pi / 2, 0, pi)), ((0, 42.5, 8.4), (18, 5), 420, (1, .82, .62)), ((0, 5, 4.2), (20, 6), 260, (1, .86, .68)), ((0, -15.8, 2), (11, 3), 160, (.4, .62, .9), (pi / 2, 0, 0)), ((0, 5, 9.5), (20, 6), 220, (1, .87, .70))]
+LOOKS = (((0, -14.5, 1.2), (0, 0, 4.0)), ((-3, -2.5, 6.2), (2, -14, 2.5)), ((-4.1, 11, 1.0), (1, 36, 5.6)), ((0, 33.5, 2.2), (0, 2, 5.8)), ((2, 9.6, 6.4), (-3, 36, 6)), ((12, 37.8, 2.4), (-6, 46, 4)))
+run('light.py')

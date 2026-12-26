@@ -30,23 +30,29 @@ namespace BombayBlues.Experiences
         Vector3 m_From;
         // Somebody directs the face (HunterDeaths): the moods below keep out of it.
         public bool Directed;
+        // On the monsters' side: a monster, or a small helper.
+        public bool Hunts;
+        // Nobody can see it, so nobody fears for it.
+        public bool Unseen;
 
-        public HunterLife(HunterMover mover) => (Mover, mover.Life) = (mover, this);
+        public HunterLife(HunterMover mover) => (Mover, mover.Life, Hunts) = (mover, this, mover.Body.Heavy);
 
         // ---- Being hurt ----
+
+        public static (float much, float deep, HunterDeath kind) Blow(HunterBody by) => by.name.Split('(')[0].Trim() switch
+        {
+            "Tinker" => (0.67f, 1.05f, HunterDeath.Stabbed),
+            "Crusher" => (0.84f, 0.25f, HunterDeath.Hammered),
+            "Climber" => (0.67f, 0.9f, HunterDeath.Skewered),
+            "Whisper" => (0.5f, 0.7f, HunterDeath.SlicedInAir),
+            _ => (by.Heavy ? 0.5f : Punch, by.Heavy ? 0.6f : 0.2f, HunterDeath.Punched),
+        };
 
         // A monster's blow lands: what it does depends on what the monster has for an arm.
         public void Hit(HunterMover by, Vector3 at)
         {
-            var way = (Mover.At - by.At).normalized;
-            switch (by.Body.name.Split('(')[0].Trim())
-            {
-                case "Tinker": Hurt(0.67f, at, way, 1.05f, HunterDeath.Stabbed); break;
-                case "Crusher": Hurt(0.84f, at, way, 0.25f, HunterDeath.Hammered); break;
-                case "Climber": Hurt(0.67f, at, way, 0.9f, HunterDeath.Skewered); break;
-                case "Whisper": Hurt(0.5f, at, way, 0.7f, HunterDeath.SlicedInAir); break;
-                default: Hurt(by.Body.Heavy ? 0.5f : Punch, at, way, by.Body.Heavy ? 0.6f : 0.2f, HunterDeath.Punched); break;
-            }
+            var (much, deep, kind) = Blow(by.Body);
+            Hurt(much, at, (Mover.At - by.At).normalized, deep, kind);
             by.Life?.Stained(0.6f);
         }
 
@@ -64,7 +70,7 @@ namespace BombayBlues.Experiences
         // deep: see HunterBody.Mark. Opens a cut, or leaves a bruise.
         public void Hurt(float much, Vector3 at, Vector3 way, float deep, HunterDeath by)
         {
-            if (Dead || Body.Heavy)
+            if (Dead || Hunts || Unseen)
                 return;
             Left = Mathf.Max(0f, Left - much);
             (m_SinceHurt, m_From) = (0f, -way);
@@ -91,6 +97,16 @@ namespace BombayBlues.Experiences
             (Dead, By, Left, Gone, m_Bleed) = (true, by, 0f, 0f, 1f);
             Mover.Die(speed);
             Died?.Invoke(this);
+        }
+
+        // Medicine: cuts close, eyes open.
+        public void Heal()
+        {
+            if (Dead)
+                return;
+            (Left, m_Bleed) = (1f, 0f);
+            (Body.Face.Swollen[0], Body.Face.Swollen[1]) = (0f, 0f);
+            Body.Clean();
         }
 
         // Somebody else's blood, on hands and face: 0..1.
@@ -176,15 +192,18 @@ namespace BombayBlues.Experiences
             HunterLife nearest = null;
             foreach (var other in all)
             {
-                if (other == this)
+                if (other == this || other.Unseen)
                     continue;
                 var far = Vector3.Distance(other.Mover.At, Mover.At);
-                if (other.Body.Heavy != Body.Heavy && !other.Dead && far < (Body.Heavy ? prey : threat))
+                // A helper is only half as frightening.
+                if (other.Hunts && !other.Body.Heavy)
+                    far *= 2f;
+                if (other.Hunts != Hunts && !other.Dead && far < (Hunts ? prey : threat))
                 {
-                    if (Body.Heavy) prey = far; else threat = far;
+                    if (Hunts) prey = far; else threat = far;
                     nearest = other;
                 }
-                if (!Body.Heavy && !other.Body.Heavy && other.Dead && other.Gone < 0.1f && far < 14f)
+                if (!Hunts && !other.Hunts && other.Dead && other.Gone < 0.1f && far < 14f)
                     m_SinceSaw = Mathf.Min(m_SinceSaw, 0f);
             }
             m_Danger = threat < Far * 0.8f ? 0f : m_Danger + dt;
@@ -201,7 +220,7 @@ namespace BombayBlues.Experiences
                 face.Fear = Fear(threat);
                 face.Now = Feel(new Sense
                 {
-                    Heavy = Body.Heavy, Held = m_Held > 0f, HoldsSomebody = Mover.Victim != null, Dizzy = Mover.Now == HunterMover.State.Tumble, Threat = threat, Prey = prey, Hunted = m_Hunted, HeldFor = m_Held, SinceHurt = m_SinceHurt,
+                    Heavy = Hunts, Held = m_Held > 0f, HoldsSomebody = Mover.Victim != null, Dizzy = Mover.Now == HunterMover.State.Tumble, Threat = threat, Prey = prey, Hunted = m_Hunted, HeldFor = m_Held, SinceHurt = m_SinceHurt,
                     SinceKill = m_SinceKill, SinceSawDeath = m_SinceSaw, SinceDanger = m_Danger, Left = Left,
                 });
             }

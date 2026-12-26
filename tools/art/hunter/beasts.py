@@ -1,4 +1,4 @@
-# The rest of what somebody can die of in Hunter Inbound: the thing in the flooded cellar, a present, and Bhalu's ears. Our own shapes.
+# The rest of what somebody can die of in Hunter Inbound: the thing in the flooded pit, a present, Bhalu's ears; and what each monster wears. Our own shapes.
 #   blender -b --python beasts.py -- <folder> [pictures]     writes beasts.bytes, read by HunterProps.cs
 import sys, os, struct; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sculpt import *
@@ -33,6 +33,19 @@ EYES = lambda P: np.minimum(*[ell(P, (s * .272, .76, .118), (.058, .058, .058)) 
 def stick(P, a, b, r): a, b = np.array(a, float), np.array(b, float); w = unit(b - a); q = P - (a + b) / 2; y = q @ w; return smax(np.linalg.norm(q - np.outer(y, w), axis=1) - r, np.abs(y) - np.linalg.norm(b - a) / 2, .006)
 RED, PAPER, BOW, FUSE, SPARK, BROWN, CREAM = (.62, .035, .020), (.70, .58, .36), (.85, .55, .03), (.10, .09, .08), (1.6, .75, .10), (.16, .075, .030), (.62, .44, .26)
 three = [(.036 * np.cos(a), .036 * np.sin(a)) for a in np.radians((90, 210, 330))]
+# What each of the seven wears, so that they are told apart by their outline. The head's joint is the middle; the skull is about (0, .10, .13), half .27 wide, .30 deep, .32 high with its fur.
+SK, SR = (0, .10, .13), (.262, .285, .305); shell = lambda P, more=0.: ell(P, SK, tuple(r + more for r in SR)); lean = lambda P, about, deg, axis=1: tilt(P, about, deg, axis)
+def tilt(P, about, deg, axis):  # P seen from a thing that leans
+    a, b = [(1, 2), (0, 2), (0, 1)][axis]; q = P - np.array(about); t = np.radians(deg); o = q.copy(); o[:, a] = q[:, a] * np.cos(t) + q[:, b] * np.sin(t); o[:, b] = -q[:, a] * np.sin(t) + q[:, b] * np.cos(t); return o + np.array(about)
+def drum(P, a, b, r, soft=.008): a, b = np.array(a, float), np.array(b, float); w = unit(b - a); q = P - (a + b) / 2; y = q @ w; return smax(np.linalg.norm(q - np.outer(y, w), axis=1) - r, np.abs(y) - np.linalg.norm(b - a) / 2, soft)
+IRON, BRASS, LENS, LEATHER, BONE, ROOT, NAVY, SAIL, BLACK, YELLOW, LAMP, SILK, HAIRS = (.10, .10, .11), (.55, .34, .08), (.05, .75, .30), (.12, .055, .025), (.62, .54, .38), (.20, .13, .08), (.025, .05, .16), (.62, .60, .52), (.012, .012, .016), (.72, .42, .02), (2.2, 1.7, .8), (.46, .015, .03), (.020, .022, .035)
+eyeglass = [((s * .100, .315, .275), unit((s * .18, .80, .42))) for s in (-1, 1)]
+horn = lambda P, s, n: rope(P, [(s * .17, .06, .33), (s * .33, .05, .42), (s * .45, .10, .55), (s * .40, .20, .72)][:n], [.082, .068, .046, .010][:n] if n == 4 else [.082, .070, .058], 26)
+strand = np.random.default_rng(8); LOCKS = []
+for i in range(30):  # long wet hair, down the sides and the back, two locks across the face
+    t = np.radians(np.linspace(-52, 232, 28)[i] if i < 28 else (70, 112)[i - 28]); side, back = np.cos(t), -np.sin(t); k = strand.uniform(.92, 1.06); low = strand.uniform(-.62, -.34) if i < 28 else -.02
+    LOCKS.append([(side * .05, .08 + back * .05, .455), (side * .215 * k, .09 + back * .23 * k, .36), (side * .305 * k, .10 + back * .335 * k, .13), (side * .315 * k, .09 + back * .34 * k, low * .45), (side * .29 * k + strand.uniform(-.03, .03), .08 + back * .32 * k, low)])
+hat = lambda P: tilt(P, (0, .06, .40), -9, 1)
 # name, joint it turns about, its shapes with their colours, triangles, fineness, box
 PARTS = [
     ('Body', (0, 0, 0), [(hide, shade), (lambda P: teeth(P, arc(17, .205, .315, .82, -.045), -1, .095), TOOTH), (EYES, EYE), (PUPIL, (.01, .01, .01))], 5200, .011, ((-.85, -1.1, -.55), (.85, 1.3, .75))),
@@ -41,6 +54,12 @@ PARTS = [
     ('Stick', (0, 0, 0), [(lambda P: np.min([stick(P, (x, y, -.13), (x, y, .13), .034) for x, y in three], 0), RED), (lambda P: np.min([stick(P, (x, y, s * .128), (x, y, s * .138), .0345) for x, y in three for s in (-1, 1)], 0), PAPER),
         (lambda P: np.maximum(np.min([stick(P, (x, y, -.03), (x, y, .03), .040) for x, y in three], 0), np.abs(P[:, 2]) - .028), BOW), (lambda P: np.min([np.hypot(np.hypot(P[:, 0] - s * .055, (P[:, 2] - .03) * 1.3) - .040, P[:, 1] - .078) - .013 for s in (-1, 1)] + [ell(P, (0, .080, .02), (.022, .02, .022))], 0), BOW),
         (lambda P: rope(P, [(0, 0, .12), (.01, 0, .19), (.05, .01, .23), (.06, .02, .28)], [.008] * 4, 14), FUSE), (lambda P: ell(P, (.06, .02, .29), (.020, .020, .024)), SPARK)], 1500, .005, ((-.14, -.14, -.18), (.14, .14, .36))),
+    ('Goggles', (0, 0, 0), [(lambda P: smax(np.abs(shell(P, .035)) - .012, smax(np.abs(P[:, 2] - .245 - .10 * (P[:, 1] - .1)) - .030, -np.min([drum(P, np.array(c) - n * .2, np.array(c) + n * .2, .085) for c, n in eyeglass], 0), .004), .006), LEATHER), (lambda P: np.min([smax(drum(P, np.array(c) - n * .05, np.array(c) + n * .045, .092), -drum(P, np.array(c) + n * .02, np.array(c) + n * .09, .070), .006) for c, n in eyeglass] + [drum(P, (-.03, .335, .28), (.03, .335, .28), .018)], 0), BRASS), (lambda P: np.min([drum(P, np.array(c), np.array(c) + n * .026, .074) for c, n in eyeglass], 0), LENS)], 1400, .007, ((-.36, -.25, .1), (.36, .5, .46))),
+    ('Horns', (0, 0, 0), [(lambda P: np.minimum(horn(P, 1, 4) + .004 * np.sin(np.linalg.norm(P - np.array((.17, .06, .33)), axis=1) * 120), smax(horn(P, -1, 3), P[:, 2] - .50 + .5 * (P[:, 0] + .40) + .02 * np.sin(P[:, 1] * 90), .006)), lambda P: (lambda k: np.array(ROOT) * (1 - k) + np.array(BONE) * k)(np.clip((np.abs(P[:, 0]) - .18) / .16, 0, 1)[:, None]))], 1400, .008, ((-.6, -.12, .2), (.6, .34, .82))),
+    ('Cap', (0, 0, 0), [(lambda P: ell(tilt(P, (0, .06, .40), 11, 1), (0, .04, .475), (.315, .325, .085)), SAIL), (lambda P: drum(tilt(P, (0, .06, .40), 11, 1), (0, .07, .36), (0, .06, .455), .268), NAVY), (lambda P: ell(tilt(tilt(P, (0, .06, .40), 11, 1), (0, .30, .37), -16, 0), (0, .37, .37), (.20, .13, .016)), BLACK), (lambda P: drum(tilt(P, (0, .06, .40), 11, 1), (0, .32, .425), (0, .352, .425), .040), BRASS)], 1200, .008, ((-.42, -.36, .2), (.42, .58, .65))),
+    ('Helmet', (0, 0, 0), [(lambda P: np.minimum(smax(shell(P, .055), .255 - P[:, 2], .01), smax(np.abs(shell(P, .070)) - .034, np.abs(P[:, 2] - .262) - .011, .006)), YELLOW), (lambda P: smax(shell(P, .078), smax(.27 - P[:, 2], np.abs(P[:, 0]) - .026, .01), .01), YELLOW), (lambda P: drum(P, (0, .30, .36), (0, .43, .36), .078), IRON), (lambda P: ell(P, (0, .425, .36), (.062, .022, .062)), LAMP)], 1400, .008, ((-.42, -.32, .2), (.42, .52, .58))),
+    ('Hair', (0, 0, 0), [(lambda P: np.min([rope(P, q, [.030, .042, .036, .026, .006], 18) for q in LOCKS], 0), lambda P: np.array(HAIRS) * (1 + .8 * np.sin(np.arctan2(P[:, 0], P[:, 1] - .1) * 34))[:, None])], 2600, .011, ((-.48, -.42, -.75), (.48, .55, .55))),
+    ('Topper', (0, 0, 0), [(lambda P: np.minimum(drum(hat(P), (0, .06, .39), (0, .04, .80), .185 + .10 * np.clip(hat(P)[:, 2] - .45, 0, .4)), smax(ell(hat(P), (0, .06, .385 + 0), (.36, .38, .05)), np.abs(hat(P)[:, 2] - .385 - .35 * hat(P)[:, 0]**2) - .012, .008)), BLACK), (lambda P: smax(drum(hat(P), (0, .06, .41), (0, .06, .485), .200), -(hat(P)[:, 2] - .41), .004), SILK), (lambda P: drum(hat(P), (.10, .20, .44), (.13, .245, .44), .038), BRASS)], 1500, .009, ((-.5, -.42, .22), (.5, .55, .95))),
     ('Ears', (0, 0, 0), [(lambda P: np.minimum(*[smax(ell(P, (s * .235, -.05, .305), (.125, .055, .125)), -ell(P, (s * .240, .02, .310), (.085, .045, .085)), .015) for s in (-1, 1)]), lambda P: np.where(np.minimum(*[ell(P, (s * .240, .02, .310), (.090, .055, .090)) for s in (-1, 1)])[:, None] < .006, CREAM, BROWN))], 900, .008, ((-.45, -.2, .1), (.45, .15, .5))),
 ]
 with open(f'{out}/beasts.bytes', 'wb') as fh:
@@ -58,8 +77,8 @@ with open(f'{out}/beasts.bytes', 'wb') as fh:
         print('beast', name, len(P), len(T))
         m = bpy.data.materials.new(name); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = .35; a = o.data.color_attributes.new('c', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.c_[C, np.ones(len(C))].astype(F).ravel()); t = m.node_tree.nodes.new('ShaderNodeAttribute'); t.attribute_name = 'c'; m.node_tree.links.new(t.outputs['Color'], b.inputs['Base Color']); o.data.materials.append(m)
         for q in o.data.polygons: q.use_smooth = True
-        o.location = {'Stick': (1.3, .6, .4), 'Ears': (1.3, -.2, .3)}.get(name, (0, 0, .9))
+        o.location = {'Stick': (1.3, .6, .4), 'Ears': (1.3, -.2, .3), 'Goggles': (-1.2, 2.2, 0), 'Horns': (0, 2.2, 0), 'Cap': (1.2, 2.2, 0), 'Helmet': (-1.2, 3.4, 0), 'Hair': (0, 3.4, .8), 'Topper': (1.2, 3.4, 0)}.get(name, (0, 0, .9))
         if name == 'Jaw':
             from mathutils import Matrix, Vector
             h = Vector(hinge); o.data.transform(Matrix.Translation(h) @ Matrix.Rotation(np.radians(-40), 4, 'X') @ Matrix.Translation(-h))
-if 'pictures' in args: look(out, 'beasts', (0, 0, .9), [((2.6, 2.8, 1.5), 42, (.2, .1, .9)), ((.9, 3.0, .6), 60, (0, .6, .85))], (1100, 750), 24)
+if 'pictures' in args: look(out, 'worn', (0, 2.8, .4), [((0, 7.6, 2.2), 45, None)], (1300, 800), 24); look(out, 'beasts', (0, 0, .9), [((2.6, 2.8, 1.5), 42, (.2, .1, .9)), ((.9, 3.0, .6), 60, (0, .6, .85))], (1100, 750), 24)

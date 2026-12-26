@@ -152,7 +152,7 @@ namespace ProjectBootstrap
             needs.FindPropertyRelative("ScanSurfaces").boolValue = requirements.ScanSurfaces;
         }
 
-        static void BuildScene(DemoSetup setup)
+        internal static void BuildScene(DemoSetup setup)
         {
             StereoBuilder.EnsureFolder(setup.Folder);
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);

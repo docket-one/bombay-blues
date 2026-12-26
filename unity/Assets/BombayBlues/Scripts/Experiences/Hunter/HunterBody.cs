@@ -24,7 +24,7 @@ namespace BombayBlues.Experiences
         public enum Carries { Nothing, InFist, ForHand, OnArm }
 
         static readonly string[] s_Torso = { "Hips", "Belly", "Waist", "Chest", "Neck", "Head", "Crown" };
-        static readonly int s_Lag = Shader.PropertyToID("_Lag"), s_Pupil = Shader.PropertyToID("_Pupil"), s_Own = Shader.PropertyToID("_Own"),
+        static readonly int s_Lag = Shader.PropertyToID("_Lag"), s_Pupil = Shader.PropertyToID("_Pupil"), s_Own = Shader.PropertyToID("_Own"), s_Fade = Shader.PropertyToID("_Fade"),
             s_Cells = Shader.PropertyToID("_Cells"), s_Wound = Shader.PropertyToID("_Wound"), s_Deep = Shader.PropertyToID("_Deep"), s_Feel = Shader.PropertyToID("_Feel"), s_EyeAt = Shader.PropertyToID("_EyeAt");
 
         [SerializeField] SkinnedMeshRenderer[] m_Levels;
@@ -59,6 +59,8 @@ namespace BombayBlues.Experiences
         [NonSerialized] public float Work;
         // Which pieces of the body are still there, a bit each: see Cell.
         [NonSerialized] public int Cells = Whole;
+        // Nearly unseen: 0 solid, 1 gone.
+        [NonSerialized] public float Fade;
         // Somebody pulls the head away from the shoulders, metres.
         [NonSerialized] public Vector3 Neck;
 
@@ -129,6 +131,7 @@ namespace BombayBlues.Experiences
             m_Ready = true;
             Face ??= new HunterFace(GetHashCode());
             Face.Fierce = m_Heavy;
+            m_Worn = GetComponentsInChildren<MeshRenderer>(true);
             for (var i = 0; i < 7; i++)
                 m_Torso[i] = Find(s_Torso[i]);
             m_Jaw = Find("Jaw");
@@ -198,6 +201,8 @@ namespace BombayBlues.Experiences
         }
 
         float m_HeadSize = 1f, m_Wide = 1f;
+        MeshRenderer[] m_Worn;
+        bool m_Bare;
 
         // Flattened between two things: the whole body scaled about a place. One: as it was.
         public void Press(Vector3 about, Vector3 scale)
@@ -400,6 +405,14 @@ namespace BombayBlues.Experiences
             Dress(m_Block, Cells);
             m_Block.SetVector(s_Lag, m_Lag.At);
             m_Block.SetFloat(s_Own, Own ? 1f : 0f);
+            m_Block.SetFloat(s_Fade, Fade);
+            // What it wears and holds can't fade, so it goes with the last of the body.
+            if (Fade > 0.6f != m_Bare)
+            {
+                m_Bare = !m_Bare;
+                foreach (var worn in m_Worn)
+                    worn.enabled = !m_Bare;
+            }
             foreach (var level in m_Levels)
             {
                 if (!level.enabled)

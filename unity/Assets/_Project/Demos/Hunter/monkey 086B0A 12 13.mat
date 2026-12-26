@@ -31,6 +31,7 @@ Material:
     m_Floats:
     - _Cells: 1023
     - _Crack: 0
+    - _Fade: 0
     - _Fine: 8.5
     - _Glow: 0
     - _Long: 0.022

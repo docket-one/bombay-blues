@@ -1,0 +1,299 @@
+using BombayBlues.Input;
+using CardboardXR.Hands;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace BombayBlues.Experiences
+{
+    // From your hands, a controller, keys or the headset's one button to what your body does (docs/references/gilla.md,
+    // "Buttons, settled"). Whatever was used last is in charge, so nothing has to be chosen.
+    public sealed class HunterHands
+    {
+        public enum With { Hands, Pad, Keys, Button }
+
+        // Which hand takes and throws; the other one swings a tool.
+        public bool RightTakes;
+        // Turning by stick or swipe: a step, or without steps.
+        public bool Smooth;
+        public With Now { get; private set; } = With.Hands;
+        // Degrees to turn you by, this frame.
+        public float Turned { get; private set; }
+        public bool Pause { get; private set; }
+
+        const float k_Step = 30f;
+
+        // One hand as the camera sees it, measured against your head and never against the building, which rushes past.
+        sealed class Palm
+        {
+            public bool Seen, Fist;
+            public int Result = -1;
+            public float When, Fast;
+            public Vector3 At, Speed;
+            public float Struck = -9f, Closed, OpenFor;
+        }
+        readonly Palm[] m_Palms = { new(), new() };
+        float m_Go, m_Sure, m_Held, m_Tap = -9f, m_Swiped = -9f, m_Snapped, m_Last;
+        bool m_Pinched, m_Thumb, m_Took, m_Tossed;
+        float m_JumpFor, m_Swipe;
+
+        public void Listen() => BBGestures.Started += Began;
+        public void Deaf() => BBGestures.Started -= Began;
+
+        void Began(int hand, BBGestures.Gesture what)
+        {
+            if (what == BBGestures.Gesture.DoublePinch)
+                m_Pinched = true;
+            else if (what == BBGestures.Gesture.ThumbsUp)
+                m_Thumb = true;
+        }
+
+        // Nothing pressed before counts afterwards.
+        public void Rest()
+        {
+            (m_Go, m_Sure, m_Held, m_JumpFor, m_Swipe) = (0f, 0f, 0f, 0f, 0f);
+            m_Pinched = m_Thumb = m_Took = m_Tossed = false;
+            foreach (var palm in m_Palms)
+                palm.Seen = false;
+        }
+
+        // `head`: your head; `still`: what turns and moves it, so hands can be measured apart from it.
+        public HunterAsk Read(Transform head, Transform still, HunterMatch match, float dt)
+        {
+            (Turned, Pause) = (0f, false);
+            var ask = new HunterAsk();
+            ask.Move.Look = head.forward;
+            var way = Vector2.zero;
+            var you = match.You;
+            var full = you.Mover.Thing != null || you.Mover.Victim != null;
+            Hands(ref ask, ref way, head, still, you, dt);
+            Pad(ref ask, ref way, dt);
+            Keys(ref ask, ref way);
+            if (Application.isMobilePlatform)
+                Button(ref ask, ref way, match, full, dt);
+            // One button throws what is held, and swings the tool when nothing is.
+            ask.Move.Strike = ask.Move.Throw && !full && you.IsBeast;
+            ask.Move.Throw &= full;
+            var flat = Mathf.Atan2(head.forward.x, head.forward.z) * Mathf.Rad2Deg;
+            if (Mathf.Abs(head.forward.y) > 0.98f)
+                flat = head.eulerAngles.y;
+            ask.Move.Way = Quaternion.Euler(0f, flat, 0f) * Vector3.ClampMagnitude(new Vector3(way.x, 0f, way.y), 1f);
+            return ask;
+        }
+
+        // ---- A controller ----
+
+        void Pad(ref HunterAsk ask, ref Vector2 way, float dt)
+        {
+            var pad = Gamepad.current;
+            if (pad == null)
+                return;
+            Pause |= pad.startButton.wasPressedThisFrame;
+            var stick = pad.leftStick.ReadValue();
+            var turn = pad.rightStick.ReadValue().x;
+            if (stick.magnitude > 0.2f || Mathf.Abs(turn) > 0.5f || pad.buttonSouth.isPressed || pad.buttonEast.isPressed || pad.buttonWest.isPressed || pad.buttonNorth.isPressed || pad.rightShoulder.isPressed || pad.rightTrigger.isPressed || pad.leftShoulder.isPressed)
+                Now = With.Pad;
+            if (Now != With.Pad)
+                return;
+            way = stick.magnitude < 0.15f ? Vector2.zero : stick;
+            ask.Move.Sprint = stick.magnitude > 0.8f;
+            // Part of the way is quiet, but never slower than quiet is.
+            if (way != Vector2.zero && !ask.Move.Sprint)
+                way = way.normalized * Mathf.Lerp(0.5f, 1f, stick.magnitude / 0.8f);
+            ask.Move.Jump |= pad.buttonSouth.isPressed;
+            ask.Move.Grab |= pad.rightShoulder.isPressed;
+            ask.Move.Throw |= pad.rightTrigger.ReadValue() > 0.5f;
+            ask.Power |= pad.buttonWest.isPressed || pad.leftShoulder.isPressed;
+            ask.Shake |= pad.buttonEast.isPressed;
+            ask.Call |= pad.buttonNorth.isPressed;
+            ask.Move.Cower |= pad.dpad.down.isPressed;
+            if (Smooth)
+                Turned += Mathf.Abs(turn) > 0.2f ? turn * 130f * dt : 0f;
+            else if (Mathf.Abs(turn) > 0.6f)
+            {
+                if (m_Snapped <= 0f)
+                    (Turned, m_Snapped) = (Turned + k_Step * Mathf.Sign(turn), 0.35f);
+                m_Snapped -= dt;
+            }
+            else
+                m_Snapped = 0f;
+        }
+
+        // ---- A keyboard and mouse ----
+
+        void Keys(ref HunterAsk ask, ref Vector2 way)
+        {
+            var keys = Keyboard.current;
+            if (keys == null)
+                return;
+            Pause |= keys.escapeKey.wasPressedThisFrame;
+            var mouse = Mouse.current;
+            if (keys.anyKey.isPressed || !Application.isMobilePlatform && mouse != null && (mouse.leftButton.isPressed || mouse.rightButton.isPressed || mouse.delta.ReadValue().sqrMagnitude > 4f))
+                Now = With.Keys;
+            if (Now != With.Keys)
+                return;
+            float Axis(UnityEngine.InputSystem.Controls.KeyControl less, UnityEngine.InputSystem.Controls.KeyControl more) => (more.isPressed ? 1f : 0f) - (less.isPressed ? 1f : 0f);
+            way = Vector2.ClampMagnitude(new Vector2(Axis(keys.aKey, keys.dKey) + Axis(keys.leftArrowKey, keys.rightArrowKey), Axis(keys.sKey, keys.wKey) + Axis(keys.downArrowKey, keys.upArrowKey)), 1f);
+            ask.Move.Sprint = !keys.leftCtrlKey.isPressed;
+            ask.Move.Jump |= keys.spaceKey.isPressed;
+            ask.Power |= keys.leftShiftKey.isPressed || keys.eKey.isPressed;
+            ask.Shake |= keys.fKey.isPressed;
+            ask.Call |= keys.qKey.isPressed;
+            ask.Move.Cower |= keys.cKey.isPressed;
+            if (Application.isMobilePlatform || mouse == null)
+                return;
+            ask.Move.Grab |= mouse.leftButton.isPressed;
+            ask.Move.Throw |= mouse.rightButton.isPressed;
+        }
+
+        // ---- The headset's button, when nothing else is there ----
+
+        void Button(ref HunterAsk ask, ref Vector2 way, HunterMatch match, bool full, float dt)
+        {
+            var press = Pointer.current?.press;
+            if (press == null || m_Sure > 0f)
+                return;
+            if (press.isPressed)
+            {
+                Now = With.Button;
+                m_Held += dt;
+                if (m_Held > 0.25f)
+                    (way, ask.Move.Sprint) = (Vector2.up, true);
+                return;
+            }
+            var tapped = m_Held > 0f && m_Held <= 0.25f;
+            m_Held = 0f;
+            if (Now != With.Button)
+                return;
+            // Two taps: your power. One: whatever fits.
+            m_Last += dt;
+            if (tapped && m_Last < 0.4f)
+                ask.Power = true;
+            else if (tapped)
+            {
+                var you = match.You;
+                if (you.Mover.Now == HunterMover.State.Held)
+                    ask.Shake = true;
+                else if (full)
+                    ask.Move.Throw = true;
+                else if (match.Touches(you) != null || you.IsBeast && match.Near(you))
+                    ask.Move.Grab = true;
+                else
+                    m_JumpFor = 0.2f;
+            }
+            if (tapped)
+                m_Last = 0f;
+            m_JumpFor -= dt;
+            ask.Move.Jump |= m_JumpFor > 0f;
+        }
+
+        // ---- Your hands ----
+
+        void Hands(ref HunterAsk ask, ref Vector2 way, Transform head, Transform still, HunterPlayer you, float dt)
+        {
+            var gestures = BBGestures.Instance;
+            var now = Time.unscaledTime;
+            if (gestures == null || gestures.Tracker == null)
+            {
+                m_Sure = 0f;
+                return;
+            }
+            var ahead = still.InverseTransformDirection(head.forward);
+            var facing = Quaternion.Euler(0f, -Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg, 0f);
+            var any = false;
+            var full = you.Mover.Thing != null || you.Mover.Victim != null;
+            for (var i = 0; i < 2; i++)
+            {
+                var palm = m_Palms[i];
+                if (!gestures.IsTracking(i))
+                {
+                    palm.Seen = false;
+                    continue;
+                }
+                any = true;
+                var hand = gestures.Tracker.Hands[i];
+                if (palm.Seen && palm.Result == hand.ResultCount)
+                    continue;
+                var j = hand.ObservedJoints;
+                var middle = still.InverseTransformPoint((j[0] + j[5] + j[9] + j[13] + j[17]) / 5f) - still.InverseTransformPoint(head.position);
+                See(palm, facing * middle, hand.ObservedAt, gestures.IsFist(i) || gestures.IsGrip(i), hand.ResultCount);
+                Stroke(palm, m_Palms[1 - i], now);
+            }
+            m_Sure = any ? 2f : Mathf.Max(0f, m_Sure - dt);
+            Palm left = m_Palms[0], right = m_Palms[1];
+            if (any && (left.Seen && left.Speed.magnitude > 0.5f || right.Seen && right.Speed.magnitude > 0.5f || m_Pinched || left.Fist || right.Fist))
+                Now = With.Hands;
+            m_Go = Mathf.Max(0f, m_Go - dt);
+            m_JumpFor -= dt;
+            if (Now != With.Hands)
+            {
+                m_Pinched = m_Thumb = false;
+                return;
+            }
+            // A stroke carries you for a little over half a second: the body makes the steps between.
+            if (m_Go > 0f)
+            {
+                var hard = Mathf.Max(left.Fast, right.Fast);
+                ask.Move.Sprint = hard > 0.95f;
+                way = Vector2.up * Mathf.Min(1f, m_Go / 0.25f) * (ask.Move.Sprint ? 1f : Mathf.Clamp(hard / 0.9f, 0.55f, 1f));
+            }
+            ask.Move.Jump = m_JumpFor > 0f;
+            // Both before your face: down, and hide behind them.
+            ask.Move.Cower = left.Seen && right.Seen && !left.Fist && !right.Fist && Shields(left) && Shields(right);
+            // Two fists that hold nothing: struggle.
+            var both = left.Seen && right.Seen && left.Fist && right.Fist;
+            ask.Shake = both && !full && Mathf.Min(left.Closed, right.Closed) > 0.33f;
+            Palm take = m_Palms[RightTakes ? 1 : 0], other = m_Palms[RightTakes ? 0 : 1];
+            ask.Move.Grab = take.Seen && take.Fist;
+            // Opened while it moves: thrown. Opened at rest it keeps hold, or a lost hand would drop everything.
+            if (m_Took && !take.Fist && take.Seen && take.Fast > 0.7f)
+                m_Tossed = true;
+            m_Took = take.Seen && take.Fist;
+            ask.Move.Throw = m_Tossed || you.IsBeast && !full && other.Seen && other.Fist && !both;
+            m_Tossed = false;
+            ask.Power = m_Pinched;
+            ask.Call = m_Thumb;
+            m_Pinched = m_Thumb = false;
+            if (m_Swipe != 0f)
+                (Turned, m_Swipe) = (Turned + m_Swipe, 0f);
+        }
+
+        static bool Shields(Palm palm) => palm.At.y > -0.16f && palm.At.magnitude < 0.36f && palm.Speed.magnitude < 0.5f;
+
+        void See(Palm palm, Vector3 at, float when, bool fist, int result)
+        {
+            var gap = when - palm.When;
+            if (!palm.Seen || gap > 0.25f)
+                (palm.Speed, palm.Fast, palm.OpenFor, palm.Closed) = (Vector3.zero, 0f, 0f, 0f);
+            else if (gap > 1e-3f)
+            {
+                palm.Speed = Vector3.Lerp(palm.Speed, (at - palm.At) / gap, 0.6f);
+                palm.Fast = Mathf.Max(palm.Speed.magnitude, palm.Fast * Mathf.Exp(-2.2f * gap));
+                palm.Closed = fist ? palm.Closed + gap : 0f;
+                palm.OpenFor = fist ? 0f : palm.OpenFor + gap;
+            }
+            (palm.At, palm.When, palm.Fist, palm.Seen, palm.Result) = (at, when, fist, true, result);
+        }
+
+        // An open hand drawn towards you, or down, pulls the floor under you.
+        void Stroke(Palm palm, Palm other, float now)
+        {
+            if (palm.Fist || palm.OpenFor < 0.05f)
+                return;
+            var speed = palm.Speed;
+            if (Mathf.Abs(speed.x) > 0.95f && Mathf.Abs(speed.x) > 1.7f * new Vector2(speed.y, speed.z).magnitude && now - m_Swiped > 0.6f)
+            {
+                (m_Swiped, m_Swipe) = (now, k_Step * Mathf.Sign(speed.x));
+                return;
+            }
+            // Both down at once, and hard: up you go.
+            if (speed.y < -0.75f && speed.y < speed.z)
+            {
+                palm.Struck = now;
+                if (now - other.Struck < 0.14f && now - m_Tap > 0.45f)
+                    (m_JumpFor, m_Tap, m_Go) = (0.24f, now, Mathf.Max(m_Go, 0.4f));
+            }
+            if (speed.z < -0.32f || speed.y < -0.45f && speed.z < 0.1f)
+                m_Go = 0.62f;
+        }
+    }
+}
