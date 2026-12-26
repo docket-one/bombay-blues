@@ -525,8 +525,8 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **Next curve** over the right front tyre: an arrow bent like the curve, metres to it, the speed to take it at, and a small arrow if another follows. Amber shortly before you must brake, red with "Brake" when you must. Facing the wrong way, it says so. It never brakes or steers. M or D-pad left puts both away. [Seen from the seat](../reports/screens/night-circuit/map.jpg).
 - **Checks:** a pretend driver, flat out until the sign says Brake and 0.3 s late, got round all nine circuits, dry and in rain, without meeting a wall, 6 to 10 percent slower than the best rival's pace. Three test races in the real game. EditMode 783 of 785; the two others, HunterRoundTests.NeitherSideAlwaysWins, ran past their three-minute limit on a busy PC, with no wrong result.
 - **Downsides:** the plates hide the front tyres; you look about 20 degrees aside for them, untested in a headset; the speed is for the racing line; no sound and no line on the road; not tried with a real controller or on a phone.
-- **PC build:** waits for the phone build of Hunter Inbound to finish; two at once need more memory than this PC has.
+- **PC build:** `unity/Builds/NightCircuit-PC` (not in git), 18:15, 372 MB, no errors. Opened on the PC, runs.
 - **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
-- Next: the PC build, then the founder plays it.
+- Next: the founder plays it; then frame rate and heat on the Moto G57.
 
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
