@@ -165,6 +165,7 @@ namespace BombayBlues.Experiences
             (m_Time, m_Stuck, m_Record, m_Limiter, m_Told) = (0f, 0f, false, false, 0);
             (m_Halt, m_Watch, m_Still) = (new CircuitHalt(), new CircuitWatch(), null);
             Dim(0f);
+            Chart();
             m_Hands = new CircuitHands();
         }
 
@@ -610,6 +611,12 @@ namespace BombayBlues.Experiences
                 {
                     m_Pits.Next = (CircuitTyre)(((int)m_Pits.Next + 1) % 3);
                     Say($"Next stop: {s_Tyres[(int)m_Pits.Next]} tyres", 1.6f);
+                }
+                else if (Either(pad?.dpad.left.wasPressedThisFrame, keys?.mKey.wasPressedThisFrame))
+                {
+                    m_Shows = !m_Shows;
+                    PlayerPrefs.SetInt(k_Shows, m_Shows ? 1 : 0);
+                    Plates();
                 }
                 // From outside is for trying it on a flat screen only: in a headset it would drag your eyes about.
                 else if (!Application.isMobilePlatform && Either(pad?.rightShoulder.wasPressedThisFrame, keys?.cKey.wasPressedThisFrame))

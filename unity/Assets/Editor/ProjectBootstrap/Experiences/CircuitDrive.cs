@@ -214,6 +214,21 @@ namespace ProjectBootstrap
                     s_Next = time + 7f;
                     Snap($"steer-{s_Steered++}-{(s_Press > 0f ? "right" : "left")}");
                 }
+                // The map away for three seconds and back.
+                if (mode == "Racing" && !Backs && (time is > 33f and < 33.05f || time is > 36f and < 36.05f))
+                    held.Add(Key.M);
+                if (mode == "Racing" && !Backs && !Get<CircuitWatch>("m_Watch").On && (time is > 35f and < 35.05f || time is > 38f and < 38.05f))
+                {
+                    if (Get<RectTransform>("m_Where").gameObject.activeSelf == time < 36f)
+                        throw new Exception("M does not put the map away and bring it back");
+                    Snap(time < 36f ? "map-off" : "map-on");
+                }
+                // The next curve's sign, each colour twice.
+                if (mode == "Racing" && time > 12f && Get<CircuitAhead>("m_Ahead") is var sign && !Get<CircuitWatch>("m_Watch").On && car.Speed > 25f && time > s_Signed && s_Signs[(int)sign.Now] < 2)
+                {
+                    s_Signed = time + 2.3f;
+                    Snap($"sign-{sign.Now}-{s_Signs[(int)sign.Now]++}");
+                }
                 if (s_Knocked > 0 && --s_Knocked == 0)
                     Snap("knock-" + s_Knocks);
                 if (Wins && mode == "Racing" && time > 30f)
@@ -269,6 +284,8 @@ namespace ProjectBootstrap
         static int s_Knocks, s_Views, s_View;
         static readonly System.Collections.Generic.List<string> s_Moments = new();
         static float s_Held, s_Press;
+        static readonly int[] s_Signs = new int[3];
+        static float s_Signed;
 
         static bool Backs => SessionState.GetBool(k_Armed + "back", false);
         static int s_Backing;
@@ -299,6 +316,15 @@ namespace ProjectBootstrap
                 Debug.Log($"[Drive] forward again at {car.Forward * 3.6f:F0} km/h, reverse {car.Reverse}");
                 if (car.Reverse || car.Forward < 3f)
                     throw new Exception("it does not go forward again");
+                car.Put(car.Round, 0f, 0f);
+                // The hill it stands on now climbs the other way.
+                (car.Yaw, car.Nose, car.Lean) = (car.Yaw + Mathf.PI, -car.Nose, -car.Lean);
+            }
+            if (t == 250)
+            {
+                Snap("wrong-way");
+                if (!Get<TMPro.TMP_Text>("m_Far").text.StartsWith("Turn"))
+                    throw new Exception("not told it faces the wrong way");
                 EditorApplication.Exit(0);
             }
             return t < 40 ? new[] { Key.UpArrow } : t < 60 ? Array.Empty<Key>() : t < 110 ? new[] { Key.DownArrow } : t < 150 ? new[] { Key.DownArrow, Key.RightArrow } : new[] { Key.UpArrow, Key.LeftArrow };

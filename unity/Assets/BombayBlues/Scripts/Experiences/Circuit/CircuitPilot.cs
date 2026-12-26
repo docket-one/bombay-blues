@@ -63,6 +63,9 @@ namespace BombayBlues.Experiences
 
         public float Fast(float round) => m_Fast[(int)Mathf.Repeat(round, m_Fast.Length) % m_Fast.Length] * Bold;
 
+        // What the bend itself allows here (m/s), braking for others apart.
+        public float Corner(float round) => m_Corner[(int)Mathf.Repeat(round, m_Corner.Length) % m_Corner.Length];
+
         float m_Aside, m_Behind = 999f;      // metres moved over for others; the speed that keeps off the car in front
 
         readonly (float across, bool beside)[] m_Near = new (float, bool)[8];

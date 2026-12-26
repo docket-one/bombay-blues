@@ -77,41 +77,135 @@ namespace BombayBlues.Experiences
                 Destroy(m_Drawn);
         }
 
-        // The circuit from above, its start in amber.
+        CircuitAhead m_Ahead;
+        const float k_Margin = 0.89f;      // how much of its square the map fills
+
+        // The circuit from above, slow bends in red, middling ones in amber, and a bar across the start. The menu and the race
+        // show the same picture.
         void Chart()
         {
-            if (m_Mapped == m_Which)
+            var one = m_Which * 2 + (m_Condition == 2 ? 1 : 0);
+            if (m_Mapped == one)
                 return;
-            m_Mapped = m_Which;
+            m_Mapped = one;
             var line = Circuit.Line;
-            Vector2 low = Vector2.one * 9999f, high = -low;
-            for (var s = 0f; s < line.Length; s += 10f)
-            {
-                var p = line.Middle(s);
-                (low, high) = (Vector2.Min(low, new Vector2(p.x, p.z)), Vector2.Max(high, new Vector2(p.x, p.z)));
-            }
-            var scale = (k_Map - 28f) / Mathf.Max(high.x - low.x, high.y - low.y);
+            m_Ahead = new CircuitAhead(line, m_Condition == 2 ? 1f : 0f);
             var ink = new Color32[k_Map * k_Map];
             for (var i = 0; i < ink.Length; i++)
                 ink[i] = new Color32(247, 243, 238, 0);
-            void Dot(float s, float reach, Color32 color)
+            void Dot(Vector3 p, float reach, Color32 color)
             {
-                var p = line.Middle(s);
-                var at = (new Vector2(p.x, p.z) - (low + high) / 2f) * scale + Vector2.one * (k_Map / 2f);
-                for (var y = (int)(at.y - reach - 1f); y <= at.y + reach + 1f; y++)
-                    for (var x = (int)(at.x - reach - 1f); x <= at.x + reach + 1f; x++)
+                var at = (m_Ahead.Spot(p) * k_Margin + Vector2.one * 0.5f) * k_Map;
+                for (var y = Mathf.Max(0, (int)(at.y - reach - 1f)); y <= Mathf.Min(k_Map - 1, at.y + reach + 1f); y++)
+                    for (var x = Mathf.Max(0, (int)(at.x - reach - 1f)); x <= Mathf.Min(k_Map - 1, at.x + reach + 1f); x++)
                     {
                         var alpha = (byte)(255f * Mathf.Clamp01(reach + 0.5f - (new Vector2(x, y) - at).magnitude));
                         ref var here = ref ink[y * k_Map + x];
-                        if (alpha > here.a || color.b < 100 && alpha > 128)
+                        if (alpha >= here.a && alpha > 0)
                             here = new Color32(color.r, color.g, color.b, alpha);
                     }
             }
-            for (var s = 0f; s < line.Length; s += 1f / scale)
-                Dot(s, 3.2f, new Color32(247, 243, 238, 255));
-            Dot(0f, 7f, new Color32(233, 162, 59, 255));
+            // The road itself is quiet, so the cars on it stand out.
+            Color32[] colours = { new(158, 156, 160, 255), s_Warn, s_Bad };
+            var start = new Color32(247, 243, 238, 255);
+            // The slowest last, so no straight close by is drawn over them.
+            for (var colour = 0; colour < 3; colour++)
+                for (var s = 0f; s < line.Length; s += 3f)
+                    if (m_Ahead.Colour(s) == colour)
+                        Dot(line.Middle(s), colour == 0 ? 3f : 4f, colours[colour]);
+            var across = Vector3.Cross(Vector3.up, line.Along(0f)) * (m_Ahead.Wide / k_Map);
+            for (var k = -10f; k <= 10f; k += 0.5f)
+                Dot(line.Middle(0f) + across * k, 1.8f, start);
             m_Drawn.SetPixels32(ink);
             m_Drawn.Apply();
+        }
+
+        // ---- Where you are and what comes next: two plates over the front tyres, which hide the road there anyway ----
+
+        const string k_Shows = "bb.circuit.map";
+        static readonly Color s_You = new(0.36f, 0.80f, 1f), s_Rival = new(1f, 1f, 1f, 0.95f), s_Rim = new(0.02f, 0.03f, 0.06f, 0.9f), s_Plate = new(0.02f, 0.03f, 0.06f, 0.78f);
+        bool m_Shows;
+        RectTransform m_Where, m_Next;
+        Image[] m_Dots;
+        CircuitArrow m_Mine, m_Round, m_Bend, m_After;
+        TMP_Text m_Far, m_Fast;
+        Image m_Sign;
+
+        void BuildPlates()
+        {
+            m_Shows = PlayerPrefs.GetInt(k_Shows, 1) == 1;
+            // A canvas of its own for each: what moves there must not redraw the row.
+            RectTransform Plate(string name, float x)
+            {
+                var plate = BB.Group(name, m_Hud, new Vector2(x, -1f), Vector2.one * k_Plate);
+                plate.gameObject.AddComponent<Canvas>();
+                // As large as the mirror above and the row beside it leave room for.
+                plate.localScale = Vector3.one * 1.16f;
+                plate.localRotation = Quaternion.Euler(0f, x < 0f ? -20f : 20f, 0f);
+                return plate;
+            }
+            CircuitArrow Arrow(RectTransform on, string name, Vector2 at, float size, Color color)
+            {
+                var arrow = new GameObject(name, typeof(RectTransform)).AddComponent<CircuitArrow>();
+                arrow.transform.SetParent(on, false);
+                (arrow.rectTransform.anchoredPosition, arrow.rectTransform.sizeDelta, arrow.color, arrow.raycastTarget) = (at, Vector2.one * size, color, false);
+                return arrow;
+            }
+            m_Where = Plate("Map", -k_Aside);
+            BB.Surface("Back", m_Where, Vector2.zero, Vector2.one * k_Plate, s_Plate, 18f);
+            var map = new GameObject("Circuit", typeof(RectTransform)).AddComponent<RawImage>();
+            map.transform.SetParent(m_Where, false);
+            (map.texture, map.raycastTarget, map.rectTransform.sizeDelta) = (m_Drawn, false, Vector2.one * k_Plate);
+            m_Dots = new Image[m_Stage.Most];
+            for (var i = m_Dots.Length - 1; i > 0; i--)
+                m_Dots[i] = BB.Surface("Rival", m_Where, Vector2.zero, Vector2.one * 8f, s_Rival, 4f);
+            m_Round = Arrow(m_Where, "Rim", Vector2.zero, 44f, s_Rim);
+            m_Mine = Arrow(m_Where, "You", Vector2.zero, 32f, s_You);
+            m_Mine.Bare = m_Round.Bare = true;
+            m_Next = Plate("Next curve", k_Aside);
+            m_Sign = BB.Surface("Back", m_Next, Vector2.zero, Vector2.one * k_Plate, s_Plate, 18f);
+            m_Bend = Arrow(m_Next, "Curve", new Vector2(-14f, 32f), 112f, BBTheme.OnSurface);
+            m_After = Arrow(m_Next, "And then", new Vector2(66f, 62f), 46f, BBTheme.OnSurfaceVariant);
+            m_Far = BB.Text("How far", m_Next, "", BBTheme.Type.Title2, new Vector2(0f, -41f), new Vector2(k_Plate, 42f), BBTheme.OnSurface);
+            m_Far.fontSize = 32f;
+            m_Fast = BB.Text("How fast", m_Next, "", BBTheme.Type.Headline, new Vector2(0f, -73f), new Vector2(k_Plate, 28f), BBTheme.OnSurface);
+            m_Fast.fontSize = 20f;
+        }
+
+        const float k_Plate = 190f, k_Aside = 396f;
+
+        void Plates()
+        {
+            var you = m_Stage.Cars[0];
+            m_Where.gameObject.SetActive(m_Shows);
+            // Behind the pit wall there is nothing to steer for but your box.
+            m_Next.gameObject.SetActive(m_Shows && m_Mode is Mode.Racing or Mode.Countdown && m_Halt.Why == CircuitEnd.None && !m_Line.InPits(you.Round, you.Across));
+            if (!m_Shows)
+                return;
+            Vector2 Spot(CircuitCar car) => m_Ahead.Spot(car.At) * (k_Margin * k_Plate);
+            for (var i = 1; i < m_Dots.Length; i++)
+            {
+                var car = i < m_Stage.Cars.Length ? m_Stage.Cars[i] : null;
+                m_Dots[i].enabled = car is { Gone: false };
+                if (m_Dots[i].enabled)
+                    m_Dots[i].rectTransform.anchoredPosition = Spot(car);
+            }
+            m_Mine.rectTransform.anchoredPosition = m_Round.rectTransform.anchoredPosition = Spot(you);
+            m_Mine.rectTransform.localRotation = m_Round.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -you.Yaw * Mathf.Rad2Deg);
+            m_Ahead.Look(you);
+            // Turned round after a spin, no curve matters before that.
+            var wrong = Vector3.Dot(you.Ahead, m_Line.Along(you.Round)) < -0.3f && !you.Reverse;
+            var call = wrong ? CircuitAhead.Call.Soon : m_Ahead.Now;
+            var ink = call == CircuitAhead.Call.Clear ? BBTheme.OnSurface : call == CircuitAhead.Call.Soon ? s_Warn : Color.white;
+            m_Sign.color = call == CircuitAhead.Call.Brake ? new Color(0.80f, 0.10f, 0.08f, 0.94f) : s_Plate;
+            (m_Bend.Turn, m_Bend.color, m_Far.color) = (wrong ? 180f : m_Ahead.Next.Turn, ink, ink);
+            m_After.enabled = !wrong && m_Ahead.Then != null;
+            if (m_Ahead.Then is { } then)
+                m_After.Turn = then.Turn;
+            var left = m_Ahead.Left;
+            m_Far.text = wrong ? "Turn round" : call == CircuitAhead.Call.Brake ? "Brake" : left <= 0f ? "Now" : $"{(left > 100f ? Mathf.Round(left / 10f) * 10f : Mathf.Ceil(left / 5f) * 5f):0} m";
+            m_Fast.text = wrong ? "Wrong way" : m_Ahead.Flat ? "Full speed" : $"{Mathf.Round(m_Ahead.Speed * 0.72f) * 5f:0} km/h";
+            m_Fast.color = call == CircuitAhead.Call.Brake ? Color.white : BBTheme.OnSurface;
         }
 
         // Everything you need while racing in one slim row, low in the view, over the car's nose and never over the road.
@@ -135,6 +229,7 @@ namespace BombayBlues.Experiences
             m_Car = Cell("Car", 236f, 80f);
             m_Under = BB.Surface("Under", m_Hud, new Vector2(0f, 41f), new Vector2(300f, 40f), new Color(0.02f, 0.03f, 0.06f, 0.78f), 20f);
             m_Said = BB.Text("Call", m_Hud, "", BBTheme.Type.Title1, new Vector2(0f, 42f), new Vector2(700f, 40f), BBTheme.OnSurface);
+            BuildPlates();
             // The car leans and shakes under the row and must never cut into it; spray and smoke must not hide the menu.
             Over(m_Hud, 4000);
             Over(m_Menu, 3030);
@@ -143,12 +238,14 @@ namespace BombayBlues.Experiences
         // Drawn over whatever stands nearer. The menu comes before the pointer, which has 4000.
         void Over(Transform all, int queue)
         {
+            // One for every shape: a material each would cost the phone a separate draw for every dot on the map.
+            var shape = new Material(m_OverShape) { renderQueue = queue };
             foreach (var graphic in all.GetComponentsInChildren<Graphic>(true))
             {
                 if (graphic is TMP_Text text)
                     text.fontMaterial = new Material(text.fontSharedMaterial) { shader = m_OverText, renderQueue = queue };
                 else
-                    graphic.material = new Material(m_OverShape) { renderQueue = queue };
+                    graphic.material = shape;
             }
         }
 
@@ -188,8 +285,8 @@ namespace BombayBlues.Experiences
                 return;
             }
             m_Hint.text = (Gamepad.current != null
-                ? "Right trigger: accelerate    Left trigger: brake, hold to reverse    Left stick: steer    X: drift\nY: back on the road    D-pad down: pit limiter    D-pad up: next tyres    Start: pause    R1: outside view"
-                : "Arrows or W A S D: drive    Down or S when stopped: reverse    Space: drift\nR: back on the road    L: pit limiter    T: next tyres    Esc: pause    C: outside view    Mouse: look round")
+                ? "Right trigger: accelerate    Left trigger: brake, hold to reverse    Left stick: steer    X: drift\nY: back on the road    D-pad down: pit limiter    D-pad up: next tyres    Start: pause    R1: outside view    D-pad left: map off"
+                : "Arrows or W A S D: drive    Down or S when stopped: reverse    Space: drift\nR: back on the road    L: pit limiter    T: next tyres    Esc: pause    C: outside view    M: map off")
                 + $"\nEverybody pits once, or gets +{CircuitPits.Missed:0} s: left, before the start line. Under 80 km/h, and stop on the marks.";
         }
 
@@ -322,6 +419,7 @@ namespace BombayBlues.Experiences
             if (Choosing || (m_Shown -= Time.deltaTime) > 0f)
                 return;
             m_Shown = 0.1f;
+            Plates();
             m_Place.text = $"{place}<size=72%>/{m_Stage.Cars.Length}</size>";
             m_LapText.text = $"Lap {lap}/{Laps}";
             m_TimeText.text = Clock(m_Times.LapTime(m_Time)) + (penalty > 0f ? $" <color=#FF6B5C>+{penalty:0}</color>" : "");

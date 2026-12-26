@@ -207,6 +207,38 @@ All of it was true, and each had a cause in the code.
 - The steering helps less in a small slide than before, so the tail is a little livelier.
 
 
+## Knowing the way: the map and the next curve, 26 December
+
+The founder: "what would help is a navigation or map with my position on it. I am not aware of the curves etc and it impacts my performance". Until now the circuit's shape was only in the menu, and nothing told you what came next.
+
+**What others do**
+
+| Game | What it shows | What is said about it |
+|---|---|---|
+| [Gran Turismo 7 in the headset](https://www.change.org/p/gran-turismo-7-enhance-the-heads-up-display-hud-for-playstation-vr2) | less than on a flat screen | a petition with 455 names misses, first of all, where you are on the full track, with lap times and rivals' places |
+| [EA Sports WRC](https://www.ea.com/games/ea-sports-wrc/wrc-24/news/ea-sports-wrc-beginners-guide) (search summary, page not read) | an icon of the next turn with the metres to it | a simpler set of notes exists for players the full one overwhelms |
+
+Players' forum threads on this (GTPlanet, EA) would not open for us, so they are not counted here.
+
+We take: the whole circuit with you on it, and one sign for the next curve with its distance. We do better: the sign knows your car, so it gives a speed for rain, worn tyres and damage, and turns red when you must brake.
+
+[Seen from the seat](../../reports/screens/night-circuit/map.jpg): slow down soon, brake now, the grid in rain, and facing the wrong way.
+
+| | What it is |
+|---|---|
+| **The map,** over the left front tyre | The whole circuit, always the same way up. Slow bends (under 130 km/h) red, middling ones (under 220) amber. You are the blue arrow, rivals are dots. The menu shows the same map |
+| **The next curve,** over the right front tyre | An arrow bent as the curve bends, metres to it, the speed to take it at. A small second arrow if another follows within 45 m. White, then amber about a second and a half before you must brake, then a red plate that says Brake |
+| **Facing the wrong way** | It says so |
+| **Off and on** | M, or D-pad left. It stays as you left it |
+
+**Checked.** A pretend driver who knows nothing of the circuit, flat out until the sign says Brake and 0.3 s late at that (only the steering is done for it), gets round all nine circuits, dry and in rain, without meeting a wall. That is 6 to 10 percent slower than the best rival's own pace, so the sign keeps you on the road; beating the front of the field still takes learning when to brake later than it says.
+
+**Shortcuts, and what they cost**
+- **The plates hide the front tyres,** so a tyre that glows or bursts is seen on the row and heard, less on the tyre itself. M puts them away.
+- **You look down and aside for them,** about 20 degrees each way. On a phone in a headset that is untested; the red plate is large so that the corner of your eye catches it.
+- **The speed is for the racing line.** From the wrong side of the road the same bend is tighter.
+- **No sound with it yet,** and no line painted on the road.
+
 ## What people like and dislike
 
 | Source | Liked | Disliked |
@@ -262,6 +294,7 @@ No free car model may be shared in a public repository: the good ones carry mark
 | Pit limiter, on or off | | D-pad down | L |
 | Tyres for the next stop | | D-pad up | T |
 | Back on the road | | Y | R |
+| Map and next curve, off or on | | D-pad left | M |
 | Pause | | Start | Escape |
 | When the car is finished: tow, retire, race again | point and pinch | A, X, Y | Enter, T, R |
 | Retire, from the pause menu | point and pinch | X twice | T twice |
