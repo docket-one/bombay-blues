@@ -476,4 +476,14 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
 - Next: the founder plays it; then hands, comfort, heat and frame rate on the Moto G57; then online.
 
+## 2026-12-26 | lane/founder | 24488f2 | Night Circuit: reverse
+
+- **The founder, after playing:** "reverse option is not there". True: the brake only stopped the car.
+- **Now:** once the car stands, hold Down, S or the left trigger and it backs away, up to 30 km/h, with R on the dash. Accelerate and it stops, then goes forward. In the pit lane and on fire it takes a new press, so holding the brake there never moves you; past your box you can now back into it. Backing into somebody is your fault, by the referee's rules.
+- **Found on the way:** a car standing in gravel or on wet grass often couldn't move at all, either way (102 of 106 in wet gravel). Now none of about 1,000 test spots on nine circuits holds a car, for rivals too.
+- **Checks:** 660 of 661 EditMode tests passed, all of Night Circuit's among them. The one failure is Hunter Inbound's unfinished entry in the app's list, another session's work; its whole-round tests were left out, too slow while that work goes on. In the real game the car backed 18 m off a wall in 3 s and drove on ([pictures](../reports/screens/night-circuit/reverse.jpg)). 18 whole races: 20 of 20 rivals stopped, nobody lost.
+- **Downsides:** rivals don't reverse yet; a stuck one is still put back on the road. Everybody gets off the line a little quicker. Reverse was checked with keys only, not a controller. Nothing has run on a phone.
+- **PC build** renewed: `unity/Builds/NightCircuit-PC` (not in git).
+- **Next:** the founder plays it; then frame rate and heat on the Moto G57.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
