@@ -529,4 +529,18 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
 - Next: the founder plays it; then frame rate and heat on the Moto G57.
 
+## 2026-12-26 | lane/founder | ff2421c | Hunter Inbound: walking with your own hand, and hands read twice as often
+
+- **The founder, playing on the Moto G57:** "my hand detection has improved but i have trouble moving", "my strides should be much faster and longer", "not at all able to move as monster".
+- **Why:** they pull as if on a rope, so the hand closes on its way down. Only pulls of an open hand counted: on their own recorded minute the game moved them 3 % of the time, at about a third of full speed. The monster uses the same hands; nothing else held it, but for some 9 seconds at the start of a round.
+- **Now:** any arm coming down counts, open or closing. A normal pull is full speed (9.6 m/s), one carries you about 6 m, in a row about 10. A hand held still stops you; slow pulls are quiet. On that recording: moving 76 to 90 % of the main stretches of walking.
+- **Detection:** hands are followed on a thread of their own, a lost one gets two more looks, the arm tells left from right, and the game is drawn at a steady 30 a second while hands are followed. The recording played back on the phone, one hand: 21 looks and 14 hand positions a second, before 14 and 7. With two hands in view only a little better.
+- **Checks:** 171 hand and movement tests pass. All of EditMode: 794 of 796; EveryNightCanBePlayed(9) and (10) ran out of time, and passed when run again alone. Earlier today it was 7 and 11.
+- **On the phone:** the build of 21:57 (detection, old walking) was played. **The walking is built (22:25, not in git) but not installed: the founder needs the phone. Not played yet.**
+- **Downsides:** below the 60 fps gate on purpose while hands are followed, so turning the head is less smooth, and the picture is softer; lowering your hand to rest takes a short step; nothing can be picked up at a run; very fast swings still lose the hand; about 0.1 s behind; heat is not solved.
+- **Open:** bot rounds at the school now and then stall until time runs out, on other nights each time.
+- **Private:** the founder's camera recording is on the phone and this PC only, and is deleted when the tracking work is done.
+- **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
+- Next: install when the founder says the phone is free; they play as monkey and as monster; read the log; then heat and frame rate.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
