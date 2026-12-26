@@ -502,4 +502,20 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
 - Next: the founder plays the school and dunks somebody; then hands, comfort, heat and frame rate on the Moto G57; then online.
 
+## 2026-12-26 | lane/founder | 86019d2, e13ce14, d10b2ee | Hunter Inbound: hands on the phone
+
+- **The founder, on the Moto G57, without a headset, the phone held in one hand:** "poor hand detection", "both hands not detected simultaneously", "my character is always moving", "only my hands should be detected and shown ... right hand as right and left as left", then of the version of 15:51: "not able to properly follow hand and do actions - detection also not accurate".
+- **Rule since then:** every move has a one-hand version, because the other hand holds the phone.
+- **Why it ran by itself:** the guessed distance of a still hand leaps by centimetres and counted as pulls. A pull must now get somewhere over several looks, and distance counts only as far as the hand's size in the picture agrees.
+- **Why the hand didn't follow:** the arm was scaled from the shoulder and trailed behind the running body, 14 to 22 degrees off; now about 2, at any speed (PC tests). It was also smoothed twice, and the fingers on screen didn't close with yours. All changed.
+- **Why actions failed:** a fist counted for 0.12 s only. Closed up to a second too soon it still grabs now; a hand lost in the middle of a throw still throws.
+- **Detection:** the search for a second hand no longer holds up the first; one empty picture no longer drops a hand; a 10 ms shutter instead of 30 while hands are played with; a hint when hands leave at the bottom of the view.
+- **Also:** only your own hands are shown, right as right; friends grow bolder late at night, so nights 4 and 9 no longer stall; the bots no longer fall into the sea on night 5.
+- **Checks:** all 748 EditMode tests pass on the PC. **On the phone:** the version of 15:51 kept a hand for a median of about 0.65 s, 45 of 96 losses in the lowest third of the picture, both hands together in 118 pictures or more, severe heat and 30 fps. The new version (d10b2ee) is installed and opens; **not played yet, so none of its gains are proven there.**
+- **Measuring:** this build changes between the short and the normal shutter every 20 seconds, to see which one keeps a hand longer.
+- **Downsides:** the camera itself hands its pictures over about 0.1 s late; the hand overshoots a little when you stop suddenly; the short shutter is darker and noisier; an arm disappears when the camera loses the hand; hands first costs heat, which is not solved.
+- **Waiting for the founder:** whether up to a minute of the back camera may be recorded while playing (kept on the phone and this PC, never uploaded, deleted afterwards), to replay real hands on the PC. The recorder is built and off.
+- **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
+- Next: the founder plays it; read the phone's log; choose the shutter; then heat and frame rate.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
