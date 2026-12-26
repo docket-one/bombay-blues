@@ -66,17 +66,27 @@ namespace CardboardXR.Stereo
         }
 
         public static int PlaybackRate(int original, int level, bool still) =>
-            still && level >= Moderate ? Mathf.Min(30, Fps(original, level)) : Fps(original, level);
+            still && level >= Moderate || HandsFollowed ? Mathf.Min(30, Fps(original, level)) : Fps(original, level);
 
         // While a game is played with hands they are its controls: they go before heat, until it is critical.
         public static bool HandsFirst { get; set; }
         static bool Favoured => HandsFirst && Current < Critical;
-        // How often a second hand is looked for then, in seconds.
-        public const float SecondHand = .12f;
+        // How often hands are looked for then, in seconds; and the second one, by how long ago two were in view. Each look
+        // for a second hand takes the graphics chip from the one that is followed.
+        const float k_Look = .12f, k_TwoFor = 5f;
+        static float s_LookForSecond = .3f;
+        public static float SecondHand(float sinceTwo) => sinceTwo < k_TwoFor ? k_Look : s_LookForSecond;
+        // While they are followed, and a little longer, the picture is drawn 30 times a second and as small as on a warm phone:
+        // the chip that draws it also finds the hands. On the Moto G57, with the same recorded hands, 60 a second came out as an
+        // uneven 40, and the game got 7 hand positions a second; a steady 30 gives it 14. With a controller nothing changes.
+        static float s_HandSeen = float.NegativeInfinity;
+        public static void HandSeen() => s_HandSeen = Time.unscaledTime;
+        public static bool HandsFollowed => Favoured && Time.unscaledTime - s_HandSeen < 20f;
+        public static int Drawn => HandsFollowed ? Mathf.Max(Current, Moderate) : Current;
 
         public static float HandInterval => Favoured ? 0 : Current switch { 0 => 0, 1 => 1f/24, Moderate => 1f/22, Severe => 1f/18, _ => 1f/12 };
         public static bool SearchesForBoth => Favoured;
-        public static float SearchInterval => Favoured ? SecondHand : Current switch { 0 => 0, 1 => .20f, Moderate => .23f, Severe => .25f, _ => .33f };
+        public static float SearchInterval => Favoured ? k_Look : Current switch { 0 => 0, 1 => .20f, Moderate => .23f, Severe => .25f, _ => .33f };
 
         AndroidJavaObject power;
         float next, memoryUntil, nextLog;
@@ -91,6 +101,8 @@ namespace CardboardXR.Stereo
         {
             ReportQuietFilm(false);
             Current = Level = 0;
+            // In milliseconds as a launch option, so that two runs can be compared.
+            s_LookForSecond = LaunchOptions.GetInt("handSecond", 300) / 1000f;
             Forecast = float.NaN;
 #if UNITY_ANDROID && !UNITY_EDITOR
             nextForecast = 0;

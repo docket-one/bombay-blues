@@ -362,7 +362,7 @@ namespace BombayBlues.Experiences
 
         static readonly string[] s_Controls =
         {
-            "Run where you look|Pull an open hand towards you, again and again|Left stick, all the way|W A S D", "Go quietly|Pull slowly|Left stick, half way|Hold Ctrl", "Jump, and again off walls|Flick your hand up|A|Space",
+            "Run where you look|Reach out and pull down, again and again|Left stick, all the way|W A S D", "Go quietly|Pull slowly|Left stick, half way|Hold Ctrl", "Jump, and again off walls|Flick your hand up|A|Space",
             "Take, catch, doors|Close your hand on it|Right bumper|Left button", "Throw, or strike|Open it moving; swing your fist|Right trigger|Right button", "Your power|Two quick pinches|X or left bumper|Shift",
             "Shake free, once a round|Close your fist|B|F", "Whistle, or roar|Thumb up|Y|Q", "Turn|Swipe sideways|Right stick|Mouse",
         };
@@ -719,7 +719,7 @@ namespace BombayBlues.Experiences
         {
             m_Task = m_Lesson switch
             {
-                0 => Do("Reach out, open hand, and pull the floor towards you. Again!", "Left stick: run where you look", "W: run. The mouse turns you", "Hold the button: run where you look"),
+                0 => Do("Reach out, grab the air and pull it down to you. Again!", "Left stick: run where you look", "W: run. The mouse turns you", "Hold the button: run where you look"),
                 1 => Do("Now slowly: quiet hands are not heard", "Half the stick: quiet hands are not heard", "Hold Ctrl and W: quiet hands are not heard", "This button can't go quietly. Run on"),
                 2 => Do("Flick your hand up: jump", "A: jump", "Space: jump", "Tap: jump"),
                 3 => Do("Run at a wall and flick up. Again off it", "Run at a wall and press A. Again off it", "Run at a wall and press Space. Again off it", "Run at a wall, let go and tap"),

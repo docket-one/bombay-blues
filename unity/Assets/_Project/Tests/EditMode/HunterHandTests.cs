@@ -279,6 +279,70 @@ namespace CardboardXR.Tests
             return new Vector3(0.1f, -0.08f - 0.09f * drawn, 0.42f - 0.16f * drawn);
         }
 
+        // As the founder walks (recorded, 26 December): reach out open, close the hand, pull it down out of the picture; once a second.
+        static (float moving, float fast, int jumps) Rope(float looks, float quick, float size = 1f, bool closed = false)
+        {
+            var hands = new HunterHands();
+            var palms = (System.Array)Of(hands, "m_Palms");
+            MethodInfo see = typeof(HunterHands).GetMethod("See", k_Any), stroke = typeof(HunterHands).GetMethod("Stroke", k_Any);
+            FieldInfo go = typeof(HunterHands).GetField("m_Go", k_Any), jump = typeof(HunterHands).GetField("m_JumpFor", k_Any);
+            var random = new System.Random(4);
+            var (moving, fast, jumps, step, seen) = (0f, 0f, 0, 1f / looks, 0);
+            for (var t = 0f; t < 20f; t += step)
+            {
+                var part = Mathf.Repeat(t / quick, 1f);
+                // Up in the first half, down in the second; for the last fifth it is out of the picture.
+                var down = part < 0.5f ? Mathf.SmoothStep(1f, 0f, part / 0.5f) : Mathf.SmoothStep(0f, 1f, (part - 0.5f) / 0.4f);
+                if (part is > 0.08f and < 0.88f)
+                {
+                    var angle = (-6f - 24f * size * down) * Mathf.Deg2Rad;
+                    var far = 0.27f * (0.8f + 0.4f * (float)random.NextDouble());
+                    see.Invoke(hands, new[] { palms.GetValue(0), new Vector3(0.05f, far * Mathf.Sin(angle), far * Mathf.Cos(angle)), 10f + t, closed || down > 0.45f, seen++, 1f });
+                    stroke.Invoke(hands, new[] { palms.GetValue(0), palms.GetValue(1), 10f + t });
+                }
+                var left = (float)go.GetValue(hands);
+                moving += left > 0f ? step : 0f;
+                fast += left > 0f && 10f + t - (float)Of(hands, "m_Quick") < 1.6f ? step : 0f;
+                go.SetValue(hands, Mathf.Max(0f, left - step));
+                if ((float)jump.GetValue(hands) > 0f) { jumps++; jump.SetValue(hands, 0f); }
+            }
+            return (moving, fast, jumps);
+        }
+
+        [Test]
+        public void PullingAsOnARopeRunsAtFullSpeed([Values(10f, 15f, 28f)] float looks)
+        {
+            var (moving, fast, jumps) = Rope(looks, 1f);
+            Debug.Log($"[Rope] at {looks} looks: moved {moving:F1} of 20 s, {fast:F1} fast, {jumps} jumps");
+            Assert.Greater(moving, 17f);
+            Assert.Greater(fast, 17f);
+            Assert.AreEqual(0, jumps);
+        }
+
+        [Test]
+        public void SlowPullsAreQuiet()
+        {
+            var (moving, fast, _) = Rope(15f, 1.5f, 0.68f);
+            Assert.Greater(moving, 10f);
+            Assert.Less(fast, 0.15f * moving);
+        }
+
+        [Test]
+        public void OneSwingOfAFistIsNoStepButARowOfThemIs()
+        {
+            Assert.IsFalse(Got(Move(Vector3.zero, new(0f, -1.6f, 0f), 0.25f, true)).run);
+            Assert.Greater(Rope(15f, 1f, 1f, true).moving, 15f);
+        }
+
+        [Test]
+        public void AHandHeldStillStops()
+        {
+            var hands = Move(Vector3.zero, Vector3.zero, 0.6f);
+            Assert.Greater((float)Of(((System.Array)Of(hands, "m_Palms")).GetValue(0), "Still"), 0.45f);
+            hands = Move(new(0f, -0.2f, -1f), Vector3.zero, 0.25f);
+            Assert.AreEqual(0f, (float)Of(((System.Array)Of(hands, "m_Palms")).GetValue(0), "Still"));
+        }
+
         // Down and towards you by 18 cm in a third of a second, and back up slower.
         [Test]
         public void PullingAgainAndAgainKeepsYouGoing([Values(15f, 28f)] float looks)

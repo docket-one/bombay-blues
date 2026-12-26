@@ -6,11 +6,11 @@ using UnityEngine;
 namespace BombayBlues.Platform.Android
 {
     // MediaPipe's hand models on LiteRT's GPU delegate (BBBridge.androidlib's BBModel), off Unity's main
-    // thread. On the G57 (8 Dec): 11 ms a run on the GPU, 37 ms on LiteRT's CPU (4 threads), ~50 ms on
-    // Unity Inference's CPU backend, whose GPU backends stalled the camera. The model loads on its own
+    // thread. On the G57 (8 Dec): 11 ms a run on the GPU, 37 ms on LiteRT's CPU (4 threads; in a game, 26 Dec, 16 to 30
+    // against 44 to 60, and with it 9 looks a second instead of 15), ~50 ms on Unity Inference's CPU backend, whose GPU backends stalled the camera. The model loads on its own
     // thread (the GPU delegate takes ~3 s the first time); IsReady says when. The input and outputs are
     // direct buffers shared with Java, so a run costs one copy in and one out.
-    sealed class LiteRtHandModel : IHandModelRunner
+    sealed class LiteRtHandModel : IHandModelRunner, IOffThread
     {
         const string k_Class = "com.bombayblues.bridge.BBModel";
 
@@ -24,12 +24,21 @@ namespace BombayBlues.Platform.Android
         int m_Submitted;
         bool m_Ready;
 
+        // Called often and from another thread, so by their ids and not looked up by name each time.
+        readonly IntPtr m_Submit, m_Completed;
+        readonly jvalue[] m_None = Array.Empty<jvalue>();
+
+        public void Enter() => AndroidJNI.AttachCurrentThread();
+        public void Leave() => AndroidJNI.DetachCurrentThread();
+
         public LiteRtHandModel(string asset)
         {
             m_Asset = asset;
             using var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
             using var activity = player.GetStatic<AndroidJavaObject>("currentActivity");
             m_Model = new AndroidJavaObject(k_Class, activity, asset, true, 4);
+            m_Submit = AndroidJNIHelper.GetMethodID(m_Model.GetRawClass(), "submit", "()I");
+            m_Completed = AndroidJNIHelper.GetMethodID(m_Model.GetRawClass(), "completed", "()I");
         }
 
         public string Description { get; private set; } = "LiteRT (loading)";
@@ -69,10 +78,10 @@ namespace BombayBlues.Platform.Android
         public void Schedule(float[] input)
         {
             Marshal.Copy(input, 0, m_Input, Math.Min(input.Length, m_InputFloats));
-            m_Submitted = m_Model.Call<int>("submit");
+            m_Submitted = AndroidJNI.CallIntMethod(m_Model.GetRawObject(), m_Submit, m_None);
         }
 
-        public bool IsDone => m_Model.Call<int>("completed") >= m_Submitted;
+        public bool IsDone => AndroidJNI.CallIntMethod(m_Model.GetRawObject(), m_Completed, m_None) >= m_Submitted;
 
         public int OutputIndex(string name, int fallback)
         {

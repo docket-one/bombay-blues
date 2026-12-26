@@ -282,6 +282,10 @@ namespace CardboardXR.Hands
         // permission dialog is still up, the wait doubles up to this.
         const float k_MaxRetrySeconds = 30f;
         const int k_QuickRetries = 3;
+        // A picture shows the world this long after its time stamp, on the clock of the poses kept here: it is stamped when the
+        // sensor starts, and the head is noted a frame late. Measured on the Moto G57 from how the room moves across 1,358 pairs
+        // of pictures against the gyroscope: they agree best at 0.05 s (0.93 to 0.95), and badly at 0 (0.46 to 0.63).
+        const long k_SeenLaterNs = 50_000_000;
         const int k_History = 90;
 
         struct Sample
@@ -314,6 +318,9 @@ namespace CardboardXR.Hands
         public string Description => m_Device?.Description ?? "phone camera (not open)";
         public string Error => m_Device?.Error ?? m_LastError;
         public int FrameCount => m_Device?.FrameCount ?? 0;
+        // Whether pictures can be taken away from Unity's thread. Tick and Stop stay on it, and wait for one being taken.
+        public bool OffThread => m_Device is IOffThread;
+        readonly object m_Lock = new();
 
         // Leave enough time for a fresh Camera2 image plus the conversion before
         // the next detector deadline. Never postpone active landmark updates.
@@ -333,8 +340,11 @@ namespace CardboardXR.Hands
                 if (Time.unscaledTime < m_NextTry)
                     return;
                 var hadError = m_Device?.Error;
-                m_Device?.Dispose();
-                m_Device = HandCameraDevices.Create(m_Size, m_Fps);
+                lock (m_Lock)
+                {
+                    m_Device?.Dispose();
+                    m_Device = HandCameraDevices.Create(m_Size, m_Fps);
+                }
                 if (m_Device.Error != null)
                 {
                     if (m_Device.Error != m_LastError)
@@ -361,12 +371,21 @@ namespace CardboardXR.Hands
             var ns = Now() + (long)(m_Fusion.PredictionSeconds * 1e9);
             var rotation = Quaternion.Inverse(m_Origin.rotation) * head.rotation;
             var position = m_Origin.InverseTransformPoint(head.position) + rotation * m_Fusion.CameraFromEyes;
-            m_History.Add(new Sample { Ns = ns, Position = position, Rotation = rotation });
-            if (m_History.Count > k_History)
-                m_History.RemoveAt(0);
+            lock (m_Lock)
+            {
+                m_History.Add(new Sample { Ns = ns, Position = position, Rotation = rotation });
+                if (m_History.Count > k_History)
+                    m_History.RemoveAt(0);
+            }
         }
 
         public bool TryTake(ref NativeArray<byte> rgba, out HandImage image)
+        {
+            lock (m_Lock)
+                return Take(ref rgba, out image);
+        }
+
+        bool Take(ref NativeArray<byte> rgba, out HandImage image)
         {
             image = default;
             if (m_Device == null || m_Device.Error != null || m_History.Count == 0)
@@ -375,7 +394,7 @@ namespace CardboardXR.Hands
                 return false;
             m_LastNs = ns;
             var upsideDown = Mathf.RoundToInt(turned / 90f) % 4 == 2;
-            var pose = PoseAt(ns);
+            var pose = PoseAt(ns + k_SeenLaterNs);
             image = new HandImage
             {
                 Width = width,
@@ -393,9 +412,12 @@ namespace CardboardXR.Hands
 
         public void Stop()
         {
-            m_Device?.Dispose();
-            m_Device = null;
-            m_History.Clear();
+            lock (m_Lock)
+            {
+                m_Device?.Dispose();
+                m_Device = null;
+                m_History.Clear();
+            }
             m_NextTry = 0f;
             m_Retries = 0;
             m_RetrySeconds = k_RetrySeconds;

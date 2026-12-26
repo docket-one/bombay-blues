@@ -6,6 +6,14 @@ namespace CardboardXR.Hands
     // pixel positions and black padding. No previous camera frames are retained.
     public sealed class LowLightInput
     {
+        // Another cut-out of the same picture: the same light, and nothing learned from it.
+        public void Again(float[] rgb, int side)
+        {
+            var (strength, before) = (Strength, last);
+            Process(rgb, side, last + 0.001);
+            (Strength, last) = (strength, before);
+        }
+
         readonly int[] histogram = new int[32];
         readonly float[] scratch;
         public float Strength { get; private set; }

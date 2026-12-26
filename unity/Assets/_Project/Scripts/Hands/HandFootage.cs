@@ -21,6 +21,31 @@ namespace CardboardXR.Hands
         static string s_Folder;
 
         public static int Count { get; private set; }
+
+        // "qaReplay 1": a round starts by itself and sees the pictures of footage/replay1.raw (640 x 480, RGBA, 30 a second) in
+        // place of the camera's own, which still runs: two versions of the tracking compared on the phone with the same hands.
+        static readonly int s_Which = LaunchOptions.GetInt("qaReplay", 0);
+        public static bool Replays => s_Which > 0;
+        static FileStream s_Replay;
+        static byte[] s_Next;
+        static readonly System.Diagnostics.Stopwatch s_Since = new();
+
+        public static void Again(NativeArray<byte> rgba)
+        {
+            if (!Replays || !PowerBudget.HandsFirst)
+                return;
+            if (s_Replay == null)
+            {
+                s_Replay = File.OpenRead(Path.Combine(Application.persistentDataPath, $"footage/replay{s_Which}.raw"));
+                s_Next = new byte[rgba.Length];
+                s_Since.Start();
+            }
+            var picture = (long)(s_Since.Elapsed.TotalSeconds * 30) % (s_Replay.Length / s_Next.Length);
+            s_Replay.Position = picture * s_Next.Length;
+            if (s_Replay.Read(s_Next, 0, s_Next.Length) == s_Next.Length)
+                rgba.CopyFrom(s_Next);
+        }
+
         public static bool Running => s_Asked && PowerBudget.HandsFirst && Count < k_Most;
 
         public static void Take(NativeArray<byte> rgba, HandImage image)
@@ -41,7 +66,10 @@ namespace CardboardXR.Hands
                 return;
             if (s_Buffers[slot] == null || s_Buffers[slot].Length != rgba.Length)
                 s_Buffers[slot] = new byte[rgba.Length];
-            rgba.CopyTo(s_Buffers[slot]);
+            // The saver takes the lowest row first.
+            var row = image.Width * 4;
+            for (var y = 0; y < image.Height; y++)
+                NativeArray<byte>.Copy(rgba, y * row, s_Buffers[slot], (image.Height - 1 - y) * row, row);
             s_Busy[slot] = true;
             var file = Path.Combine(s_Folder, $"{Count:D5}.jpg");
             Quaternion q = image.Rotation;

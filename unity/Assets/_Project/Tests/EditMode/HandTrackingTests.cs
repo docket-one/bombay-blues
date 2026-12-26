@@ -8,6 +8,16 @@ namespace CardboardXR.Stereo.Tests
 {
     public class HandTrackingTests
     {
+        // An arm comes in from its own side; the model alone takes one hand for the other.
+        [Test]
+        public void AHandIsToldFromTheSideItComesFrom()
+        {
+            Assert.Greater(HandGeometry.RightChance(0.3f, new Vector2(-1f, 0.2f)), 0.5f, "points left: the right hand, read wrongly");
+            Assert.Less(HandGeometry.RightChance(0.7f, new Vector2(1f, -0.3f)), 0.5f, "points right: the left hand, read wrongly");
+            Assert.AreEqual(0.8f, HandGeometry.RightChance(0.8f, new Vector2(0.1f, 1f)), 1e-4f, "points up: the model decides");
+            Assert.AreEqual(0.2f, HandGeometry.RightChance(0.2f, new Vector2(-0.1f, 1f)), 1e-4f);
+        }
+
         [Test]
         public void DarkInputLiftsShadowsAndDampsNoiseWithoutBleedingAcrossEdges()
         {

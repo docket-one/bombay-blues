@@ -139,7 +139,7 @@ namespace CardboardXR.Stereo
         readonly PowerBudget power = new();
         int baseFps;
         float baseScale;
-        int baseSamples;
+        int baseSamples, m_Drawn;
 
         readonly PowerBudget.FilmPacing pacing = new();
         void Update()
@@ -155,9 +155,11 @@ namespace CardboardXR.Stereo
                 Application.targetFrameRate = target;
                 Debug.Log($"[Thermal] Pacing fps={target} still={still} level={level}");
             }
-            if (!changed) return;
-            m_RenderScale = baseScale * PowerBudget.Scale(level);
-            m_Msaa = level >= 1 ? 1 : baseSamples;
+            int drawn = PowerBudget.Drawn;
+            if (!changed && drawn == m_Drawn) return;
+            m_Drawn = drawn;
+            m_RenderScale = baseScale * PowerBudget.Scale(drawn);
+            m_Msaa = drawn >= 1 ? 1 : baseSamples;
             Debug.Log($"[Thermal] Applied fps={Application.targetFrameRate} scale={m_RenderScale:F2} samples={m_Msaa}");
             // Keep cameras, projection, lens warp, IPD and active scene intact. Reuse
             // the texture objects so materials and camera consumers keep their links.

@@ -4,6 +4,22 @@ namespace CardboardXR.Stereo.Tests
 {
     public class PowerBudgetTests
     {
+        // With hands as the controls the picture gives way to them, and a second hand is looked for often only while there are two.
+        [Test]
+        public void HandsComeBeforeThePicture()
+        {
+            PowerBudget.HandSeen();
+            Assert.AreEqual((0, 60), (PowerBudget.Drawn, PowerBudget.PlaybackRate(60, 0, false)), "only in a game");
+            PowerBudget.HandsFirst = true;
+            Assert.AreEqual(30, PowerBudget.PlaybackRate(60, 0, false));
+            Assert.AreEqual(PowerBudget.Moderate, PowerBudget.Drawn);
+            Assert.AreEqual(0f, PowerBudget.HandInterval);
+            PowerBudget.HandsFirst = false;
+            Assert.AreEqual(0, PowerBudget.Drawn);
+            Assert.Less(PowerBudget.SecondHand(1f), 0.15f);
+            Assert.Greater(PowerBudget.SecondHand(10f), 0.25f);
+        }
+
         [TestCase(0,false,-1f,true,false,0)]
         [TestCase(0,true,.70f,true,false,1)]
         [TestCase(0,false,.18f,true,false,1)]

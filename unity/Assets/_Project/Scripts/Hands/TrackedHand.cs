@@ -114,8 +114,8 @@ namespace CardboardXR.Hands
         internal HandRegion RunRegion;
         internal IHandModelRunner Landmarker;
         internal float[] Pixels;
-        internal readonly float[] LandmarkValues = new float[HandGeometry.JointCount * 3];
-        internal readonly float[] MetricValues = new float[HandGeometry.JointCount * 3];
+        // How sure the landmarker is of a hand there, while HandRelay follows it.
+        internal float Seen;
         internal readonly OneEuroFilter[] JointFilters;
         internal readonly OneEuroFilter DepthFilter;
         // The latest result's smoothed joints, their image's time, and the palm's smoothed speed, which

@@ -11,7 +11,7 @@ namespace BombayBlues.Platform.Android
     // often the hand updated. Frames arrive converted to RGBA in three direct buffers that Java fills in
     // turn; this copies the newest one out by its address. It asks for the camera permission before
     // opening anything (CAMERA, declared in the androidlib's manifest).
-    sealed class AndroidHandCamera : IHandCameraDevice, IIdleHandCamera, IQuickHandCamera
+    sealed class AndroidHandCamera : IHandCameraDevice, IIdleHandCamera, IQuickHandCamera, IOffThread
     {
         const string k_Class = "com.bombayblues.bridge.BBCamera";
         // The camera permission is asked for once, the way AndroidMediaLibrary asks for the videos.
@@ -49,8 +49,17 @@ namespace BombayBlues.Platform.Android
                 using var buffer = m_Camera.Call<AndroidJavaObject>("frame", i);
                 m_Frames[i] = (IntPtr)AndroidJNI.GetDirectBufferAddress(buffer.GetRawObject());
             }
+            m_Latest = AndroidJNIHelper.GetMethodID(m_Camera.GetRawClass(), "latest", "()I");
+            m_Stamp = AndroidJNIHelper.GetMethodID(m_Camera.GetRawClass(), "stamp", "(I)J");
             Description = m_Camera.Call<string>("describe");
         }
+
+        // Called for every picture and from another thread, so by their ids and not looked up by name each time.
+        readonly IntPtr m_Latest, m_Stamp;
+        readonly jvalue[] m_None = Array.Empty<jvalue>(), m_Which = new jvalue[1];
+
+        public void Enter() => AndroidJNI.AttachCurrentThread();
+        public void Leave() => AndroidJNI.DetachCurrentThread();
 
         public string Description { get; } = "Camera2";
         public string Error { get; private set; }
@@ -60,16 +69,9 @@ namespace BombayBlues.Platform.Android
 
         bool m_Quick;
         float m_Asked;
-#if DEVELOPMENT_BUILD
-        // Measuring only: 20 seconds with the short shutter, 20 without, by turns.
-        static readonly bool s_ByTurns = CardboardXR.Stereo.LaunchOptions.GetInt("qaShutter", 0) == 1;
-#endif
 
         public void Quick(bool on)
         {
-#if DEVELOPMENT_BUILD
-            on &= !s_ByTurns || Mathf.Repeat(Time.unscaledTime, 40f) < 20f;
-#endif
             // Said again now and then: a camera that has only just opened doesn't know its own exposure yet.
             if (m_Camera == null || on == m_Quick && Time.unscaledTime < m_Asked)
                 return;
@@ -94,10 +96,11 @@ namespace BombayBlues.Platform.Android
             intrinsics = m_Intrinsics;
             rotation = m_Rotation;
             timestampNs = 0;
-            var index = m_Camera.Call<int>("latest");
+            var index = AndroidJNI.CallIntMethod(m_Camera.GetRawObject(), m_Latest, m_None);
             if (index < 0)
                 return false;
-            timestampNs = m_Camera.Call<long>("stamp", index);
+            m_Which[0].i = index;
+            timestampNs = AndroidJNI.CallLongMethod(m_Camera.GetRawObject(), m_Stamp, m_Which);
             if (timestampNs <= afterNs)
                 return false;
             var length = m_Width * m_Height * 4;

@@ -98,6 +98,13 @@ namespace BombayBlues.Experiences
                 return;
             }
 #endif
+#if DEVELOPMENT_BUILD
+            if (CardboardXR.Hands.HandFootage.Replays)
+            {
+                Play();
+                return;
+            }
+#endif
             if (m_Trailer != null && PlayerPrefs.GetInt(k_Seen, 0) == 0)
                 PlayTrailer();
             else

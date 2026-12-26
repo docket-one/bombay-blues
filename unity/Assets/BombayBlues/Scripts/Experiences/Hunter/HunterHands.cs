@@ -32,11 +32,15 @@ namespace BombayBlues.Experiences
             public Vector3 At, Speed, Drawn;
             // Where it was, and the logarithm of how big it was in the picture.
             public readonly Vector4[] Been = new Vector4[k_Looks];
+            // How high it was seen, degrees: right also when the distance isn't.
+            public readonly Vector4[] High = new Vector4[k_Looks];
             public readonly float[] Times = new float[k_Looks];
             public int Count;
             // How far it came lately, for pulls: over a little longer.
             public Vector3 Drawing, Came;
-            public float Struck = -9f, Closed, OpenFor, Pulled = -9f, Shut = -9f, Firm = -9f, Gripped = -9f;
+            // Degrees a second it comes down, how many it did, and how straight, 0 to 1: a wrong guess jumps about.
+            public float Falling, Fell, Straight, Opened = -9f, Still;
+            public float Struck = -9f, Closed, OpenFor, Pulled = -9f, Pulling = -9f, Shut = -9f, Firm = -9f, Gripped = -9f;
             public Vector3 Up = Vector3.up, Point = Vector3.forward, Fingers;
             // How far below the middle of the camera's view, against how far off.
             public float Down;
@@ -44,6 +48,9 @@ namespace BombayBlues.Experiences
             public float Right = 0.5f;
         }
         readonly Palm[] m_Palms = { new(), new() };
+        // Pulls, one after another: when the last one began, whether it was quick, and whether they follow each other.
+        float m_Began = -9f, m_Quick = -9f;
+        bool m_Rhythm, m_Full;
         float m_Go, m_Away = 99f, m_Held, m_Tap = -9f, m_Swiped = -9f, m_Snapped, m_Last;
         bool m_Pinched, m_Thumb;
         // The hand that holds something, and when it was last lost in the middle of a throw.
@@ -75,6 +82,7 @@ namespace BombayBlues.Experiences
             (m_Go, m_Held, m_JumpFor, m_Swipe, m_Resting) = (0f, 0f, 0f, 0f, true);
             m_Pinched = m_Thumb = false;
             (m_Holds, m_Flew) = (null, -9f);
+            (m_Began, m_Quick, m_Rhythm) = (-9f, -9f, false);
             foreach (var palm in m_Palms)
                 palm.Seen = false;
         }
@@ -231,7 +239,7 @@ namespace BombayBlues.Experiences
             var ahead = still.InverseTransformDirection(head.forward);
             var facing = Quaternion.Euler(0f, -Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg, 0f);
             var (any, nipped) = (false, false);
-            var full = you.Mover.Thing != null || you.Mover.Victim != null;
+            var full = m_Full = you.Mover.Thing != null || you.Mover.Victim != null;
             for (var i = 0; i < 2; i++)
             {
                 var palm = m_Palms[i];
@@ -294,13 +302,13 @@ namespace BombayBlues.Experiences
                 m_Pinched = m_Thumb = false;
                 return;
             }
-            // A stroke carries you for a little over half a second: the body makes the steps between.
+            // Held still before the camera: stop.
+            if (left.Seen && left.Still > k_Stop || right.Seen && right.Still > k_Stop)
+                m_Go = Mathf.Min(m_Go, 0.2f);
+            // The body makes the steps between two pulls. Full speed, unless they are all slow.
             if (m_Go > 0f)
-            {
-                var hard = Mathf.Max(left.Fast, right.Fast);
-                ask.Move.Sprint = hard > 0.95f;
-                way = Vector2.up * Mathf.Min(1f, m_Go / 0.25f) * (ask.Move.Sprint ? 1f : Mathf.Clamp(hard / 0.9f, 0.55f, 1f));
-            }
+                (ask.Move.Sprint, way) = (now - m_Quick < k_Next, Vector2.up * Mathf.Min(1f, m_Go / 0.2f));
+            var running = m_Go > 0f && m_Rhythm;
             ask.Move.Jump = m_JumpFor > 0f;
             // Both before your face: down, and hide behind them.
             ask.Move.Cower = left.Seen && right.Seen && !left.Fist && !right.Fist && Shields(left) && Shields(right);
@@ -314,12 +322,14 @@ namespace BombayBlues.Experiences
             // Many pinch at a thing instead: that will do, if there is one.
             // And a fist closed a little too soon takes hold as well, once something is there.
             var soon = alone != null ? StillShut(alone, now) : StillShut(left, now) || bare && StillShut(right, now);
-            ask.Move.Grab |= !full && (nipped || soon) && (match.Touches(you) != null || you.IsBeast && match.Near(you) || soon && you.Mover.Nearest(head.forward) != null);
+            // Pulling along closes the hand at every step, so then it takes only what is there, and picks nothing up.
+            var there = match.Touches(you) != null || you.IsBeast && match.Near(you);
+            ask.Move.Grab = running ? ask.Move.Grab && there : ask.Move.Grab || !full && (nipped || soon) && (there || soon && you.Mover.Nearest(head.forward) != null);
             // Opened while it moves: thrown. Opened at rest it keeps hold, or a lost hand would drop everything.
             var take = alone ?? (you.Mover.Catch == 0 ? left : right);
             ask.Move.Throw = Throws(take, full, now);
             // A real blow: a fist swung hard. With somebody in your hand either fist will do.
-            if (you.IsBeast && you.Mover.Thing == null && now - m_Blew > 0.55f && (alone != null ? Swings(alone) : Swings(right) || (bare || full) && Swings(left)))
+            if (you.IsBeast && you.Mover.Thing == null && now - m_Blew > 0.55f && (!running || full || match.Near(you)) && (alone != null ? Swings(alone) : Swings(right) || (bare || full) && Swings(left)))
                 (ask.Move.Strike, ask.Move.Swung, m_Blew) = (true, true, now);
             ask.Power = m_Pinched;
             ask.Call = m_Thumb;
@@ -439,16 +449,20 @@ namespace BombayBlues.Experiences
                 palm.Firm = when;
             fist |= palm.Seen && palm.Fist && when - palm.Firm < k_Blur;
             if (!palm.Seen || gap > 0.25f)
-                (palm.Speed, palm.Fast, palm.OpenFor, palm.Closed, palm.Count, palm.Drawing, palm.Came) = (Vector3.zero, 0f, 0f, 0f, 0, Vector3.zero, Vector3.zero);
+                (palm.Speed, palm.Fast, palm.OpenFor, palm.Closed, palm.Count, palm.Drawing, palm.Came, palm.Falling, palm.Fell, palm.Still) = (Vector3.zero, 0f, 0f, 0f, 0, Vector3.zero, Vector3.zero, 0f, 0f, 0f);
             if (palm.Count == 0 || gap > 1e-3f)
             {
                 (palm.Been[palm.Count % k_Looks], palm.Times[palm.Count % k_Looks]) = (new Vector4(at.x, at.y, at.z, Mathf.Log(size)), when);
+                palm.High[palm.Count % k_Looks].x = Mathf.Asin(Mathf.Clamp(at.y / Mathf.Max(at.magnitude, 1e-3f), -1f, 1f)) * Mathf.Rad2Deg;
                 palm.Count++;
             }
             if (palm.Seen && gap is > 1e-3f and <= 0.25f)
             {
-                var (speed, _) = Slope(palm, when, 0.21f);
-                var (drawn, span) = Slope(palm, when, 0.28f);
+                var (speed, _) = Slope(palm, palm.Been, when, 0.21f);
+                var (drawn, span) = Slope(palm, palm.Been, when, 0.28f);
+                var high = Slope(palm, palm.High, when, 0.28f).speed.x;
+                (palm.Falling, palm.Fell, palm.Straight) = (-high, -high * span, Straight(palm, when, high, 0.28f));
+                palm.Still = span > 0f && Mathf.Abs(high) < 15f && Sure(Agreed(speed, at)).magnitude < 0.25f ? palm.Still + gap : 0f;
                 var drawing = Agreed(drawn, at);
                 palm.Speed = Agreed(speed, at);
                 (palm.Drawing, palm.Came) = (drawing, Sure(drawing) * span);
@@ -460,7 +474,7 @@ namespace BombayBlues.Experiences
         }
 
         // The line that fits the last looks best, three looks at least: one wrong look among them moves it little.
-        static (Vector4 speed, float span) Slope(Palm palm, float when, float window)
+        static (Vector4 speed, float span) Slope(Palm palm, Vector4[] been, float when, float window)
         {
             var count = 0;
             while (count < Mathf.Min(palm.Count, k_Looks) && (count < 3 || when - palm.Times[(palm.Count - 1 - count) % k_Looks] <= window + 0.002f))
@@ -469,14 +483,30 @@ namespace BombayBlues.Experiences
                 return default;
             var (middle, mean) = (0f, Vector4.zero);
             for (var i = 0; i < count; i++)
-                (middle, mean) = (middle + (palm.Times[(palm.Count - 1 - i) % k_Looks] - when) / count, mean + palm.Been[(palm.Count - 1 - i) % k_Looks] / count);
+                (middle, mean) = (middle + (palm.Times[(palm.Count - 1 - i) % k_Looks] - when) / count, mean + been[(palm.Count - 1 - i) % k_Looks] / count);
             var (sum, all) = (0f, Vector4.zero);
             for (var i = 0; i < count; i++)
             {
                 var t = palm.Times[(palm.Count - 1 - i) % k_Looks] - when - middle;
-                (sum, all) = (sum + t * t, all + (palm.Been[(palm.Count - 1 - i) % k_Looks] - mean) * t);
+                (sum, all) = (sum + t * t, all + (been[(palm.Count - 1 - i) % k_Looks] - mean) * t);
             }
             return (all / Mathf.Max(sum, 1e-6f), when - palm.Times[(palm.Count - count) % k_Looks]);
+        }
+
+        // How much of what the height did is that line.
+        static float Straight(Palm palm, float when, float speed, float window)
+        {
+            var (count, middle, mean, all, line) = (0, 0f, 0f, 0f, 0f);
+            while (count < Mathf.Min(palm.Count, k_Looks) && (count < 3 || when - palm.Times[(palm.Count - 1 - count) % k_Looks] <= window + 0.002f))
+                count++;
+            for (var i = 0; i < count; i++)
+                (middle, mean) = (middle + (palm.Times[(palm.Count - 1 - i) % k_Looks] - when) / count, mean + palm.High[(palm.Count - 1 - i) % k_Looks].x / count);
+            for (var i = 0; i < count; i++)
+            {
+                var (t, high) = (palm.Times[(palm.Count - 1 - i) % k_Looks] - when - middle, palm.High[(palm.Count - 1 - i) % k_Looks].x - mean);
+                (all, line) = (all + high * high, line + speed * speed * t * t);
+            }
+            return line / Mathf.Max(all, 1e-6f);
         }
 
         // One camera sees sideways and up well, and only guesses how far off a hand is.
@@ -484,11 +514,40 @@ namespace BombayBlues.Experiences
         const float k_Pull = 0.09f;
         static Vector3 Sure(Vector3 speed) => new(speed.x, speed.y, speed.z * k_Depth);
 
-        // An open hand drawn towards you, or down, pulls the floor under you.
+        // Seconds: until the next pull must come to be one of a row; how long one carries you, alone and in a row; to stand still.
+        const float k_Next = 1.6f, k_One = 0.62f, k_Row = 1.1f, k_Stop = 0.45f;
+
+        // An arm that comes down pulls the floor under you, with a hand that closes on the way as well: most people pull as if on
+        // a rope. A fist that was closed before is a blow, not a step, unless it goes on like that or holds somebody.
+        void Pull(Palm palm, float now)
+        {
+            var draw = Sure(palm.Drawing);
+            var open = !palm.Fist && palm.OpenFor >= 0.05f && (draw.z < -0.25f || draw.y < -0.45f && draw.z < 0.1f) && -(palm.Came.y + palm.Came.z) > k_Pull;
+            // The first one has to be clear, those that follow less so.
+            var going = now - m_Began < k_Next;
+            if (!open && (palm.Falling < 30f || palm.Fell < (going ? 7f : 10f) || palm.Straight < (going ? 0.7f : 0.85f)))
+                return;
+            // Both hands at once are one pull.
+            if (now - palm.Pulling > 0.25f)
+                (m_Rhythm, m_Began) = (going && (m_Rhythm || now - m_Began > 0.25f), now);
+            palm.Pulling = now;
+            if (!m_Rhythm && !m_Full && now - palm.Opened > 0.7f)
+                return;
+            if (palm.Falling > 45f || Sure(palm.Speed).magnitude > 0.5f)
+                m_Quick = now;
+            (m_Go, palm.Pulled) = (Mathf.Max(m_Go, m_Rhythm ? k_Row : k_One), now);
+        }
+
+        // What an open hand says by how it moves.
         void Stroke(Palm palm, Palm other, float now)
         {
+            if (!palm.Fist)
+                palm.Opened = now;
             if (palm.Fist || palm.OpenFor < 0.05f)
+            {
+                Pull(palm, now);
                 return;
+            }
             var speed = Sure(palm.Speed);
             if (Mathf.Abs(speed.x) > 0.95f && Mathf.Abs(speed.x) > 1.7f * new Vector2(speed.y, speed.z).magnitude && now - m_Swiped > 0.6f)
             {
@@ -503,12 +562,9 @@ namespace BombayBlues.Experiences
                     (m_JumpFor, m_Tap, m_Go) = (0.24f, now, Mathf.Max(m_Go, 0.4f));
             }
             // One hand flicked up does it as well, but not one that only goes back for the next pull.
-            if (speed.y > 0.9f && speed.y > 1.6f * new Vector2(speed.x, speed.z).magnitude && now - palm.Pulled > 0.2f && now - m_Tap > 0.45f)
+            if (speed.y > (m_Go > 0f ? 1.2f : 0.9f) && speed.y > 1.6f * new Vector2(speed.x, speed.z).magnitude && now - palm.Pulled > 0.2f && now - m_Tap > 0.45f)
                 (m_JumpFor, m_Tap) = (0.24f, now);
-            // It has to get somewhere: a still hand seems to come and go by centimetres.
-            var draw = Sure(palm.Drawing);
-            if ((draw.z < -0.25f || draw.y < -0.45f && draw.z < 0.1f) && -(palm.Came.y + palm.Came.z) > k_Pull)
-                (m_Go, palm.Pulled) = (0.62f, now);
+            Pull(palm, now);
         }
     }
 }

@@ -131,12 +131,12 @@ namespace CardboardXR.Hands
         // the G57 a single weak result dropped a hand in plain view every few seconds, and finding it
         // again took 0.3-0.8 s, which read as the hand being recognised late (founder, 9 Dec).
         const float k_KeepPresence = 0.2f;
-        const int k_MaxWeakResults = 3;
+        const int k_MaxWeakResults = 4, k_MaxEmptyResults = 3;
         // After a hand is lost, the detector looks on every image for this long, so a hand that is still
         // there is found again within a frame or two instead of the next m_SearchInterval.
         const float k_FastSearchSeconds = 1f;
         float m_FastSearchUntil = float.NegativeInfinity;
-        const float k_AgainPalmScore = 0.35f;
+        const float k_AgainPalmScore = 0.2f;
 
         // Both hands, tracked or not.
         public TrackedHand[] Hands { get; } =
@@ -176,14 +176,9 @@ namespace CardboardXR.Hands
         PhoneHandCamera m_PhoneCamera;
         IHandCamera m_Camera;
         float m_ThreeDofSince;
-        readonly float[] m_One = new float[1];
         // The outputs' indices in the loaded models.
         int m_BoxesIndex;
         int m_ScoresIndex;
-        int m_LandmarksIndex;
-        int m_PresenceIndex;
-        int m_HandednessIndex;
-        int m_MetricIndex;
         float[] m_DetectorPixels;
         float[] m_Boxes;
         float[] m_Scores;
@@ -199,7 +194,7 @@ namespace CardboardXR.Hands
         bool m_LoopActive;
         bool m_WasPaused;
         // When the palm detector may next look for a hand, and the landmarkers next run.
-        float m_NextSearch;
+        float m_NextSearch, m_TwoAt = float.NegativeInfinity, m_SearchedAt = float.NegativeInfinity;
         float m_NextTrack;
         // Results dropped because two hands had become one (both following the same hand).
         int m_Merged;
@@ -263,7 +258,7 @@ namespace CardboardXR.Hands
         float m_Handedness;
         // Images with two hands placed, for the status line.
         int m_TwoHandImages;
-        int m_LandmarkerRuns;
+        int m_LandmarkerRuns, m_Beside;
         float m_NearestHand = float.PositiveInfinity;
         float m_FarthestHand;
         int m_Fits;
@@ -354,6 +349,8 @@ namespace CardboardXR.Hands
             m_ArCamera.AllowCameraRelative = m_Fusion.EyesAtCamera;
             UseCamera(wanted);
             m_Camera?.Tick();
+            if (TrackedCount > 0)
+                PowerBudget.HandSeen();
             var paused = IsPaused;
             if (paused != m_WasPaused)
             {
@@ -569,7 +566,7 @@ namespace CardboardXR.Hands
                 while (m_Running)
                 {
                     if (!await TrackImage())
-                        await Awaitable.NextFrameAsync();
+                        await Soon();
                 }
                 while (m_Searching && !m_DetectorRunner.IsDone)
                     await Awaitable.NextFrameAsync();
@@ -602,10 +599,18 @@ namespace CardboardXR.Hands
             var landmarker = Hands[0].Landmarker;
             m_BoxesIndex = m_DetectorRunner.OutputIndex(k_BoxesOutput.name, k_BoxesOutput.index);
             m_ScoresIndex = m_DetectorRunner.OutputIndex(k_ScoresOutput.name, k_ScoresOutput.index);
-            m_LandmarksIndex = landmarker.OutputIndex(k_LandmarksOutput.name, k_LandmarksOutput.index);
-            m_PresenceIndex = landmarker.OutputIndex(k_PresenceOutput.name, k_PresenceOutput.index);
-            m_HandednessIndex = landmarker.OutputIndex(k_HandednessOutput.name, k_HandednessOutput.index);
-            m_MetricIndex = landmarker.OutputIndex(k_MetricOutput.name, k_MetricOutput.index);
+            if (landmarker is IOffThread thread)
+                m_Relay = new HandRelay(thread, Search);
+            foreach (var look in new[] { m_Look, m_Relay?.Look })
+            {
+                if (look == null)
+                    continue;
+                look.Landmarks = landmarker.OutputIndex(k_LandmarksOutput.name, k_LandmarksOutput.index);
+                look.Presence = landmarker.OutputIndex(k_PresenceOutput.name, k_PresenceOutput.index);
+                look.Handedness = landmarker.OutputIndex(k_HandednessOutput.name, k_HandednessOutput.index);
+                look.Metric = landmarker.OutputIndex(k_MetricOutput.name, k_MetricOutput.index);
+                look.MinPresence = m_MinHandPresence;
+            }
             Debug.Log($"[Hands] Detector: {m_DetectorRunner.Description}; landmarker: {landmarker.Description}, one per hand, " +
                       $"up to {m_MaxHands} hands; landmarker at most {(m_TrackInterval > 0f ? $"{1f / m_TrackInterval:F0}/s" : "every image")}, " +
                       $"detector at most {1f / m_SearchInterval:F0}/s while no hand, {1f / m_SecondHandInterval:F0}/s for a second");
@@ -642,6 +647,8 @@ namespace CardboardXR.Hands
 
         void Teardown()
         {
+            m_Relay?.Dispose();
+            m_Relay = null;
             m_DetectorRunner?.Dispose();
             m_DetectorRunner = null;
             foreach (var hand in Hands)
@@ -662,11 +669,23 @@ namespace CardboardXR.Hands
 
         // The palm detector works beside the landmarkers, over as many images as it needs: waiting for it held back the hand that
         // was already followed, several times a second. What it was given, for when it is done.
-        bool m_Searching;
+        volatile bool m_Searching;
         Letterbox m_SearchBox;
         HandImage m_SearchImage;
         IHandCamera m_SearchCamera;
         readonly Stopwatch m_SearchClock = new();
+
+        // From this thread or the relay's.
+        void Search(NativeArray<byte> rgba, HandImage image)
+        {
+            m_SearchImage = image;
+            m_SearchBox = Letterbox.Fit(image.Width, image.Height, PalmDecoder.InputSize);
+            ImageSampler.SampleLetterbox(rgba, image.Width, image.Height, m_SearchBox, m_DetectorPixels);
+            m_DetectorFilter.Process(m_DetectorPixels, PalmDecoder.InputSize, image.TimestampNs * 1e-9);
+            m_DetectorRunner.Schedule(m_DetectorPixels);
+            m_SearchClock.Restart();
+            m_Searching = true;
+        }
 
         void TakeSearch()
         {
@@ -692,7 +711,7 @@ namespace CardboardXR.Hands
             }
             TakeSearch();
             var now = Time.unscaledTime;
-            var search = !m_Searching && (RegionCount < m_MaxHands || AnyWeak) && now >= m_NextSearch;
+            var search = !m_Searching && (RegionCount < m_MaxHands || AnyWeak) && SearchDue(now);
             var track = AnyRegion && now >= m_NextTrack;
             if (!search && !track)
                 return false;
@@ -720,18 +739,15 @@ namespace CardboardXR.Hands
             m_Images++;
 #if DEVELOPMENT_BUILD
             HandFootage.Take(m_Image, image);
+            HandFootage.Again(m_Image);
 #endif
 
             // Sample and submit everything for this image, then wait for the hands already followed.
             var stopwatch = Stopwatch.StartNew();
             if (search)
             {
-                (m_Searching, m_SearchImage, m_SearchCamera) = (true, image, camera);
-                var letterbox = m_SearchBox = Letterbox.Fit(m_ImageWidth, m_ImageHeight, PalmDecoder.InputSize);
-                ImageSampler.SampleLetterbox(m_Image, m_ImageWidth, m_ImageHeight, letterbox, m_DetectorPixels);
-                m_DetectorFilter.Process(m_DetectorPixels, PalmDecoder.InputSize, imageNs * 1e-9);
-                m_DetectorRunner.Schedule(m_DetectorPixels);
-                m_SearchClock.Restart();
+                (m_SearchCamera, m_SearchedAt) = (camera, now);
+                Search(m_Image, image);
             }
             var running = 0;
             for (var i = 0; i < m_MaxHands; i++)
@@ -739,18 +755,45 @@ namespace CardboardXR.Hands
                 var hand = Hands[i];
                 if (!track || hand.Region == null)
                     continue;
-                hand.RunRegion = Ahead(hand, image, imageNs);
-                ImageSampler.SampleRegion(m_Image, m_ImageWidth, m_ImageHeight, hand.RunRegion, k_LandmarkerSize, hand.Pixels);
-                hand.InputFilter.Process(hand.Pixels, k_LandmarkerSize, imageNs * 1e-9);
-                hand.Landmarker.Schedule(hand.Pixels);
+                m_Look.Ask(hand, m_Image, image, HandLook.Ahead(hand.Region.Value, hand.RegionRotation, hand.RegionNs, hand.Drift, image, out hand.StillCentre));
                 running |= 1 << i;
             }
             m_SampleMs += stopwatch.Elapsed.TotalMilliseconds;
             stopwatch.Restart();
             if (track)
                 m_NextTrack = now + Mathf.Max(m_TrackInterval, PowerBudget.HandInterval);
-            while (!Done(running))
-                await Awaitable.NextFrameAsync();
+            var relayed = Relays(running);
+            if (relayed)
+            {
+                m_Relay.Begin(camera, m_Image, image, Hands, running);
+                while (m_Relay.Busy)
+                {
+                    TakeReadings();
+                    if (!m_Running || camera != m_Camera || IsPaused || !PowerBudget.HandsFirst || !m_Relay.Follows(Hands, m_MaxHands))
+                        m_Relay.Stop();
+                    else if (m_Searching)
+                        TakeSearch();
+                    else if (!m_Relay.Wanted && RegionCount < m_MaxHands && SearchDue(Time.unscaledTime))
+                    {
+                        (m_SearchCamera, m_SearchedAt) = (camera, Time.unscaledTime);
+                        m_Relay.Want();
+                    }
+                    await Soon();
+                }
+                TakeReadings();
+                m_Relay.GiveBack();
+                (m_Image, image) = (m_Relay.Pixels, m_Relay.Image);
+                imageNs = image.TimestampNs;
+                m_Images += m_Relay.Pictures;
+                m_Beside += m_Relay.Pictures;
+                if (!m_Relay.Left)
+                    return true;
+            }
+            else
+            {
+                while (!Done(running))
+                    await Soon();
+            }
             if (running != 0)
                 m_LandmarkMs += stopwatch.Elapsed.TotalMilliseconds;
             if (!m_Running || camera != m_Camera)
@@ -759,25 +802,86 @@ namespace CardboardXR.Hands
             var placed = 0;
             for (var i = 0; i < m_MaxHands; i++)
             {
-                if ((running & (1 << i)) != 0 && PlaceHand(Hands[i], image, imageNs))
+                if ((running & (1 << i)) == 0)
+                    continue;
+                var hand = Hands[i];
+                var presence = relayed ? hand.Seen : m_Look.PresenceOf(hand);
+                if (presence < m_MinHandPresence && hand.IsTracking && !relayed)
+                {
+                    for (var looks = m_Look.Again(hand, m_Image, image, presence); looks.MoveNext();)
+                    {
+                        await Soon();
+                        if (!m_Running || camera != m_Camera)
+                            return true;
+                    }
+                    presence = m_Look.Found;
+                }
+                if (hand.Region != null && PlaceHand(m_Look.Read(hand, image, hand.StillCentre, presence)))
                     placed++;
             }
-            if (placed == 2)
-                m_TwoHandImages++;
+            CountTwo(placed);
             MergeSameHand();
             return true;
         }
 
-        // Where to look for a hand in this image: its last region, moved by what the camera has turned since and by how fast
-        // the hand itself was going. Without it a quick hand, or a phone turned in the hand, leaves the crop within an image.
-        HandRegion Ahead(TrackedHand hand, HandImage image, long imageNs)
+        // While a game is played with hands that are seen well, they are followed beside the game's frames.
+        HandRelay m_Relay;
+        readonly HandLook m_Look = new();
+
+        bool Relays(int running)
         {
-            var region = hand.Region.Value;
-            hand.StillCentre = HandRegion.Turned(region.center, Quaternion.Inverse(image.Rotation) * hand.RegionRotation,
-                m_FocalLength, m_PrincipalPoint, m_ImageXOnScreen, m_ImageYOnScreen);
-            var gap = Mathf.Clamp((float)((imageNs - hand.RegionNs) * 1e-9), 0f, 0.15f);
-            region.center = hand.StillCentre + Vector2.ClampMagnitude(hand.Drift * (gap * 0.8f), region.size * 0.35f);
-            return region;
+            if (running == 0 || m_Relay == null || !PowerBudget.HandsFirst || PowerBudget.HandInterval > 0f || m_TrackInterval > 0f || ViewerFrame != null ||
+                m_Camera != m_PhoneCamera || !m_PhoneCamera.OffThread)
+                return false;
+#if DEVELOPMENT_BUILD
+            if (HandFootage.Running)
+                return false;
+#endif
+            for (var i = 0; i < m_MaxHands; i++)
+            {
+                if ((running & (1 << i)) != 0 && (!Hands[i].IsTracking || Hands[i].WeakResults > 0 || Hands[i].FromDetector))
+                    return false;
+            }
+            return true;
+        }
+
+        // In a game, once the hand is back and seen well, only the calm look for a second one: each search takes the chip from the one
+        // that is followed, and there was one with nearly every picture for a second after each loss.
+        bool SearchDue(float now) =>
+            PowerBudget.SearchesForBoth && RegionCount > 0 && !AnyWeak ? now >= m_SearchedAt + PowerBudget.SecondHand(now - m_TwoAt) : now >= m_NextSearch;
+
+        void TakeReadings()
+        {
+            var (placed, ns) = (0, 0L);
+            while (m_Relay.TryRead(out var reading))
+            {
+                // Let go of meanwhile: for a pause, or because it was the other hand.
+                if (reading.Hand.Region == null)
+                    continue;
+                (placed, ns) = (reading.Image.TimestampNs == ns ? placed : 0, reading.Image.TimestampNs);
+                reading.Hand.StillCentre = reading.Still;
+                if (PlaceHand(reading))
+                    placed++;
+                CountTwo(placed);
+                MergeSameHand();
+            }
+        }
+
+        void CountTwo(int placed)
+        {
+            if (placed < 2)
+                return;
+            m_TwoHandImages++;
+            m_TwoAt = Time.unscaledTime;
+        }
+
+        // The next chance to see whether a model is done or a picture has come: twice a frame. The model takes 11 ms, and asking
+        // once a frame made that 30 to 50.
+        bool m_Late;
+        Awaitable Soon()
+        {
+            m_Late = !m_Late && !Application.isBatchMode;
+            return m_Late ? Awaitable.EndOfFrameAsync() : Awaitable.NextFrameAsync();
         }
 
         static void Look(TrackedHand hand, HandRegion region, HandImage image, long imageNs, bool detector = true) =>
@@ -817,7 +921,7 @@ namespace CardboardXR.Hands
                 free.Acquiring = true;
             }
             var interval = RegionCount == 0 ? Mathf.Max(m_SearchInterval, PowerBudget.SearchInterval) :
-                PowerBudget.SearchesForBoth ? PowerBudget.SecondHand : SecondSearchDelay(m_SecondHandInterval,PowerBudget.SearchInterval,
+                SecondSearchDelay(m_SecondHandInterval,PowerBudget.SearchInterval,
                     m_Room && m_Room.FullScan && m_Room.TrackingRoom);
             m_NextSearch = now + (now < m_FastSearchUntil ? PowerBudget.HandInterval : interval);
             if (m_Camera == m_PhoneCamera && now >= m_FastSearchUntil)
@@ -883,29 +987,21 @@ namespace CardboardXR.Hands
         }
 
         // Places one hand from its landmarker's result. False if the result wasn't taken.
-        bool PlaceHand(TrackedHand hand, HandImage image, long imageNs)
+        bool PlaceHand(HandReading reading)
         {
-            var region = hand.RunRegion;
-            var runner = hand.Landmarker;
-            runner.ReadOutput(m_LandmarksIndex, hand.LandmarkValues);
-            runner.ReadOutput(m_PresenceIndex, m_One);
-            var presence = m_One[0];
-            runner.ReadOutput(m_HandednessIndex, m_One);
-            var handedness = m_One[0];
-            runner.ReadOutput(m_MetricIndex, hand.MetricValues);
+            var (hand, image, imageNs, region) = (reading.Hand, reading.Image, reading.Image.TimestampNs, reading.Region);
+            var (presence, handedness) = (reading.Presence, reading.Handedness);
 
-            // The model may give a probability or a logit.
-            if (presence < 0f || presence > 1f)
-                presence = PalmDecoder.Sigmoid(presence);
             m_PresenceSum += presence;
             m_Handedness = handedness;
             m_LandmarkerRuns++;
             if (presence < m_MinHandPresence)
             {
-                // Even a picture with nothing in it is forgiven once: the detector looks at the next one at the same time.
-                if (hand.IsTracking && ++hand.WeakResults <= (presence >= k_KeepPresence ? k_MaxWeakResults : 1))
+                // Even a few pictures with nothing in them are forgiven: the detector looks at the next ones at the same time.
+                if (hand.IsTracking && ++hand.WeakResults <= (presence >= k_KeepPresence ? k_MaxWeakResults : k_MaxEmptyResults))
                 {
                     m_NextSearch = 0f;
+                    m_FastSearchUntil = Time.unscaledTime + k_FastSearchSeconds;
                     return false;
                 }
                 Lose(hand);
@@ -913,25 +1009,23 @@ namespace CardboardXR.Hands
             }
             hand.WeakResults = 0;
 
-            for (var i = 0; i < HandGeometry.JointCount; i++)
-            {
-                var crop = new Vector2(hand.LandmarkValues[i * 3], hand.LandmarkValues[i * 3 + 1]) / k_LandmarkerSize;
-                hand.ImagePoints[i] = region.CropToImage(crop);
-            }
+            reading.Points(hand.ImagePoints);
             hand.ImageWidth = m_ImageWidth;
             hand.ImageHeight = m_ImageHeight;
             var seconds = (float)((imageNs - hand.RegionNs) * 1e-9);
             var at = HandRegion.FromLandmarks(hand.ImagePoints);
-            hand.Drift = hand.IsTracking && !hand.FromDetector && seconds is > 0f and < 0.2f ? Vector2.Lerp(hand.Drift, (at.center - hand.StillCentre) / seconds, 0.6f) : Vector2.zero;
+            hand.Drift = hand.IsTracking && !hand.FromDetector ? HandLook.Drift(hand.Drift, at.center, hand.StillCentre, seconds) : Vector2.zero;
             Look(hand, at, image, imageNs, false);
             hand.PinchRatio = Vector2.Distance(hand.ImagePoints[HandGeometry.ThumbTip], hand.ImagePoints[HandGeometry.IndexTip]) /
                               Mathf.Max(1f, HandGeometry.PalmSpan(hand.ImagePoints));
             hand.Presence = presence;
-            hand.HandednessScore = handedness < 0f || handedness > 1f ? PalmDecoder.Sigmoid(handedness) : handedness;
+            var points = hand.ImagePoints[9] - hand.ImagePoints[0];
+            hand.HandednessScore = HandGeometry.RightChance(handedness < 0f || handedness > 1f ? PalmDecoder.Sigmoid(handedness) : handedness,
+                m_ImageXOnScreen * points.x + m_ImageYOnScreen * points.y);
 
             // The hand's real size doesn't change, but the model's estimate of it wavers from image to
             // image, so each shape is scaled to the user's palm size (one user: both hands share it).
-            ShapeFromModel(hand.MetricValues, region.rotation, m_MetricLandmarks);
+            ShapeFromModel(reading.Metric, region.rotation, m_MetricLandmarks);
             hand.VisionGap = Vector3.Distance(m_MetricLandmarks[4], m_MetricLandmarks[8]) /
                 Mathf.Max(.01f, Vector3.Distance(m_MetricLandmarks[0], m_MetricLandmarks[9]));
             var palmSize = HandGeometry.PalmSize(m_MetricLandmarks);
@@ -1147,7 +1241,7 @@ namespace CardboardXR.Hands
                           $"({m_TwoHandImages} images with both hands, {TrackedCount} tracked now), {m_Detections} detector runs, " +
                           $"{m_Losses} lost, {m_Merged} merged, {m_ArCamera.WithoutPose} AR images without a pose; {distance}; per image sampling " +
                           $"{m_SampleMs / m_Images:F1} ms; detector {m_DetectMs / Mathf.Max(1, m_Detections):F0} ms and landmarkers " +
-                          $"{m_LandmarkMs / Mathf.Max(1, m_Images):F0} ms including waits; presence {m_PresenceSum / Mathf.Max(1, m_LandmarkerRuns):F2}, " +
+                          $"{m_LandmarkMs / Mathf.Max(1, m_Images):F0} ms including waits (without them {m_DetectorRunner.LastRunMs:F0} and {Hands[0].Landmarker.LastRunMs:F0}), {m_Look.FoundAgain + (m_Relay?.Look.FoundAgain ?? 0)} hands found by looking again, {m_Beside} images beside the game; presence {m_PresenceSum / Mathf.Max(1, m_LandmarkerRuns):F2}, " +
                           $"handedness {m_Handedness:F2}; fit error {m_FitErrorSum / Mathf.Max(1, m_Fits):F1} px, {m_RejectedFits} " +
                           $"collapsed shapes replaced, {m_BadFits} bad fits, {m_OutOfReach} new hands beyond reach ignored, " +
                           $"palm {m_PalmSize * 100f:F1} cm, " +
@@ -1163,7 +1257,9 @@ namespace CardboardXR.Hands
             m_DepthNoPixels = m_DepthCalibrations = m_ImplausibleDepths = 0;
             m_DepthSampler.ClearCounts();
             m_Images = m_Results = m_Detections = m_Losses = m_Fits = m_BadFits = m_RejectedFits = 0;
-            m_TwoHandImages = m_Merged = m_LandmarkerRuns = 0;
+            m_TwoHandImages = m_Merged = m_LandmarkerRuns = m_Beside = m_Look.FoundAgain = 0;
+            if (m_Relay != null)
+                m_Relay.Look.FoundAgain = 0;
             m_ArCamera.InterpolatedPoses = m_ArCamera.WithoutPose = 0;
             m_PhoneFrames = m_PhoneCamera.FrameCount;
             m_OutOfReach = 0;
