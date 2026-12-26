@@ -93,6 +93,16 @@ public final class BBCamera {
     // shutter blurs quick hands, and age is delay nothing later can win back. Logged every ten seconds.
     private volatile long exposureNanos, nextTiming;
     private volatile int sensitivity;
+    // For quick hands: a shutter of 10 ms, chosen here because auto-exposure keeps it open as long as a picture
+    // lasts (30 ms), which smears a hand that moves. Steps of 10 ms, or lamps on 50 Hz mains make bands.
+    private static final long STEP = 10000000L;
+    private CaptureRequest.Builder request;
+    private CameraCaptureSession.CaptureCallback timing;
+    private Range<Integer> isoRange, boostRange;
+    private Range<Long> shutterRange;
+    private boolean manual, quick;
+    private int steps, metered;
+    private double wanted, given, brightness;
     private String cameraId;
 
     public BBCamera(Activity activity, int wantWidth, int wantHeight, int wantFps) {
@@ -145,6 +155,12 @@ public final class BBCamera {
         }
         if (id == null) throw new IllegalStateException("no rear camera");
         zoom = lowestZoom(chars);
+        isoRange = chars.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE);
+        shutterRange = chars.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE);
+        boostRange = chars.get(CameraCharacteristics.CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE);
+        for (int capability : chars.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES))
+            if (capability == CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR)
+                manual = isoRange != null && shutterRange != null;
         int[] focusModes = chars.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
         if (focusModes != null) {
             for (int mode : focusModes) {
@@ -289,7 +305,7 @@ public final class BBCamera {
     @SuppressWarnings("deprecation")
     private void startSession() {
         try {
-            final CaptureRequest.Builder request = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
+            request = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
             request.addTarget(reader.getSurface());
             request.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, new Range<>(fpsRange[0], fpsRange[1]));
             if (zoom < 1f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
@@ -303,7 +319,7 @@ public final class BBCamera {
                 @Override public void onConfigured(CameraCaptureSession s) {
                     session = s;
                     try {
-                        s.setRepeatingRequest(request.build(), new CameraCaptureSession.CaptureCallback() {
+                        s.setRepeatingRequest(request.build(), timing = new CameraCaptureSession.CaptureCallback() {
                             @Override public void onCaptureCompleted(CameraCaptureSession on, CaptureRequest asked, TotalCaptureResult result) {
                                 Long open = result.get(CaptureResult.SENSOR_EXPOSURE_TIME);
                                 Integer iso = result.get(CaptureResult.SENSOR_SENSITIVITY);
@@ -322,6 +338,72 @@ public final class BBCamera {
         }
     }
 
+    /** A short shutter, while hands are played with; the camera's own exposure otherwise. */
+    public void setQuick(boolean on) {
+        handler.post(() -> {
+            if (on == quick || !manual || request == null || session == null) return;
+            if (on && (exposureNanos == 0 || sensitivity == 0)) return;
+            quick = on;
+            if (on) {
+                // From where the camera's own exposure stood, and as bright as that made it.
+                wanted = given = (double) exposureNanos * sensitivity;
+                brightness = 0;
+                steps = 0;
+                metered = 0;
+            } else {
+                request.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON);
+                repeat();
+            }
+        });
+    }
+
+    private void repeat() {
+        try { session.setRepeatingRequest(request.build(), timing, handler); }
+        catch (Throwable t) {
+            // The camera's own exposure is always there to go back to.
+            Log.w(TAG, "No short shutter", t);
+            manual = quick = false;
+            try {
+                request.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON);
+                session.setRepeatingRequest(request.build(), timing, handler);
+            } catch (Throwable again) { error = again.toString(); }
+        }
+    }
+
+    // Our own exposure, a few times a second: how bright the picture is, against how bright the camera made it.
+    private void meter() {
+        if (!quick || ++metered % 8 != 0) return;
+        long sum = 0;
+        int n = 0;
+        for (int i = 0; i < width * height && i < yBytes.length; i += 97, n++) sum += yBytes[i] & 0xff;
+        double mean = Math.max(1.0, (double) sum / Math.max(1, n) - 16.0);
+        if (brightness == 0) brightness = Math.min(120, Math.max(60, mean));
+        wanted = given * Math.min(2.5, Math.max(0.4, Math.pow(brightness / mean, 1.6)));
+        int most = isoRange.getUpper();
+        double boost = boostRange == null ? 1 : Math.min(2.0, boostRange.getUpper() / 100.0);
+        // A little dark is better than blurred: the hand models see a dark hand, but not a smeared one.
+        int needed = 1;
+        while (needed < 3 && needed * STEP * most * boost < wanted * (needed < steps ? 0.7 : 0.5)) needed++;
+        long shutter = needed * STEP;
+        double iso = wanted / shutter;
+        if (iso < isoRange.getLower()) {
+            shutter = Math.max(shutterRange.getLower(), (long) (wanted / isoRange.getLower()));
+            iso = isoRange.getLower();
+        }
+        double extra = Math.min(boost, Math.max(1.0, iso / most));
+        iso = Math.min(iso, most);
+        double now = shutter * iso * extra;
+        if (steps == needed && Math.abs(now / given - 1) < 0.12) return;
+        steps = needed;
+        given = now;
+        request.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF);
+        request.set(CaptureRequest.SENSOR_EXPOSURE_TIME, shutter);
+        request.set(CaptureRequest.SENSOR_FRAME_DURATION, 33333333L);
+        request.set(CaptureRequest.SENSOR_SENSITIVITY, (int) iso);
+        if (boostRange != null) request.set(CaptureRequest.CONTROL_POST_RAW_SENSITIVITY_BOOST, (int) (extra * 100));
+        repeat();
+    }
+
     private void onImage(ImageReader r) {
         Image image;
         try { image = r.acquireLatestImage(); }
@@ -338,11 +420,12 @@ public final class BBCamera {
             published = target;
             lastConverted = start;
             count++;
+            meter();
             convertNanos = SystemClock.elapsedRealtimeNanos() - start;
             if (start > nextTiming) {
                 nextTiming = start + 10000000000L;
-                Log.i(TAG, String.format(java.util.Locale.US, "Pictures: shutter %.1f ms, ISO %d, %d ms old when handed over, converted in %.1f ms",
-                        exposureNanos / 1e6, sensitivity, (start - stamps[target]) / 1000000L, convertNanos / 1e6));
+                Log.i(TAG, String.format(java.util.Locale.US, "Pictures: shutter %.1f ms, ISO %d%s, %d ms old when handed over, converted in %.1f ms",
+                        exposureNanos / 1e6, sensitivity, quick ? " (ours)" : "", (start - stamps[target]) / 1000000L, convertNanos / 1e6));
             }
         } finally {
             image.close();

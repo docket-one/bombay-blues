@@ -175,7 +175,7 @@ The yellow Halls: patterned wallpaper, carpet, square ceiling lights. Low corrid
 | **Hunter:** strike, bellow | swing a fist; two quick pinches | R2; X | hold; by itself every 45 s |
 
 **Your real hands (the founder, 26 December: "i want to play with hand controls and do actual hand walking and killing").** Until now the camera only read signs from your hands, and the arms on screen moved by themselves. Now, whenever the camera sees a hand, that arm is yours:
-- **Arms:** each goes where your hand goes, scaled to the long arms of the body. Below the shoulder counts for more, because a camera on your forehead can't see a hand down at the floor.
+- **Arms:** the hand on screen lies in exactly the direction of your own, so it covers it, and as far off as the body's longer arms take it. (At first it was scaled from the shoulder; a monster's hand then hung far below yours.)
 - **Walking:** pull with an open hand and the body goes. One pull is one footfall, or one thump. The arm on screen stays where your own hand is; at first it stood on the floor meanwhile, and went out of your view at each pull. No arm moves by itself.
 - **Catching:** close a fist near somebody. With bare hands the hand you close is the one that takes them, and they hang from your real fist. Monsters with a tool have it in the right hand, so they take with the left.
 - **Killing:** swing a closed fist hard and the blow lands at once, without the half second a button needs, because you raised the arm yourself. Swing while somebody hangs from your fist and that ends them. Nothing ends them for you before 4 seconds (6 on the court).
@@ -185,7 +185,7 @@ The yellow Halls: patterned wallpaper, carpet, square ceiling lights. Low corrid
 **One hand is enough (the founder's first try on the phone, 26 December: "its not working").** They have no headset: one hand holds the phone, so the camera never saw two. Their recording showed five faults, and these are the rules that came of it:
 - **Every move works with one hand.** Jump is a flick upwards. A fist shakes you free. One hand can catch, swing and throw, whichever it is, also for a monster with a tool. Moves for two hands still work when two are seen.
 - **Right is right and left is left,** wherever in the picture the hand is. Which it is, is decided over several pictures and remembered for 2 seconds after the hand is lost, because single pictures near the edge read it wrongly. With a tool in the monster's right hand, the left arm holds what is caught, whichever hand caught it.
-- **Your arm never lies before your eyes:** the hand on screen stays well before your eyes, below them and on its own side, however near the phone your own hand is, and your own elbows hang down instead of folding up.
+- **Your arm never fills your view:** the hand on screen stays most of an arm's length away, however near the phone your own hand is, and your own elbows hang down instead of folding up.
 - **One pair of hands.** The app's white hands are hidden while you play; so is its row of buttons.
 - **A pull is not a call for the menu.** An open hand drawn towards you looks like a palm turned up. While you play, the menu button comes only for a palm held still for 0.7 seconds.
 - **A fist seen open for one look is still a fist.** Fast hands blur; without this a blow became a throw.
@@ -198,8 +198,16 @@ The yellow Halls: patterned wallpaper, carpet, square ceiling lights. Low corrid
 - **The second hand was looked for twice a second; now eight times.** Both must be in the camera's view: a hand that holds the phone can't be seen.
 - **Left is the left hand.** The game took the first hand found for the left one.
 - **Nearer has to look bigger** (second log, 26 December). The distance also jumped by up to 35 cm in one go, in half the cases without the hand getting any bigger in the picture. A hand's speed towards you or away now counts only as far as its size in the picture agrees, and after a hand was lost its next pull is measured afresh.
+- **Your fingers are its fingers** (the founder, 26 December: "not able to properly follow hand and do actions"). The fingers on screen only closed on the hand that held something; now each does what yours does, and a hand whose fingers are all closed is a fist, also when the gesture isn't recognised.
+- **Sooner rather than smoother.** The game smoothed twice what was 160 ms old already. The arm follows about twice as fast now, and the hand is moved on by most of that delay. It overshoots a little when you stop suddenly.
+- **The search for a second hand held back the first.** Both ran in step, eight times a second. They run side by side now. One empty picture no longer drops a hand, and a hand that was there a moment ago is found again on weaker signs.
+- **Nearly right is right.** A fist closed up to a second too soon still takes hold once something is within reach, also if the camera lost the hand while it closed. A hand lost in the middle of a throw and found again open has thrown.
+- **A quick hand must not smear.** Indoors the camera kept its shutter open for 30 ms. While you play, the app sets it to 10 ms itself and adds gain; only in a really dark room 20 or 30. The pictures are noisier and a little darker for it. Elsewhere the camera decides as before. *Whether it holds hands better is still to be measured: the test build can change between the two every 20 seconds.*
+- **Hands go out at the bottom.** In the third log (26 December, 16:00 to 16:04) 45 of 96 losses were in the lowest third of the picture. After three in a row the game says "Hold your hand a little higher". The same log had the first pictures with both hands: 118.
 - **A finger resting on the screen is no button.** Holding the phone, a thumb on the screen made you run whenever the hand was lost. The screen counts only when no hand was seen for 4 seconds, and only for a new touch.
 - **The phone turning in your hand moved the place where the next picture was searched.** The gyroscope's turn and the hand's own speed are now taken into account, and a hand read badly is searched again at once.
+
+- **Friends grow bolder as the night goes on:** they run from what they hear 20 m off at first and only 7 m off after seven minutes. In the big school, with thumps all round, they never dared fetch the last piece.
 
 - **Steering at that speed:** a tenth of a second is a metre at 9.6 m/s, so the game helps with timing, never with direction: a push off a wall counts from a quarter second before you touch it, a jump counts a tenth of a second after the edge, and corners are rounded so a near miss slides along instead of stopping dead. Beginners start on "Calm", 5 m/s. Not yet tried by a person.
 - **Sitting down works for everything.** No move needs leaning, crouching or turning right round.

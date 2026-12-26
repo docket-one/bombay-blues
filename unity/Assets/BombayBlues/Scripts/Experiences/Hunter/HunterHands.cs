@@ -37,13 +37,18 @@ namespace BombayBlues.Experiences
             // How far it came lately, for pulls: over a little longer.
             public Vector3 Drawing, Came;
             public float Struck = -9f, Closed, OpenFor, Pulled = -9f, Shut = -9f, Firm = -9f, Gripped = -9f;
-            public Vector3 Up = Vector3.up, Point = Vector3.forward;
+            public Vector3 Up = Vector3.up, Point = Vector3.forward, Fingers;
+            // How far below the middle of the camera's view, against how far off.
+            public float Down;
             // The chance that it is a right hand, over several looks.
             public float Right = 0.5f;
         }
         readonly Palm[] m_Palms = { new(), new() };
         float m_Go, m_Away = 99f, m_Held, m_Tap = -9f, m_Swiped = -9f, m_Snapped, m_Last;
-        bool m_Pinched, m_Thumb, m_Took, m_Tossed;
+        bool m_Pinched, m_Thumb;
+        // The hand that holds something, and when it was last lost in the middle of a throw.
+        Palm m_Holds;
+        float m_Flew = -9f;
         float m_JumpFor, m_Swipe, m_Blew = -9f;
         // The arm a single hand moves; -1 while there are two, or none.
         int m_Side = -1;
@@ -68,7 +73,8 @@ namespace BombayBlues.Experiences
         public void Rest()
         {
             (m_Go, m_Held, m_JumpFor, m_Swipe, m_Resting) = (0f, 0f, 0f, 0f, true);
-            m_Pinched = m_Thumb = m_Took = m_Tossed = false;
+            m_Pinched = m_Thumb = false;
+            (m_Holds, m_Flew) = (null, -9f);
             foreach (var palm in m_Palms)
                 palm.Seen = false;
         }
@@ -235,13 +241,15 @@ namespace BombayBlues.Experiences
                     palm.Count = 0;
                     if (palm.Seen && now - palm.When < 0.2f)
                         any = true;
+                    else if (palm.Seen)
+                        (palm.Seen, palm.Grip, Low) = (false, false, palm.Down < -0.3f ? Low + 1 : 0);
                     else
                         palm.Seen = palm.Grip = false;
                     continue;
                 }
                 any = true;
                 var pinch = gestures.IsPinching(i);
-                if (pinch || gestures.IsFist(i) || gestures.IsGrip(i))
+                if (pinch || gestures.IsFist(i) || gestures.IsGrip(i) || Closed(palm))
                     palm.Gripped = now;
                 var held = palm.Grip;
                 palm.Grip = now - palm.Gripped < k_Blur;
@@ -251,7 +259,9 @@ namespace BombayBlues.Experiences
                 var live = From(hand.Joints);
                 // Sideways and up at once; how far off is a guess, so that comes slowly.
                 var near = Mathf.Lerp(palm.Drawn.z, live.z, 1f - Mathf.Exp(-9f * dt));
-                palm.Drawn = palm.Seen ? Vector3.Lerp(palm.Drawn, live, 1f - Mathf.Exp(-35f * dt)) : live;
+                var seen = head.InverseTransformPoint(hand.Joints[9]);
+                palm.Down = seen.y / Mathf.Max(seen.z, 0.05f);
+                palm.Drawn = palm.Seen ? Vector3.Lerp(palm.Drawn, live, 1f - Mathf.Exp(-60f * dt)) : live;
                 if (palm.Seen)
                     palm.Drawn.z = near;
                 if (palm.Seen && palm.Result == hand.ResultCount)
@@ -262,8 +272,9 @@ namespace BombayBlues.Experiences
                 var back = palm.Right < 0.5f ? Vector3.Cross(across, fingers) : Vector3.Cross(fingers, across);
                 if (back.sqrMagnitude > 1e-10f)
                     (palm.Up, palm.Point) = (back.normalized, fingers.normalized);
-                var open = palm.Seen && !palm.Fist;
-                See(palm, From(j), hand.ObservedAt, gestures.IsFist(i) || gestures.IsGrip(i), hand.ResultCount, Span(hand.ImageLandmarks));
+                palm.Fingers = palm.Seen ? Vector3.Lerp(palm.Fingers, Curl(j), 0.6f) : Curl(j);
+                var open = Open(palm, now);
+                See(palm, From(j), hand.ObservedAt, gestures.IsFist(i) || gestures.IsGrip(i) || Closed(palm), hand.ResultCount, Span(hand.ImageLandmarks));
                 if (open && palm.Fist)
                     palm.Shut = now;
                 Stroke(palm, m_Palms[1 - i], now);
@@ -301,14 +312,12 @@ namespace BombayBlues.Experiences
             var bare = you.Mover.Body.Tool == HunterBody.Carries.Nothing;
             ask.Move.Grab = !full && (alone != null ? Closing(alone, now) : Closing(left, now) || bare && Closing(right, now));
             // Many pinch at a thing instead: that will do, if there is one.
-            ask.Move.Grab |= !full && nipped && (match.Touches(you) != null || you.IsBeast && match.Near(you));
+            // And a fist closed a little too soon takes hold as well, once something is there.
+            var soon = alone != null ? StillShut(alone, now) : StillShut(left, now) || bare && StillShut(right, now);
+            ask.Move.Grab |= !full && (nipped || soon) && (match.Touches(you) != null || you.IsBeast && match.Near(you) || soon && you.Mover.Nearest(head.forward) != null);
             // Opened while it moves: thrown. Opened at rest it keeps hold, or a lost hand would drop everything.
             var take = alone ?? (you.Mover.Catch == 0 ? left : right);
-            if (full && m_Took && !take.Grip && take.Seen && take.Fast > 0.7f)
-                m_Tossed = true;
-            m_Took = take.Seen && take.Grip;
-            ask.Move.Throw = m_Tossed;
-            m_Tossed = false;
+            ask.Move.Throw = Throws(take, full, now);
             // A real blow: a fist swung hard. With somebody in your hand either fist will do.
             if (you.IsBeast && you.Mover.Thing == null && now - m_Blew > 0.55f && (alone != null ? Swings(alone) : Swings(right) || (bare || full) && Swings(left)))
                 (ask.Move.Strike, ask.Move.Swung, m_Blew) = (true, true, now);
@@ -356,6 +365,23 @@ namespace BombayBlues.Experiences
         // A quick hand blurs: seen open for less than this, it is still closed.
         const float k_Blur = 0.1f;
 
+        // It was open just now, also if the camera lost it while it closed.
+        static bool Open(Palm palm, float now) => !palm.Fist && (palm.Seen || now - palm.When < 0.6f);
+
+        static bool StillShut(Palm palm, float now) => palm.Seen && palm.Fist && now - palm.Shut is > 0.35f and < 0.9f;
+
+        // Opened while it moves. A quick hand is easily lost in the middle of it: found again open, it has thrown too.
+        bool Throws(Palm take, bool full, float now)
+        {
+            if (m_Holds is { Seen: false, Fast: > 0.7f })
+                m_Flew = now;
+            var thrown = full && take.Seen && !take.Grip && (m_Holds == take && take.Fast > 0.7f || now - m_Flew < 0.5f);
+            m_Holds = take.Seen && take.Grip ? take : null;
+            if (thrown || take.Seen && take.Grip)
+                m_Flew = -9f;
+            return thrown;
+        }
+
         // From the moment it is seen to close, however long the camera took to look again.
         static bool Closing(Palm palm, float now) => palm.Seen && palm.Fist && now - palm.Shut < 0.12f;
 
@@ -364,11 +390,25 @@ namespace BombayBlues.Experiences
 
         static HunterMover.Real Shown(Palm palm, float now) => new()
         {
-            Seen = palm.Seen, Fist = palm.Seen && palm.Fist, Pull = palm.Seen && now - palm.Pulled < 0.12f, Up = palm.Up, Point = palm.Point,
+            Seen = palm.Seen, Fist = palm.Seen && palm.Fist, Pull = palm.Seen && now - palm.Pulled < 0.12f, Up = palm.Up, Point = palm.Point, Fingers = palm.Fingers,
             At = palm.Drawn,
         };
 
         static bool Shields(Palm palm) => palm.At.y > -0.16f && palm.At.magnitude < 0.36f && palm.Speed.magnitude < 0.5f;
+
+        // Hands lost at the bottom of the camera's view, one after another: whoever plays should hold them higher.
+        public int Low { get; private set; }
+        public void Told() => Low = 0;
+
+        // How far thumb, index finger and the rest are closed: how near their tips are to the wrist, against their knuckles.
+        static Vector3 Curl(IReadOnlyList<Vector3> j)
+        {
+            float Of(int tip, int knuckle) => Mathf.InverseLerp(1.75f, 1.1f, Vector3.Distance(j[tip], j[0]) / Mathf.Max(Vector3.Distance(j[knuckle], j[0]), 1e-4f));
+            var palm = Mathf.Max(Vector3.Distance(j[5], j[17]), 1e-4f);
+            return new Vector3(Mathf.InverseLerp(1.1f, 0.5f, Vector3.Distance(j[4], j[9]) / palm), Of(8, 5), (Of(12, 9) + Of(16, 13) + Of(20, 17)) / 3f);
+        }
+
+        static bool Closed(Palm palm) => palm.Seen && palm.Fingers.y > 0.7f && palm.Fingers.z > 0.75f;
 
         // How big the palm is in the picture: from its wrist and the four knuckles.
         static readonly int[] s_Palm = { 0, 5, 9, 13, 17 };

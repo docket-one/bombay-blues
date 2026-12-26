@@ -200,19 +200,21 @@ namespace CardboardXR.Tests
 
         static HunterMover.Real Real(float x, float y, float z, bool fist = false, bool pull = false) => new() { Seen = true, At = new Vector3(x, y, z), Up = Vector3.up, Point = Vector3.forward, Fist = fist, Pull = pull };
 
-        // Your own hands: up where yours are up, on the floor while you pull, and each pull is one footfall.
+        // Your own hands: where yours are, also while you pull; the body stands on them, and each pull is one footfall.
         [Test]
         public void TheArmsDoWhatYoursDo([Values(HunterSide.Monkey, HunterSide.Monster)] HunterSide side)
         {
             var match = Court(side, "Grinner", new Vector3(26.3f, 0f, -2f), out _);
             var you = match.You.Mover;
+            var hands = (System.Array)typeof(HunterMover).GetField("m_Hands", k_Any).GetValue(you);
+            bool Stands(int i) => (bool)hands.GetValue(i).GetType().GetField("Down").GetValue(hands.GetValue(i));
             var steps = 0;
             match.Heard += (cue, _, _, by) => steps += by == match.You && cue is Cue.Step or Cue.Thump ? 1 : 0;
             void For(float seconds, Vector3 way, HunterMover.Real left, HunterMover.Real right)
             {
                 for (var t = 0f; t < seconds; t += k_Step)
                 {
-                    match.Step(k_Step, new HunterAsk { Move = new HunterMover.Wish { Look = Vector3.forward, Way = way, Sprint = true, Left = left, Right = right } });
+                    match.Step(k_Step, new HunterAsk { Move = new HunterMover.Wish { Look = Vector3.forward, Way = way, Sprint = true, Yours = true, Left = left, Right = right } });
                     you.Body.Step(k_Step);
                     Physics.Simulate(k_Step);
                 }
@@ -228,12 +230,14 @@ namespace CardboardXR.Tests
                 for (var part = 0; part < 6; part++)
                 {
                     For(k_Step * 0.9f, Vector3.forward, i % 2 == 0 ? Real(-0.2f, -0.3f, 0.45f, pull: true) : Real(-0.2f, -0.2f, 0.4f), i % 2 == 1 ? Real(0.2f, -0.3f, 0.45f, pull: true) : Real(0.2f, -0.2f, 0.4f));
-                    stood |= you.Body.Hands[i % 2].Down;
-                    Assert.IsFalse(you.Body.Hands[1 - i % 2].Down, "the other one stays where yours is");
+                    stood |= Stands(i % 2);
+                    Assert.IsFalse(Stands(1 - i % 2), "the other one is only held out");
+                    if (part > 2)
+                        Assert.Less(Vector3.Angle(you.Body.Hands[i % 2].At - you.Body.EyesAt, new Vector3(i % 2 == 0 ? -0.2f : 0.2f, -0.3f, 0.45f)), 5f, "and is seen where yours is, at any speed");
                 }
                 Assert.IsTrue(stood, $"stroke {i} stands on the floor");
                 For(0.3f, Vector3.forward, Real(-0.2f, -0.2f, 0.4f), Real(0.2f, -0.2f, 0.4f));
-                Assert.IsFalse(you.Body.Hands[i % 2].Down, $"stroke {i} is over");
+                Assert.IsFalse(Stands(i % 2), $"stroke {i} is over");
             }
             Assert.AreEqual(4, steps);
             Assert.Greater(you.At.z, from + 3f);
@@ -424,7 +428,7 @@ namespace CardboardXR.Tests
             Assert.Less(wet, 9f);
         }
 
-        // Your hand close to the phone and over the middle: the arm still stays off the middle of your view.
+        // Your hand close to the phone and over the middle: it is seen exactly there, and the elbow stays down and out.
         [Test]
         public void YourArmStaysOutOfYourEyes([Values(0, 1)] int side)
         {
@@ -446,11 +450,10 @@ namespace CardboardXR.Tests
             mover.Body.Own = false;
             match.End();
             var out_ = side == 0 ? -1f : 1f;
-            Assert.Greater(at.z, 0.4f * mover.Body.Reach, $"hand {at:F2}");
-            Assert.Greater(out_ * at.x, -0.15f * mover.Body.Reach, $"hand {at:F2}");
-            Assert.Less(at.y, 0f, $"hand {at:F2}");
+            Assert.Less(Vector3.Angle(at, real.At), 6f, $"hand {at:F2}");
+            Assert.Greater(at.magnitude, 0.55f * mover.Body.Reach, $"hand {at:F2}");
             Assert.Less(elbow.y, at.y, $"elbow {elbow:F2}, hand {at:F2}");
-            Assert.Greater(out_ * elbow.x, 0.1f, $"elbow {elbow:F2}");
+            Assert.Greater(out_ * elbow.x, -0.05f, $"elbow {elbow:F2}");
         }
 
         // The camera sees one hand, or none: the other arm isn't there for you, and is again when it holds somebody.

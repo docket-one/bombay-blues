@@ -11,7 +11,7 @@ namespace BombayBlues.Platform.Android
     // often the hand updated. Frames arrive converted to RGBA in three direct buffers that Java fills in
     // turn; this copies the newest one out by its address. It asks for the camera permission before
     // opening anything (CAMERA, declared in the androidlib's manifest).
-    sealed class AndroidHandCamera : IHandCameraDevice, IIdleHandCamera
+    sealed class AndroidHandCamera : IHandCameraDevice, IIdleHandCamera, IQuickHandCamera
     {
         const string k_Class = "com.bombayblues.bridge.BBCamera";
         // The camera permission is asked for once, the way AndroidMediaLibrary asks for the videos.
@@ -57,6 +57,27 @@ namespace BombayBlues.Platform.Android
         public int FrameCount => m_Camera != null ? m_Camera.Call<int>("frameCount") : 0;
 
         public void DeferConversion(int milliseconds) => m_Camera.Call("deferConversion", milliseconds);
+
+        bool m_Quick;
+        float m_Asked;
+#if DEVELOPMENT_BUILD
+        // Measuring only: 20 seconds with the short shutter, 20 without, by turns.
+        static readonly bool s_ByTurns = CardboardXR.Stereo.LaunchOptions.GetInt("qaShutter", 0) == 1;
+#endif
+
+        public void Quick(bool on)
+        {
+#if DEVELOPMENT_BUILD
+            on &= !s_ByTurns || Mathf.Repeat(Time.unscaledTime, 40f) < 20f;
+#endif
+            // Said again now and then: a camera that has only just opened doesn't know its own exposure yet.
+            if (m_Camera == null || on == m_Quick && Time.unscaledTime < m_Asked)
+                return;
+            if (on != m_Quick)
+                Debug.Log($"[Hands] Shutter: {(on ? "short" : "the camera's own")}");
+            (m_Quick, m_Asked) = (on, Time.unscaledTime + 2f);
+            m_Camera.Call("setQuick", on);
+        }
 
         public void Tick()
         {

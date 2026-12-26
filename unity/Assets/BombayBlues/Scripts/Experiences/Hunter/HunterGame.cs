@@ -251,6 +251,13 @@ namespace BombayBlues.Experiences
                 Show(Mode.Paused);
                 return;
             }
+            m_Higher -= dt;
+            if (m_Hands.Low >= 3 && m_Higher <= 0f)
+            {
+                Say("Hold your hand a little higher", 2.4f);
+                m_Higher = 25f;
+                m_Hands.Told();
+            }
             m_Yaw += m_Hands.Turned;
             m_Turning_ = Mathf.Max(0f, m_Turning_ - dt * 3f);
             if (m_Hands.Turned != 0f)
@@ -282,6 +289,8 @@ namespace BombayBlues.Experiences
         }
 
         int m_Before;
+        // Seconds until it may be said again.
+        float m_Higher;
 
         // How near it is, for your heart and the music.
         void Afraid(HunterPlayer you, float dt)

@@ -283,7 +283,9 @@ namespace BombayBlues.Experiences
             var afraid = m_Mark != null && m_Mark.Hunts && m_Lost < 5f;
             var threat = afraid ? Vector3.Distance(m_Known, At) : 99f;
             Rescue(ref ask);
-            if (afraid && threat < 20f)
+            // The later in the night, the nearer it lets them come: what it only hears far off no longer keeps it from the last pieces.
+            var late = m_Match.Rule.Mode == HunterMode.NightShift ? Mathf.InverseLerp(180f, 420f, m_Match.Time) : 0f;
+            if (afraid && threat < Mathf.Lerp(20f, 7f, late))
             {
                 Flee(ref ask, threat, dt);
                 return;

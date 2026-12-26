@@ -104,6 +104,67 @@ namespace CardboardXR.Tests
             Assert.AreEqual(0, Look(0, 0.05f, 0.2f), "later, a left hand");
         }
 
+        // A fist closed too soon, or out of the camera's sight, still takes; a hand lost in the middle of a throw still throws.
+        [Test]
+        public void ActionsSurviveAShortGap()
+        {
+            var hands = new HunterHands();
+            var palm = ((System.Array)Of(hands, "m_Palms")).GetValue(1);
+            const BindingFlags fixed_ = BindingFlags.Static | BindingFlags.NonPublic;
+            void Set(string name, object to) => palm.GetType().GetField(name).SetValue(palm, to);
+            bool Says(string name, float now) => (bool)typeof(HunterHands).GetMethod(name, fixed_).Invoke(null, new[] { palm, now });
+            bool Throws(float now) => (bool)typeof(HunterHands).GetMethod("Throws", k_Any).Invoke(hands, new[] { palm, true, now });
+            (string, object)[] seen = { ("Seen", true), ("When", 10f), ("Fist", false) };
+            foreach (var (name, to) in seen)
+                Set(name, to);
+            Set("Seen", false);
+            Assert.IsTrue(Says("Open", 10.4f), "lost while open, back as a fist");
+            Assert.IsFalse(Says("Open", 11f), "too long ago");
+            foreach (var (name, to) in new (string, object)[] { ("Seen", true), ("Fist", true), ("Shut", 10.4f) })
+                Set(name, to);
+            Assert.IsTrue(Says("Closing", 10.45f));
+            Assert.IsFalse(Says("StillShut", 10.6f), "the first grab is still on its way");
+            Assert.IsTrue(Says("StillShut", 11f));
+            Assert.IsFalse(Says("StillShut", 12f), "a fist held for long is no grab");
+            foreach (var (name, to) in new (string, object)[] { ("Grip", true), ("Fast", 2f) })
+                Set(name, to);
+            Assert.IsFalse(Throws(12f), "still closed");
+            Set("Seen", false);
+            Set("Grip", false);
+            Assert.IsFalse(Throws(12.1f), "gone, so nothing is dropped");
+            foreach (var (name, to) in new (string, object)[] { ("Seen", true), ("Fast", 0f) })
+                Set(name, to);
+            Assert.IsTrue(Throws(12.3f), "found again open");
+            Assert.IsFalse(Throws(12.4f), "once");
+            Set("Grip", true);
+            Throws(13f);
+            Set("Grip", false);
+            Assert.IsFalse(Throws(13.1f), "opened at rest it keeps hold");
+        }
+
+        // The fingers on screen do what yours do.
+        [Test]
+        public void FingersCloseWithYours()
+        {
+            var curl = typeof(HunterHands).GetMethod("Curl", BindingFlags.Static | BindingFlags.NonPublic);
+            Vector3 Of(float reach)
+            {
+                var joints = new Vector3[21];
+                for (var finger = 0; finger < 5; finger++)
+                    for (var joint = 1; joint < 5; joint++)
+                    {
+                        var x = (finger - 2) * 0.02f;
+                        joints[finger * 4 + joint] = new Vector3(x, finger == 0 ? 0.03f * joint * reach : 0.09f + 0.028f * (joint - 1) * (reach * 2f - 1f), 0f);
+                    }
+                return (Vector3)curl.Invoke(null, new object[] { joints });
+            }
+            var (open, fist) = (Of(1f), Of(0.5f));
+            Assert.Less(open.y, 0.1f);
+            Assert.Less(open.z, 0.1f);
+            Assert.Greater(fist.y, 0.9f);
+            Assert.Greater(fist.z, 0.9f);
+        }
+
         [Test]
         public void AFingerThatHoldsThePhoneIsNoButton()
         {

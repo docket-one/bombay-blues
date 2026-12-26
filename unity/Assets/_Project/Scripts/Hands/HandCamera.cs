@@ -64,6 +64,13 @@ namespace CardboardXR.Hands
         void DeferConversion(int milliseconds);
     }
 
+    // Optional for a camera whose shutter can be kept short, so that quick hands don't smear: noisier and a little darker,
+    // so only while hands are the controls.
+    public interface IQuickHandCamera
+    {
+        void Quick(bool on);
+    }
+
     public static class HandCameraDevices
     {
         // Set by a platform adapter before the hands start: the size and frame rate wanted.
@@ -347,6 +354,7 @@ namespace CardboardXR.Hands
                 Debug.Log($"[Hands] Phone camera open{(hadError != null ? " after " + hadError : "")}: {m_Device.Description}");
             }
             m_Device.Tick();
+            if (m_Device is IQuickHandCamera camera) camera.Quick(PowerBudget.HandsFirst);
 
             // The head as shown this frame: predicted ahead to when it's displayed.
             var head = m_Fusion.transform;

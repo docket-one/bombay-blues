@@ -19,6 +19,8 @@ namespace BombayBlues.Experiences
             // 0 open, 1 a fist. Each finger's own, if known (hand tracking), adds to it.
             public float Grip;
             public Vector3 Fingers;
+            // Your own, seen by a camera: it follows at once, and the fingers do what yours do.
+            public bool Yours;
         }
 
         public enum Carries { Nothing, InFist, ForHand, OnArm }
@@ -354,7 +356,7 @@ namespace BombayBlues.Experiences
             ref var hand = ref Hands[side];
             var goal = Quaternion.LookRotation(hand.Point, hand.Up);
             // A palm on the ground is held by it; a free one trails.
-            arm.Turn = Quaternion.Slerp(arm.Turn, goal, 1f - Mathf.Exp(-(hand.Down ? 30f : 10f) * pace * dt));
+            arm.Turn = Quaternion.Slerp(arm.Turn, goal, 1f - Mathf.Exp(-(hand.Down || hand.Yours ? 30f : 10f) * pace * dt));
             if (hand.Down && !arm.Was)
             {
                 arm.Splay.Speed += 13f;
@@ -366,7 +368,7 @@ namespace BombayBlues.Experiences
             for (var i = 0; i < arm.Curl.Length; i++)
             {
                 var own = i == 4 ? hand.Fingers.x : i == 0 ? hand.Fingers.y : hand.Fingers.z;
-                var curl = side == 1 && m_Carries == Carries.InFist ? 1f : hand.Down ? 0f : Mathf.Max(hand.Grip, 0.34f + 0.05f * i);
+                var curl = side == 1 && m_Carries == Carries.InFist ? 1f : hand.Down ? 0f : hand.Yours ? hand.Grip : Mathf.Max(hand.Grip, 0.34f + 0.05f * i);
                 arm.Curl[i].Follow(Mathf.Max(curl, own), (7.4f - 0.8f * i) * pace, hand.Grip > 0.4f ? 0.75f : 0.45f, dt);
             }
 
