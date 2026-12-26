@@ -28,7 +28,7 @@ namespace CardboardXR.Stereo.Tests
                     bool late = n%9==5;
                     Set("ResultCount",n+1);
                     Set("ObservedAt",n*.05f);
-                    Set("CameraAgeAtResult",late ? .205f : .168f);
+                    Set("CameraAgeAtResult",late ? .28f : .168f);
                     h.Joints[4]=h.Joints[8]=new Vector3(late ? .32f : .05f,0,.45f);
                     sample.Invoke(cursor,new object[]{0,true,go.transform,n*.05f});
                     if (!cursor.TryGetAim(0,out var ray)) drops++;

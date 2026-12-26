@@ -376,8 +376,8 @@ namespace BombayBlues.Experiences
             arm.Elbow.At = elbow + Vector3.ClampMagnitude(off, 0.13f * m_Size);
         }
 
-        // Elbows point back and out, a little up when leaning on them.
-        Vector3 Pole(int side) => m_SpineTurn[3] * new Vector3(side == 0 ? -0.62f : 0.62f, 0.12f, -0.9f);
+        // Elbows point back and out, a little up when leaning on them. Seen from inside they hang, or they would fold up before your eyes.
+        Vector3 Pole(int side) => Own ? Quaternion.LookRotation(Vector3.ProjectOnPlane(m_SpineTurn[3] * Vector3.forward, Vector3.up) + m_SpineTurn[3] * Vector3.forward * 1e-3f) * new Vector3(side == 0 ? -0.8f : 0.8f, -0.9f, -0.2f) : m_SpineTurn[3] * new Vector3(side == 0 ? -0.62f : 0.62f, 0.12f, -0.9f);
 
         void Pose(float dt)
         {

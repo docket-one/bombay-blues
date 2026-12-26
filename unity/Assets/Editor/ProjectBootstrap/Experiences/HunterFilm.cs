@@ -18,7 +18,7 @@ namespace ProjectBootstrap
     {
         const string k_Armed = "Bombay.HunterFilm", k_Yard = HunterBodies.Folder + "/Yard.unity";
         const float k_Rate = 30f;
-        static readonly (string name, float time)[] s_All = { ("run", 9f), ("wall", 6.5f), ("wallrun", 5f), ("throw", 7f), ("monster", 9f), ("face", 12f), ("own", 6f), ("talk", 11.6f), ("growl", 11.6f), ("rest", 6f), ("tools", 9f), ("strike", 6f), ("moods", 15.6f), ("roars", 15.6f), ("fear", 11f), ("parts", 3f), ("wounds", 5f), ("regal", 8f), ("regalwall", 5.5f), ("regalown", 8f) };
+        static readonly (string name, float time)[] s_All = { ("run", 9f), ("wall", 6.5f), ("wallrun", 5f), ("throw", 7f), ("monster", 9f), ("face", 12f), ("own", 6f), ("handown", 7f), ("talk", 11.6f), ("growl", 11.6f), ("rest", 6f), ("tools", 9f), ("strike", 6f), ("moods", 15.6f), ("roars", 15.6f), ("fear", 11f), ("parts", 3f), ("wounds", 5f), ("regal", 8f), ("regalwall", 5.5f), ("regalown", 8f) };
         // d1 to d28: the ways to go, each as long as it lasts. dead: the seventh, seen by the one it happens to. toys: the thirteenth, with the blood off.
         static readonly (string name, float time)[] s_Clipped = s_All.Concat(Enumerable.Range(1, 28).Select(i => ("d" + i, 20f))).Append(("dead", 20f)).Append(("toys", 20f)).ToArray();
 
@@ -283,6 +283,7 @@ namespace ProjectBootstrap
                 case "face": Actor(false, new Vector3(-0.8f, 0, 0), 180f); Actor(true, new Vector3(1.5f, 0, 1.2f), 180f); break;
                 case "talk": Actor(false, Vector3.zero, 180f, new Color(0.75f, 0.28f, 0.02f)); break;
                 case "growl": Actor(true, Vector3.zero, 180f); break;
+                case "handown":
                 case "own": Actor(false, new Vector3(-6, 0, -13), 0f); break;
                 case "rest":
                     Actor(false, new Vector3(-0.9f, 0, 0), 180f);
@@ -646,6 +647,17 @@ namespace ProjectBootstrap
                     wish.Look = Quaternion.Euler(24f, 0f, 0f) * Vector3.forward;
                     if (t > 1f && t < 5f) (wish.Way, wish.Sprint) = (Quaternion.Euler(0f, 20f * Mathf.Sin(t * 2f), 0f) * Vector3.forward, true);
                     wish.Jump = t is > 3f and < 3.3f;
+                    break;
+                case "handown":
+                    // One real hand: near the phone and in the middle, pulling, flicked up, then a fist.
+                    me.Body.Own = true;
+                    wish.Look = Quaternion.Euler(8f, 0f, 0f) * Vector3.forward;
+                    var pull = Mathf.Repeat(t, 0.6f) / 0.6f;
+                    var real = new HunterMover.Real { Seen = true, Up = Vector3.up, Point = Vector3.forward, Fist = t > 6f, At = t < 1.5f ? new Vector3(-0.05f, -0.03f, 0.18f) : t < 4.5f ? new Vector3(0.1f, -0.12f, Mathf.Lerp(0.45f, 0.2f, pull)) : t < 5.2f ? new Vector3(0.12f, Mathf.Lerp(-0.2f, 0.15f, (t - 4.5f) / 0.3f), 0.35f) : new Vector3(0.12f, -0.08f, 0.32f) };
+                    real.Pull = t is > 1.5f and < 4.5f;
+                    wish.Right = real;
+                    if (real.Pull) (wish.Way, wish.Sprint) = (Vector3.forward, true);
+                    wish.Jump = t is > 4.6f and < 4.8f;
                     break;
                 case "rest":
                     // Arms up: down it sits. Arms down: up it comes.

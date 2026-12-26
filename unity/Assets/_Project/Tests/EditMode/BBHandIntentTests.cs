@@ -191,8 +191,10 @@ namespace BombayBlues.Tests
         public void StoppedStreamAndAlreadyExpiredImagesAreRejected()
         {
             Assert.IsTrue(CardboardXR.Hands.TrackedHand.RecentResult(.144f,.10f));
-            Assert.IsFalse(CardboardXR.Hands.TrackedHand.RecentResult(.144f,.13f));
-            Assert.IsFalse(CardboardXR.Hands.TrackedHand.RecentResult(.20f,0));
+            Assert.IsFalse(CardboardXR.Hands.TrackedHand.RecentResult(.144f,.21f));
+            // A warm phone's good hand, and one too old.
+            Assert.IsTrue(CardboardXR.Hands.TrackedHand.RecentResult(.213f,.07f));
+            Assert.IsFalse(CardboardXR.Hands.TrackedHand.RecentResult(.27f,0));
             Assert.IsFalse(CardboardXR.Hands.TrackedHand.RecentResult(float.NaN,0));
             Assert.IsFalse(CardboardXR.Hands.TrackedHand.RecentResult(.1f,-.01f));
         }

@@ -273,7 +273,7 @@ namespace BombayBlues.Experiences
                 if (m_Plan <= 0f)
                 {
                     m_Plan = 0.3f;
-                    Straight(HunterPlace.Floor(At + (At - m_Match.Place.Water.center).normalized * 2f));
+                    Straight(Ashore());
                 }
                 return;
             }
@@ -300,6 +300,20 @@ namespace BombayBlues.Experiences
                 case HunterMode.Shapeshifter: Mingle(ref ask, dt); break;
                 default: Hide(ref ask); break;
             }
+        }
+
+        // The nearest floor that isn't under the water and leads somewhere; past the far edge of the sea there is ground nobody gets to.
+        Vector3 Ashore()
+        {
+            var water = m_Match.Place.Water;
+            for (var far = 1.5f; far < 24f; far *= 1.35f)
+                for (var i = 0; i < 16; i++)
+                {
+                    var at = At + Quaternion.Euler(0f, 22.5f * i, 0f) * Vector3.forward * far;
+                    if (NavMesh.SamplePosition(new Vector3(at.x, m_Match.Place.WaterLevel + 0.4f, at.z), out var hit, 1.2f, NavMesh.AllAreas) && (hit.position.y > m_Match.Place.WaterLevel - 0.1f || !water.Contains(hit.position)) && HunterPlace.Way(hit.position + Vector3.up * 0.3f, m_Match.Place.Gather, m_Path) && m_Path.status == NavMeshPathStatus.PathComplete)
+                        return hit.position;
+                }
+            return HunterPlace.Floor(At);
         }
 
         void Rescue(ref HunterAsk ask)

@@ -111,6 +111,7 @@ namespace BombayBlues.Experiences
             m_Match?.End();
             m_Match = null;
             m_Hands.Deaf();
+            BBHandEvents.InGame = CardboardXR.Stereo.PowerBudget.HandsFirst = false;
             m_Sound.Silence();
             Shader.SetGlobalFloat("_BBEnvDim", 0f);
             Shader.SetGlobalVector("_HunterView", Vector4.zero);

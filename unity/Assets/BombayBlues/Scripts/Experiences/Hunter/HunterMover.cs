@@ -930,6 +930,8 @@ namespace BombayBlues.Experiences
         }
 
         readonly float[] m_Planted = new float[2];
+        // It counts as down at once; the eye sees it go there, for about a tenth of a second.
+        readonly Vector3[] m_Falls = new Vector3[2];
         // One pull, one footfall.
         readonly bool[] m_Drew = new bool[2];
 
@@ -938,11 +940,16 @@ namespace BombayBlues.Experiences
         Vector3 Reaching(int side, in Real real, Vector3 look)
         {
             var from = real.At - new Vector3(side == 0 ? -0.17f : 0.17f, -0.22f, 0f);
-            from.y *= from.y < 0f ? 2.4f : 1.1f;
+            from.y *= from.y < 0f ? 2.4f : 0.8f;
             var flat = Vector3.ProjectOnPlane(look, Vector3.up);
             var turn = flat.sqrMagnitude > 1e-3f ? Quaternion.LookRotation(flat) : Facing;
             var shoulder = m_Body.Shoulder(side);
             var goal = shoulder + turn * Vector3.ClampMagnitude(from * (m_Body.Reach / 0.52f), m_Body.Reach * 1.02f);
+            // However near the phone your own hand is, this one stays well before your eyes, below them and on its own side, or
+            // the arm would lie across the view.
+            var (seen, reach) = (Quaternion.Inverse(turn) * (goal - m_Body.EyesAt), m_Body.Reach);
+            seen = new Vector3(side == 0 ? Mathf.Min(seen.x, -0.16f * reach) : Mathf.Max(seen.x, 0.16f * reach), Mathf.Min(seen.y, -0.10f * reach), Mathf.Max(seen.z, 0.62f * reach));
+            goal = shoulder + Vector3.ClampMagnitude(m_Body.EyesAt + turn * seen - shoulder, reach * 1.02f);
             return Ray(shoulder, goal - shoulder, Vector3.Distance(shoulder, goal), out var hit) && hit.rigidbody == null ? hit.point + hit.normal * 0.02f : goal;
         }
 
@@ -960,6 +967,7 @@ namespace BombayBlues.Experiences
             if (!hand.Down && real.Pull && !m_Drew[side] && m_Planted[side] <= 0f && Ray(out_, Vector3.down, 1.7f * m_Size, out var floor) && floor.normal.y > 0.45f)
             {
                 m_Drew[side] = true;
+                m_Falls[side] = hand.At - floor.point;
                 (hand.Down, hand.Time, hand.At, hand.Up, m_Planted[side]) = (true, 0f, floor.point, floor.normal, 0.24f);
                 hand.Point = Point(floor.normal, side);
                 hand.Due = m_LastDue = m_Beat;
@@ -981,10 +989,10 @@ namespace BombayBlues.Experiences
             (hand.From, hand.FromUp, hand.Part, hand.Time, hand.Fresh) = (hand.At, hand.Up, 0f, 0.11f * Mathf.Sqrt(m_Size), true);
         }
 
-        static Hand Loosen(Hand hand)
+        Hand Loosen(Hand hand)
         {
             hand.Down = false;
-            hand.Loose = new HunterSpring { At = hand.At };
+            hand.Loose = new HunterSpring { At = hand.At, Speed = Speed };
             return hand;
         }
 
@@ -1392,7 +1400,8 @@ namespace BombayBlues.Experiences
             for (var side = 0; side < 2; side++)
             {
                 ref var hand = ref m_Hands[side];
-                body.Hands[side] = new HunterBody.Palm { At = hand.At, Up = hand.Up, Point = hand.Point, Down = hand.Down, Grip = Now == State.Posed ? m_PosedGrip[side] : m_Limp ? 0.35f : side == m_Catch ? Mathf.Max(0f, m_GripNow) : Now == State.Held ? 0.8f : 0f };
+                m_Falls[side] = hand.Down ? m_Falls[side] * Mathf.Exp(-30f * dt) : Vector3.zero;
+                body.Hands[side] = new HunterBody.Palm { At = hand.At + m_Falls[side], Up = hand.Up, Point = hand.Point, Down = hand.Down, Grip = Now == State.Posed ? m_PosedGrip[side] : m_Limp ? 0.35f : side == m_Catch ? Mathf.Max(0f, m_GripNow) : Now == State.Held ? 0.8f : 0f };
             }
         }
 

@@ -362,6 +362,19 @@ namespace CardboardXR.Stereo.Tests
             Assert.AreEqual(imageY * 30 / 255f, output[i + 1], 1e-4f, message);
         }
 
+        // The phone turns 10 degrees to the right: what was in the middle is now to the left, whichever way up the image is.
+        [TestCase(1f)]
+        [TestCase(-1f)]
+        public void ATurningPhoneMovesWhereTheHandIsLookedFor(float upright)
+        {
+            Vector2 focal = new(287f, 287f), middle = new(320f, 240f), x = Vector2.right * upright, y = Vector2.down * upright;
+            var turn = Quaternion.Inverse(Quaternion.Euler(0f, 10f, 0f));
+            AssertClose(middle - new Vector2(287f * Mathf.Tan(10f * Mathf.Deg2Rad) * upright, 0f), HandRegion.Turned(middle, turn, focal, middle, x, y), "", 0.01f);
+            var there = new Vector2(400f, 130f);
+            AssertClose(there, HandRegion.Turned(HandRegion.Turned(there, turn, focal, middle, x, y), Quaternion.Inverse(turn), focal, middle, x, y), "", 0.01f);
+            AssertClose(there, HandRegion.Turned(there, Quaternion.identity, focal, middle, x, y), "", 0.01f);
+        }
+
         static void AssertClose(Vector2 expected, Vector2 actual, string message = "", float tolerance = 1e-5f) =>
             Assert.That((actual - expected).magnitude, Is.LessThan(tolerance), $"{message} expected {expected}, got {actual}");    }
 }

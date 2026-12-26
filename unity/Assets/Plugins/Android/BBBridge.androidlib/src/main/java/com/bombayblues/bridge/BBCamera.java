@@ -12,6 +12,8 @@ import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.CameraMetadata;
+import android.hardware.camera2.CaptureResult;
+import android.hardware.camera2.TotalCaptureResult;
 import android.hardware.camera2.CaptureRequest;
 import android.hardware.camera2.params.StreamConfigurationMap;
 import android.media.Image;
@@ -87,6 +89,10 @@ public final class BBCamera {
     // about 0.9 m; a hand at arm's length is slightly soft, which at 640x480 matters little).
     private boolean continuousFocus;
     private volatile long convertNanos;
+    // How long the shutter stays open and how old a picture is when the camera hands it over: a long
+    // shutter blurs quick hands, and age is delay nothing later can win back. Logged every ten seconds.
+    private volatile long exposureNanos, nextTiming;
+    private volatile int sensitivity;
     private String cameraId;
 
     public BBCamera(Activity activity, int wantWidth, int wantHeight, int wantFps) {
@@ -296,7 +302,16 @@ public final class BBCamera {
             device.createCaptureSession(Collections.singletonList(reader.getSurface()), new CameraCaptureSession.StateCallback() {
                 @Override public void onConfigured(CameraCaptureSession s) {
                     session = s;
-                    try { s.setRepeatingRequest(request.build(), null, handler); }
+                    try {
+                        s.setRepeatingRequest(request.build(), new CameraCaptureSession.CaptureCallback() {
+                            @Override public void onCaptureCompleted(CameraCaptureSession on, CaptureRequest asked, TotalCaptureResult result) {
+                                Long open = result.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+                                Integer iso = result.get(CaptureResult.SENSOR_SENSITIVITY);
+                                if (open != null) exposureNanos = open;
+                                if (iso != null) sensitivity = iso;
+                            }
+                        }, handler);
+                    }
                     catch (Throwable t) { error = t.toString(); }
                 }
                 @Override public void onConfigureFailed(CameraCaptureSession s) { fail(cameraId, "capture session failed"); }
@@ -324,6 +339,11 @@ public final class BBCamera {
             lastConverted = start;
             count++;
             convertNanos = SystemClock.elapsedRealtimeNanos() - start;
+            if (start > nextTiming) {
+                nextTiming = start + 10000000000L;
+                Log.i(TAG, String.format(java.util.Locale.US, "Pictures: shutter %.1f ms, ISO %d, %d ms old when handed over, converted in %.1f ms",
+                        exposureNanos / 1e6, sensitivity, (start - stamps[target]) / 1000000L, convertNanos / 1e6));
+            }
         } finally {
             image.close();
         }

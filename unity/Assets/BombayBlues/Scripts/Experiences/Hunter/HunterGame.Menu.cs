@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using BombayBlues.Input;
 using BombayBlues.UI;
 using CardboardXR.Interaction;
+using CardboardXR.Stereo;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -233,6 +235,7 @@ namespace BombayBlues.Experiences
         void Show(Mode mode)
         {
             m_Mode = mode;
+            BBHandEvents.InGame = PowerBudget.HandsFirst = mode == Mode.Playing;
             m_Menu.gameObject.SetActive(Choosing);
             m_Hud.gameObject.SetActive(mode == Mode.Playing);
             m_Screen.gameObject.SetActive(mode == Mode.Trailer);
@@ -359,9 +362,9 @@ namespace BombayBlues.Experiences
 
         static readonly string[] s_Controls =
         {
-            "Run where you look|Pull an open hand towards you, again and again|Left stick, all the way|W A S D", "Go quietly|Pull slowly|Left stick, half way|Hold Ctrl", "Jump, and again off walls|Both hands down together|A|Space",
+            "Run where you look|Pull an open hand towards you, again and again|Left stick, all the way|W A S D", "Go quietly|Pull slowly|Left stick, half way|Hold Ctrl", "Jump, and again off walls|Flick your hand up|A|Space",
             "Take, catch, doors|Close your hand on it|Right bumper|Left button", "Throw, or strike|Open it moving; swing your fist|Right trigger|Right button", "Your power|Two quick pinches|X or left bumper|Shift",
-            "Shake free, once a round|Hold both fists|B|F", "Whistle, or roar|Thumb up|Y|Q", "Turn|Swipe sideways|Right stick|Mouse",
+            "Shake free, once a round|Close your fist|B|F", "Whistle, or roar|Thumb up|Y|Q", "Turn|Swipe sideways|Right stick|Mouse",
         };
 
         void Home()
@@ -631,7 +634,7 @@ namespace BombayBlues.Experiences
                 case Phase.Over: return "";
             }
             if (you.Mover.Now == HunterMover.State.Held)
-                return you.Shaken ? "It won't let go again" : Do("Both fists: shake free", "B: shake free", "F: shake free", "Tap: shake free");
+                return you.Shaken ? "It won't let go again" : Do("Close your fist: shake free", "B: shake free", "F: shake free", "Tap: shake free");
             if (you.Life.Dead || you.Busy)
                 return "";
             if (match.Dunk(you) is > 0 and var near)
@@ -718,15 +721,43 @@ namespace BombayBlues.Experiences
             {
                 0 => Do("Reach out, open hand, and pull the floor towards you. Again!", "Left stick: run where you look", "W: run. The mouse turns you", "Hold the button: run where you look"),
                 1 => Do("Now slowly: quiet hands are not heard", "Half the stick: quiet hands are not heard", "Hold Ctrl and W: quiet hands are not heard", "This button can't go quietly. Run on"),
-                2 => Do("Both hands down together: jump", "A: jump", "Space: jump", "Tap: jump"),
-                3 => Do("Run at a wall and jump. Jump again off it", "Run at a wall and press A. Again off it", "Run at a wall and press Space. Again off it", "Run at a wall, let go and tap"),
-                4 => Do("Find something loose. Close your hand to take it", "Find something loose. Right bumper takes it", "Find something loose. Left button takes it", "Walk up to something loose and tap"),
+                2 => Do("Flick your hand up: jump", "A: jump", "Space: jump", "Tap: jump"),
+                3 => Do("Run at a wall and flick up. Again off it", "Run at a wall and press A. Again off it", "Run at a wall and press Space. Again off it", "Run at a wall, let go and tap"),
+                4 => Do("Look down: close your hand on it", "Look down: right bumper takes it", "Look down: left button takes it", "Look down and tap: you take it"),
                 5 => Do("Open your hand while it moves: throw", "Right trigger: throw", "Right button: throw", "Tap: throw"),
                 6 => Do("Two quick pinches: ", "X: ", "Shift: ", "Two quick taps: ") + HunterMatch.Powers[m_Save.Power].what.ToLowerInvariant(),
-                7 => Do("If one takes you: both fists, once a round. Now run!", "If one takes you: B, once a round. Now run!", "If one takes you: F, once a round. Now run!", "If one takes you: tap, once a round. Now run!"),
+                7 => Do("If one takes you: close your fist, once a round. Now run!", "If one takes you: B, once a round. Now run!", "If one takes you: F, once a round. Now run!", "If one takes you: tap, once a round. Now run!"),
                 _ => "",
             };
-            (m_Gone, m_Rested) = (0f, 0f);
+            (m_Gone, m_Rested, m_Laid) = (0f, 0f, 0f);
+        }
+
+        // Nobody is kept waiting by a move that doesn't come off: the next one, and this one some other time.
+        const float k_Lesson = 14f;
+        float m_Laid;
+
+        // Something to take, before your feet, and there again if you went on.
+        void Lay(float dt)
+        {
+            if (m_Lesson != 4 || (m_Laid -= dt) > 0f)
+                return;
+            m_Laid = 3f;
+            var you = m_Match.You;
+            var ahead = Vector3.ProjectOnPlane(m_Core.Head.forward, Vector3.up).normalized;
+            if (m_Match.Touches(you) != null || ahead == Vector3.zero)
+                return;
+            for (var i = 0; i < 8; i++)
+            {
+                var at = you.At + Quaternion.Euler(0f, (i % 2 == 0 ? 22.5f : -22.5f) * i, 0f) * ahead * (you.Mover.Body.Reach * 0.8f);
+                if (HunterMover.Blocked(you.At, at))
+                    continue;
+                foreach (var thing in m_Match.Place.Things)
+                    if (thing.Kind == HunterThing.Sort.Toy && thing.gameObject.activeSelf && !thing.Solid.isKinematic)
+                    {
+                        thing.Put(at, Quaternion.identity);
+                        return;
+                    }
+            }
         }
 
         void Passed()
@@ -748,6 +779,15 @@ namespace BombayBlues.Experiences
             var mover = m_Match.You.Mover;
             var speed = Vector3.ProjectOnPlane(mover.Speed, Vector3.up).magnitude;
             m_Rested += dt;
+            Lay(dt);
+            if (m_Lesson < 7 && m_Rested > k_Lesson)
+            {
+                // Nothing taken, nothing to throw.
+                m_Lesson += m_Lesson == 4 ? 2 : 1;
+                Say("On to the next", 1.4f);
+                Teach();
+                return;
+            }
             switch (m_Lesson)
             {
                 case 0 when (m_Gone += speed * dt) > 9f:

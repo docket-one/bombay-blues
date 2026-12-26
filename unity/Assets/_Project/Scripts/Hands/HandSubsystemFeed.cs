@@ -231,7 +231,7 @@ namespace CardboardXR.Hands
                     }
                     if (!tracked.IsTracking) lostTrack++;
                     else if (tracked.ResultCount <= tracked.AmbiguousThrough) ambiguous++;
-                    else if (tracked.CameraAgeAtResult > BBPinchIntent.StaleSeconds) expiredInTransit++;
+                    else if (tracked.CameraAgeAtResult > TrackedHand.OldestSeconds) expiredInTransit++;
                     else stalled++;
                 }
                 hand.HasHand = false;

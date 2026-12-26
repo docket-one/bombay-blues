@@ -404,6 +404,55 @@ namespace CardboardXR.Tests
             Assert.IsEmpty(missed, string.Join("\n", missed));
         }
 
+        // Whoever falls into the sea makes for the house, or is eaten; it used to hop along the far edge until the night was over.
+        [Test]
+        public void NobodySwimsForEver([Values(-14.8f, 0f, 14.8f)] float x)
+        {
+            var match = new HunterMatch(Go(1), m_Cast, m_World, new HunterMatch.Rules { Mode = HunterMode.NightShift, Alone = true, Night = 5, Clever = 0.5f }, 3);
+            while (match.Now != Phase.Play)
+                match.Step(k_Step, default);
+            var who = match.Players.First(one => one.Prey);
+            who.Mover.Put(new Vector3(x, 0.6f, 18.2f), 0f);
+            var wet = 0f;
+            for (var t = 0f; t < 12f; t += k_Step)
+            {
+                match.Step(k_Step, default);
+                Physics.Simulate(k_Step);
+                wet += who.Prey && !who.Life.Dead && who.At.z > match.Place.Water.min.z + 1f ? k_Step : 0f;
+            }
+            match.End();
+            Assert.Less(wet, 9f);
+        }
+
+        // Your hand close to the phone and over the middle: the arm still stays off the middle of your view.
+        [Test]
+        public void YourArmStaysOutOfYourEyes([Values(0, 1)] int side)
+        {
+            var match = new HunterMatch(Go(0), m_Cast, m_World, new HunterMatch.Rules { Mode = HunterMode.FreePlay, Monkeys = 1 }, 3);
+            var mover = match.You.Mover;
+            mover.Body.Own = true;
+            var real = new HunterMover.Real { Seen = true, At = new Vector3(side == 0 ? 0.15f : -0.15f, -0.05f, 0.2f), Up = Vector3.up, Point = Vector3.forward };
+            for (var t = 0f; t < 3f; t += k_Step)
+            {
+                match.Step(k_Step, new HunterAsk { Move = new HunterMover.Wish { Look = Vector3.forward, Left = side == 0 ? real : default, Right = side == 1 ? real : default } });
+                Physics.Simulate(k_Step);
+            }
+            var hands = (System.Array)typeof(HunterMover).GetField("m_Hands", k_Any).GetValue(mover);
+            var hand = hands.GetValue(side);
+            var arms = (System.Array)typeof(HunterBody).GetField("m_Arms", k_Any).GetValue(mover.Body);
+            var arm = arms.GetValue(side);
+            var elbow = ((HunterSpring)arm.GetType().GetField("Elbow", k_Any).GetValue(arm)).At - mover.Body.EyesAt;
+            var at = (Vector3)hand.GetType().GetField("At").GetValue(hand) - mover.Body.EyesAt;
+            mover.Body.Own = false;
+            match.End();
+            var out_ = side == 0 ? -1f : 1f;
+            Assert.Greater(at.z, 0.4f * mover.Body.Reach, $"hand {at:F2}");
+            Assert.Greater(out_ * at.x, 0.05f, $"hand {at:F2}");
+            Assert.Less(at.y, 0f, $"hand {at:F2}");
+            Assert.Less(elbow.y, at.y, $"elbow {elbow:F2}, hand {at:F2}");
+            Assert.Greater(out_ * elbow.x, 0.1f, $"elbow {elbow:F2}");
+        }
+
         [Test]
         public void AWellAimedThrowGoesIn([Values(2.5f, 4.5f, 7f, 10f, 13f)] float far)
         {

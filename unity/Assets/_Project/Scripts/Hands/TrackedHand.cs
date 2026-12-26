@@ -48,12 +48,15 @@ namespace CardboardXR.Hands
             now >= lastGood && now - lastGood <= .18f;
 
         public float MetricGap { get; internal set; }
+        // A warm G57 delivers a hand 155 to 213 ms after its picture was taken. At .19 good hands blinked.
+        public const float OldestSeconds = .26f;
+
         // Validate capture latency when a result arrives. Between results the
         // relevant clock is the time since delivery. Counting camera latency
         // again on every render dropped a live hand at 20 Hz input / 60 Hz UI.
         public static bool RecentResult(float ageAtDelivery, float sinceDelivery) =>
-            ageAtDelivery >= 0 && ageAtDelivery <= BombayBlues.Hands.BBPinchIntent.StaleSeconds &&
-            sinceDelivery >= 0 && sinceDelivery <= .125f;
+            ageAtDelivery >= 0 && ageAtDelivery <= OldestSeconds &&
+            sinceDelivery >= 0 && sinceDelivery <= .2f;
 
         public bool FreshAt(float now) => IsTracking && ResultCount > AmbiguousThrough &&
             RecentResult(CameraAgeAtResult, now - ObservedAt);
@@ -100,6 +103,13 @@ namespace CardboardXR.Hands
         internal int ImageHeight;
         // Where to look in the next image: from this image's landmarks, or from the palm detector.
         internal HandRegion? Region;
+        // The camera's rotation and time for the image Region came from, how fast the hand crosses the image besides
+        // (pixels a second), and where the region would be in the image in flight if only the camera had turned.
+        internal Quaternion RegionRotation = Quaternion.identity;
+        internal long RegionNs;
+        internal Vector2 Drift, StillCentre;
+        // Region is the detector's, whose middle lies elsewhere than the landmarks': it says nothing about speed.
+        internal bool FromDetector;
         // The region the landmarker ran on for the image in flight.
         internal HandRegion RunRegion;
         internal IHandModelRunner Landmarker;
@@ -127,6 +137,15 @@ namespace CardboardXR.Hands
         internal readonly Vector3[] GoodShape = new Vector3[HandGeometry.JointCount];
         internal bool HasGoodShape;
         internal float GoodDepth;
+        // One wild guess of the depth among three is left out.
+        float m_DepthBefore = float.NaN, m_DepthLast = float.NaN;
+        internal float Steady(float depth)
+        {
+            var (a, b) = (m_DepthBefore, m_DepthLast);
+            (m_DepthBefore, m_DepthLast) = (b, depth);
+            return float.IsNaN(a) ? depth : Mathf.Max(Mathf.Min(a, b), Mathf.Min(Mathf.Max(a, b), depth));
+        }
+
         // For logging jumps in distance and losses.
         internal float LastDistance;
         internal float LastPalmSpan;
@@ -154,6 +173,8 @@ namespace CardboardXR.Hands
                 filter.Reset();
             DepthFilter.Reset();
             HandSpeed = Vector3.zero;
+            Drift = Vector2.zero;
+            m_DepthBefore = m_DepthLast = float.NaN;
             Stabilizer.Reset();
             Contour.Reset();
             HasGoodShape = false;

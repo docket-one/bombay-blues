@@ -53,6 +53,19 @@ namespace CardboardXR.Hands
             return new Vector2(cos * v.x - sin * v.y, sin * v.x + cos * v.y);
         }
 
+        // Where something seen at `pixel` is once the camera has turned: `turn` takes directions of the camera then to
+        // directions of the camera now. x and y are the image's axes on the screen, as in HandImage.
+        public static Vector2 Turned(Vector2 pixel, Quaternion turn, Vector2 focal, Vector2 principal, Vector2 x, Vector2 y)
+        {
+            var flat = Vector2.Scale(pixel - principal, new Vector2(1f / focal.x, 1f / focal.y));
+            var across = x * flat.x + y * flat.y;
+            var now = turn * new Vector3(across.x, across.y, 1f);
+            if (now.z < 0.2f)
+                return pixel;
+            across = new Vector2(now.x, now.y) / now.z;
+            return principal + Vector2.Scale(new Vector2(Vector2.Dot(across, x), Vector2.Dot(across, y)), focal);
+        }
+
         // The rotation that turns the wrist-to-knuckle direction to point up, as MediaPipe
         // computes it.
         public static float RotationFrom(Vector2 wrist, Vector2 knuckle)

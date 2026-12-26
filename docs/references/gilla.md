@@ -165,11 +165,11 @@ The yellow Halls: patterned wallpaper, carpet, square ceiling lights. Low corrid
 | Look | turn your head | turn your head; right stick turns 30° at a time | turn your head |
 | Run | draw the ground towards you, hand after hand | left stick, further is faster | hold the headset button: run where you look |
 | Juke, stop | both palms flat to stop; the next stroke, sideways, sends you off | flick the left stick | let go; look away and press |
-| Jump | both hands draw down together | A; hold for higher | tap |
+| Jump | flick a hand up; or both hands down together | A; hold for higher | tap |
 | Wall run | at speed, stroke the wall beside you: each stroke holds you about a second | L1 towards a wall | runs up by itself at speed |
 | Up and along walls | slap the wall and push off, hand after hand: each push is a jump (founder, 25 December: "players dont climb wall, they jump along the wall"). Seven pushes at most before you touch a floor | left stick into the wall; A away from it, looking away | look at the wall and hold |
 | Take, throw | close the hand; open it while moving | R1; R2 throws where you look | look at it for a moment; tap throws |
-| Shake free (once a round) | both fists, empty, held for a third of a second | B | offered when you are held: tap |
+| Shake free (once a round) | close a fist, or both if both are seen | B | offered when you are held: tap |
 | Whistle, signs, mute | palm up: three buttons on the wrist | X, Y, menu | look at your wrist |
 | **Hunter:** catch | close the hand on somebody | R1 | tap |
 | **Hunter:** strike, bellow | swing a fist; two quick pinches | R2; X | hold; by itself every 45 s |
@@ -181,6 +181,23 @@ The yellow Halls: patterned wallpaper, carpet, square ceiling lights. Low corrid
 - **Killing:** swing a closed fist hard and the blow lands at once, without the half second a button needs, because you raised the arm yourself. Swing while somebody hangs from your fist and that ends them. Nothing ends them for you before 4 seconds (6 on the court).
 - **A hand the camera loses** goes back to moving by itself until it is seen again, so you never stop dead.
 - **Not possible with one rear camera:** hands behind you or down at your sides, and going backwards by pushing (it looks the same as reaching out for the next pull). The setting for the taking hand is gone: it is whichever you use.
+
+**One hand is enough (the founder's first try on the phone, 26 December: "its not working").** They have no headset: one hand holds the phone, so the camera never saw two. Their recording showed five faults, and these are the rules that came of it:
+- **Every move works with one hand.** Jump is a flick upwards. A fist shakes you free. One hand can catch, swing and throw, whichever it is, also for a monster with a tool. Moves for two hands still work when two are seen.
+- **A single hand is the arm on the side where it is seen.** The camera mixes up left and right when it sees only one, and then an arm lay right across the view.
+- **Your arm never lies before your eyes:** the hand on screen stays well before your eyes, below them and on its own side, however near the phone your own hand is, and your own elbows hang down instead of folding up.
+- **One pair of hands.** The app's white hands are hidden while you play; so is its row of buttons.
+- **A pull is not a call for the menu.** An open hand drawn towards you looks like a palm turned up. While you play, the menu button comes only for a palm held still for 0.7 seconds.
+- **A fist seen open for one look is still a fist.** Fast hands blur; without this a blow became a throw.
+- **Lessons never stop you.** What you have to take is laid before your feet, and a lesson that doesn't work out moves on by itself after 14 seconds.
+
+**Hands that stay found (the founder, 26 December: "poor hand detection, both hands not detected simultaneously, hand motion tracking very poor, my character is always moving").** Measured in the log of that try on the Moto G57:
+- **A picture was 155 to 213 ms old when its hand arrived, and anything over 190 ms was thrown away.** A good hand went out and came back all the time, and each time the game forgot the fist and the pull. The limit is 260 ms now, and the game keeps a hand for 0.2 s through a gap.
+- **How far off a hand is, is a guess that jumped 5 to 10 cm from picture to picture; sideways it was 2 to 4.** The game took each jump for a pull and ran for 0.6 s. A pull now has to go somewhere: 9 cm within 0.28 seconds, and depth counts for less than height. In a simulation with that log's errors the old rule kept a still hand running 93 to 100 % of the time, the new one 1 % or less. The arm on screen follows sideways at once and in depth slowly.
+- **The phone was hot, so it looked only 15 times a second.** Where hands are the controls they come first: every camera picture is used until the phone is critically hot. That costs heat, so the picture's own detail has to pay for it.
+- **The second hand was looked for twice a second; now eight times.** Both must be in the camera's view: a hand that holds the phone can't be seen.
+- **Left is the hand on the left.** The game took the first hand found for the left one.
+- **The phone turning in your hand moved the place where the next picture was searched.** The gyroscope's turn and the hand's own speed are now taken into account, and a hand read badly is searched again at once.
 
 - **Steering at that speed:** a tenth of a second is a metre at 9.6 m/s, so the game helps with timing, never with direction: a push off a wall counts from a quarter second before you touch it, a jump counts a tenth of a second after the edge, and corners are rounded so a near miss slides along instead of stopping dead. Beginners start on "Calm", 5 m/s. Not yet tried by a person.
 - **Sitting down works for everything.** No move needs leaning, crouching or turning right round.
@@ -412,15 +429,15 @@ The founder asked for Hunter Inbound to be completed. These are the numbers and 
 | | Hands | Controller | Keyboard and mouse |
 |---|---|---|---|
 | Run, quietly | strokes; a slow one is quiet | stick all the way; part of the way is quiet | W A S D; Ctrl |
-| Jump | both hands down together | A | Space |
-| Take, catch, doors, lever | close the left hand | R1 | left button |
+| Jump | flick a hand up, or both hands down together | A | Space |
+| Take, catch, doors, lever | close a hand; a pinch will do for what is within reach | R1 | left button |
 | Throw, or swing the tool | open it moving; right fist as a monster | R2 | right button |
 | Power | two quick pinches | X or L1 | Shift or E |
-| Shake free | both fists, a third of a second | B | F |
+| Shake free | close your fist (both, if both are seen) | B | F |
 | Whistle; bellow as a monster | thumb up | Y | Q |
 | Turn without turning | swipe sideways | right stick, 30 degrees | mouse |
 | Hide your face, and be quiet | both open hands before your face | D-pad down | C |
-| Pause | palm menu | Start | Esc |
+| Pause | hold your palm up, still, for a moment: palm menu | Start | Esc |
 
 With only the headset button: hold it to run where you look, tap to jump, look at something close to take it, tap to shake free, press twice for your power. This changes the controls table above in three places: speed is on the stick instead of L1, there is now a button for powers, and signs are one whistle.
 

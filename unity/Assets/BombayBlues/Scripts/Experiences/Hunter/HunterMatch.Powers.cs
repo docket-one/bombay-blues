@@ -672,7 +672,9 @@ namespace BombayBlues.Experiences
             var level = Place.WaterLevel;
             if (Place.Sheet == null || player.Ghost || at.x < Place.Water.min.x || at.x > Place.Water.max.x || at.z < Place.Water.min.z || at.z > Place.Water.max.z || at.y > level + 0.35f * player.Mover.Body.Size || at.y < Place.Water.min.y - 1f)
             {
-                player.Wet = 0f;
+                // A hop out of it doesn't dry anybody, and what swims there waits.
+                if (player.Mover.Now == HunterMover.State.Ground || player.Ghost || player.Mover.Now == HunterMover.State.Held)
+                    player.Wet = 0f;
                 return;
             }
             if (player.Wet == 0f)

@@ -68,6 +68,7 @@ namespace BombayBlues.Input
 
         public bool IsGrip(int hand) => m_Hands[hand].Grip;
         public bool IsFist(int hand) => m_Hands[hand].Fist;
+        public bool IsPinching(int hand) => IsTracking(hand) && m_Feed && m_Feed.IsPinchingHand(hand);
         public bool IsPointing(int hand) => m_Hands[hand].Point;
         public bool IsTracking(int hand) => isActiveAndEnabled && m_Tracker != null &&
             m_Tracker.isActiveAndEnabled && m_Tracker.Hands[hand].FreshAt(Time.unscaledTime) &&

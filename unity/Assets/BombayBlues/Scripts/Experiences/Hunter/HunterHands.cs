@@ -23,17 +23,29 @@ namespace BombayBlues.Experiences
         // One hand as the camera sees it, measured against your head and never against the building, which rushes past.
         sealed class Palm
         {
-            public bool Seen, Fist;
+            // Fist, or fingers together: it holds on to what it has.
+            public bool Seen, Fist, Grip;
             public int Result = -1;
             public float When, Fast;
-            public Vector3 At, Speed;
-            public float Struck = -9f, Closed, OpenFor, Pulled = -9f, Shut = -9f;
+            // Speed: over the last fifth of a second, not between two looks. Drawn: where the arm on screen is.
+            public Vector3 At, Speed, Drawn;
+            public readonly Vector3[] Been = new Vector3[k_Looks];
+            public readonly float[] Times = new float[k_Looks];
+            public int Count;
+            // How far it came lately, for pulls: over a little longer.
+            public Vector3 Drawing, Came;
+            public float Struck = -9f, Closed, OpenFor, Pulled = -9f, Shut = -9f, Firm = -9f, Gripped = -9f;
             public Vector3 Up = Vector3.up, Point = Vector3.forward;
         }
         readonly Palm[] m_Palms = { new(), new() };
         float m_Go, m_Sure, m_Held, m_Tap = -9f, m_Swiped = -9f, m_Snapped, m_Last;
         bool m_Pinched, m_Thumb, m_Took, m_Tossed;
         float m_JumpFor, m_Swipe, m_Blew = -9f;
+        // The arm a single hand moves; -1 while there are two, or none.
+        int m_Side = -1;
+        // Which of the two the camera follows is on the left.
+        int m_Left;
+        const int k_Looks = 12;
 
         public void Listen() => BBGestures.Started += Began;
         public void Deaf() => BBGestures.Started -= Began;
@@ -64,7 +76,7 @@ namespace BombayBlues.Experiences
             var way = Vector2.zero;
             var you = match.You;
             var full = you.Mover.Thing != null || you.Mover.Victim != null;
-            Hands(ref ask, ref way, head, still, you, dt);
+            Hands(ref ask, ref way, head, still, match, dt);
             Pad(ref ask, ref way, dt);
             Keys(ref ask, ref way);
             if (Application.isMobilePlatform)
@@ -187,8 +199,9 @@ namespace BombayBlues.Experiences
 
         // ---- Your hands ----
 
-        void Hands(ref HunterAsk ask, ref Vector2 way, Transform head, Transform still, HunterPlayer you, float dt)
+        void Hands(ref HunterAsk ask, ref Vector2 way, Transform head, Transform still, HunterMatch match, float dt)
         {
+            var you = match.You;
             var gestures = BBGestures.Instance;
             var now = Time.unscaledTime;
             if (gestures == null || gestures.Tracker == null)
@@ -198,34 +211,55 @@ namespace BombayBlues.Experiences
             }
             var ahead = still.InverseTransformDirection(head.forward);
             var facing = Quaternion.Euler(0f, -Mathf.Atan2(ahead.x, ahead.z) * Mathf.Rad2Deg, 0f);
-            var any = false;
+            var (any, nipped) = (false, false);
             var full = you.Mover.Thing != null || you.Mover.Victim != null;
             for (var i = 0; i < 2; i++)
             {
                 var palm = m_Palms[i];
                 if (!gestures.IsTracking(i))
                 {
-                    palm.Seen = false;
+                    // Through a short gap it stays as it was.
+                    if (palm.Seen && now - palm.When < 0.2f)
+                        any = true;
+                    else
+                        palm.Seen = palm.Grip = false;
                     continue;
                 }
                 any = true;
+                var pinch = gestures.IsPinching(i);
+                if (pinch || gestures.IsFist(i) || gestures.IsGrip(i))
+                    palm.Gripped = now;
+                var held = palm.Grip;
+                palm.Grip = now - palm.Gripped < k_Blur;
+                nipped |= pinch && !held;
                 var hand = gestures.Tracker.Hands[i];
+                Vector3 From(Vector3[] joints) => facing * (still.InverseTransformPoint((joints[0] + joints[5] + joints[9] + joints[13] + joints[17]) / 5f) - still.InverseTransformPoint(head.position));
+                var live = From(hand.Joints);
+                // Sideways and up at once; how far off is a guess, so that comes slowly.
+                var near = Mathf.Lerp(palm.Drawn.z, live.z, 1f - Mathf.Exp(-9f * dt));
+                palm.Drawn = palm.Seen ? Vector3.Lerp(palm.Drawn, live, 1f - Mathf.Exp(-35f * dt)) : live;
+                if (palm.Seen)
+                    palm.Drawn.z = near;
                 if (palm.Seen && palm.Result == hand.ResultCount)
                     continue;
                 var j = hand.ObservedJoints;
-                var middle = still.InverseTransformPoint((j[0] + j[5] + j[9] + j[13] + j[17]) / 5f) - still.InverseTransformPoint(head.position);
                 Vector3 fingers = facing * still.InverseTransformDirection(j[9] - j[0]), across = facing * still.InverseTransformDirection(j[17] - j[5]);
-                var back = i == 0 ? Vector3.Cross(across, fingers) : Vector3.Cross(fingers, across);
+                var back = hand.HandednessScore < 0.5f ? Vector3.Cross(across, fingers) : Vector3.Cross(fingers, across);
                 if (back.sqrMagnitude > 1e-10f)
                     (palm.Up, palm.Point) = (back.normalized, fingers.normalized);
                 var open = palm.Seen && !palm.Fist;
-                See(palm, facing * middle, hand.ObservedAt, gestures.IsFist(i) || gestures.IsGrip(i), hand.ResultCount);
+                See(palm, From(j), hand.ObservedAt, gestures.IsFist(i) || gestures.IsGrip(i), hand.ResultCount);
                 if (open && palm.Fist)
                     palm.Shut = now;
                 Stroke(palm, m_Palms[1 - i], now);
             }
             m_Sure = any ? 2f : Mathf.Max(0f, m_Sure - dt);
-            Palm left = m_Palms[0], right = m_Palms[1];
+            if (m_Palms[0].Seen && m_Palms[1].Seen && m_Palms[m_Left].At.x > m_Palms[1 - m_Left].At.x + 0.04f)
+                m_Left = 1 - m_Left;
+            Palm left = m_Palms[m_Left], right = m_Palms[1 - m_Left];
+            // The other hand may be holding the phone: everything can be done with one.
+            var alone = left.Seen == right.Seen ? null : left.Seen ? left : right;
+            m_Side = alone == null ? -1 : full ? you.Mover.Catch : Side(alone.At.x, m_Side);
             if (any && (left.Seen && left.Speed.magnitude > 0.5f || right.Seen && right.Speed.magnitude > 0.5f || m_Pinched || left.Fist || right.Fist))
                 Now = With.Hands;
             m_Go = Mathf.Max(0f, m_Go - dt);
@@ -247,20 +281,22 @@ namespace BombayBlues.Experiences
             ask.Move.Cower = left.Seen && right.Seen && !left.Fist && !right.Fist && Shields(left) && Shields(right);
             // Two fists that hold nothing: struggle.
             var both = left.Seen && right.Seen && left.Fist && right.Fist;
-            ask.Shake = both && !full && Mathf.Min(left.Closed, right.Closed) > 0.33f;
-            (ask.Move.Left, ask.Move.Right) = (Shown(left, now), Shown(right, now));
+            ask.Shake = both && !full && Mathf.Min(left.Closed, right.Closed) > 0.33f || alone is { Closed: > 0.12f } && you.Mover.Now == HunterMover.State.Held;
+            (ask.Move.Left, ask.Move.Right) = alone == null ? (Shown(left, now), Shown(right, now)) : m_Side == 0 ? (Shown(alone, now), default) : (default, Shown(alone, now));
             // A tool sits in the right hand, so the left one takes; with nothing in the way, either does. Closing is what counts.
             var bare = you.Mover.Body.Tool == HunterBody.Carries.Nothing;
-            ask.Move.Grab = !full && (Closing(left, now) || bare && Closing(right, now));
+            ask.Move.Grab = !full && (alone != null ? Closing(alone, now) : Closing(left, now) || bare && Closing(right, now));
+            // Many pinch at a thing instead: that will do, if there is one.
+            ask.Move.Grab |= !full && nipped && (match.Touches(you) != null || you.IsBeast && match.Near(you));
             // Opened while it moves: thrown. Opened at rest it keeps hold, or a lost hand would drop everything.
-            var take = m_Palms[you.Mover.Catch];
-            if (full && m_Took && !take.Fist && take.Seen && take.Fast > 0.7f)
+            var take = alone ?? (you.Mover.Catch == 0 ? left : right);
+            if (full && m_Took && !take.Grip && take.Seen && take.Fast > 0.7f)
                 m_Tossed = true;
-            m_Took = take.Seen && take.Fist;
+            m_Took = take.Seen && take.Grip;
             ask.Move.Throw = m_Tossed;
             m_Tossed = false;
             // A real blow: a fist swung hard. With somebody in your hand either fist will do.
-            if (you.IsBeast && you.Mover.Thing == null && now - m_Blew > 0.55f && (Swings(right) || (bare || full) && Swings(left)))
+            if (you.IsBeast && you.Mover.Thing == null && now - m_Blew > 0.55f && (alone != null ? Swings(alone) : Swings(right) || (bare || full) && Swings(left)))
                 (ask.Move.Strike, ask.Move.Swung, m_Blew) = (true, true, now);
             ask.Power = m_Pinched;
             ask.Call = m_Thumb;
@@ -269,17 +305,22 @@ namespace BombayBlues.Experiences
                 (Turned, m_Swipe) = (Turned + m_Swipe, 0f);
         }
 
+        // On whose side it is seen; in the middle it stays what it was.
+        static int Side(float x, int was) => was >= 0 && Mathf.Abs(x) < 0.07f ? was : x < 0f ? 0 : 1;
+
+        // A quick hand blurs: seen open for less than this, it is still closed.
+        const float k_Blur = 0.1f;
+
         // From the moment it is seen to close, however long the camera took to look again.
         static bool Closing(Palm palm, float now) => palm.Seen && palm.Fist && now - palm.Shut < 0.12f;
 
-        const float k_Blow = 1.15f;
-        static bool Swings(Palm palm) => palm.Seen && palm.Fist && palm.Closed > 0.04f && palm.Speed.magnitude > k_Blow;
+        const float k_Blow = 0.9f;
+        static bool Swings(Palm palm) => palm.Seen && palm.Fist && palm.Closed > 0.04f && Sure(palm.Speed).magnitude > k_Blow;
 
-        // As it is now, not as it was when the camera looked.
         static HunterMover.Real Shown(Palm palm, float now) => new()
         {
             Seen = palm.Seen, Fist = palm.Seen && palm.Fist, Pull = palm.Seen && now - palm.Pulled < 0.12f, Up = palm.Up, Point = palm.Point,
-            At = palm.At + palm.Speed * Mathf.Clamp(now - palm.When, 0f, 0.07f),
+            At = palm.Drawn,
         };
 
         static bool Shields(Palm palm) => palm.At.y > -0.16f && palm.At.magnitude < 0.36f && palm.Speed.magnitude < 0.5f;
@@ -287,24 +328,59 @@ namespace BombayBlues.Experiences
         void See(Palm palm, Vector3 at, float when, bool fist, int result)
         {
             var gap = when - palm.When;
+            if (fist)
+                palm.Firm = when;
+            fist |= palm.Seen && palm.Fist && when - palm.Firm < k_Blur;
             if (!palm.Seen || gap > 0.25f)
-                (palm.Speed, palm.Fast, palm.OpenFor, palm.Closed) = (Vector3.zero, 0f, 0f, 0f);
-            else if (gap > 1e-3f)
+                (palm.Speed, palm.Fast, palm.OpenFor, palm.Closed, palm.Count, palm.Drawing, palm.Came) = (Vector3.zero, 0f, 0f, 0f, 0, Vector3.zero, Vector3.zero);
+            if (palm.Count == 0 || gap > 1e-3f)
             {
-                palm.Speed = Vector3.Lerp(palm.Speed, (at - palm.At) / gap, 0.6f);
-                palm.Fast = Mathf.Max(palm.Speed.magnitude, palm.Fast * Mathf.Exp(-2.2f * gap));
+                (palm.Been[palm.Count % k_Looks], palm.Times[palm.Count % k_Looks]) = (at, when);
+                palm.Count++;
+            }
+            if (palm.Seen && gap is > 1e-3f and <= 0.25f)
+            {
+                (palm.Speed, _) = Slope(palm, when, 0.21f);
+                var (drawing, span) = Slope(palm, when, 0.28f);
+                (palm.Drawing, palm.Came) = (drawing, Sure(drawing) * span);
+                palm.Fast = Mathf.Max(Sure(palm.Speed).magnitude, palm.Fast * Mathf.Exp(-2.2f * gap));
                 palm.Closed = fist ? palm.Closed + gap : 0f;
                 palm.OpenFor = fist ? 0f : palm.OpenFor + gap;
             }
             (palm.At, palm.When, palm.Fist, palm.Seen, palm.Result) = (at, when, fist, true, result);
         }
 
+        // The line that fits the last looks best, three looks at least: one wrong look among them moves it little.
+        static (Vector3 speed, float span) Slope(Palm palm, float when, float window)
+        {
+            var count = 0;
+            while (count < Mathf.Min(palm.Count, k_Looks) && (count < 3 || when - palm.Times[(palm.Count - 1 - count) % k_Looks] <= window + 0.002f))
+                count++;
+            if (count < 3)
+                return default;
+            var (middle, mean) = (0f, Vector3.zero);
+            for (var i = 0; i < count; i++)
+                (middle, mean) = (middle + (palm.Times[(palm.Count - 1 - i) % k_Looks] - when) / count, mean + palm.Been[(palm.Count - 1 - i) % k_Looks] / count);
+            var (sum, all) = (0f, Vector3.zero);
+            for (var i = 0; i < count; i++)
+            {
+                var t = palm.Times[(palm.Count - 1 - i) % k_Looks] - when - middle;
+                (sum, all) = (sum + t * t, all + (palm.Been[(palm.Count - 1 - i) % k_Looks] - mean) * t);
+            }
+            return (all / Mathf.Max(sum, 1e-6f), when - palm.Times[(palm.Count - count) % k_Looks]);
+        }
+
+        // One camera sees sideways and up well, and only guesses how far off a hand is.
+        const float k_Depth = 0.6f;
+        const float k_Pull = 0.09f;
+        static Vector3 Sure(Vector3 speed) => new(speed.x, speed.y, speed.z * k_Depth);
+
         // An open hand drawn towards you, or down, pulls the floor under you.
         void Stroke(Palm palm, Palm other, float now)
         {
             if (palm.Fist || palm.OpenFor < 0.05f)
                 return;
-            var speed = palm.Speed;
+            var speed = Sure(palm.Speed);
             if (Mathf.Abs(speed.x) > 0.95f && Mathf.Abs(speed.x) > 1.7f * new Vector2(speed.y, speed.z).magnitude && now - m_Swiped > 0.6f)
             {
                 (m_Swiped, m_Swipe) = (now, k_Step * Mathf.Sign(speed.x));
@@ -317,7 +393,12 @@ namespace BombayBlues.Experiences
                 if (now - other.Struck < 0.14f && now - m_Tap > 0.45f)
                     (m_JumpFor, m_Tap, m_Go) = (0.24f, now, Mathf.Max(m_Go, 0.4f));
             }
-            if (speed.z < -0.32f || speed.y < -0.45f && speed.z < 0.1f)
+            // One hand flicked up does it as well, but not one that only goes back for the next pull.
+            if (speed.y > 0.9f && speed.y > 1.6f * new Vector2(speed.x, speed.z).magnitude && now - palm.Pulled > 0.2f && now - m_Tap > 0.45f)
+                (m_JumpFor, m_Tap) = (0.24f, now);
+            // It has to get somewhere: a still hand seems to come and go by centimetres.
+            var draw = Sure(palm.Drawing);
+            if ((draw.z < -0.25f || draw.y < -0.45f && draw.z < 0.1f) && -(palm.Came.y + palm.Came.z) > k_Pull)
                 (m_Go, palm.Pulled) = (0.62f, now);
         }
     }

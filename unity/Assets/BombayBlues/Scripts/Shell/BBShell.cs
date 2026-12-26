@@ -79,8 +79,14 @@ namespace BombayBlues.Shell
             m_Quick.Open();
         }
         int shownBudget;
+        bool m_InGame;
         void Update()
         {
+            if (m_InGame != BBHandEvents.InGame)
+            {
+                m_InGame = BBHandEvents.InGame;
+                if (m_State is State.Home or State.Experience) m_Dock.Show(!m_InGame);
+            }
             int budget = CardboardXR.Stereo.PowerBudget.Current;
             if (budget != shownBudget && m_State is State.Home or State.Experience)
             {

@@ -68,8 +68,15 @@ namespace CardboardXR.Stereo
         public static int PlaybackRate(int original, int level, bool still) =>
             still && level >= Moderate ? Mathf.Min(30, Fps(original, level)) : Fps(original, level);
 
-        public static float HandInterval => Current switch { 0 => 0, 1 => 1f/24, Moderate => 1f/22, Severe => 1f/18, _ => 1f/12 };
-        public static float SearchInterval => Current switch { 0 => 0, 1 => .20f, Moderate => .23f, Severe => .25f, _ => .33f };
+        // While a game is played with hands they are its controls: they go before heat, until it is critical.
+        public static bool HandsFirst { get; set; }
+        static bool Favoured => HandsFirst && Current < Critical;
+        // How often a second hand is looked for then, in seconds.
+        public const float SecondHand = .12f;
+
+        public static float HandInterval => Favoured ? 0 : Current switch { 0 => 0, 1 => 1f/24, Moderate => 1f/22, Severe => 1f/18, _ => 1f/12 };
+        public static bool SearchesForBoth => Favoured;
+        public static float SearchInterval => Favoured ? SecondHand : Current switch { 0 => 0, 1 => .20f, Moderate => .23f, Severe => .25f, _ => .33f };
 
         AndroidJavaObject power;
         float next, memoryUntil, nextLog;
@@ -124,6 +131,7 @@ namespace CardboardXR.Stereo
             power?.Dispose();
             power = null;
             Current = 0;
+            HandsFirst = false;
         }
 
         public bool Poll()

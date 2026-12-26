@@ -253,6 +253,7 @@ Every input answers on the **next frame**, with the same three layers: **visual*
 - **No stealing mid-action.** While the cursor hand holds a pinch (dragging, scrolling, holding a window), the other hand's pinch never takes the cursor. It becomes the second hand of a two-hand gesture on what is held (scale and rotate a window), or does nothing.
 - **Busy hands give up the cursor:** a hand using the palm menu or holding a prop doesn't point. The active fingertip keeps control during direct touch. If the other hand is tracked, it becomes the cursor hand.
 - **Losing a hand:** if the cursor hand is lost and the other is tracked, the other takes over after `interaction.lostHandMs`, from where its own ray points. If neither is tracked, head-aim takes over (table below).
+- **Hands first where they are the controls:** in a game played with hands, every camera picture is used and the second hand is looked for 8 times a second, also on a warm phone, until it is critically hot. Elsewhere heat slows both.
 - **Side:** the two hands are always one left and one right. When the model reads both as the same side, the one it is less sure of switches.
 - **Hand zone:** hands are tracked with the phone's widest rear camera, its 0.5× lens where it has one (founder, 9 Dec): the moto g57's sees about 96° × 80°, against 69° × 54° for the main camera, so the hand can rest lower and further out and still be seen. Phones that reach 0.5× through zoom use the lowest zoom they offer. In onboarding a soft glow shows this zone. When the hand nears its edge, the cursor fades a little, which warns before it is lost.
 
@@ -277,7 +278,7 @@ Gestures. Each is recognised per hand, every result, with hysteresis so it never
 | Grab (fist) | all four fingertips within 4.5 cm of the palm centre | Pick up a prop or a nearby object (within 12 cm of the palm) |
 | Throw | release (pinch or fist) while the hand moves > 1.2 m/s | Throw what was held; closes a window |
 | Point | index straight, the other three curled | Direct touch with the fingertip (below) |
-| Palm up | palm facing the eyes | The palm menu (cursor-busy, see two hands) |
+| Palm up | palm facing the eyes. In a game that is played with hands: held still for 0.7 s, because pulling and reaching look the same | The palm menu (cursor-busy, see two hands) |
 | Thumbs up | thumb extended up, fingers curled, held 0.4 s | "Yes" / like, e.g. confirm a dialog, rate a video |
 | Swipe | an open hand moving sideways > 0.8 m/s over 15 cm | Next/previous (library page, photo, track) |
 

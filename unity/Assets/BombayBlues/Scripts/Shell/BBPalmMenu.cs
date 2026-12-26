@@ -27,6 +27,8 @@ namespace BombayBlues.Shell
         const float k_HoldSeconds = 2f;
         const float k_HoldDelay = 0.5f;
         const float k_HoldMoveMeters = 0.04f;
+        // In a game: how long the palm is held still before the button comes.
+        const float k_RestSeconds = 0.7f;
         const float k_ButtonDp = 48f;
 
         HeadPoseFusion m_Fusion;
@@ -43,6 +45,8 @@ namespace BombayBlues.Shell
         float m_ShownFor;
         float m_Held;
         Vector3 m_HoldAnchor;
+        float m_Rested;
+        Vector3 m_RestAt;
 
         // overWindow: whether the cursor is on a window, which holds the recenter back.
         public void Initialize(HeadPoseFusion fusion, HandTracker tracker, System.Func<bool> overWindow, System.Action openMenu, System.Action recenter)
@@ -102,8 +106,18 @@ namespace BombayBlues.Shell
             if (m_Palm.Update(seen, facing, Time.unscaledDeltaTime))
             {
                 Debug.Log($"[Palm] Palm {(m_Palm.IsFacing ? "toward" : "away from")} the user (facing {facing:F2})");
-                ShowButton(m_Palm.IsFacing);
-                if (m_Palm.IsFacing)
+            }
+            // Measured from the eyes: in a game the ground moves.
+            var at = place - m_Fusion.transform.position;
+            if (seen && m_Palm.IsFacing && Vector3.Distance(at, m_RestAt) <= k_HoldMoveMeters)
+                m_Rested += Time.unscaledDeltaTime;
+            else
+                (m_Rested, m_RestAt) = (0f, at);
+            var show = m_Palm.IsFacing && (!BBHandEvents.InGame || m_ButtonShown || m_Rested >= k_RestSeconds);
+            if (show != m_ButtonShown)
+            {
+                ShowButton(show);
+                if (show)
                     BBHandEvents.RaisePalmShown();
             }
 
