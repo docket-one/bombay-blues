@@ -121,6 +121,152 @@ namespace CardboardXR.Stereo.Tests
                     }
         }
 
+        // "reverse option is not there": the brake held on a standing car drives it backwards, the accelerator forwards again.
+        static void Press(CircuitCar car, CircuitHands hands, float gas, float brake, float seconds, float turn = 0f, bool stay = false, bool held = false)
+        {
+            for (var t = 0f; t < seconds; t += k_Frame)
+            {
+                hands.Take(car, held, turn, gas, brake, false, k_Frame, stay);
+                car.Move(k_Frame);
+            }
+        }
+
+        [Test]
+        public void HoldingTheBrakeGoesBackwardsAndTheAcceleratorForwards([Values(0f, 1f)] float wet)
+        {
+            var car = new CircuitCar(CircuitPlace.All[5].Line) { Wet = wet };
+            car.Fresh(wet > 0f ? CircuitTyre.Rain : CircuitTyre.Hard, 30f);
+            car.Put(900f, 0f, 25f);
+            var hands = new CircuitHands();
+            Press(car, hands, 0f, 1f, 1f);
+            Assert.IsFalse(car.Reverse, "first it only brakes");
+            Assert.Greater(car.Forward, 0f);
+            Press(car, hands, 0f, 1f, 8f);
+            Assert.IsTrue(car.Reverse);
+            Assert.That(car.Forward, Is.InRange(-8.6f, -6f));
+            Assert.Less(Mathf.Abs(car.Sideways), 0.3f);
+            Press(car, hands, 1f, 0f, 4f);
+            Assert.IsFalse(car.Reverse);
+            Assert.Greater(car.Forward, 8f);
+        }
+
+        // In your box, on fire or on the grid the brake is held to stand still.
+        [Test]
+        public void WhereYouStopOnPurposeItTakesANewPress()
+        {
+            var car = new CircuitCar(CircuitPlace.All[5].Line);
+            car.Put(900f, 0f, 15f);
+            var hands = new CircuitHands();
+            Press(car, hands, 0f, 1f, 5f, stay: true);
+            Assert.IsFalse(car.Reverse);
+            Assert.Less(car.Speed, 0.1f);
+            Press(car, hands, 0f, 0f, 0.2f, stay: true);
+            Press(car, hands, 0f, 1f, 1.5f, stay: true);
+            Assert.Less(car.Forward, -2f);
+            Press(car, hands, 0f, 1f, 3f, held: true);
+            Assert.IsFalse(car.Reverse);
+            Assert.Less(car.Speed, 0.1f);
+            Press(car, hands, 0f, 1f, 1f);
+            Assert.IsFalse(car.Reverse, "let go of the crew with your foot still down");
+        }
+
+        [Test]
+        public void BackwardsTheWheelsStillGoTheWayYouSteer()
+        {
+            foreach (var key in new[] { -1f, 1f })
+            {
+                var car = new CircuitCar(CircuitPlace.All[5].Line);
+                car.Put(900f, 0f, 0f);
+                var (hands, yaw) = (new CircuitHands(), car.Yaw);
+                Press(car, hands, 0f, 1f, 2.5f, key);
+                Assert.AreEqual(key, car.Hand);
+                Assert.Greater(car.Wheeled * key, 0.05f);
+                // So the tail swings that way and the nose the other.
+                Assert.Less((car.Yaw - yaw) * key, -0.1f);
+            }
+        }
+
+        // Nose against the wall, on every circuit: back, turn, and away down the road. Bent, wet or in the gravel too.
+        [Test]
+        public void ACarAgainstAWallCanBackAwayAndDriveOn([NUnit.Framework.Range(0, 8)] int which)
+        {
+            var line = CircuitPlace.All[which].Line;
+            var stuck = new ConcurrentBag<string>();
+            Parallel.For(0, (int)(line.Length / 140f), i =>
+            {
+                foreach (var side in new[] { -1, 1 })
+                {
+                    var s = i * 140f;
+                    var car = new CircuitCar(line) { Wet = i % 2 };
+                    if (line.Pits(s) >= 0f && side < 0)
+                        continue;
+                    car.Put(s, side * (line.Wall(s, side) - 5f), 4f);
+                    car.Yaw += side * 1.4f;
+                    var hands = new CircuitHands();
+                    Press(car, hands, 1f, 0f, 1.5f);
+                    if (i % 3 == 0)
+                        (car.FrontWing, car.Wheels[1].Arm, car.Wheels[1].Toe) = (0.1f, 0.4f, 0.05f);
+                    // Slid off the wall by itself: nothing to back away from.
+                    if (Vector3.Dot(car.Ahead, Vector3.Cross(Vector3.up, line.Along(car.Round))) * side < 0.5f)
+                        continue;
+                    var was = car.At;
+                    Press(car, hands, 0f, 0f, 0.2f);
+                    Press(car, hands, 0f, 1f, 4f);
+                    var back = (car.At - was).magnitude;
+                    if (back < 5f || car.Unfit != CircuitEnd.None)
+                        stuck.Add($"{s} m, side {side}: {back:F1} m back, {car.Unfit}, on {car.Wheels[2].On}, turned {Vector3.SignedAngle(line.Along(car.Round), car.Ahead, Vector3.up):F0}, across {car.Across:F1} of {line.Wall(car.Round, side):F1}, {car.Forward:F1} m/s, reverse {car.Reverse}");
+                }
+            });
+            Assert.IsEmpty(stuck, stuck.Count + ": " + string.Join("; ", stuck.Take(5)));
+        }
+
+        [Test]
+        public void NoCarBacksThroughAWall([NUnit.Framework.Range(0, 8)] int which)
+        {
+            var line = CircuitPlace.All[which].Line;
+            var walls = Walls(line);
+            var through = new ConcurrentBag<string>();
+            Parallel.For(0, (int)(line.Length / 90f), i =>
+            {
+                foreach (var side in new[] { -1, 1 })
+                {
+                    var car = new CircuitCar(line);
+                    car.Put(i * 90f, 0f, 0f);
+                    car.Yaw -= side * 1.3f;
+                    var hands = new CircuitHands();
+                    for (var t = 0f; t < 7f; t += 0.05f)
+                    {
+                        hands.Take(car, false, 0f, 0f, 1f, false, 0.05f);
+                        var was = car.At;
+                        car.Move(0.05f);
+                        if (Mathf.Abs(car.Across) > 5f && walls.Any(w => (w.from - was).sqrMagnitude < 400f && Crosses(was, car.At, w.from, w.to)))
+                        {
+                            through.Add($"from {i * 90} m, side {side}, at {car.Round:F0} m");
+                            break;
+                        }
+                    }
+                }
+            });
+            Assert.IsEmpty(through, string.Join("; ", through.Take(5)));
+        }
+
+        [Test]
+        public void BackingIntoSomebodyIsYourFault()
+        {
+            var line = CircuitPlace.All[5].Line;
+            CircuitCar you = new(line), other = new(line);
+            you.Put(906f, 0f, -8f);
+            other.Put(900f, 0f, 12f);
+            you.Shift(true);
+            var cars = new[] { you, other };
+            var referee = new CircuitReferee(line, cars, 0f);
+            referee.Touch(0, 1, cars, you.Going, other.Going, 12f);
+            other.Put(900f, 0f, 0f);
+            referee.Watch(cars, line.Length, k_Frame);
+            Assert.AreEqual(CircuitReferee.Cost, referee.Penalty[0]);
+            Assert.AreEqual(0f, referee.Penalty[1]);
+        }
+
         // However bent, you can still steer it both ways.
         [Test]
         public void ABentCarStillGoesWhereYouSteer()

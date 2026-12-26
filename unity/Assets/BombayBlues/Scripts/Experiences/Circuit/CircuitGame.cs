@@ -705,7 +705,10 @@ namespace BombayBlues.Experiences
             // Beyond driving: you only steer.
             if (m_Halt.Why != CircuitEnd.None)
                 (gas, brake, slide) = (0f, 1f, false);
-            m_Hands.Take(car, pilot.Held, turn, gas, brake, slide, Mathf.Min(Time.deltaTime, 0.05f));
+            var back = car.Reverse;
+            m_Hands.Take(car, pilot.Held || m_Halt.Why != CircuitEnd.None, turn, gas, brake, slide, Mathf.Min(Time.deltaTime, 0.05f), car.Fire > 0f || m_Line.InPits(car.Round, car.Across));
+            if (car.Reverse && !back)
+                Say("Reverse", 1f);
         }
     }
 }

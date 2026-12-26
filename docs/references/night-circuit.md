@@ -194,6 +194,7 @@ All of it was true, and each had a cause in the code.
 | Rivals too slow | All drove at 0.67 of what the car can do, on straights too. Your best laps were 8 to 21 seconds quicker than theirs | From 0.88 at the front of the grid to 0.74 at the back, flat out on straights. Your best laps are 0.73 to 0.89 |
 | Not forced to pit | In a 3-lap race no rival planned a stop | **Everybody makes one stop in every race, you too.** Without it: +30 s at the flag. You start with too little fuel to finish |
 | Damage 2x | | Every hit and scrape takes twice as much |
+| "Reverse option is not there" | There was none, and it hid a second fault: a car that stood in gravel or on wet grass could often not move at all, in either direction (102 of 106 in wet gravel). Its tyres rocked on themselves like undamped springs, and the grip control cut the power | Hold the brake once you stand: back at up to 30 km/h, R on the dash ([seen from the seat](../../reports/screens/night-circuit/reverse.jpg)). Below 25 km/h tyres are damped and find enough grip anywhere, for rivals too |
 
 **Damage now,** straight into a wall at 130 km/h: front wing off at the second hit (was the fourth), a tyre and wheel gone at the third on the same corner (was the fifth and sixth). What one extreme hit does alone has not moved: wing and tyre at 180, wheel at 210, fire from behind at 200. Heat, tyre wear and fuel have not changed.
 
@@ -257,6 +258,7 @@ No free car model may be shared in a public repository: the good ones carry mark
 | Steer | hold the wheel with both hands and turn it | left stick | Left and Right, or A, D |
 | Accelerate | right pinch, further forward is more | right trigger | Up or W |
 | Brake | left pinch | left trigger | Down or S |
+| Reverse, once you stand | left pinch, held | left trigger, held | Down or S, held |
 | Pit limiter, on or off | | D-pad down | L |
 | Tyres for the next stop | | D-pad up | T |
 | Back on the road | | Y | R |

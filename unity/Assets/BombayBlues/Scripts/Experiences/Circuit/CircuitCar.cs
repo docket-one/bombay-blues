@@ -14,6 +14,7 @@ namespace BombayBlues.Experiences
         const float k_Spring = 135000f, k_Damper = 8200f, k_Travel = 0.075f;
         const float k_Drag = 0.88f, k_Down = 2.55f, k_FrontShare = 0.44f;     // half air density times area
         const float k_Power = 735000f, k_MostBrake = 15500f, k_FrontBrake = 0.57f;
+        const float k_Back = 30f / 3.6f, k_BackPush = 9000f;                  // reverse: m/s and N at most
         static readonly float[] s_Gears = { 27f, 38f, 49f, 59f, 69f, 79f, 88f, 98f };   // m/s at 12,000 a minute
 
         public struct Wheel
@@ -36,6 +37,7 @@ namespace BombayBlues.Experiences
         // What the driver asks for.
         public float Throttle, Brake, Steer;      // Steer: -1 left .. 1 right
         public float? Hand;                       // how far you hold the steering wheel over, -1 .. 1, for it to be seen; null: a pilot drives
+        public bool Reverse { get; private set; } // the engine drives it backwards
         public bool Drifting, Help = true;        // Help: no wheelspin or locked wheels unless drifting
 
         public readonly Wheel[] Wheels = new Wheel[4];     // front left, front right, back left, back right
@@ -82,11 +84,24 @@ namespace BombayBlues.Experiences
             Lean = m_Line.Height(round, across - 0.5f) - m_Line.Height(round, across + 0.5f);
             Lift = m_Line.Height(round, across) + k_Travel - Mass * k_Gravity / (4f * k_Spring);
             (m_LiftRate, m_NoseRate, m_LeanRate) = (along.y * speed, 0f, 0f);
-            Gear = 1;
+            (Gear, Reverse) = (1, false);
             while (Gear < 8 && speed > s_Gears[Gear - 1] * 0.92f)
                 Gear++;
             for (var i = 0; i < 4; i++)
                 (Wheels[i].Spin, Wheels[i].Lag, Wheels[i].LagSide, Wheels[i].Slip, Wheels[i].SlipAngle, Wheels[i].Sliding, Wheels[i].Squash) = (speed / k_Wheel, 0f, 0f, 0f, 0f, 0f, 0f);
+        }
+
+        // Car and driven wheels all but still: after pushing against a wall they may be spinning on.
+        public bool Stands => Speed < 0.6f && Mathf.Abs(Wheels[2].Spin) + Mathf.Abs(Wheels[3].Spin) < 6f;
+
+        // Into reverse or out of it, with nothing left in the tyres of the way they pushed before.
+        public void Shift(bool back)
+        {
+            if (Reverse == back)
+                return;
+            Reverse = back;
+            for (var i = 0; i < 4; i++)
+                Wheels[i].Lag = 0f;
         }
 
         // A small step sideways, for a rival boxed in behind a dead car.
@@ -103,6 +118,10 @@ namespace BombayBlues.Experiences
 
         // A tyre's grip against how hard it is asked: rises to 1 at 1, then lets go and settles lower.
         static float Curve(float s) => Mathf.Sin(1.45f * Mathf.Atan(1.88f * s));
+
+        // How far past its grip the engine has a wheel. Hardly rolling, only how fast it spins counts: a car standing across a
+        // slope leans on its tyres, and that must not cut its power.
+        float Spinning(int wheel, float rolls) => Mathf.Lerp(Mathf.Max(0f, (Wheels[wheel].Spin * k_Wheel - Forward) * (Reverse ? -1f : 1f)) * 0.42f, Wheels[wheel].Sliding, rolls);
 
         public void Move(float seconds)
         {
@@ -142,7 +161,7 @@ namespace BombayBlues.Experiences
             // Hands turn less at speed; the wheel itself can only be turned so fast.
             var most = Mathf.Lerp(0.36f, 0.075f, Mathf.InverseLerp(8f, 80f, Speed));
             var want = Mathf.Clamp(Steer, -1f, 1f) * most;
-            if (Help && Speed > 6f)
+            if (Help && Speed > 6f && !Reverse)
             {
                 // Steers into a slide, as a driver does. A few degrees are only how a tyre corners: they are no slide, and
                 // catching those turned the wheels back against the player's own key.
@@ -153,27 +172,36 @@ namespace BombayBlues.Experiences
             var asked = Forward * Mathf.Lerp(Mathf.Clamp(Steer, -1f, 1f) * most / (3.6f * (1f + Speed * Speed * 0.00012f)), bend, m_Loose);
             // A bent arm pulls, but never as hard as you can steer: at speed the wheels turn far less too.
             var pulled = Mathf.Lerp(1f, 0.35f, Mathf.InverseLerp(8f, 60f, Speed));
+            // Nobody stays stuck: at walking pace the tyres dig in and the ground lets go, whatever it is.
+            var crawl = Mathf.Clamp01(Throttle * 2f) * Mathf.InverseLerp(7f, 4f, Speed);
+            // Rubber gives like a spring, and near standstill only its own damping stops the car rocking on it.
+            var rolls = Mathf.InverseLerp(3f, 6f, Speed);
+            var calm = 0.04f * Mathf.InverseLerp(6f, 2f, Speed);
             for (var n = 0; n < steps; n++)
             {
                 Wheeled = Mathf.MoveTowards(Wheeled, want, 2.6f * dt);
                 float fx = 0f, fy = 0f, turn = 0f, up = 0f, nose = 0f, lean = 0f;
                 // The engine, through whichever gear.
-                var spin = Mathf.Max(0f, (Wheels[2].Spin + Wheels[3].Spin) / 2f);
+                var spin = Mathf.Max(0f, (Wheels[2].Spin + Wheels[3].Spin) / (Reverse ? -2f : 2f));
                 m_Shift -= dt;
-                if (m_Shift < -0.12f && Gear < 8 && spin * k_Wheel > s_Gears[Gear - 1] * 0.975f && (Throttle > 0.3f || spin * k_Wheel > s_Gears[Gear - 1]))
+                if (Reverse)
+                    Gear = 1;
+                else if (m_Shift < -0.12f && Gear < 8 && spin * k_Wheel > s_Gears[Gear - 1] * 0.975f && (Throttle > 0.3f || spin * k_Wheel > s_Gears[Gear - 1]))
                     (Gear, m_Shift) = (Gear + 1, 0.045f);
                 else if (m_Shift < -0.10f && Gear > 1 && spin * k_Wheel < s_Gears[Gear - 2] * (Throttle > 0.5f ? 0.72f : 0.80f))
                     (Gear, m_Shift) = (Gear - 1, 0.035f);
-                var limit = s_Gears[Gear - 1] / k_Wheel;
+                var limit = (Reverse ? k_Back : s_Gears[Gear - 1]) / k_Wheel;
                 Revs = Mathf.MoveTowards(Revs, Mathf.Clamp(Mathf.Max(spin / limit, 0.28f + (Speed < 6f ? 0.45f * Throttle : 0f)), 0f, 1.02f), 9f * dt);
                 var turning = spin / limit;
                 var pull = k_Power * pulls / Mathf.Max(spin, limit * 0.80f) * Mathf.Lerp(0.62f, 1f, Mathf.Clamp01(turning / 0.6f)) * (turning > 1f ? 0f : 1f);
                 var open = Throttle;
                 if (Help)
-                    open *= Drifting ? 1f - 0.9f * Mathf.InverseLerp(0.10f, 0.28f, Mathf.Max(Wheels[2].Lag, Wheels[3].Lag)) : 1f - Mathf.InverseLerp(0.85f, 1.7f, Mathf.Max(Wheels[2].Sliding, Wheels[3].Sliding));
+                    open *= Drifting ? 1f - 0.9f * Mathf.InverseLerp(0.10f, 0.28f, Mathf.Max(Wheels[2].Lag, Wheels[3].Lag)) : 1f - Mathf.InverseLerp(0.85f, 1.7f, Mathf.Max(Spinning(2, rolls), Spinning(3, rolls)));
                 if (Limiter)
                     open *= Mathf.InverseLerp(22.3f, 21.6f, Forward);
                 var drive = m_Shift > 0f ? 0f : pull * open - (1f - Throttle) * 42f * limit / 20f * Mathf.Clamp01(spin / 20f);
+                if (Reverse)
+                    drive = (1f - Throttle) * 300f * Mathf.Clamp01(spin / 5f) - k_BackPush * k_Wheel * Mathf.Min(1f, pulls) * open * Mathf.InverseLerp(1f, 0.8f, turning);
                 var air = Forward * Mathf.Abs(Forward);
                 var straight = Mathf.Cos(Slide);
                 var press = k_Down * Forward * Forward * straight * straight;
@@ -200,13 +228,15 @@ namespace BombayBlues.Experiences
                     hold += w.Lost ? 3600f : w.Burst ? 850f : 0f;
                     if (Wet > 0f)
                         grip *= 1f - Wet * ((w.On == CircuitGround.Road ? water : 0.14f + water) + 0.10f * Mathf.InverseLerp(45f, 85f, Mathf.Abs(u)));
+                    if (crawl > 0f && !w.Lost)
+                        (grip, hold) = (Mathf.Max(grip, 0.62f * crawl), Mathf.Lerp(hold, Mathf.Min(hold, 420f), crawl));
                     grip *= (i < 2 ? 1.78f : 1.86f) * Mathf.Clamp(1f - 0.034f * (w.Load / 2000f - 1f), 0.6f, 1.05f);
                     var hang = i >= 2 ? 1f - 0.08f * m_Loose : 1f;
                     var rolling = Mathf.Abs(along);
                     w.Lag = Mathf.Clamp((w.Lag + dt * (w.Spin * k_Wheel - along) / 0.22f) / (1f + dt * rolling / 0.22f), -4f, 4f);
                     w.LagSide = Mathf.Clamp((w.LagSide + dt * side / 0.28f) / (1f + dt * rolling / 0.28f), -4f, 4f);
                     (w.Slip, w.SlipAngle) = (w.Lag, Mathf.Atan(w.LagSide));
-                    float sx = w.Lag / 0.095f, sy = w.LagSide / ((i < 2 ? 0.105f : 0.100f) * hang), all = Mathf.Sqrt(sx * sx + sy * sy);
+                    float sx = (w.Lag + calm * (w.Spin * k_Wheel - along)) / 0.095f, sy = (w.LagSide + calm * side) / ((i < 2 ? 0.105f : 0.100f) * hang), all = Mathf.Sqrt(sx * sx + sy * sy);
                     w.Sliding = all;
                     var force = grip * w.Load * Curve(all) / Mathf.Max(all, 1e-4f);
                     float px = force * sx, py = -force * sy * hang;

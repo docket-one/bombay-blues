@@ -108,7 +108,7 @@ namespace BombayBlues.Experiences
                 var gap = Mathf.Repeat(other.Round - me.Round + half, half * 2f) - half;
                 if (gap > reach || gap < -8f || !coming && m_Line.InPits(other.Round, other.Across))
                     continue;
-                float side = other.Across - me.Across, closing = me.Speed - other.Speed;
+                float side = other.Across - me.Across, closing = me.Speed - (other.Reverse ? -other.Speed : other.Speed);
                 if (coming)
                 {
                     // One behind the other on the way in, whatever is in front.
@@ -116,17 +116,19 @@ namespace BombayBlues.Experiences
                         m_Behind = Mathf.Min(m_Behind, Mathf.Sqrt(other.Speed * other.Speed + 12f * Mathf.Max(gap - 9f, 0f)) - Mathf.Max(0f, 8f - gap));
                     continue;
                 }
+                // Backing towards you: as good as standing.
+                var pace = other.Reverse ? 0f : other.Speed;
                 bool beside = Mathf.Abs(gap) < 6.4f, nearing = gap > 0f && gap < 9f + Mathf.Max(closing, 0f) * 1.8f + me.Speed * 0.12f;
                 if (!beside && !nearing || Mathf.Abs(side) > 7f)
                     continue;
-                var quicker = Fast(me.Round + me.Speed * 0.3f) > other.Speed + 1.5f;
+                var quicker = Fast(me.Round + me.Speed * 0.3f) > pace + 1.5f;
                 if ((beside || quicker || Mathf.Abs(side) < 2.4f) && many < m_Near.Length)
                     m_Near[many++] = (other.Across, beside);
                 // Half a length back in a corner, give way.
                 if (beside && gap > 1.5f && Mathf.Abs(side) < 2.4f)
-                    m_Behind = Mathf.Min(m_Behind, other.Speed - 1.5f);
+                    m_Behind = Mathf.Min(m_Behind, pace - 1.5f);
                 else if (!beside && Mathf.Abs(side) < 2.1f)
-                    m_Behind = Mathf.Min(m_Behind, Mathf.Min(other.Speed + Mathf.Max((gap - 7.5f) * 0.8f, -5f), Mathf.Sqrt(other.Speed * other.Speed + 26f * Mathf.Max(gap - 7.5f, 0f))));
+                    m_Behind = Mathf.Min(m_Behind, Mathf.Min(pace + Mathf.Max((gap - 7.5f) * 0.8f, -5f), Mathf.Sqrt(pace * pace + 26f * Mathf.Max(gap - 7.5f, 0f))));
             }
             if (many > 0)
                 aside = Lane(me.Across, own, many) - own;

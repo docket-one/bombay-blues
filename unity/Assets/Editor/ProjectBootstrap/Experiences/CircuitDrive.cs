@@ -14,9 +14,9 @@ namespace ProjectBootstrap
     // Plays Night Circuit's PC version for real, on a pretend keyboard: the circuit fetched from its scene, menu, countdown,
     // a pause, a trip back to the road, a pit stop with the limiter, a crash, a wheel torn off and the tow to the
     // pits, every lap, the flag, the results. With -retire 1 the race is given up instead; with -knocks 1 nothing big breaks,
-    // only three knocks, and with -win 1 the rivals give up. Counts the slow views, and fails if a knock starts one. Fails if the race doesn't finish,
+    // only three knocks, with -win 1 the rivals give up, and with -back 1 you only back away from a wall and drive on. Counts the slow views, and fails if a knock starts one. Fails if the race doesn't finish,
     // you never stopped for tyres in a full race, or the broken car was not asked about.
-    //   Unity -batchmode -projectPath unity -executeMethod ProjectBootstrap.CircuitDrive.Run -film <folder> [-place 0] [-weather 0] [-long 1] [-retire 1] [-knocks 1] [-win 1]
+    //   Unity -batchmode -projectPath unity -executeMethod ProjectBootstrap.CircuitDrive.Run -film <folder> [-place 0] [-weather 0] [-long 1] [-retire 1] [-knocks 1] [-win 1] [-back 1]
     [InitializeOnLoad]
     internal static class CircuitDrive
     {
@@ -62,7 +62,7 @@ namespace ProjectBootstrap
             var circuit = CircuitPlace.All[place];
             PlayerPrefs.DeleteKey($"bb.circuit.best.{circuit.Id}.{weather}");
             PlayerPrefs.DeleteKey($"bb.circuit.race.{circuit.Id}.{weather}.{(long1 == 1 ? circuit.Laps : 3)}");
-            foreach (var one in new[] { "retire", "knocks", "win" })
+            foreach (var one in new[] { "retire", "knocks", "win", "back" })
                 SessionState.SetBool(k_Armed + one, Said(one, "0") == "1");
             DeskBuild.Scene("circuit");
             EditorApplication.isPlaying = true;
@@ -151,6 +151,11 @@ namespace ProjectBootstrap
                 // Nothing drives for you now, so the test has to: a driver who only taps keys, as a person would.
                 var drive = Drive(car);
                 held.AddRange(mode == "Racing" ? drive : new[] { Key.W });
+                if (Backs && mode == "Racing" && time > 14f)
+                {
+                    held.Clear();
+                    held.AddRange(Back(car));
+                }
                 if (mode == "Racing" && time is > 9f and < 9.1f && s_Paused == 0)
                     held.Add(Key.Escape);
                 if (time is > 40f and < 40.05f)
@@ -264,6 +269,40 @@ namespace ProjectBootstrap
         static int s_Knocks, s_Views, s_View;
         static readonly System.Collections.Generic.List<string> s_Moments = new();
         static float s_Held, s_Press;
+
+        static bool Backs => SessionState.GetBool(k_Armed + "back", false);
+        static int s_Backing;
+        static Vector3 s_Wall;
+
+        // Nose against the wall, the brake held until it has backed off, then the accelerator.
+        static Key[] Back(CircuitCar car)
+        {
+            var t = s_Backing++;
+            if (t == 0)
+            {
+                var line = Get<CircuitLine>("m_Line");
+                car.Put(car.Round, line.Wall(car.Round, 1) - 5f, 5f);
+                car.Yaw += 1.3f;
+            }
+            if (t is 45 or 100 or 140 or 230)
+                Snap("back-" + t);
+            if (t == 60)
+                s_Wall = car.At;
+            if (t == 150)
+            {
+                Debug.Log($"[Drive] backed {(car.At - s_Wall).magnitude:F1} m from the wall in 3 s, {car.Forward * 3.6f:F0} km/h, reverse {car.Reverse}");
+                if (!car.Reverse || (car.At - s_Wall).magnitude < 5f)
+                    throw new Exception("it does not back away");
+            }
+            if (t == 231)
+            {
+                Debug.Log($"[Drive] forward again at {car.Forward * 3.6f:F0} km/h, reverse {car.Reverse}");
+                if (car.Reverse || car.Forward < 3f)
+                    throw new Exception("it does not go forward again");
+                EditorApplication.Exit(0);
+            }
+            return t < 40 ? new[] { Key.UpArrow } : t < 60 ? Array.Empty<Key>() : t < 110 ? new[] { Key.DownArrow } : t < 150 ? new[] { Key.DownArrow, Key.RightArrow } : new[] { Key.UpArrow, Key.LeftArrow };
+        }
 
         static System.Collections.Generic.List<Key> Drive(CircuitCar car)
         {

@@ -52,6 +52,9 @@ namespace BombayBlues.Experiences
             float along = Vector3.Dot(gap, ahead);
             var side = gap - ahead * along;
             var blameA = Mathf.Abs(along) > 2.8f ? along > 0f : Vector3.Dot(goingA + goingB, side) > 0f;
+            // Backing into somebody is always your doing.
+            if (cars[a].Reverse != cars[b].Reverse && cars[cars[a].Reverse ? a : b].Speed > 1f)
+                blameA = cars[a].Reverse;
             var (by, hit, speed) = blameA ? (a, b, goingB.magnitude) : (b, a, goingA.magnitude);
             foreach (var one in m_Watched)
                 if (one.By == by && one.Hit == hit)

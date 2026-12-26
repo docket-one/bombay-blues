@@ -147,8 +147,8 @@ for i in range(3):
 t(40, 786, 'TYRES', 44, a='lm')
 for i in range(4): d.rounded_rectangle([216 + i*200, 736, 216 + i*200 + 184, 836], 14, fill=(24, 28, 40))
 im.save(f'{out}/dash.png')
-digits = Image.new('L', (1600, 256)); d = ImageDraw.Draw(digits)     # speed and gear are live: ten cells, 160 by 256
-for i in range(10): d.text((i*160+80, 128), str(i), font=F('InstrumentSans-SemiBold', 258), fill=255, anchor='mm')
+digits = Image.new('L', (1760, 256)); d = ImageDraw.Draw(digits)     # speed and gear are live: eleven cells, 160 by 256, the last for reverse
+for i, c in enumerate('0123456789R'): d.text((i*160+80, 128), c, font=F('InstrumentSans-SemiBold', 258 if c < 'R' else 236), fill=255, anchor='mm')
 digits.save(f'{out}/digits.png')
 
 # ---- The boards beside the track: our own names only. Eight, one above another, 16 to 1 ----

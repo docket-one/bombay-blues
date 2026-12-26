@@ -48,12 +48,12 @@ Shader "BombayBlues/Circuit Car"
                 o.color = color;
                 return o;
             }
-            // One live digit, its box in the dash's own pixels (1040 by 860, from the top left).
+            // One live digit, or R for 10, its box in the dash's own pixels (1040 by 860, from the top left).
             half Digit(float2 at, float2 middle, float high, float value)
             {
                 float2 q = (at - middle) / (high * float2(0.625, 1.0)) + 0.5;
-                float2 uv = float2((q.x + value) * 0.1, 1.0 - q.y);
-                half ink = SAMPLE_TEXTURE2D_GRAD(_Digits, sampler_Digits, uv, ddx(at) / (high * 6.25), ddy(at) / high).r;
+                float2 uv = float2((q.x + value) / 11.0, 1.0 - q.y);
+                half ink = SAMPLE_TEXTURE2D_GRAD(_Digits, sampler_Digits, uv, ddx(at) / (high * 6.875), ddy(at) / high).r;
                 return all(q > 0.02) && all(q < 0.98) ? ink : 0.0;
             }
             bool Inside(float2 at, float2 from, float2 to) { return all(at > from) && all(at < to); }

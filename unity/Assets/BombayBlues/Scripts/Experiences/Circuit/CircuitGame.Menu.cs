@@ -188,8 +188,8 @@ namespace BombayBlues.Experiences
                 return;
             }
             m_Hint.text = (Gamepad.current != null
-                ? "Right trigger: accelerate    Left trigger: brake    Left stick: steer    X: drift    Y: back on the road\nD-pad down: pit limiter    D-pad up: next tyres    Start: pause    R1: outside view"
-                : "Arrows or W A S D: drive    Space: drift    R: back on the road\nL: pit limiter    T: next tyres    Esc: pause    C: outside view    Mouse: look round")
+                ? "Right trigger: accelerate    Left trigger: brake, hold to reverse    Left stick: steer    X: drift\nY: back on the road    D-pad down: pit limiter    D-pad up: next tyres    Start: pause    R1: outside view"
+                : "Arrows or W A S D: drive    Down or S when stopped: reverse    Space: drift\nR: back on the road    L: pit limiter    T: next tyres    Esc: pause    C: outside view    Mouse: look round")
                 + $"\nEverybody pits once, or gets +{CircuitPits.Missed:0} s: left, before the start line. Under 80 km/h, and stop on the marks.";
         }
 
@@ -294,7 +294,7 @@ namespace BombayBlues.Experiences
                     return (pad ? "80 km/h. D-pad down: limiter" : "80 km/h. L: limiter", s_Warn);
                 var (along, _) = m_Pits.Miss(0);
                 if (!m_Stage.Pilots[0].Been)
-                    return (along < -3.5f ? $"Your box {-along:0} m, on the left" : along < 3.5f ? "Stop here" : "Past your box: go round again", BBTheme.OnSurface);
+                    return (along < -3.5f ? $"Your box {-along:0} m, on the left" : along < 3.5f ? "Stop here" : pad ? "Past your box: left trigger reverses" : "Past your box: Down reverses", BBTheme.OnSurface);
                 return ("Go", s_Better);
             }
             if (m_Limiter && m_Line.Pits(you.Round) < 0f && ToPits(you) < 0f)
@@ -305,7 +305,7 @@ namespace BombayBlues.Experiences
             var wants = m_Pits.Owes(0) || you.Rubber < 0.3f || you.Fuel < m_Pits.Needs(0) / 1.1f - 1.5f && you.Fuel < m_Line.Length * CircuitPits.PerMetre * 1.6f || you.FrontWing < 0.6f || you.RearWing < 0.6f || arm < 0.6f || you.Fire > 0f || you.Hot > 126f;
             if (wants && m_Times.Lap[0] < Laps - 1 && ToPits(you) is var left && left > 0f)
                 return ($"Pits on the left {left:0} m", s_Warn);
-            return (m_Stuck > 2.5f ? pad ? "Press Y to go back on the road" : "Press R to go back on the road" : "", BBTheme.OnSurface);
+            return (m_Stuck > 2.5f ? pad ? "Left trigger: reverse    Y: back on the road" : "Hold Down: reverse    R: back on the road" : "", BBTheme.OnSurface);
         }
 
         void Status()

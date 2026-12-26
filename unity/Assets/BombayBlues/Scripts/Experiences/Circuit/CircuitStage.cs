@@ -210,7 +210,7 @@ namespace BombayBlues.Experiences
             m_Block.SetFloat(s_Hurt, Mathf.Clamp01((1f - car.Health) * 0.8f));
             if (which == 0)
             {
-                m_Block.SetVector(s_Dash, new Vector4(car.Speed * 3.6f, car.Gear, car.Health, car.Fuel / CircuitCar.Tank));
+                m_Block.SetVector(s_Dash, new Vector4(car.Speed * 3.6f, car.Reverse ? 10f : car.Gear, car.Health, car.Fuel / CircuitCar.Tank));
                 m_Block.SetVector(s_Race, Race);
                 m_Block.SetTexture(s_Rear, m_Rear);
                 m_Block.SetVector(s_Parts, Parts);
