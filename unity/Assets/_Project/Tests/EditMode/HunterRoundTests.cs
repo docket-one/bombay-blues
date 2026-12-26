@@ -447,10 +447,35 @@ namespace CardboardXR.Tests
             match.End();
             var out_ = side == 0 ? -1f : 1f;
             Assert.Greater(at.z, 0.4f * mover.Body.Reach, $"hand {at:F2}");
-            Assert.Greater(out_ * at.x, 0.05f, $"hand {at:F2}");
+            Assert.Greater(out_ * at.x, -0.15f * mover.Body.Reach, $"hand {at:F2}");
             Assert.Less(at.y, 0f, $"hand {at:F2}");
             Assert.Less(elbow.y, at.y, $"elbow {elbow:F2}, hand {at:F2}");
             Assert.Greater(out_ * elbow.x, 0.1f, $"elbow {elbow:F2}");
+        }
+
+        // The camera sees one hand, or none: the other arm isn't there for you, and is again when it holds somebody.
+        [Test]
+        public void OnlyHandsThatAreSeenAreShown([Values(0, 1)] int side)
+        {
+            var match = new HunterMatch(Go(0), m_Cast, m_World, new HunterMatch.Rules { Mode = HunterMode.FreePlay, Monkeys = 1 }, 3);
+            var (mover, real) = (match.You.Mover, new HunterMover.Real { Seen = true, At = new Vector3(0f, -0.15f, 0.4f), Up = Vector3.up, Point = Vector3.forward });
+            bool[] After(HunterMover.Real left, HunterMover.Real right, bool yours = true)
+            {
+                for (var t = 0f; t < 0.5f; t += k_Step)
+                {
+                    match.Step(k_Step, new HunterAsk { Move = new HunterMover.Wish { Look = Vector3.forward, Way = Vector3.forward, Yours = yours, Left = left, Right = right } });
+                    Physics.Simulate(k_Step);
+                }
+                return (bool[])mover.Body.Unseen.Clone();
+            }
+            CollectionAssert.AreEqual(new[] { true, true }, After(default, default), "none, and running");
+            CollectionAssert.AreEqual(new[] { side == 1, side == 0 }, After(side == 0 ? real : default, side == 1 ? real : default));
+            CollectionAssert.AreEqual(new[] { false, false }, After(real, real));
+            real.Pull = true;
+            After(real, real);
+            Assert.Greater(mover.Body.Hands[side].At.y, mover.Body.EyesAt.y - 0.8f * mover.Body.Reach, "in view while it pulls");
+            CollectionAssert.AreEqual(new[] { false, false }, After(default, default, false), "a controller");
+            match.End();
         }
 
         [Test]

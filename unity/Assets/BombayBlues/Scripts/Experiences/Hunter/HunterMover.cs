@@ -24,6 +24,8 @@ namespace BombayBlues.Experiences
             public bool Swung;
             // Your own hands, when a camera sees them. The arms do what they do, and no more.
             public Real Left, Right;
+            // Nothing but your own hands is shown: an arm the camera doesn't see isn't there for you.
+            public bool Yours;
         }
 
         public struct Real
@@ -845,8 +847,11 @@ namespace BombayBlues.Experiences
                 }
                 var real = side == 0 ? wish.Left : wish.Right;
                 m_Planted[side] -= dt;
-                if (real.Seen && Now == State.Ground && !m_Raised)
+                m_Unseen[side] |= wish.Yours && !real.Seen;
+                // In a jump as well, but there is no floor to pull at.
+                if (real.Seen && (Now == State.Ground || Now == State.Air && wish.Yours) && !m_Raised)
                 {
+                    real.Pull &= Now == State.Ground;
                     Yours(ref hand, side, real, wish, dt);
                     continue;
                 }
@@ -929,9 +934,8 @@ namespace BombayBlues.Experiences
             Carry(wish, dt);
         }
 
+        readonly bool[] m_Unseen = new bool[2];
         readonly float[] m_Planted = new float[2];
-        // It counts as down at once; the eye sees it go there, for about a tenth of a second.
-        readonly Vector3[] m_Falls = new Vector3[2];
         // One pull, one footfall.
         readonly bool[] m_Drew = new bool[2];
 
@@ -945,10 +949,10 @@ namespace BombayBlues.Experiences
             var turn = flat.sqrMagnitude > 1e-3f ? Quaternion.LookRotation(flat) : Facing;
             var shoulder = m_Body.Shoulder(side);
             var goal = shoulder + turn * Vector3.ClampMagnitude(from * (m_Body.Reach / 0.52f), m_Body.Reach * 1.02f);
-            // However near the phone your own hand is, this one stays well before your eyes, below them and on its own side, or
-            // the arm would lie across the view.
+            // However near the phone your own hand is, this one stays well before your eyes and below them, and only a little way
+            // over to the other side, or the arm would lie across the view.
             var (seen, reach) = (Quaternion.Inverse(turn) * (goal - m_Body.EyesAt), m_Body.Reach);
-            seen = new Vector3(side == 0 ? Mathf.Min(seen.x, -0.16f * reach) : Mathf.Max(seen.x, 0.16f * reach), Mathf.Min(seen.y, -0.10f * reach), Mathf.Max(seen.z, 0.62f * reach));
+            seen = new Vector3(side == 0 ? Mathf.Min(seen.x, 0.12f * reach) : Mathf.Max(seen.x, -0.12f * reach), Mathf.Min(seen.y, -0.10f * reach), Mathf.Max(seen.z, 0.62f * reach));
             goal = shoulder + Vector3.ClampMagnitude(m_Body.EyesAt + turn * seen - shoulder, reach * 1.02f);
             return Ray(shoulder, goal - shoulder, Vector3.Distance(shoulder, goal), out var hit) && hit.rigidbody == null ? hit.point + hit.normal * 0.02f : goal;
         }
@@ -958,8 +962,13 @@ namespace BombayBlues.Experiences
         {
             var goal = Reaching(side, real, wish.Look);
             var shoulder = m_Body.Shoulder(side);
+            // Just come into the camera's view: there at once, not flying in from where the body had it.
+            if (m_Unseen[side])
+                (hand.Down, hand.At, hand.Loose) = (false, goal, new HunterSpring { At = goal, Speed = Speed });
+            m_Unseen[side] = false;
+            // The floor counts for the body only: you go on seeing it where your own hand is.
             if (hand.Down && (!real.Pull || Vector3.Distance(hand.At, shoulder) > m_Body.Reach * 1.3f))
-                hand = Loosen(hand);
+                (hand.Down, hand.At) = (false, hand.Loose.At);
             m_Drew[side] &= real.Pull;
             // Never further off than the arm is long when it comes down.
             var drop = shoulder.y - (At.y - m_Body.Stand);
@@ -967,19 +976,18 @@ namespace BombayBlues.Experiences
             if (!hand.Down && real.Pull && !m_Drew[side] && m_Planted[side] <= 0f && Ray(out_, Vector3.down, 1.7f * m_Size, out var floor) && floor.normal.y > 0.45f)
             {
                 m_Drew[side] = true;
-                m_Falls[side] = hand.At - floor.point;
                 (hand.Down, hand.Time, hand.At, hand.Up, m_Planted[side]) = (true, 0f, floor.point, floor.normal, 0.24f);
                 hand.Point = Point(floor.normal, side);
                 hand.Due = m_LastDue = m_Beat;
                 Steps++;
                 Heard?.Invoke(Sound.Step, hand.At, Mathf.Clamp01(0.35f + Vector3.ProjectOnPlane(Speed, Vector3.up).magnitude / Top));
             }
+            hand.Loose.Follow(goal, Speed, 10f / Mathf.Pow(m_Size, 0.2f), 0.85f, dt);
             if (hand.Down)
             {
                 hand.Time += dt;
                 return;
             }
-            hand.Loose.Follow(goal, Speed, 10f / Mathf.Pow(m_Size, 0.2f), 0.85f, dt);
             hand.At = hand.Loose.At;
             var turn = Quaternion.Euler(0f, Mathf.Atan2(wish.Look.x, wish.Look.z) * Mathf.Rad2Deg, 0f);
             var ease = 1f - Mathf.Exp(-16f * dt);
@@ -1400,8 +1408,17 @@ namespace BombayBlues.Experiences
             for (var side = 0; side < 2; side++)
             {
                 ref var hand = ref m_Hands[side];
-                m_Falls[side] = hand.Down ? m_Falls[side] * Mathf.Exp(-30f * dt) : Vector3.zero;
-                body.Hands[side] = new HunterBody.Palm { At = hand.At + m_Falls[side], Up = hand.Up, Point = hand.Point, Down = hand.Down, Grip = Now == State.Posed ? m_PosedGrip[side] : m_Limp ? 0.35f : side == m_Catch ? Mathf.Max(0f, m_GripNow) : Now == State.Held ? 0.8f : 0f };
+                var real = side == 0 ? wish.Left : wish.Right;
+                var busy = side == m_Catch ? m_Thing != null || Victim != null || m_Reach > 0f || m_Windup > 0f : m_Swung > 0f;
+                body.Unseen[side] = wish.Yours && !real.Seen && !busy && Now != State.Posed;
+                var (at, up, point, down) = (hand.At, hand.Up, hand.Point, hand.Down);
+                if (down && real.Seen && Now == State.Ground)
+                {
+                    var turn = Quaternion.Euler(0f, Mathf.Atan2(wish.Look.x, wish.Look.z) * Mathf.Rad2Deg, 0f);
+                    (at, up, down) = (hand.Loose.At, turn * real.Up, false);
+                    point = Vector3.ProjectOnPlane(turn * real.Point, up).normalized;
+                }
+                body.Hands[side] = new HunterBody.Palm { At = at, Up = up, Point = point, Down = down, Grip = Now == State.Posed ? m_PosedGrip[side] : m_Limp ? 0.35f : side == m_Catch ? Mathf.Max(0f, m_GripNow) : Now == State.Held ? 0.8f : 0f };
             }
         }
 

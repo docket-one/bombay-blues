@@ -655,7 +655,7 @@ namespace ProjectBootstrap
                     var pull = Mathf.Repeat(t, 0.6f) / 0.6f;
                     var real = new HunterMover.Real { Seen = true, Up = Vector3.up, Point = Vector3.forward, Fist = t > 6f, At = t < 1.5f ? new Vector3(-0.05f, -0.03f, 0.18f) : t < 4.5f ? new Vector3(0.1f, -0.12f, Mathf.Lerp(0.45f, 0.2f, pull)) : t < 5.2f ? new Vector3(0.12f, Mathf.Lerp(-0.2f, 0.15f, (t - 4.5f) / 0.3f), 0.35f) : new Vector3(0.12f, -0.08f, 0.32f) };
                     real.Pull = t is > 1.5f and < 4.5f;
-                    wish.Right = real;
+                    (wish.Right, wish.Yours) = (real, true);
                     if (real.Pull) (wish.Way, wish.Sprint) = (Vector3.forward, true);
                     wish.Jump = t is > 4.6f and < 4.8f;
                     break;

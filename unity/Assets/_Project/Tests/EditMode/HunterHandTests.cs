@@ -25,9 +25,9 @@ namespace CardboardXR.Tests
                 var moving = i >= 6 ? k_Look : 0f;
                 (a, b) = (a + left * moving, b + right * moving);
                 var off = Vector3.one * (i % 2 == 0 ? shake : -shake);
-                see.Invoke(hands, new[] { palms.GetValue(0), a + off, when, fists, i });
+                see.Invoke(hands, new[] { palms.GetValue(0), a + off, when, fists, i, 1f / a.z });
                 stroke.Invoke(hands, new[] { palms.GetValue(0), palms.GetValue(1), when });
-                see.Invoke(hands, new[] { palms.GetValue(1), b + off, when, fists, i });
+                see.Invoke(hands, new[] { palms.GetValue(1), b + off, when, fists, i, 1f / b.z });
                 stroke.Invoke(hands, new[] { palms.GetValue(1), palms.GetValue(0), when });
             }
             return hands;
@@ -64,7 +64,7 @@ namespace CardboardXR.Tests
             var palm = ((System.Array)Of(hands, "m_Palms")).GetValue(1);
             var see = typeof(HunterHands).GetMethod("See", k_Any);
             var result = 0;
-            bool After(bool fist) { see.Invoke(hands, new[] { palm, Vector3.forward * 0.4f, 10f + ++result * k_Look, fist, result }); return (bool)Of(palm, "Fist"); }
+            bool After(bool fist) { see.Invoke(hands, new[] { palm, Vector3.forward * 0.4f, 10f + ++result * k_Look, fist, result, 1f }); return (bool)Of(palm, "Fist"); }
             Assert.IsTrue(After(true));
             Assert.IsTrue(After(false), "one look");
             Assert.IsTrue(After(true));
@@ -73,12 +73,54 @@ namespace CardboardXR.Tests
             Assert.IsFalse(After(false), "really opened");
         }
 
+        // Right is right and left is left, wherever they are seen; one wrong look changes nothing.
         [Test]
-        public void ASingleHandMovesTheArmOnItsOwnSide()
+        public void EachHandIsItsOwn()
         {
-            var side = typeof(HunterHands).GetMethod("Side", BindingFlags.Static | BindingFlags.NonPublic);
-            int On(float x, int was) => (int)side.Invoke(null, new object[] { x, was });
-            Assert.AreEqual((0, 1, 0, 1), (On(-0.2f, 1), On(0.2f, 0), On(0.04f, 0), On(0.04f, -1)));
+            var hands = new HunterHands();
+            var palms = (System.Array)Of(hands, "m_Palms");
+            MethodInfo left = typeof(HunterHands).GetMethod("Left", BindingFlags.Static | BindingFlags.NonPublic), judge = typeof(HunterHands).GetMethod("Judge", k_Any), see = typeof(HunterHands).GetMethod("See", k_Any);
+            var (was, now, result) = (0, 10f, 0);
+            // The slot of the left hand, after this look at hand `i`.
+            int Look(int i, float right, float x)
+            {
+                now += k_Look;
+                judge.Invoke(hands, new[] { palms.GetValue(i), palms.GetValue(1 - i), right, now });
+                see.Invoke(hands, new[] { palms.GetValue(i), new Vector3(x, -0.2f, 0.4f), now, false, ++result, 1f });
+                return was = (int)left.Invoke(null, new[] { palms.GetValue(0), palms.GetValue(1), was });
+            }
+            void Lose(int i) => palms.GetValue(i).GetType().GetField("Seen").SetValue(palms.GetValue(i), false);
+            Assert.AreEqual(1, Look(0, 0.95f, -0.2f), "a right hand on the left side");
+            for (var i = 0; i < 20; i++)
+                Assert.AreEqual(1, Look(0, i % 5 == 4 ? 0.15f : 0.95f, -0.2f), "read wrongly now and then");
+            Lose(0);
+            now += 0.6f;
+            Assert.AreEqual(1, Look(0, 0.2f, 0.2f), "back soon, and read wrongly at first");
+            Assert.AreEqual(1, Look(0, 0.95f, 0.2f));
+            Assert.AreEqual(1, Look(1, 0.05f, 0.3f), "a left hand comes in, on the right side");
+            Lose(0);
+            Lose(1);
+            now += 5f;
+            Assert.AreEqual(0, Look(0, 0.05f, 0.2f), "later, a left hand");
+        }
+
+        [Test]
+        public void AFingerThatHoldsThePhoneIsNoButton()
+        {
+            var hands = new HunterHands();
+            var rests = typeof(HunterHands).GetMethod("Rests", k_Any);
+            var away = typeof(HunterHands).GetField("m_Away", k_Any);
+            bool Rests(bool down) => (bool)rests.Invoke(hands, new object[] { down });
+            Assert.IsFalse(Rests(true), "nobody ever showed a hand");
+            Rests(false);
+            away.SetValue(hands, 0f);
+            Assert.IsTrue(Rests(true), "a hand is seen");
+            away.SetValue(hands, 9f);
+            Assert.IsTrue(Rests(true), "still the same touch");
+            Assert.IsFalse(Rests(false));
+            Assert.IsFalse(Rests(true), "a new one, long after the last hand");
+            hands.Rest();
+            Assert.IsTrue(Rests(true), "the one that started the game");
         }
 
         [Test]
@@ -96,7 +138,7 @@ namespace CardboardXR.Tests
         }
 
         // As the founder's phone saw hands: 15 looks a second, and the distance wrong by centimetres each time.
-        static (float moving, int jumps, int turns) Noisy(System.Func<float, Vector3> where, float seconds, int seed, float deep = 0.035f, float looks = 15f)
+        static (float moving, int jumps, int turns) Noisy(System.Func<float, Vector3> where, float seconds, int seed, float deep = 0.035f, float looks = 15f, System.Func<float, Vector3> truly = null)
         {
             var random = new System.Random(seed);
             float Off(float size) => size * Mathf.Sqrt(-2f * Mathf.Log(1f - (float)random.NextDouble())) * Mathf.Cos(6.2831853f * (float)random.NextDouble());
@@ -108,7 +150,7 @@ namespace CardboardXR.Tests
             for (var i = 0; i < seconds * looks; i++)
             {
                 var when = 10f + i / looks;
-                see.Invoke(hands, new[] { palms.GetValue(0), where(i / looks) + new Vector3(Off(0.008f), Off(0.008f), Off(deep)), when, false, i });
+                see.Invoke(hands, new[] { palms.GetValue(0), where(i / looks) + new Vector3(Off(0.008f), Off(0.008f), Off(deep)), when, false, i, Mathf.Exp(Off(0.03f)) / (truly ?? where)(i / looks).z });
                 stroke.Invoke(hands, new[] { palms.GetValue(0), palms.GetValue(1), when });
                 moving += (float)go.GetValue(hands) > 0f ? 1f / looks : 0f;
                 go.SetValue(hands, Mathf.Max(0f, (float)go.GetValue(hands) - 1f / looks));
@@ -132,16 +174,54 @@ namespace CardboardXR.Tests
             Assert.AreEqual((0, 0), (jumps, turns));
         }
 
+        // The second log: every second or so the distance leaps by up to 35 cm, and what is seen off the middle leaps with it, while
+        // the hand is as big in the picture as before. Smoothed on the way, as the tracker does.
+        static System.Func<float, Vector3> Leaping(System.Func<float, Vector3> where, int seed)
+        {
+            var random = new System.Random(seed);
+            var (next, to, by) = (0f, 1f, 1f);
+            return t =>
+            {
+                if (t >= next)
+                    (next, to) = (t + 0.3f + 1.2f * (float)random.NextDouble(), Mathf.Exp(Mathf.Lerp(-0.5f, 0.5f, (float)random.NextDouble())));
+                return where(t) * (by = Mathf.Lerp(by, to, 0.5f));
+            };
+        }
+
+        static (float moving, int jumps, int turns) Leapt(System.Func<float, Vector3> where, float looks)
+        {
+            var (moving, jumps, turns) = (0f, 0, 0);
+            for (var seed = 1; seed <= 5; seed++)
+            {
+                var one = Noisy(Leaping(where, seed), 60f, seed, 0.015f, looks, where);
+                (moving, jumps, turns) = (moving + one.moving, jumps + one.jumps, turns + one.turns);
+            }
+            Debug.Log($"[Leap] at {looks} looks: moved {moving:F1} of 300 s, {jumps} jumps, {turns} turns");
+            return (moving, jumps, turns);
+        }
+
+        [Test]
+        public void AStillHandWhoseDistanceLeapsGoesNowhere([Values(15f, 28f)] float looks)
+        {
+            var (moving, jumps, turns) = Leapt(_ => new Vector3(0.1f, -0.15f, 0.32f), looks);
+            Assert.Less(moving, 6f, "2 in 100");
+            Assert.AreEqual((0, 0), (jumps, turns));
+        }
+
+        [Test]
+        public void PullsStillCountWhileTheDistanceLeaps([Values(15f, 28f)] float looks) => Assert.Greater(Leapt(Pull, looks).moving, 150f);
+
+        static Vector3 Pull(float t)
+        {
+            var part = Mathf.Repeat(t, 0.9f);
+            var drawn = part < 0.33f ? part / 0.33f : 1f - (part - 0.33f) / 0.57f;
+            return new Vector3(0.1f, -0.08f - 0.09f * drawn, 0.42f - 0.16f * drawn);
+        }
+
         // Down and towards you by 18 cm in a third of a second, and back up slower.
         [Test]
         public void PullingAgainAndAgainKeepsYouGoing([Values(15f, 28f)] float looks)
         {
-            Vector3 Pull(float t)
-            {
-                var part = Mathf.Repeat(t, 0.9f);
-                var drawn = part < 0.33f ? part / 0.33f : 1f - (part - 0.33f) / 0.57f;
-                return new Vector3(0.1f, -0.08f - 0.09f * drawn, 0.42f - 0.16f * drawn);
-            }
             var (moving, jumps, turns) = (0f, 0, 0);
             for (var seed = 1; seed <= 5; seed++)
             {

@@ -53,6 +53,8 @@ namespace BombayBlues.Experiences
         public readonly Palm[] Hands = new Palm[2];
         // Your own body, seen from inside: no head in the way.
         [NonSerialized] public bool Own;
+        // Arms not shown while it is your own: the camera doesn't see that hand.
+        public readonly bool[] Unseen = new bool[2];
         // Pulled at by the feet or a hand: 1 = its own length.
         [NonSerialized] public float Stretch = 1f;
         // How hard the tool works, 0..1: a blade turns by it.
@@ -202,7 +204,18 @@ namespace BombayBlues.Experiences
 
         float m_HeadSize = 1f, m_Wide = 1f;
         MeshRenderer[] m_Worn;
-        bool m_Bare;
+        (bool, bool, bool) m_Bare;
+
+        // Worn on or held by this arm.
+        bool On(MeshRenderer worn, int side)
+        {
+            var arm = m_Arms[side];
+            foreach (var joint in new[] { arm.Up, arm.Up2, arm.Fore, arm.Fore2, arm.Hand })
+                if (worn.transform.IsChildOf(m_Joints[joint]))
+                    return true;
+            return false;
+        }
+
 
         // Flattened between two things: the whole body scaled about a place. One: as it was.
         public void Press(Vector3 about, Vector3 scale)
@@ -402,16 +415,18 @@ namespace BombayBlues.Experiences
             m_Cleaned = false;
             for (var i = 0; i < Marks; i++)
                 m_Deep[i].w = Mathf.MoveTowards(m_Deep[i].w, 1f, dt * 0.55f);
-            Dress(m_Block, Cells);
+            var (hideL, hideR) = (Own && Unseen[0], Own && Unseen[1]);
+            Dress(m_Block, Cells & ~((hideL ? ArmL : 0) | (hideR ? ArmR : 0)));
             m_Block.SetVector(s_Lag, m_Lag.At);
             m_Block.SetFloat(s_Own, Own ? 1f : 0f);
             m_Block.SetFloat(s_Fade, Fade);
             // What it wears and holds can't fade, so it goes with the last of the body.
-            if (Fade > 0.6f != m_Bare)
+            var bare = (Fade > 0.6f, hideL, hideR);
+            if (bare != m_Bare)
             {
-                m_Bare = !m_Bare;
+                m_Bare = bare;
                 foreach (var worn in m_Worn)
-                    worn.enabled = !m_Bare;
+                    worn.enabled = !(bare.Item1 || hideL && On(worn, 0) || hideR && On(worn, 1));
             }
             foreach (var level in m_Levels)
             {
