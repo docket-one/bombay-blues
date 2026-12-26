@@ -463,4 +463,17 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
 - Next: the founder plays it again; then frame rate and heat on the Moto G57.
 
+## 2026-12-26 | lane/founder | da3f683 | Hunter Inbound: the whole game, playable on the PC
+
+- **The founder:** "continue complete hunter inbound". Built whole, alone against bots: Hunt, Shapeshifter, eight Night Shifts, free play; the Regal and a second building, the Sea View Lodge; seven monsters and four night creatures, each with its own face, build, colours, headgear and power; seven monkey powers. The 27 deaths and the fear are as approved.
+- **Controls:** hands, controller, headset button, keyboard and mouse. A one-minute lesson for each.
+- **Round it:** menu in the lobby, settings (blood off, calm speed, turning, rivals, microphone off by default), pause, saves with a fallback, own sounds and four songs, a 39 s opening trailer cut from real matches, a cover. Pictures: [matches](../reports/screens/hunter-game/match.jpg), [monsters](../reports/screens/hunter-game/monsters.jpg), [pages](../reports/screens/hunter-game/pages.jpg), [Regal](../reports/screens/hunter-game/regal.jpg), [Lodge](../reports/screens/hunter-game/lodge.jpg).
+- **Found by letting bots play hundreds of rounds:** the Regal's upper walls could be walked out of; a wedged body never got free; bots hopped beside shut doors, so some nights never ended. All fixed.
+- **Checks:** EditMode 666/666, then whole rounds again 30/30 after making that test shorter. Monkeys win about 9 in 10 hunts on easy, 1 in 3 on normal, 1 in 16 on clever; nights 1 to 4 nearly always, 5 to 7 about half, night 8 never yet, all by bots alone. PC build opened: trailer and menu run without errors. **Not done:** nobody has played a round in the PC build yet; sounds and songs were measured, not listened to.
+- **Downsides:** bots don't talk, so Shapeshifter alone is about what you saw. Online for 11 is not in it. The numbers come from bots, not people. Hands were tested with made-up movements, never a camera.
+- **Missing from design.md 11.1:** the loading trailer and the hosted download, which no game has yet and the shared app must bring; recording it with ScreenSnap is untried.
+- **PC build:** `unity/Builds/HunterInbound-PC` (not in git). It is not in the phone app's list of reviewed games.
+- **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
+- Next: the founder plays it; then hands, comfort, heat and frame rate on the Moto G57; then online.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
