@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using BombayBlues.Input;
+using BombayBlues.Platform;
 using BombayBlues.UI;
 using CardboardXR.Demos;
 using CardboardXR.Interaction;
@@ -21,7 +22,7 @@ namespace BombayBlues.Experiences
         enum Mode { Trailer, Menu, You, Settings, Controls, Playing, Paused, Done }
 
         const string k_Seen = "bb.hunter.trailer", k_Edges = "bb.hunter.edges", k_Turning = "bb.hunter.turning", k_Calm = "bb.hunter.calm", k_Rivals = "bb.hunter.rivals", k_Subtitles = "bb.hunter.subtitles",
-            k_Hand = "bb.hunter.hand", k_Monkeys = "bb.hunter.monkeys", k_Monsters = "bb.hunter.monsters", k_Mic = "bb.hunter.mic";
+            k_Monkeys = "bb.hunter.monkeys", k_Monsters = "bb.hunter.monsters", k_Mic = "bb.hunter.mic";
         // Beginners start here: 5.3 m/s for everybody, instead of 9.6.
         const float k_Slowly = 0.55f;
 
@@ -58,12 +59,11 @@ namespace BombayBlues.Experiences
         static bool Calm => Set(k_Calm, 1, 1) == 1;
         static int Rivals => Set(k_Rivals, 1, 2);
         static bool Subtitles => Set(k_Subtitles, 1, 1) == 1;
-        static bool RightTakes => Set(k_Hand, 0, 1) == 1;
         static int Monkeys => Mathf.Clamp(PlayerPrefs.GetInt(k_Monkeys, 5), 3, 10);
         static int Monsters => Set(k_Monsters, 0, 3);
         static bool Mic => Set(k_Mic, 0, 1) == 1;
 
-        HunterPlace Place => m_Places[Night ? m_Save.Night > 4 ? 1 : 0 : m_Save.Place];
+        HunterPlace Place => m_Places[Night ? (m_Save.Night - 1) / HunterMatch.Each : m_Save.Place];
         bool Night => (HunterMode)m_Save.Mode == HunterMode.NightShift && !m_Learning;
 
         // ---- Arriving and leaving ----
@@ -85,6 +85,19 @@ namespace BombayBlues.Experiences
             BuildHud();
             Go(Place);
             Stand();
+#if UNITY_STANDALONE
+            // On a PC, "Hunter Inbound.exe" -as Grinner -place 2: straight into a hunt as that monster, in that building.
+            var asked = Environment.GetCommandLineArgs();
+            string Asked(string name) => Array.IndexOf(asked, name) is var i && i >= 0 && i + 1 < asked.Length ? asked[i + 1] : null;
+            if (Array.IndexOf(HunterCast.Monsters, Asked("-as")) >= 0)
+            {
+                (m_Save.Mode, m_Save.Side, m_Save.Kind) = ((int)HunterMode.Hunt, (int)HunterSide.Monster, Asked("-as"));
+                m_Save.Place = int.TryParse(Asked("-place"), out var which) ? Mathf.Clamp(which, 0, m_Places.Length - 1) : m_Save.Place;
+                Go(Place);
+                Play();
+                return;
+            }
+#endif
             if (m_Trailer != null && PlayerPrefs.GetInt(k_Seen, 0) == 0)
                 PlayTrailer();
             else
@@ -126,7 +139,7 @@ namespace BombayBlues.Experiences
 
         void Obey()
         {
-            (m_Hands.Smooth, m_Hands.RightTakes) = (Smooth, RightTakes);
+            m_Hands.Smooth = Smooth;
             m_Mic.On = Mic;
         }
 
@@ -154,7 +167,7 @@ namespace BombayBlues.Experiences
             {
                 m_Save.Won++;
                 if (m_Match.Rule.Mode == HunterMode.NightShift)
-                    (m_Save.Night, m_Save.Reached) = (Mathf.Min(HunterMatch.Nights, m_Match.Rule.Night + 1), Mathf.Max(m_Save.Reached, Mathf.Min(HunterMatch.Nights, m_Match.Rule.Night + 1)));
+                    m_Save.GotOut(m_Match.Rule.Night);
             }
             m_Save.Keep();
         }
@@ -195,6 +208,9 @@ namespace BombayBlues.Experiences
         {
             m_Sound.Play(cue, at, force, by, m_Core.Head.position);
             Subtitle(cue, at, by);
+            // Coming for you, it is felt.
+            if (cue == Cue.Thump && by?.You != true && force > 0.4f && Vector3.Distance(at, m_Core.Head.position) < 9f)
+                Haptics.Tick();
             if (m_Learning && by?.You == true)
                 Did(cue);
         }

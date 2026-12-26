@@ -223,7 +223,7 @@ namespace CardboardXR.Stereo.Tests
                 ids.Add(entry.Id);
             }
             CollectionAssert.AreEqual(new[] { "cinema", "escape-monsoon", "escape-beach",
-                "escape-himalaya", "calm-preview", "hand-lessons" }, ids);
+                "escape-himalaya", "calm-preview", "hunter-inbound", "hand-lessons" }, ids);
             Assert.IsFalse(catalog.TryGet(-1, out _));
             Assert.IsFalse(catalog.TryGet(ids.Count, out _));
         }

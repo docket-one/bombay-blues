@@ -131,6 +131,20 @@ namespace ProjectBootstrap
                         Round(shaper, Vector3.zero, Vector3.up, new[] { (0.21f * Mathf.Sin(a), -0.21f * Mathf.Cos(a)), (0.21f * Mathf.Sin(b), -0.21f * Mathf.Cos(b)) }, 16, i % 2 == 0 ? red : white);
                     }
                     break;
+                case "Basketball":
+                    (size, mass, round) = (Vector3.one * 0.42f, 3f, true);
+                    for (var i = 0; i < 10; i++)
+                    {
+                        float a = Mathf.PI * i / 10f, b = Mathf.PI * (i + 1) / 10f;
+                        Round(shaper, Vector3.zero, Vector3.up, new[] { (0.21f * Mathf.Sin(a), -0.21f * Mathf.Cos(a)), (0.21f * Mathf.Sin(b), -0.21f * Mathf.Cos(b)) }, 20, new Color(0.72f, 0.21f, 0.035f));
+                    }
+                    // Its seams: three rings round the middle, two beside.
+                    foreach (var (axis, off) in new[] { (Vector3.up, 0f), (Vector3.right, 0f), (Vector3.forward, 0f), (Vector3.right, 0.12f), (Vector3.right, -0.12f) })
+                    {
+                        var wide = Mathf.Sqrt(0.2125f * 0.2125f - off * off);
+                        Round(shaper, axis * (off - 0.006f), axis, new[] { (wide, 0f), (wide, 0.012f) }, 24, iron);
+                    }
+                    break;
                 case "Lantern":
                     (size, mass) = (new Vector3(0.26f, 0.46f, 0.26f), 5f);
                     Round(shaper, Vector3.down * 0.23f, Vector3.up, new[] { (0f, 0f), (0.13f, 0f), (0.13f, 0.07f), (0.07f, 0.10f) }, 12, brass);
@@ -160,6 +174,14 @@ namespace ProjectBootstrap
                     Round(shaper, Vector3.down * 0.03f, Vector3.up, new[] { (0.21f, 0f), (0.21f, 0.06f) }, 20, new Color(0.05f, 0.04f, 0.05f));
                     for (var i = 0; i < 5; i++)
                         Round(shaper, Quaternion.Euler(0f, 72f * i, 0f) * new Vector3(0.14f, 0.052f, 0f), Vector3.up, new[] { (0.045f, 0f), (0f, 0.001f) }, 10, new Color(0.05f, 0.04f, 0.05f));
+                    break;
+                case "Register":
+                    (size, mass) = (new Vector3(0.46f, 0.12f, 0.34f), 3f);
+                    Box(shaper, new Vector3(0.01f, 0f, 0f), new Vector3(0.43f, 0.085f, 0.31f), white);
+                    foreach (var y in new[] { -0.05f, 0.05f })
+                        Box(shaper, new Vector3(0f, y, 0f), new Vector3(0.46f, 0.02f, 0.34f), red);
+                    Box(shaper, new Vector3(-0.222f, 0f, 0f), new Vector3(0.02f, 0.12f, 0.34f), dark);
+                    Box(shaper, new Vector3(0.03f, 0.062f, 0.03f), new Vector3(0.22f, 0.006f, 0.12f), brass);
                     break;
                 case "Key":
                     (size, mass) = (new Vector3(0.58f, 0.10f, 0.26f), 3f);
@@ -234,7 +256,7 @@ namespace ProjectBootstrap
                 shaper.Add(new Vector3(i is 0 or 3 ? -wide : wide, 0f, i < 2 ? -deep : deep) * 0.5f, Vector3.up, Color.white);
             shaper.Triangle(0, 2, 1);
             shaper.Triangle(0, 3, 2);
-            return Put("Water", parent, Keep(name, shaper), Vector3.zero, HunterBodies.Paint("Water", "BombayBlues/Hunter Water")).GetComponent<Renderer>();
+            return Put("Water", parent, Keep(name, shaper), Vector3.zero, HunterBodies.Paint(name == "Pool" ? name : "Water", "BombayBlues/Hunter Water")).GetComponent<Renderer>();
         }
     }
 }

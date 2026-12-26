@@ -34,7 +34,7 @@ namespace BombayBlues.Experiences
         public HunterDeath Last;
         internal HunterPlayer Credit;
         internal bool WasPower, WasShake, WasCall, WasGrab, Froze;
-        internal float Mouth, Still, Cut;
+        internal float Mouth, Still, Cut, Thumped = -1f;
         internal HunterPlayer On;
         // The Hook's rope.
         public int Rope;
@@ -72,8 +72,8 @@ namespace BombayBlues.Experiences
         public enum Phase { Gather, Turn, Hide, Play, Vote, Over }
         public enum Cue
         {
-            Slap, Jump, Land, Knock, Grab, Throw, Free, Swing, Strike, Whimper, Shriek, Sob, Chatter, Growl, Roar, Warn, Bellow, Pounce, Saw, Slam, Rope, Click, Shout, Leap, Smoke, Whistle,
-            Fuse, Boom, Door, Break, Shutter, Splash, Heal, Piece, Show, Bell, Turn, Dead, Back, Stone, Tick,
+            Step, Jump, Land, Knock, Grab, Throw, Free, Swing, Strike, Whimper, Shriek, Sob, Chatter, Growl, Roar, Warn, Bellow, Pounce, Saw, Slam, Rope, Click, Shout, Leap, Smoke, Whistle,
+            Fuse, Boom, Door, Break, Shutter, Splash, Heal, Piece, Show, Bell, Turn, Dead, Back, Stone, Tick, Thump,
         }
 
         // A round of sound that runs out through the building.
@@ -206,6 +206,7 @@ namespace BombayBlues.Experiences
             m_Lives.Add(new HunterLife(mover));
             mover.Top *= Rule.Speed;
             mover.Near = (_, look) => Reach(player, look);
+            mover.Seeks = thing => Wanted(player, thing);
             mover.Under = (_, at) => Struck(player, at);
             mover.Thrown += (_, thing) => Threw(player, thing);
             mover.Heard += (sound, at, force) => Moved(player, sound, at, force);
@@ -231,7 +232,10 @@ namespace BombayBlues.Experiences
         static readonly (string[] who, int need)[] s_Nights =
         {
             (new[] { "Bhalu" }, 3), (new[] { "Usher" }, 3), (new[] { "Chhota" }, 4), (new[] { "Screamer" }, 4), (new[] { "Bhalu", "Chhota" }, 3), (new[] { "Usher", "Usher" }, 3), (new[] { "Screamer", "Usher" }, 3), (new[] { "Bhalu", "Chhota", "Screamer", "Usher" }, 4),
+            (new[] { "Chhota", "Chhota" }, 3), (new[] { "Screamer", "Bhalu" }, 3), (new[] { "Usher", "Usher", "Chhota" }, 3), (new[] { "Bhalu", "Chhota", "Screamer", "Usher", "Usher" }, 4),
         };
+        // So many in each building, one after the other.
+        public const int Each = 4;
         public static int Nights => s_Nights.Length;
         public static string[] Who(int night) => s_Nights[night - 1].who;
 
@@ -448,6 +452,8 @@ namespace BombayBlues.Experiences
             Lively();
             Fly(dt);
             Fuses(dt);
+            if (Rule.Mode == HunterMode.NightShift)
+                Strays(dt);
             for (var i = Clouds.Count - 1; i >= 0; i--)
             {
                 var cloud = Clouds[i];
@@ -659,6 +665,9 @@ namespace BombayBlues.Experiences
             var special = by.Kind switch { "Bhalu" => HunterDeath.Bear, "Usher" => HunterDeath.Statue, "Chhota" => HunterDeath.LittleOne, "Screamer" => HunterDeath.Screamer, _ => default };
             if (special != 0)
                 return special;
+            // What the place offers comes first: you don't stand by a hoop every day.
+            if (by.Last != HunterDeath.Dunked && Rim(by, k_Dunk, out stage.Wall, out stage.WallOut))
+                return HunterDeath.Dunked;
             HunterPlayer friend = null, second = null;
             foreach (var one in Players)
             {
@@ -689,7 +698,7 @@ namespace BombayBlues.Experiences
                 if (fits && kind != by.Last)
                     may.Add(kind);
             }
-            // What the place offers comes first: you don't stand by a fire shutter every day.
+            // The same with a fire shutter.
             var best = may.Contains(HunterDeath.Shutter) ? HunterDeath.Shutter : may.Count > 0 ? may[m_Random.Next(may.Count)] : HunterDeaths.For(by.Kind)[0];
             other = best == HunterDeath.IntoAnother ? friend : best == HunterDeath.ManyAtOnce ? second : null;
             stage.Other = other?.Mover;
@@ -729,10 +738,16 @@ namespace BombayBlues.Experiences
                     case HunterDeath.Dynamite: stage.Wall = m_Went; break;
                     case HunterDeath.Shapeshifter: (stage.By, stage.Other, stage.Rise, other) = (null, by.Monkey, (at, yaw) => Rise(by, at, yaw), by); break;
                     case HunterDeath.FallingDoor: stage.Thing = m_Fell; break;
+                    case HunterDeath.Dunked: Rim(by, 99f, out stage.Wall, out stage.WallOut); break;
                 }
             }
             else
                 kind = Pick(by, of, out stage, out other, out shutter);
+            if (kind == HunterDeath.Dunked)
+            {
+                var ring = stage.Wall;
+                stage.Through = () => Scored(by, ring, 2, "Dunk!");
+            }
             of.Mover.LetGo(true);
             by?.Mover.LetGo(true);
             other?.Mover.LetGo(true);
@@ -767,7 +782,7 @@ namespace BombayBlues.Experiences
         public static readonly string[] Ways =
         {
             "", "Three punches", "A long neck", "Left, right, down", "Run through", "Off with your head", "One bite", "Flat as a coin", "Into the wall", "No arms, then nothing", "Pulled in two", "Sawn in two", "It was quiet, until it wasn't",
-            "One arm, then the other", "Sliced in the air", "On the spit", "You are one of them now", "That was no friend", "Into each other", "One for each arm", "Something in the water", "What a scream", "A hug that didn't stop", "So small, so hungry", "A present from a friend", "You blinked", "The door fell", "Mind the shutter",
+            "One arm, then the other", "Sliced in the air", "On the spit", "You are one of them now", "That was no friend", "Into each other", "One for each arm", "Something in the water", "What a scream", "A hug that didn't stop", "So small, so hungry", "A present from a friend", "You blinked", "The door fell", "Mind the shutter", "Nothing but net",
         };
 
         void Return(HunterPlayer player)
@@ -984,10 +999,35 @@ namespace BombayBlues.Experiences
             if (player.Ghost)
                 return;
             var quiet = player.IsBeast && player.Kind is "Whisper" or "Usher" ? 0.12f : 1f;
+            // Monsters come down like a tyrannosaur: slow, deep, and further apart than their hands. The two that sneak don't.
+            if (player.IsBeast && quiet == 1f && player.Beast.Body.Size > 0.9f && (sound == HunterMover.Sound.Step || sound == HunterMover.Sound.Land && force > 0.3f))
+            {
+                if (sound == HunterMover.Sound.Step && Time - player.Thumped < k_Stride)
+                    return;
+                player.Thumped = Time;
+                Thump(at, sound == HunterMover.Sound.Land ? 1f : force, player);
+                return;
+            }
             Heard?.Invoke((Cue)(int)sound, at, force * quiet, player);
             if (player.Hunts)
                 return;
-            Hear(at, sound switch { HunterMover.Sound.Slap => force > 0.85f ? 11f : 0f, HunterMover.Sound.Land => force > 0.5f ? 14f : 0f, HunterMover.Sound.Knock => 12f, HunterMover.Sound.Throw => 7f, _ => 0f }, player);
+            Hear(at, sound switch { HunterMover.Sound.Step => force > 0.85f ? 11f : 0f, HunterMover.Sound.Land => force > 0.5f ? 14f : 0f, HunterMover.Sound.Knock => 12f, HunterMover.Sound.Throw => 7f, _ => 0f }, player);
+        }
+
+        const float k_Stride = 0.36f, k_Trembles = 6f;
+
+        // The floor gives it on: what lies loose near by hops. Nobody's view is ever shaken.
+        void Thump(Vector3 at, float force, HunterPlayer by)
+        {
+            Heard?.Invoke(Cue.Thump, at, force, by);
+            foreach (var thing in Place.Things)
+            {
+                if (!thing.gameObject.activeSelf || thing.Solid.isKinematic || thing.Solid.linearVelocity.sqrMagnitude > 0.05f)
+                    continue;
+                var to = thing.transform.position - at;
+                if (Mathf.Abs(to.y) < 1.5f && to.magnitude < k_Trembles)
+                    thing.Solid.AddForce(Vector3.up * (1.1f * force * (1f - to.magnitude / k_Trembles)), ForceMode.VelocityChange);
+            }
         }
 
         void Bellow(float dt)

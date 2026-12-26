@@ -11,8 +11,6 @@ namespace BombayBlues.Experiences
     {
         public enum With { Hands, Pad, Keys, Button }
 
-        // Which hand takes and throws; the other one swings a tool.
-        public bool RightTakes;
         // Turning by stick or swipe: a step, or without steps.
         public bool Smooth;
         public With Now { get; private set; } = With.Hands;
@@ -29,12 +27,13 @@ namespace BombayBlues.Experiences
             public int Result = -1;
             public float When, Fast;
             public Vector3 At, Speed;
-            public float Struck = -9f, Closed, OpenFor;
+            public float Struck = -9f, Closed, OpenFor, Pulled = -9f, Shut = -9f;
+            public Vector3 Up = Vector3.up, Point = Vector3.forward;
         }
         readonly Palm[] m_Palms = { new(), new() };
         float m_Go, m_Sure, m_Held, m_Tap = -9f, m_Swiped = -9f, m_Snapped, m_Last;
         bool m_Pinched, m_Thumb, m_Took, m_Tossed;
-        float m_JumpFor, m_Swipe;
+        float m_JumpFor, m_Swipe, m_Blew = -9f;
 
         public void Listen() => BBGestures.Started += Began;
         public void Deaf() => BBGestures.Started -= Began;
@@ -71,7 +70,7 @@ namespace BombayBlues.Experiences
             if (Application.isMobilePlatform)
                 Button(ref ask, ref way, match, full, dt);
             // One button throws what is held, and swings the tool when nothing is.
-            ask.Move.Strike = ask.Move.Throw && !full && you.IsBeast;
+            ask.Move.Strike |= ask.Move.Throw && !full && you.IsBeast;
             ask.Move.Throw &= full;
             var flat = Mathf.Atan2(head.forward.x, head.forward.z) * Mathf.Rad2Deg;
             if (Mathf.Abs(head.forward.y) > 0.98f)
@@ -215,7 +214,14 @@ namespace BombayBlues.Experiences
                     continue;
                 var j = hand.ObservedJoints;
                 var middle = still.InverseTransformPoint((j[0] + j[5] + j[9] + j[13] + j[17]) / 5f) - still.InverseTransformPoint(head.position);
+                Vector3 fingers = facing * still.InverseTransformDirection(j[9] - j[0]), across = facing * still.InverseTransformDirection(j[17] - j[5]);
+                var back = i == 0 ? Vector3.Cross(across, fingers) : Vector3.Cross(fingers, across);
+                if (back.sqrMagnitude > 1e-10f)
+                    (palm.Up, palm.Point) = (back.normalized, fingers.normalized);
+                var open = palm.Seen && !palm.Fist;
                 See(palm, facing * middle, hand.ObservedAt, gestures.IsFist(i) || gestures.IsGrip(i), hand.ResultCount);
+                if (open && palm.Fist)
+                    palm.Shut = now;
                 Stroke(palm, m_Palms[1 - i], now);
             }
             m_Sure = any ? 2f : Mathf.Max(0f, m_Sure - dt);
@@ -242,20 +248,39 @@ namespace BombayBlues.Experiences
             // Two fists that hold nothing: struggle.
             var both = left.Seen && right.Seen && left.Fist && right.Fist;
             ask.Shake = both && !full && Mathf.Min(left.Closed, right.Closed) > 0.33f;
-            Palm take = m_Palms[RightTakes ? 1 : 0], other = m_Palms[RightTakes ? 0 : 1];
-            ask.Move.Grab = take.Seen && take.Fist;
+            (ask.Move.Left, ask.Move.Right) = (Shown(left, now), Shown(right, now));
+            // A tool sits in the right hand, so the left one takes; with nothing in the way, either does. Closing is what counts.
+            var bare = you.Mover.Body.Tool == HunterBody.Carries.Nothing;
+            ask.Move.Grab = !full && (Closing(left, now) || bare && Closing(right, now));
             // Opened while it moves: thrown. Opened at rest it keeps hold, or a lost hand would drop everything.
-            if (m_Took && !take.Fist && take.Seen && take.Fast > 0.7f)
+            var take = m_Palms[you.Mover.Catch];
+            if (full && m_Took && !take.Fist && take.Seen && take.Fast > 0.7f)
                 m_Tossed = true;
             m_Took = take.Seen && take.Fist;
-            ask.Move.Throw = m_Tossed || you.IsBeast && !full && other.Seen && other.Fist && !both;
+            ask.Move.Throw = m_Tossed;
             m_Tossed = false;
+            // A real blow: a fist swung hard. With somebody in your hand either fist will do.
+            if (you.IsBeast && you.Mover.Thing == null && now - m_Blew > 0.55f && (Swings(right) || (bare || full) && Swings(left)))
+                (ask.Move.Strike, ask.Move.Swung, m_Blew) = (true, true, now);
             ask.Power = m_Pinched;
             ask.Call = m_Thumb;
             m_Pinched = m_Thumb = false;
             if (m_Swipe != 0f)
                 (Turned, m_Swipe) = (Turned + m_Swipe, 0f);
         }
+
+        // From the moment it is seen to close, however long the camera took to look again.
+        static bool Closing(Palm palm, float now) => palm.Seen && palm.Fist && now - palm.Shut < 0.12f;
+
+        const float k_Blow = 1.15f;
+        static bool Swings(Palm palm) => palm.Seen && palm.Fist && palm.Closed > 0.04f && palm.Speed.magnitude > k_Blow;
+
+        // As it is now, not as it was when the camera looked.
+        static HunterMover.Real Shown(Palm palm, float now) => new()
+        {
+            Seen = palm.Seen, Fist = palm.Seen && palm.Fist, Pull = palm.Seen && now - palm.Pulled < 0.12f, Up = palm.Up, Point = palm.Point,
+            At = palm.At + palm.Speed * Mathf.Clamp(now - palm.When, 0f, 0.07f),
+        };
 
         static bool Shields(Palm palm) => palm.At.y > -0.16f && palm.At.magnitude < 0.36f && palm.Speed.magnitude < 0.5f;
 
@@ -293,7 +318,7 @@ namespace BombayBlues.Experiences
                     (m_JumpFor, m_Tap, m_Go) = (0.24f, now, Mathf.Max(m_Go, 0.4f));
             }
             if (speed.z < -0.32f || speed.y < -0.45f && speed.z < 0.1f)
-                m_Go = 0.62f;
+                (m_Go, palm.Pulled) = (0.62f, now);
         }
     }
 }

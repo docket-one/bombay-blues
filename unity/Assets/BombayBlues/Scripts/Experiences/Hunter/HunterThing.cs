@@ -11,6 +11,9 @@ namespace BombayBlues.Experiences
         public Rigidbody Solid;
         // Dynamite: seconds until it goes off; below nought it isn't lit.
         [NonSerialized] public float Fuse = -1f;
+        // Where it last lay in anybody's reach, and for how long it hasn't.
+        [NonSerialized] public Vector3 Good;
+        [NonSerialized] public float Lost;
         Vector3 m_At;
         Quaternion m_Turn;
         bool m_Known;
@@ -29,6 +32,7 @@ namespace BombayBlues.Experiences
             gameObject.layer = HunterMover.Layer;
             transform.SetPositionAndRotation(at, turn);
             Solid.isKinematic = false;
+            (Good, Lost) = (at, 0f);
             (Solid.position, Solid.rotation, Solid.linearVelocity, Solid.angularVelocity) = (at, turn, Vector3.zero, Vector3.zero);
         }
     }

@@ -25,7 +25,8 @@ APPS = {
     "escape-himalaya": "A sunrise panorama with mountain wind.",
     "escape-beach": "A night panorama with surf and wind.",
     "calm-preview": "Paced breathing with a sea glass garden.",
-    "hand-lessons": "Practice hand controls."
+    "hand-lessons": "Practice hand controls.",
+    "hunter-inbound": "Run on your own two arms, hunt or be hunted. Frightening, with blood."
 }
 
 def encoded(data):

@@ -59,7 +59,7 @@ namespace ProjectBootstrap
 
         static bool IncludedInPlayer(string id) => id is
             "cinema" or "escape-monsoon" or "escape-beach" or "escape-himalaya"
-            or "calm-preview" or "hand-lessons";
+            or "calm-preview" or "hand-lessons" or "hunter-inbound";
 
         // Every demo's setup, in Order, or null if any is wrong.
         static List<DemoSetup> FindSetups()

@@ -6,6 +6,7 @@ Shader "BombayBlues/Hunter Map"
     {
         [NoScaleOffset] _Art ("Artwork", 2DArray) = "" {}
         [NoScaleOffset] _Lit ("Baked light", 2D) = "gray" {}
+        [Toggle] _Film ("Its last picture is a film", Float) = 0
     }
     SubShader
     {
@@ -20,6 +21,9 @@ Shader "BombayBlues/Hunter Map"
             #include "Hunter.hlsl"
             TEXTURE2D_ARRAY(_Art); SAMPLER(sampler_Art);
             TEXTURE2D(_Lit); SAMPLER(sampler_Lit);
+            CBUFFER_START(UnityPerMaterial)
+            float _Film;
+            CBUFFER_END
             struct Varyings
             {
                 float4 positionCS : SV_POSITION; float4 art : TEXCOORD0; float2 lit : TEXCOORD1; half4 light : TEXCOORD2;
@@ -36,7 +40,7 @@ Shader "BombayBlues/Hunter Map"
                 o.lit = lit;
                 o.light = half4(light, lit.x < 0.0 ? 1.0 : 0.0);
                 // The film: sixteen pictures, eight a second.
-                if (art.z > 14.5)
+                if (_Film > 0.5 && art.z > 14.5)
                 {
                     float shot = floor(fmod(_Time.y * 6.0, 16.0));
                     o.art.xy = (art.xy * 0.985 + 0.0075 + float2(fmod(shot, 4.0), 3.0 - floor(shot / 4.0))) * 0.25;
@@ -66,9 +70,9 @@ Shader "BombayBlues/Hunter Map"
                 float3 u = (i.at + away * 2.6 - _HunterLightLow.xyz) * _HunterLightSize.xyz;
                 color += SAMPLE_TEXTURE3D_LOD(_HunterLight, sampler_HunterLight, u, 0).rgb * shine;
                 // Lamps shine by themselves; the film flickers.
-                half glow = i.art.w * (layer == 15.0 ? 0.42 + 0.05 * sin(_Time.y * 31.0) * sin(_Time.y * 17.0) : 0.55);
+                half glow = i.art.w * (_Film > 0.5 && layer == 15.0 ? 0.42 + 0.05 * sin(_Time.y * 31.0) * sin(_Time.y * 17.0) : 0.55);
                 // The street doors: night outside, rain running down the glass, a lamp and a passing car behind it.
-                if (layer == 13.0 && abs(i.art.w - 3.0) < 0.05)
+                if (_Film > 0.5 && layer == 13.0 && abs(i.art.w - 3.0) < 0.05)
                 {
                     float2 pane = i.at.xy * float2(9.0, 1.3);
                     half drop = frac(sin(floor(pane.x) * 91.7) * 437.5);

@@ -11,22 +11,6 @@ SIGN = lambda i: (0, 1 - (i + 1) / 8, 1, 1 - i / 8); NUMBER = lambda i: ((i % 4)
 way = lambda c, z: (c - D, c + D, z, z + TOP)
 def bulb(x, y, z, face, axis='x'):  # one round glass on a brass arm
     c = (x + face * .22, y, z) if axis == 'x' else (x, y + face * .22, z); box(*[v(*p) for p in zip(*[sorted(q) for q in zip((x, y - .03, z - .05) if axis == 'x' else (x - .03, y, z - .05), (c[0], y + .03, z + .01) if axis == 'x' else (x + .03, c[1], z + .01))])], 'brass'); turned(c, [(0, -.04), (.12, .02), (.16, .14), (.12, .27), (0, .33)], 'light', 10, glow=10)
-def climb(x, X, y, Y, z, Z, back=False, n=18):  # teak steps between oxide risers; back: it rises towards the road
-    f = (lambda p: (x + X - p[0], y + Y - p[1], p[2])) if back else (lambda p: p)
-    for i in range(n):
-        a, b = y + (Y - y) * i / n, y + (Y - y) * (i + 1) / n; h, H = z + (Z - z) * i / n, z + (Z - z) * (i + 1) / n
-        quad([f(p) for p in ((x, a, H), (X, a, H), (X, b, H), (x, b, H))], [(0, i / 4), (1, i / 4), (1, i / 4 + .2), (0, i / 4 + .2)], 'boards'); quad([f(p) for p in ((x, a, h), (X, a, h), (X, a, H), (x, a, H))], [PLAIN['rust']] * 4, 'plain')
-    for q, s in ((x, -1), (X, 1)): P = [(q, y, z), (q, Y, z), (q, Y, Z)]; P = P if s > 0 else P[::-1]; P = [f(p) for p in P]; quad(P + [P[-1]], [PLAIN['wood']] * 4, 'plain')
-    P = [f(p) for p in ((x, Y, Z - .3), (X, Y, Z - .3), (X, y, z - .3), (x, y, z - .3))]; quad(P, [PLAIN['cream']] * 4, 'plain')
-    RAMPS.append([x, X, y, Y, Z, z] if back else [x, X, y, Y, z, Z])
-    for e in (x + .05, X - .05):  # a hand rail that slopes with it
-        if abs(e) > 4.5: continue
-        C = [[f((e + a, q, k + .64 + b)) for a, b in ((-.05, 0), (.05, 0), (.05, .1), (-.05, .1))] for q, k in ((y, z), (Y, Z))]; [quad([C[0][i], C[0][j], C[1][j], C[1][i]][::-1], [PLAIN['wood']] * 4, 'plain', False) for i, j in ((0, 1), (1, 2), (2, 3), (3, 0))]
-    for i in range(10):
-        t = (i + .5) / 10; w = (Y - y) / 20
-        for e in (x + .05, X - .05):
-            if abs(e) > 4.5: continue
-            c = f((e, y + (Y - y) * t, z + (Z - z) * t)); box((c[0] - .025, c[1] - .025, c[2]), (c[0] + .025, c[1] + .025, c[2] + .64), 'brass'); solid((c[0] - .05, c[1] - w, c[2]), (c[0] + .05, c[1] + w, c[2] + .76))
 def bed(x, y, z, face=1):  # its head against the wall it looks away from
     f = lambda a, b: (min(x + a[0], x + b[0]), min(y + face * a[1], y + face * b[1]), z + a[2]); F = lambda a, b: (max(x + a[0], x + b[0]), max(y + face * a[1], y + face * b[1]), z + b[2]); B = lambda a, b, m, **k: box(f(a, b), F(a, b), m, **k)
     B((-1.0, 0, .14), (1.0, 2.2, .40), 'wood'); solid(f((-1, 0, 0), (1, 2.2, .72)), F((-1, 0, 0), (1, 2.2, .72))); B((-.96, .08, .40), (.96, 2.16, .72), 'quilt', tile=(2, 2.2)); [B((q - .38, .12, .72), (q + .38, .56, .88), 'ivory') for q in (-.46, .46)]; B((-1.0, 0, .4), (1.0, .10, 1.5), 'panels', tile=(1, 1.1))
@@ -50,7 +34,7 @@ for k in (1, 2):
     z = k * S; [floor(*q, z, 'oxide', T, thick=.35, under=under) for q in ((-15, -5, -8.6, 8.6), (5, 15, -8.6, 8.6), (-5, 5, -8.6, -6), (-5, 5, 6, 8.6), (-5, -2.6, 4, 6) if k == 1 else (2.6, 5, -6, -4))]
     for a, b, c, d in ((-5.02, -4.96, -6, 6), (4.96, 5.02, -6, 6), (-5, 5, -6.02, -5.96), (-5, 5, 5.96, 6.02)): box((a, c, z - .37), (b, d, z + .02), 'wood')
 for a, b, z in (((-5, -6), (-5, 6), S), ((5, -6), (5, 6), S), ((-5, -6), (5, -6), S), ((-2.6, 6), (2.6, 6), S), ((-2.6, 4), (-2.6, 6), S), ((-5, -6), (-5, 6), 2 * S), ((5, -6), (5, 6), 2 * S), ((-5, 6), (5, 6), 2 * S), ((-5, -6), (2.6, -6), 2 * S), ((2.6, -6), (2.6, -4), 2 * S)): rail(a, b, z, .9)
-climb(-5, -2.6, -6, 4, 0, S); climb(2.6, 5, -4, 6, S, 2 * S, back=True)
+climb(-5, -2.6, -6, 4, 0, S, rails=(False, True)); climb(2.6, 5, -4, 6, S, 2 * S, back=True, rails=(True, False))
 quad([(-15, 8.6, 3 * S), (15, 8.6, 3 * S), (15, -8.6, 3 * S), (-15, -8.6, 3 * S)], [(0, 0), (15, 0), (15, 8.6), (0, 8.6)], 'ceiling'); solid((-15, -8.6, 3 * S), (15, 8.6, 3 * S + .4))
 # ---- The hall ----
 box((-1.6, -5.4, 0), (1.6, -4.7, 1.05), 'panels', hard=True, tile=(1.6, 1.05)) if False else None

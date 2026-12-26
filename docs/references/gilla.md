@@ -172,7 +172,15 @@ The yellow Halls: patterned wallpaper, carpet, square ceiling lights. Low corrid
 | Shake free (once a round) | both fists, empty, held for a third of a second | B | offered when you are held: tap |
 | Whistle, signs, mute | palm up: three buttons on the wrist | X, Y, menu | look at your wrist |
 | **Hunter:** catch | close the hand on somebody | R1 | tap |
-| **Hunter:** strike, bellow | fist and look; two quick pinches | R2; X | hold; by itself every 45 s |
+| **Hunter:** strike, bellow | swing a fist; two quick pinches | R2; X | hold; by itself every 45 s |
+
+**Your real hands (the founder, 26 December: "i want to play with hand controls and do actual hand walking and killing").** Until now the camera only read signs from your hands, and the arms on screen moved by themselves. Now, whenever the camera sees a hand, that arm is yours:
+- **Arms:** each goes where your hand goes, scaled to the long arms of the body. Below the shoulder counts for more, because a camera on your forehead can't see a hand down at the floor.
+- **Walking:** pull with an open hand and that hand stands on the floor while the body goes past it. One pull is one footfall, or one thump. No arm moves by itself.
+- **Catching:** close a fist near somebody. With bare hands the hand you close is the one that takes them, and they hang from your real fist. Monsters with a tool have it in the right hand, so they take with the left.
+- **Killing:** swing a closed fist hard and the blow lands at once, without the half second a button needs, because you raised the arm yourself. Swing while somebody hangs from your fist and that ends them. Nothing ends them for you before 4 seconds (6 on the court).
+- **A hand the camera loses** goes back to moving by itself until it is seen again, so you never stop dead.
+- **Not possible with one rear camera:** hands behind you or down at your sides, and going backwards by pushing (it looks the same as reaching out for the next pull). The setting for the taking hand is gone: it is whichever you use.
 
 - **Steering at that speed:** a tenth of a second is a metre at 9.6 m/s, so the game helps with timing, never with direction: a push off a wall counts from a quarter second before you touch it, a jump counts a tenth of a second after the edge, and corners are rounded so a near miss slides along instead of stopping dead. Beginners start on "Calm", 5 m/s. Not yet tried by a person.
 - **Sitting down works for everything.** No move needs leaning, crouching or turning right round.
@@ -254,7 +262,74 @@ GILLA has one ape for survivors with colours, hats and paid bundles. Its model a
 
 Nothing that wins is sold. GILLA sells its strongest monsters and its players complain that one is "overpowered"; ours are earned by playing.
 
-**First map: the Regal, a shut Bombay picture palace in the monsoon.** Lobby, sweeping stairs, hall with rows to crawl under, balcony, projection room, backstage, roof with a neon sign. Warm and colourful, not another dark corridor. Second: the Sea View Lodge, above. Later: a school, a mill, an aquarium, a flooded station.
+**First map: the Regal, a shut Bombay picture palace in the monsoon.** Lobby, sweeping stairs, hall with rows to crawl under, balcony, projection room, backstage, roof with a neon sign. Warm and colourful, not another dark corridor. Second: the Sea View Lodge, above. Third: Banyan High, the school, below. Later: a mill, an aquarium, a flooded station.
+
+### The School: the most famous map, and ours, Banyan High
+
+**The founder, 26 December: "add the school map - its the most famous one and make it large".** Studied the same day, before building: about 150 moments of five videos, two of them with their words.
+
+**How famous.** Videos made in GILLA's School reach [4.7 million views](https://www.youtube.com/watch?v=brcznmhxzc4), [2.6 million](https://www.youtube.com/watch?v=VsqhH-PJLEA) and [1.5 million](https://www.youtube.com/watch?v=ixmMNuZPTj0) within weeks. A [player who saw the first picture](https://www.youtube.com/watch?v=QXt6OOMM1qI) said it would become the most popular map, because people were already playing school with the chairs in the Halls. On [the first walk through it](https://www.youtube.com/watch?v=-FOGkq-ysbA): "this map is actually humongous".
+
+**What is in it** ([walked](https://www.youtube.com/watch?v=EEjpz6H2dyE), [and again](https://www.youtube.com/watch?v=EQTdG_Dn3N4)):
+
+| Room | What we saw | What it is for |
+|---|---|---|
+| Long hall | white floor with a blue line and diamonds, blue and red lockers, blue double doors, notice boards; one side is a low counter open to the big hall | the long sprint; everything opens off it |
+| Classrooms | desks and chairs, a green board, a teacher's desk, tall blue windows; each its own colour below the shoulder | lessons; tables to go under |
+| Gym | wooden floor with lines, two hoops, dark benches in steps, wine red below | throwing the ball; the hoop itself is a place to sit |
+| Big hall | red curtain, a stage with a speaker's stand, blue chairs, a balcony on three sides with stairs | shows, votes, people dropping from above |
+| Canteen | tables, a serving counter | |
+| Library | dark shelves as a maze, slopes and a raised deck, warm table lamps | the best hiding in the map |
+| Washroom | black and white tiles, a row of stalls | hiding, jokes |
+| The old end | the same rooms, dark: tiles hanging from the ceiling, peeling walls, one red lamp, boarded windows | the frightening half |
+
+**What people do there:** the monster is the teacher. They take the register, then maths, spelling, gym, "Simon says", singing, silent library, true or false, dancing chairs and an exam; whoever fails is caught. The map gives them only rooms, chairs and a ball.
+
+**Liked:** its size, knowing every room at once, the lessons. **Disliked:** the ball gets lost and nobody can find one (said on camera), the front door is painted on, most rooms are bare boxes with one flat light, and the washroom leads nowhere.
+
+**What we do better.** An Indian school, our own plan and drawings, nothing of theirs:
+- **It goes round.** A Bombay school is built about an open courtyard. Ours has a **banyan tree** in the middle whose roots hang to the ground, open walks on two floors round it, and rain in the leaves. Every room has two ways out, so no chase ends in a corner, except the washroom stalls you chose yourself.
+- **Two full floors,** 74 by 54 metres: about three times the floor of the Regal.
+- **The ball always comes back** to the gym, and the hoops count.
+- **A swimming pool** behind the gym, with something in it.
+- **The front gate opens,** when you have earned it.
+
+| Room (metres) | Colour below the shoulder | What you look at |
+|---|---|---|
+| Front hall, 14 x 12, two floors | blue green | two stairs, the trophy case, the school's name |
+| Long hall, 74 x 6 | blue green | blue and red lockers from end to end |
+| Courtyard, 24 x 18, open sky | whitewash | the banyan |
+| Assembly hall, 20 x 36, 9 high | navy | the red curtain; a balcony on three sides |
+| Gym, 20 x 26, 9 high | wine red | two hoops, benches in steps |
+| Pool, 20 x 10 | small white tiles | green light from the water |
+| Library, 20 x 13, 9 high | dark wood | shelves as a maze, a deck above, table lamps |
+| Canteen, 14 x 13 | mustard | the hatch you can dive through |
+| Class 1, Class 2, Music room, Washroom | mustard; tiles | blackboard; piano; stalls |
+| Upstairs: Science room, Class 3, Staff room | mustard | a skeleton; the head's desk |
+| Upstairs, the old end: two rooms and half the hall | peeling | one red lamp, boarded windows, a hole in the floor down to Class 2 |
+
+Clean as the founder asked: plain cream walls with one band of colour, one or two things to look at in a room. No crowds of chairs in the way of running.
+
+**Night Shift there:** nights 9 to 12. The last lesson never ended. Find the class registers, take them to the head's desk upstairs, then the gate opens. The first night of each building is open from the start; every night you get out of opens the next.
+
+**Built, 26 December.** As above, with these measured: 78 marked places in it can all be walked to, no wall can be left by, nothing can be seen through from 18 spots in six directions each, and the ball counts in both hoops and is back in the gym 15 seconds after it was left somewhere else. Its light picture is four times as large as the other buildings', about 16 MB more in the phone's memory.
+
+**The basketball court (the founder, 26 December: "ensure the basket ball court" and "as a monster i want to dunk the players").**
+- A whole court, 22 by 12.6 metres: both hoops on arms over the floor, painted keys, long arcs, half way line, a real basketball, and a black board that keeps score: monkeys against monsters.
+- **Shooting:** look at a hoop and throw. The ball takes the high way there by itself. A little beside in the aim is a little beside at the ring, so near shots forgive and far ones don't. Two points, three from outside the arc.
+- **Dunking:** a monster with somebody in its hand may carry them to a hoop. On the court it has 6 seconds instead of 1.5 before it must finish. Within 3.6 metres, throw: it leaps, puts them head first through the ring, hangs from the rim while they are stuck, taps them through and drops down. Two points for the monsters, and it counts as a catch. All seven monsters can. Computer monsters do it by themselves when they catch somebody by a hoop, never twice running.
+- It is a 28th way to go. The founder's 27 are untouched.
+- Whoever is carried can still shake free once a round, and has longer to do it.
+- Points on the board are only for the board. They don't buy furs or monsters, or everybody would stand in the gym shooting.
+
+**Steps (the founder, 26 December: "let monster movements come with thumps - like trex thumps" and "normal footstep sounds for players").**
+- **Monsters thump.** A slow boom in the ground, at most one every 0.36 s however fast the hands go, louder the faster it moves, heard 55 metres away and dull through walls. Landing from a jump is always a full one. Loose things within 6 metres hop, and a phone ticks in your hand or on your face within 9 metres. Bigger monsters boom deeper. Creeping is quieter, so a monster can still sneak by going slowly.
+- Two stay soft-footed on purpose: Whisper, whose whole point is silence, and the Usher, who only moves when you look away. Little Chhota patters.
+- **Your view is never shaken** (design.md: the world never moves unless your head moves it).
+- **Players have footsteps:** heel, then sole, on a hard floor. The slaps of hands are gone. A monkey who is really the shapeshifter walks like one until it changes.
+- Computer players don't listen for the thumps yet; they go by sight, growls and noise as before.
+
+**Not taken:** lessons as a mode of their own. They need people talking, so they belong with online rooms.
 
 ### The Regal: what it copies from life, and how it is decorated
 
@@ -296,9 +371,9 @@ The founder asked for Hunter Inbound to be completed. These are the numbers and 
 
 | Mode | What you do | It ends |
 |---|---|---|
-| Hunt | Monkeys stay alive while one to three monsters look for them. You choose a side, or take turns | after 2½ minutes (2 at the Lodge, which is smaller) the monkeys win if one is left; the monsters win when none is |
+| Hunt | Monkeys stay alive while one to three monsters look for them. You choose a side, or take turns | after 2½ minutes (2 at the Lodge, which is smaller; 3 at the school, which is larger) the monkeys win if one is left; the monsters win when none is |
 | Shapeshifter | Everybody looks the same. One of you can turn into a monster for 12 seconds, and back, every 26. Anybody can ring the lobby bell, twice in a round, and all vote | the right one is voted out; or 4 minutes pass; or one monkey is left |
-| Night Shift | Eight nights, four in each place. Find the reels (keys at the Lodge), carry them one at a time to the projector (the desk), start the show and get out. Something is in there with you, a different thing each night. You and three friends share three comebacks, and two more for every monster beyond the first | you are out of the door, or nobody is left |
+| Night Shift | Twelve nights, four in each place. Find the reels (keys at the Lodge, registers at the school), carry them one at a time to the projector (the desk), start the show and get out. Something is in there with you, a different thing each night. You and three friends share three comebacks, and two more for every monster beyond the first | you are out of the door, or nobody is left |
 | Free play | No clock, no score. Be any monkey, or any monster you have earned, and try everything | when you leave |
 
 **A round of Hunt**
@@ -363,14 +438,15 @@ With only the headset button: hold it to run where you look, tap to jump, look a
 - A bot monster that has just had somebody strolls for 18 (easy) to 7 seconds (clever). It sees 10 to 28 m, hears 30 to 80 % as far as a sound carries (a floor between counts as 7 m more), and gives up after 1.5 to 5 seconds.
 - Bot monkeys run where the monster can't cut them off. Bots plan their way again every second and whenever they land, go to the middle of a shut door and open it, and come down when they find themselves bouncing up a wall. Before that, one night in four never ended, because a friend hopped beside a shut door with the last reel.
 - After four minutes of a night your friends go straight for the reels that are left.
-- **Shares, bots alone, 26 December:** 16 hunts at each setting, and 5 of each night.
+- **Shares, bots alone, 26 December.** Regal and Lodge on easy and clever: 8 hunts each. The school on easy and clever: 4 each. Everything on normal, and the Lodge on easy: 16 more, played after the school was added.
 
 | | Easy | Normal | Clever |
 |---|---|---|---|
-| Hunts the monkeys win: Regal | 8 of 8 | 3 of 8 | 0 of 8 |
-| Hunts the monkeys win: Lodge | 6 of 8 | 2 of 8 | 1 of 8 |
+| Hunts the monkeys win: Regal | 8 of 8 | 5 of 16 | 0 of 8 |
+| Hunts the monkeys win: Lodge | 11 of 16 | 7 of 16 | 1 of 8 |
+| Hunts the monkeys win: school | 3 of 4 | 11 of 16 | 0 of 4 |
 
-Nights somebody gets out of, on normal: 5 of 5 in each of nights 1 to 4; then 2, 3 and 2 of 5; night 8 none. Few rounds, and bots, not people: rough. `HunterRoundTests` plays them all again and prints them.
+Nights somebody gets out of, on normal: 5 of 5 in each of nights 1 to 4; then 2, 3 and 2 of 5; night 8 none. At the school, 3 of 3 in each of nights 9 to 11, night 12 none. Nights 8 and 12, with everything in the building at once, have not been survived by bots yet. The school is kinder to monkeys on normal than the other two: more room to get away. Few rounds, and bots, not people: rough. `HunterRoundTests` plays them all again and prints them.
 
 **Said plainly**
 - Bots stand in for people. They don't talk, so Shapeshifter alone is a puzzle about what you saw, not about who is lying.

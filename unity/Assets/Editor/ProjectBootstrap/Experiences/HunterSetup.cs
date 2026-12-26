@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using BombayBlues.Experiences;
 using CardboardXR.Demos;
+using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.AI;
@@ -11,15 +12,15 @@ using Sort = BombayBlues.Experiences.HunterThing.Sort;
 
 namespace ProjectBootstrap
 {
-    // Hunter Inbound's scene: both places with everything loose in them, the bodies rounds are made from, sound and menus.
+    // Hunter Inbound's scene: the three places with everything loose in them, the bodies rounds are made from, sound and menus.
     sealed class HunterSetup : DemoSetup
     {
         public override string Name => "HunterInbound";
-        public override int Order => 31;
+        public override int Order => 60;
         public override DemoCatalog.Entry Entry => new()
         {
             Id = "hunter-inbound", Title = "Hunter Inbound",
-            Description = "Hunter Inbound: run on your own two arms through an old picture palace and a lodge by the sea, while something with a saw for a hand looks for you. Hunt or be hunted, find the one who isn't a monkey, or get through eight nights.",
+            Description = "Hunter Inbound: run on your own two arms through a school at night, an old picture palace and a lodge by the sea, while something with a saw for a hand looks for you. Hunt or be hunted, find the one who isn't a monkey, or get through twelve nights.",
             Tagline = "Run. It is as fast as you", Icon = "arcade", Category = "arcade",
             Art = WorldBuilder.Tile("hunter-cover"), Tint = new Color(0.85f, 0.42f, 0.10f),
             Requirements = new DemoRequirements { SixDof = Need.Off, Passthrough = Need.Off, Hands = Need.On },
@@ -31,10 +32,10 @@ namespace ProjectBootstrap
             var game = root.AddComponent<HunterGame>();
             var world = new GameObject("World").transform;
             world.SetParent(root.transform, false);
-            var places = new[] { Place("Regal", world), Place("Lodge", world) };
+            var places = new[] { Place("Regal", world), Place("Lodge", world), Place("School", world) };
             foreach (var one in places)
             {
-                one.Air = AssetDatabase.LoadAssetAtPath<AudioClip>($"{k_Sounds}{(one == places[0] ? "regal" : "lodge")}-air.ogg");
+                one.Air = AssetDatabase.LoadAssetAtPath<AudioClip>($"{k_Sounds}{one.name.ToLowerInvariant()}-air.ogg");
                 one.gameObject.SetActive(false);
             }
             var cast = Cast(world);
@@ -132,17 +133,34 @@ namespace ProjectBootstrap
             new(14.2f, 8, 7.8f), new(-8.7f, 8, -7.9f), new(8.7f, 8, 1.4f),
         };
 
+        // The school: ground floor from the road to the back, then upstairs.
+        static readonly Vector3[] s_SchoolSpots =
+        {
+            new(0, 0, -20), new(-33, 0, -12), new(-22, 0, -12), new(-10, 0, -12), new(0, 0, -12), new(10, 0, -12), new(22, 0, -12), new(33, 0, -12), new(-27, 0, -18), new(-15, 0, -17.4f), new(18, 0, -17.4f), new(26, 0, -18), new(35, 0, -22.5f),
+            new(-8, 0, -6), new(8, 0, 6), new(-14, 0, -4), new(13.2f, 0, 4), new(0, 0, 11.6f), new(-27, 0, 2), new(-35, 0, 14), new(-27, 1.1f, 23), new(-19, 0, 17), new(24, 0, 0), new(24, 0, 13), new(18.6f, 0, 24), new(36, 0, 19),
+            new(-5, 0, 18.5f), new(-15.5f, 0, 21), new(6, 0, 18.3f), new(15.5f, 0, 20.8f), new(0, 0, 25), new(-30, 4.4f, -17), new(-15, 4.4f, -17.4f), new(-20, 4.4f, -12), new(0, 4.4f, -12), new(20, 4.4f, -12), new(33, 4.4f, -11), new(18.4f, 4.4f, -18),
+            new(29, 4.4f, -20), new(-13.2f, 4.4f, 0), new(13.2f, 4.4f, 0), new(0, 4.4f, 11.6f), new(-7, 4.4f, 20), new(-1, 4.4f, 18), new(8, 4.4f, 24.2f), new(-18.8f, 4.4f, 8), new(-35.2f, 4.4f, 8), new(27, 4.4f, -7.2f),
+        };
+        static readonly Vector3[] s_SchoolPieces =
+        {
+            new(-36, 0, -17), new(25, 4.4f, -16.4f), new(-19, 0, 25.2f), new(36, 0, 25.8f), new(-16, 0, 15.4f), new(-24, 0, -16.4f), new(8.4f, 0, -16.6f), new(24, 0, -16.3f), new(-35.8f, 0, -7.6f), new(-35.6f, 1.1f, 24), new(18.2f, 0, 15.8f), new(16, 0, 15.6f),
+            new(-1.6f, 0, 26), new(-36, 4.4f, -18.2f), new(-22, 4.4f, -26), new(8, 4.4f, -20.4f), new(35.8f, 4.4f, -16.4f), new(-4.4f, 4.4f, 18), new(15.6f, 4.4f, 24.4f), new(-35.4f, 4.4f, 17), new(35.6f, 4.4f, -7.4f), new(9, 0, -7.4f),
+        };
+
         internal static HunterPlace Place(string which, Transform parent)
         {
-            var regal = which == "Regal";
-            var map = regal ? HunterMaps.Regal() : HunterMaps.Lodge();
+            var map = which switch { "Regal" => HunterMaps.Regal(), "Lodge" => HunterMaps.Lodge(), _ => HunterMaps.School() };
             map.transform.SetParent(parent, false);
             var place = map.AddComponent<HunterPlace>();
             var from = map.transform;
-            place.Water = regal ? new Bounds(new Vector3(0, -1.1f, 32.6f), new Vector3(20, 1.1f, 5.2f)) : new Bounds(new Vector3(0, -1.1f, 15.1f), new Vector3(30, 1.1f, 6.9f));
+            (place.Water, place.Spots, place.PieceSpots) = which switch
+            {
+                "Regal" => (new Bounds(new Vector3(0, -1.1f, 32.6f), new Vector3(20, 1.1f, 5.2f)), s_RegalSpots, s_RegalPieces),
+                "Lodge" => (new Bounds(new Vector3(0, -1.1f, 15.1f), new Vector3(30, 1.1f, 6.9f)), s_LodgeSpots, s_LodgePieces),
+                _ => (new Bounds(new Vector3(27.5f, -1.1f, 22.3f), new Vector3(15, 1.1f, 5.4f)), s_SchoolSpots, s_SchoolPieces),
+            };
             Ways(place, which);
-            (place.Spots, place.PieceSpots) = regal ? (s_RegalSpots, s_RegalPieces) : (s_LodgeSpots, s_LodgePieces);
-            if (regal)
+            if (which == "Regal")
             {
                 (place.Title, place.Known) = ("The Regal", "A picture palace, long shut. The rain has filled the orchestra pit");
                 (place.Piece, place.Pieces, place.Desk, place.Show) = ("A reel", "reels", "the projector", "Start the film");
@@ -158,8 +176,10 @@ namespace ProjectBootstrap
                 place.ShowOn = new[] { beam, street };
                 place.Sheet = HunterProps.Water(from, 20f, 5.2f, "Pit");
                 place.Sheet.transform.localPosition = new Vector3(0, -0.55f, 32.6f);
+                place.Things = Things(from, "Reel", s_RegalPieces, new (string, Vector3)[] { ("Bucket", new(5.0f, 0, -3)), ("Crate", new(-4.1f, 0, 14)), ("Ball", new(4.1f, 0, 27.6f)), ("Lantern", new(12.6f, 0, 11)), ("Stool", new(-10, 1.1f, 39)), ("Crate", new(6.4f, 4.8f, 3)) },
+                    new Vector3[] { new(8.6f, 0, -6.4f), new(8.6f, 1.1f, 44.6f) }, new Vector3[] { new(-12, 1.1f, 40), new(-10.8f, 4.8f, -3.4f) });
             }
-            else
+            else if (which == "Lodge")
             {
                 (place.Title, place.Known) = ("Sea View Lodge", "Three floors, six rooms, and something in the water");
                 place.Minutes = 2f;   // smaller, so shorter
@@ -180,10 +200,49 @@ namespace ProjectBootstrap
                 place.ShowOn = new[] { road };
                 place.Sheet = HunterProps.Water(from, 120f, 42f, "Sea");
                 place.Sheet.transform.localPosition = new Vector3(0, -0.55f, 27f);
+                place.Things = Things(from, "Key", s_LodgePieces, new (string, Vector3)[] { ("Stool", new(-9, 0, -7)), ("Bucket", new(9, 0, 6.6f)), ("Ball", new(3.6f, 0, 10)), ("Crate", new(-6.3f, 4, 6.8f)), ("Lantern", new(9, 4, 6)), ("Crate", new(-9, 8, 0)) },
+                    new Vector3[] { new(13.6f, 0, 1.6f), new(-13.6f, 8, 0.8f) }, new Vector3[] { new(-13.8f, 0, 10), new(13.8f, 4, 2.4f) });
+            }
+            else
+            {
+                (place.Title, place.Known) = ("Banyan High", "The big one: a whole school at night. Nobody uses the old end");
+                place.Minutes = 3f;   // the largest, so the longest
+                (place.Piece, place.Pieces, place.Desk, place.Show) = ("A register", "registers", "the head's desk", "Open the gate");
+                place.Gather = new Vector3(0, 0, -20);
+                place.MonkeyStarts = new Vector3[] { new(6, 0, 18.3f), new(-5, 0, 21.6f), new(24, 0, 6), new(-15, 4.4f, -17.4f) };
+                place.MonsterStarts = new Vector3[] { new(-26, 1.1f, 23), new(27, 4.4f, -20), new(18.6f, 0, 22), new(8, 0, -6) };
+                place.Doors = new[]
+                {
+                    Door(from, new Vector3(-27, 0, -8.825f), 0f, 0.25f), Door(from, new Vector3(27, 0, -8.825f), 0f, 0.25f), Door(from, new Vector3(-11, 0, -15.15f), 180f, 0.25f), Door(from, new Vector3(19, 0, -15.15f), 180f, 0.25f), Door(from, new Vector3(30, 0, -15.15f), 180f, 0.25f),
+                    Door(from, new Vector3(-13, 0, 14.175f), 0f, 0.25f), Door(from, new Vector3(12, 0, 14.175f), 0f, 0.25f), Door(from, new Vector3(20.6f, 0, 17.175f), 0f, 0.25f), Door(from, new Vector3(-8, 4.4f, 14.175f), 0f, 0.25f), Door(from, new Vector3(-30, 4.4f, -15.15f), 180f, 0.25f),
+                };
+                place.Shutters = new[] { Shutter(from, new Vector3(16.825f, 0, -5), 90f), Shutter(from, new Vector3(-16.825f, 0, 11.5f), -90f), Shutter(from, new Vector3(11, 4.4f, -15.15f), 180f) };
+                place.Machine = Mark(from, "Desk", new Vector3(-10, 5.3f, 23.6f));
+                place.Bell = Bell(from, new Vector3(0, 0, -20), true);
+                place.Exit = new Bounds(new Vector3(0, 1.2f, -25.9f), new Vector3(3.2f, 2.8f, 2f));
+                place.WayOut = WayOut(from, new Vector3(0, 0, -26.92f), 0f, out var gate);
+                place.ShowOn = new[] { gate };
+                place.Sheet = HunterProps.Water(from, 15f, 5.4f, "Pool");
+                place.Sheet.sharedMaterial.SetVector("_Deep", new Vector4(0.004f, 0.11f, 0.13f));
+                place.Sheet.transform.localPosition = new Vector3(27.5f, -0.55f, 22.3f);
+                place.Things = Things(from, "Register", s_SchoolPieces, new (string, Vector3)[]
+                    {
+                        ("Basketball", new(26.3f, 0, 5.7f)), ("Stool", new(-26, 0, -19)), ("Bucket", new(25, 0, -18.6f)), ("Crate", new(-19, 0, 21)), ("Lantern", new(18, 4.4f, -20.6f)), ("Crate", new(13.4f, 0, 6)), ("Bucket", new(-5, 0, 16)), ("Stool", new(-25.4f, 4.4f, -24)), ("Lantern", new(5, 0, 23.4f)), ("Crate", new(-13.2f, 4.4f, 6)),
+                    },
+                    new Vector3[] { new(-5, 4.4f, 22), new(-25.4f, 4.4f, -16.6f), new(31, 0, 14.6f) }, new Vector3[] { new(-16, 0, 17.6f), new(35.4f, 4.4f, -20.4f), new(-18.6f, 0, 25.6f) });
+                place.Ball = place.Things[0];
+                place.Hoops = new Vector3[] { new(26.3f, 3f, 15.05f), new(26.3f, 3f, -3.65f) };
+                // The score, on the black board over the court.
+                var score = new GameObject("Score").AddComponent<TextMeshPro>();
+                score.transform.SetParent(from, false);
+                score.transform.SetLocalPositionAndRotation(new Vector3(17.14f, 6.6f, 3.5f), Quaternion.Euler(0f, -90f, 0f));
+                score.rectTransform.sizeDelta = new Vector2(4.5f, 1.6f);
+                (score.font, score.fontSize, score.alignment, score.lineSpacing) = (BombayBlues.UI.BBAssets.Instance.SemiBold, 11f, TextAlignmentOptions.Center, -30f);
+                place.Score = score;
+                place.Count(0, 0);
             }
             place.Beast = HunterProps.Shark(from);
             place.Beast.transform.localPosition = place.Water.center + Vector3.down * 9f;
-            place.Things = Things(from, regal);
             foreach (var door in place.Doors)
                 door.Mend();
             foreach (var shutter in place.Shutters)
@@ -338,7 +397,7 @@ namespace ProjectBootstrap
 
         // ---- Loose things ----
 
-        static HunterThing[] Things(Transform parent, bool regal)
+        static HunterThing[] Things(Transform parent, string piece, Vector3[] pieces, (string, Vector3)[] toys, Vector3[] medicine, Vector3[] dynamite)
         {
             var all = new List<HunterThing>();
             void Put(string name, Sort kind, Vector3 at)
@@ -356,17 +415,14 @@ namespace ProjectBootstrap
                 (thing.Kind, thing.Solid) = (kind, solid);
                 all.Add(thing);
             }
-            var toys = regal
-                ? new (string, Vector3)[] { ("Bucket", new(5.0f, 0, -3)), ("Crate", new(-4.1f, 0, 14)), ("Ball", new(4.1f, 0, 27.6f)), ("Lantern", new(12.6f, 0, 11)), ("Stool", new(-10, 1.1f, 39)), ("Crate", new(6.4f, 4.8f, 3)) }
-                : new (string, Vector3)[] { ("Stool", new(-9, 0, -7)), ("Bucket", new(9, 0, 6.6f)), ("Ball", new(3.6f, 0, 10)), ("Crate", new(-6.3f, 4, 6.8f)), ("Lantern", new(9, 4, 6)), ("Crate", new(-9, 8, 0)) };
             foreach (var (name, at) in toys)
                 Put(name, Sort.Toy, at);
-            foreach (var at in regal ? new Vector3[] { new(8.6f, 0, -6.4f), new(8.6f, 1.1f, 44.6f) } : new Vector3[] { new(13.6f, 0, 1.6f), new(-13.6f, 8, 0.8f) })
+            foreach (var at in medicine)
                 Put("Medicine", Sort.Medicine, at);
-            foreach (var at in regal ? new Vector3[] { new(-12, 1.1f, 40), new(-10.8f, 4.8f, -3.4f) } : new Vector3[] { new(-13.8f, 0, 10), new(13.8f, 4, 2.4f) })
+            foreach (var at in dynamite)
                 Put("Dynamite", Sort.Dynamite, at);
             for (var i = 0; i < 5; i++)
-                Put(regal ? "Reel" : "Key", Sort.Piece, (regal ? s_RegalPieces : s_LodgePieces)[i]);
+                Put(piece, Sort.Piece, pieces[i]);
             return all.ToArray();
         }
     }

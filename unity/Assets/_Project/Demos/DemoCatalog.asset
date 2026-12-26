@@ -89,6 +89,20 @@ MonoBehaviour:
       Passthrough: 1
       Hands: 1
       ScanSurfaces: 0
+  - Id: hunter-inbound
+    Title: Hunter Inbound
+    Description: 'Hunter Inbound: run on your own two arms through a school at night, an old picture palace and a lodge by the sea, while something with a saw for a hand looks for you. Hunt or be hunted, find the one who isn''t a monkey, or get through twelve nights.'
+    Tagline: Run. It is as fast as you
+    Icon: arcade
+    Category: arcade
+    Art: {fileID: 21300000, guid: 5ad3251f01544208b6c9f832edf770db, type: 3}
+    Tint: {r: 0.85, g: 0.42, b: 0.1, a: 1}
+    ScenePath: Assets/_Project/Demos/HunterInbound/HunterInbound.unity
+    Requirements:
+      SixDof: 1
+      Passthrough: 1
+      Hands: 2
+      ScanSurfaces: 0
   - Id: hand-lessons
     Title: Hand lessons
     Description: Every hand gesture, shown by a ghost hand and practised on a live target.

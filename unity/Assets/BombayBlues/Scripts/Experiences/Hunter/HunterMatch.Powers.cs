@@ -86,6 +86,11 @@ namespace BombayBlues.Experiences
                 mover.Slowed = Clinging(player) ? 0.45f : 1f;
                 Water(player, dt);
                 Held(player, shake, dt);
+                if (ask.Move.Throw && player.IsBeast && Now == Phase.Play && mover.Victim != null && Whose(mover.Victim) is { } load && Rim(player, k_Dunk, out _, out _))
+                {
+                    ask.Move.Throw = false;
+                    m_Doomed.Add((player, load, HunterDeath.Dunked));
+                }
                 if (Now is Phase.Play or Phase.Gather)
                 {
                     if (grab)
@@ -205,6 +210,16 @@ namespace BombayBlues.Experiences
             return true;
         }
 
+        // How long somebody hangs in its hand before it ends them. With real hands you do that yourself: swing the fist.
+        float Patience(HunterPlayer player)
+        {
+            if (!player.You)
+                return Hold;
+            if (player.Ask.Move.Swung)
+                return 0.35f;
+            return Rim(player, k_Carry, out _, out _) ? 6f : player.Ask.Move.Left.Seen || player.Ask.Move.Right.Seen ? 4f : Hold;
+        }
+
         void Held(HunterPlayer player, bool shake, float dt)
         {
             var mover = player.Mover;
@@ -213,7 +228,7 @@ namespace BombayBlues.Experiences
                 prey.Held += dt;
                 if (prey.Fake)
                     Vanish(prey);
-                else if (prey.Held >= Hold && player.IsBeast && Now == Phase.Play)
+                else if (prey.Held >= Patience(player) && player.IsBeast && Now == Phase.Play)
                     m_Doomed.Add((player, prey, null));
             }
             if (mover.Now != HunterMover.State.Held)
@@ -280,6 +295,11 @@ namespace BombayBlues.Experiences
 
         static bool Ahead(HunterPlayer player, Vector3 at, float far) => Vector3.Distance(player.At, at) < far && Vector3.Dot(Vector3.ProjectOnPlane(at - player.At, Vector3.up).normalized, Vector3.ProjectOnPlane(player.Ask.Move.Look, Vector3.up).normalized) > 0.35f;
 
+        bool Wanted(HunterPlayer player, Rigidbody thing) => Rule.Mode == HunterMode.NightShift && player.Prey && m_Things.TryGetValue(thing, out var what) && what.Kind == HunterThing.Sort.Piece;
+
+        // A piece in reach comes before the door beside it.
+        bool Finds(HunterPlayer player) => player.Mover.Thing == null && player.Mover.Victim == null && player.Mover.Nearest(player.Ask.Move.Look) is { } near && Wanted(player, near);
+
         // What a closing hand would do here, in words; null if nothing.
         public string Touches(HunterPlayer player)
         {
@@ -294,6 +314,8 @@ namespace BombayBlues.Experiences
             }
             if (Rule.Mode == HunterMode.Shapeshifter && Bells > 0 && player.Prey && Now == Phase.Play && Vector3.Distance(player.At, Place.Bell.position) < 2.2f)
                 return "Ring the bell";
+            if (Finds(player))
+                return Place.Piece;
             foreach (var door in Place.Doors)
                 if (!door.Broken && Ahead(player, door.Middle, 2.7f))
                     return player.IsBeast ? door.Shut ? "Break it" : null : door.Shut ? "Open" : "Shut";
@@ -301,7 +323,7 @@ namespace BombayBlues.Experiences
                 if (shutter.Up && Ahead(player, shutter.Lever.position, 2f))
                     return "Drop the shutter";
             if (player.Mover.Thing == null && player.Mover.Victim == null && player.Mover.Nearest(player.Ask.Move.Look) is { } near)
-                return m_Things.TryGetValue(near, out var thing) ? thing.Kind switch { HunterThing.Sort.Medicine => player.Life.Left < 1f ? "Medicine" : null, HunterThing.Sort.Dynamite => "Dynamite", HunterThing.Sort.Piece => player.Prey ? Place.Piece : null, _ => "Take" } : "Take";
+                return m_Things.TryGetValue(near, out var thing) ? thing.Kind switch { HunterThing.Sort.Medicine => player.Life.Left < 1f ? "Medicine" : null, HunterThing.Sort.Dynamite => "Dynamite", HunterThing.Sort.Piece => null, _ => "Take" } : "Take";
             return null;
         }
 
@@ -326,7 +348,7 @@ namespace BombayBlues.Experiences
                     return;
                 }
             }
-            if (player.Mover.Thing != null || player.IsBeast && Closest(player, player.At, Reach(player), player.Ask.Move.Look, 0.45f) != null)
+            if (player.Mover.Thing != null || player.IsBeast && Closest(player, player.At, Reach(player), player.Ask.Move.Look, 0.45f) != null || Finds(player))
                 return;
             foreach (var door in Place.Doors)
                 if (!door.Broken && Ahead(player, door.Middle, 2.7f))
@@ -425,6 +447,8 @@ namespace BombayBlues.Experiences
         {
             if (thing == null)
                 return;
+            if (Place.Ball != null && thing == Place.Ball.Solid)
+                Shoot(player);
             m_Flying.Add((thing, player, 2.5f, player.Active > 0f && player.Power == HunterPower.StrongArm && player.Prey));
             if (!m_Things.TryGetValue(thing, out var what) || what.Kind != HunterThing.Sort.Dynamite)
                 return;
@@ -504,6 +528,117 @@ namespace BombayBlues.Experiences
                         player.Mover.LetGo(true);
                 Blast(thing.Solid.worldCenterOfMass);
                 Gone(thing, 30f);
+            }
+            if (Place.Ball != null)
+                Court(dt);
+        }
+
+        // The ball through a ring counts; left lying somewhere else, it is back where it belongs after a while.
+        public int Baskets { get; private set; }
+        // Monkeys, monsters.
+        public readonly int[] Score = new int[2];
+        Vector3 m_Ball, m_ShotFrom;
+        HunterPlayer m_Shot;
+        float m_Lost;
+        // From this far a monster can leap to the ring with somebody; from this far it may carry them there first.
+        const float k_Dunk = 3.6f, k_Carry = 14f, k_Three = 5.4f;
+
+        // The nearest ring on this floor: its middle, and the way from its board into the court.
+        bool Rim(HunterPlayer player, float far, out Vector3 ring, out Vector3 out_)
+        {
+            (ring, out_) = (default, default);
+            foreach (var hoop in Place.Hoops)
+            {
+                var at = Place.transform.TransformPoint(hoop);
+                var away = Vector3.ProjectOnPlane(at - player.At, Vector3.up).magnitude;
+                if (away > far || player.At.y > at.y + 1f || player.At.y < at.y - 3.4f)
+                    continue;
+                (far, ring, out_) = (away, at, Vector3.ProjectOnPlane(Place.transform.TransformPoint((Place.Hoops[0] + Place.Hoops[1]) / 2f) - at, Vector3.up).normalized);
+            }
+            return out_ != Vector3.zero;
+        }
+
+        // What a monster with somebody in its hand could do with a hoop: 0 nothing, 1 bring them nearer, 2 now.
+        public int Dunk(HunterPlayer player) => !player.IsBeast || player.Mover.Victim == null || !Rim(player, k_Carry, out _, out _) ? 0 : Rim(player, k_Dunk, out _, out _) ? 2 : 1;
+
+        // Thrown at a hoop, the ball takes the high way there. Aimed a little beside it, it comes down a little beside it.
+        void Shoot(HunterPlayer player)
+        {
+            (m_Shot, m_ShotFrom) = (player, player.At);
+            var ball = Place.Ball.Solid;
+            var look = player.Ask.Move.Look.normalized;
+            if (look.y < -0.35f)
+                return;
+            foreach (var hoop in Place.Hoops)
+            {
+                var ring = Place.transform.TransformPoint(hoop);
+                var flat = Vector3.ProjectOnPlane(ring - ball.position, Vector3.up);
+                var off = Vector3.SignedAngle(flat, Vector3.ProjectOnPlane(look, Vector3.up), Vector3.up);
+                if (flat.magnitude is < 0.6f or > 15f || Mathf.Abs(off) > 20f)
+                    continue;
+                float g = -Physics.gravity.y, top = Mathf.Max(ring.y, ball.position.y) + 0.6f + 0.18f * flat.magnitude;
+                // Steep enough to clear the front of the ring; and physics falls half a step further than the sum says.
+                var rise = Mathf.Sqrt(2f * g * (top - ball.position.y));
+                ball.linearVelocity = Quaternion.AngleAxis(off * 0.35f, Vector3.up) * flat / (rise / g + Mathf.Sqrt(2f * (top - ring.y) / g)) + Vector3.up * (rise + 0.5f * g * UnityEngine.Time.fixedDeltaTime);
+                return;
+            }
+        }
+
+        void Scored(HunterPlayer by, Vector3 ring, int points, string what)
+        {
+            Baskets++;
+            if (by != null)
+                Score[by.IsBeast ? 1 : 0] += points;
+            Place.Count(Score[0], Score[1]);
+            Heard?.Invoke(Cue.Slam, ring, what == "Dunk!" ? 1f : 0.4f, by);
+            Heard?.Invoke(Cue.Piece, ring, 1f, null);
+            Said?.Invoke($"{what} Monkeys {Score[0]}, monsters {Score[1]}");
+        }
+
+        void Court(float dt)
+        {
+            var (ball, was) = (Place.Ball.transform.position, m_Ball);
+            m_Ball = ball;
+            foreach (var hoop in Place.Hoops)
+            {
+                var ring = Place.transform.TransformPoint(hoop);
+                if (was.y <= ring.y || ball.y > ring.y || was.y - ball.y > 2f || Vector2.Distance(new Vector2(ball.x, ball.z), new Vector2(ring.x, ring.z)) > 0.42f)
+                    continue;
+                var three = m_Shot != null && Vector3.ProjectOnPlane(m_ShotFrom - ring, Vector3.up).magnitude > k_Three;
+                Scored(m_Shot, ring, three ? 3 : 2, three ? "Three!" : "Basket!");
+            }
+            var held = false;
+            foreach (var player in Players)
+                held |= player.Mover.Thing == Place.Ball.Solid;
+            var near = Vector3.Distance(ball, Place.transform.TransformPoint((Place.Hoops[0] + Place.Hoops[1]) / 2f)) < 16f;
+            m_Lost = held || near && ball.y > -0.3f ? 0f : m_Lost + dt;
+            if (m_Lost < 15f)
+                return;
+            m_Lost = 0f;
+            Place.Ball.Home();
+            m_Ball = Place.Ball.transform.position;
+        }
+
+        float m_Look;
+        UnityEngine.AI.NavMeshPath m_There;
+
+        // A piece on the floor of a pool, or anywhere else that nobody can walk to: back where it last lay in reach, or the night
+        // could never be won.
+        void Strays(float dt)
+        {
+            if ((m_Look -= dt) > 0f)
+                return;
+            m_Look = 0.5f;
+            m_There ??= new UnityEngine.AI.NavMeshPath();
+            foreach (var thing in Place.Things)
+            {
+                if (thing.Kind != HunterThing.Sort.Piece || !thing.gameObject.activeSelf || thing.Solid.isKinematic || thing.Solid.linearVelocity.sqrMagnitude > 0.3f)
+                    continue;
+                var at = thing.transform.position;
+                if (UnityEngine.AI.NavMesh.SamplePosition(at, out var near, 1.6f, UnityEngine.AI.NavMesh.AllAreas) && HunterPlace.Way(Place.Gather, near.position, m_There) && m_There.status == UnityEngine.AI.NavMeshPathStatus.PathComplete)
+                    (thing.Good, thing.Lost) = (at, 0f);
+                else if ((thing.Lost += 0.5f) >= 3f)
+                    thing.Put(thing.Good + Vector3.up * 0.1f, Quaternion.identity);
             }
         }
 

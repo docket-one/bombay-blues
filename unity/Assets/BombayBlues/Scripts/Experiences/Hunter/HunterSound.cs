@@ -40,7 +40,8 @@ namespace BombayBlues.Experiences
         {
             Cue.Bellow or Cue.Boom or Cue.Bell or Cue.Show => (120f, 1f),
             Cue.Roar or Cue.Shriek or Cue.Shout or Cue.Shutter or Cue.Break or Cue.Saw or Cue.Slam or Cue.Turn => (60f, 1f),
-            Cue.Slap => (22f, 0.42f),
+            Cue.Step => (20f, 0.5f),
+            Cue.Thump => (55f, 1f),
             Cue.Jump or Cue.Click or Cue.Stone => (26f, 0.6f),
             Cue.Growl => (30f, 0.9f),
             Cue.Chatter => (18f, 0.6f),
@@ -104,9 +105,12 @@ namespace BombayBlues.Experiences
             // Bodies carry their sounds with them; doors stay.
             mouth.Who = by != null && (mouth.Voice || cue is Cue.Saw) ? by : null;
             var size = by == null ? 1f : by.Mover.Body.Size;
+            // Your own weight, right under you all the time: less of it.
+            if (cue == Cue.Thump && by?.You == true)
+                mouth.Level *= 0.55f;
             // Everybody has their own voice: small ones are higher.
             var own = by == null || !mouth.Voice ? 1f : 1f + ((by.Number * 37 % 11) - 5) * 0.018f;
-            source.pitch = own * (mouth.Voice && size < 0.7f && by.IsBeast ? 1.7f : cue == Cue.Slap ? Mathf.Lerp(1.15f, 0.8f, Mathf.InverseLerp(0.8f, 2.4f, size)) : 1f) * (0.96f + 0.08f * (float)m_Random.NextDouble());
+            source.pitch = own * (mouth.Voice && size < 0.7f && by.IsBeast ? 1.7f : cue is Cue.Step or Cue.Thump ? Mathf.Lerp(1.15f, 0.8f, Mathf.InverseLerp(0.8f, 2.4f, size)) : 1f) * (0.96f + 0.08f * (float)m_Random.NextDouble());
             Set(mouth, ear);
             source.Play();
             if (cue is Cue.Bellow or Cue.Boom or Cue.Turn)
@@ -128,7 +132,7 @@ namespace BombayBlues.Experiences
                 if (least == null || one.From.volume < least.From.volume)
                     least = one;
             }
-            return cue == Cue.Slap && away > 6f ? null : least;
+            return cue == Cue.Step && away > 6f ? null : least;
         }
 
         void Set(Mouth mouth, Vector3 ear)

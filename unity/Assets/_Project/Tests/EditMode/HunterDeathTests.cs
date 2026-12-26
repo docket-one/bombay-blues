@@ -40,9 +40,9 @@ namespace CardboardXR.Tests
         }
 
         [Test]
-        public void ThereAre27AndEveryOneCanHappen()
+        public void TheFounders27AndTheDunkCanAllHappen()
         {
-            CollectionAssert.AreEqual(Enumerable.Range(1, 27), s_All.Select(kind => (int)kind));
+            CollectionAssert.AreEqual(Enumerable.Range(1, 28), s_All.Select(kind => (int)kind));
             CollectionAssert.AreEquivalent(s_All, s_Monsters.SelectMany(HunterDeaths.For).Concat(HunterDeaths.Others).Distinct());
             foreach (var monster in s_Monsters)
                 Assert.IsNotEmpty(HunterDeaths.For(monster), monster);

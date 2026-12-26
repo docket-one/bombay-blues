@@ -1,4 +1,4 @@
-# What both of Hunter Inbound's places are put together from. A place sets NAMES (its sixteen pictures) and runs this.
+# What all of Hunter Inbound's places are put together from. A place sets NAMES (its sixteen pictures) and runs this.
 PLAIN = {n: ((i % 4 + .5) / 4, 1 - (i // 4 + .5) / 4) for i, n in enumerate('brass wood velvet black ivory jade brick marble chrome leather paper rust light amber cream deep'.split())}
 v = lambda *a: np.array(a, float); WALLS, THINGS = [], []; SOLID = []; RAMPS = []; LAMPS = []; GLOW = [0.]
 def quad(p, uv, lay, big=True, glow=None):  # p: four corners, seen from outside anticlockwise
@@ -57,3 +57,14 @@ def stairs(x, X, y, Y, z, Z, n=22):
     for i in range(n): a, b = y + (Y - y) * i / n, y + (Y - y) * (i + 1) / n; h, H = z + (Z - z) * i / n, z + (Z - z) * (i + 1) / n; quad([(x, a, H), (X, a, H), (X, b, H), (x, b, H)], [(x / 3, a / 3), (X / 3, a / 3), (X / 3, b / 3), (x / 3, b / 3)], 'carpet'); quad([(x, a, h), (X, a, h), (X, a, H), (x, a, H)], [PLAIN['marble']] * 4, 'plain'); box((x, a - .02, H - .03), (X, a + .02, H + .012), 'brass')
     for q, f in ((x, -1), (X, 1)): P = [(q, y, z), (q, Y, z), (q, Y, Z)]; P = P if f > 0 else P[::-1]; quad(P + [P[-1]], [PLAIN['jade']] * 4, 'plain')
     RAMPS.append([x, X, y, Y, z, Z])
+def climb(x, X, y, Y, z, Z, back=False, n=18, rails=(True, True), tread='boards', riser='rust', flank='wood'):  # wide steps; back: it rises towards the road; rails: at which of its two sides
+    f = (lambda p: (x + X - p[0], y + Y - p[1], p[2])) if back else (lambda p: p)
+    for i in range(n):
+        a, b = y + (Y - y) * i / n, y + (Y - y) * (i + 1) / n; h, H = z + (Z - z) * i / n, z + (Z - z) * (i + 1) / n
+        quad([f(p) for p in ((x, a, H), (X, a, H), (X, b, H), (x, b, H))], [(0, i / 4), (1, i / 4), (1, i / 4 + .2), (0, i / 4 + .2)], tread); quad([f(p) for p in ((x, a, h), (X, a, h), (X, a, H), (x, a, H))], [PLAIN[riser]] * 4, 'plain')
+    for q, s in ((x, -1), (X, 1)): P = [(q, y, z), (q, Y, z), (q, Y, Z)]; P = P if s > 0 else P[::-1]; P = [f(p) for p in P]; quad(P + [P[-1]], [PLAIN[flank]] * 4, 'plain')
+    P = [f(p) for p in ((x, Y, Z - .3), (X, Y, Z - .3), (X, y, z - .3), (x, y, z - .3))]; quad(P, [PLAIN['cream']] * 4, 'plain')
+    RAMPS.append([x, X, y, Y, Z, z] if back else [x, X, y, Y, z, Z])
+    for e in [e for e, r in zip((x + .05, X - .05), rails) if r]:  # a hand rail that slopes with it
+        C = [[f((e + a, q, k + .64 + b)) for a, b in ((-.05, 0), (.05, 0), (.05, .1), (-.05, .1))] for q, k in ((y, z), (Y, Z))]; [quad([C[0][i], C[0][j], C[1][j], C[1][i]][::-1], [PLAIN['wood']] * 4, 'plain', False) for i, j in ((0, 1), (1, 2), (2, 3), (3, 0))]
+        for i in range(10): t = (i + .5) / 10; w = (Y - y) / 20; c = f((e, y + (Y - y) * t, z + (Z - z) * t)); box((c[0] - .025, c[1] - .025, c[2]), (c[0] + .025, c[1] + .025, c[2] + .64), 'brass'); solid((c[0] - .05, c[1] - w, c[2]), (c[0] + .05, c[1] + w, c[2] + .76))

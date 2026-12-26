@@ -19,8 +19,8 @@ namespace ProjectBootstrap
         const string k_Armed = "Bombay.HunterFilm", k_Yard = HunterBodies.Folder + "/Yard.unity";
         const float k_Rate = 30f;
         static readonly (string name, float time)[] s_All = { ("run", 9f), ("wall", 6.5f), ("wallrun", 5f), ("throw", 7f), ("monster", 9f), ("face", 12f), ("own", 6f), ("talk", 11.6f), ("growl", 11.6f), ("rest", 6f), ("tools", 9f), ("strike", 6f), ("moods", 15.6f), ("roars", 15.6f), ("fear", 11f), ("parts", 3f), ("wounds", 5f), ("regal", 8f), ("regalwall", 5.5f), ("regalown", 8f) };
-        // d1 to d27: the ways to go, each as long as it lasts. dead: the seventh, seen by the one it happens to. toys: the thirteenth, with the blood off.
-        static readonly (string name, float time)[] s_Clipped = s_All.Concat(Enumerable.Range(1, 27).Select(i => ("d" + i, 20f))).Append(("dead", 20f)).Append(("toys", 20f)).ToArray();
+        // d1 to d28: the ways to go, each as long as it lasts. dead: the seventh, seen by the one it happens to. toys: the thirteenth, with the blood off.
+        static readonly (string name, float time)[] s_Clipped = s_All.Concat(Enumerable.Range(1, 28).Select(i => ("d" + i, 20f))).Append(("dead", 20f)).Append(("toys", 20f)).ToArray();
 
         static string s_Folder, s_Clips;
         static HunterBody s_Monkey;
@@ -451,6 +451,11 @@ namespace ProjectBootstrap
                     stage.Thing = Thing("Shutter", new Vector3(2.75f, 2.45f, 0f), 90f);
                     Thing("Frame", new Vector3(2.75f, 0, 0f), 90f);
                     (s_From, s_To, s_Wide) = (new Vector3(0.9f, 1.55f, 3.1f), new Vector3(1.55f, 0.85f, 0f), 58f);
+                    break;
+                case HunterDeath.Dunked:
+                    Killer("Grinner");
+                    (stage.Wall, stage.WallOut) = (new Vector3(3f, 3f, 0f), Vector3.left);
+                    (s_From, s_To, s_Wide) = (new Vector3(0.6f, 1.6f, 4.6f), new Vector3(1.9f, 1.9f, 0f), 60f);
                     break;
                 default: Killer("Grinner"); break;
             }

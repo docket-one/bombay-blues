@@ -17,12 +17,14 @@ namespace BombayBlues.Experiences
             // A door, a shutter or a stick of dynamite.
             public Transform Thing;
             public HunterBeast Beast;
-            // The wall to be thrown at: a place on it, and the way out of it.
+            // The wall to be thrown at: a place on it, and the way out of it. Or a hoop: the middle of its ring, and the way into the court.
             public Vector3 Wall, WallOut;
             // The height of the water.
             public float Water;
             // Somebody becomes a monster: the game gives the new one.
             public Func<Vector3, float, HunterMover> Rise;
+            // It went through the ring.
+            public Action Through;
         }
 
         // What each monster can do with the arm it has.
@@ -38,7 +40,7 @@ namespace BombayBlues.Experiences
         };
 
         // Those that belong to a place, a mode or a thing, not to a monster's arm.
-        public static readonly HunterDeath[] Others = { HunterDeath.Shapeshifter, HunterDeath.ManyAtOnce, HunterDeath.Shark, HunterDeath.Screamer, HunterDeath.Bear, HunterDeath.LittleOne, HunterDeath.Dynamite, HunterDeath.Statue, HunterDeath.FallingDoor };
+        public static readonly HunterDeath[] Others = { HunterDeath.Shapeshifter, HunterDeath.ManyAtOnce, HunterDeath.Shark, HunterDeath.Screamer, HunterDeath.Bear, HunterDeath.LittleOne, HunterDeath.Dynamite, HunterDeath.Statue, HunterDeath.FallingDoor, HunterDeath.Dunked };
 
         public readonly HunterDeath Kind;
         public readonly List<HunterPiece> Pieces = new();
@@ -71,7 +73,7 @@ namespace BombayBlues.Experiences
                 HunterDeath.SawnInHalf => SawnInHalf(), HunterDeath.SawInside => SawInside(), HunterDeath.ArmByArm => ArmByArm(), HunterDeath.SlicedInAir => SlicedInAir(), HunterDeath.Skewered => Skewered(),
                 HunterDeath.Infected => Infected(), HunterDeath.Shapeshifter => Shapeshifter(), HunterDeath.IntoAnother => IntoAnother(), HunterDeath.ManyAtOnce => ManyAtOnce(), HunterDeath.Shark => Shark(),
                 HunterDeath.Screamer => Screamer(), HunterDeath.Bear => Bear(), HunterDeath.LittleOne => LittleOne(), HunterDeath.Dynamite => stage.Other == null ? Blown() : Dynamite(), HunterDeath.Statue => Statue(),
-                HunterDeath.FallingDoor => FallingDoor(), _ => Shutter(),
+                HunterDeath.FallingDoor => FallingDoor(), HunterDeath.Dunked => Dunked(), _ => Shutter(),
             };
         }
 
@@ -466,7 +468,7 @@ namespace BombayBlues.Experiences
                 yield return null;
         }
 
-        int Catch => m_By.Body.Tool == HunterBody.Carries.Nothing ? 1 : 0;
+        int Catch => m_By.Catch;
 
         IEnumerator Slammed()
         {
@@ -2046,6 +2048,137 @@ namespace BombayBlues.Experiences
                 door.rotation = Quaternion.AngleAxis(86f - 7f * Mathf.Max(0f, 1f - p * 5f) * Mathf.Abs(Mathf.Sin(p * 24f)), axle) * turn;
                 yield return null;
             }
+        }
+
+        IEnumerator Dunked()
+        {
+            // From where it stands: a crouch, a leap, and head first through the ring. The monster hangs there a moment, pleased.
+            var side = Catch;
+            float out_ = side == 0 ? -1f : 1f;
+            Vector3 ring = m_Stage.Wall, away = m_Stage.WallOut, start = m_Floor;
+            var ground = Physics.Raycast(ring + away * m_Scale + Vector3.down * 0.3f, Vector3.down, out var under, 6f, HunterMover.Solid, QueryTriggerInteraction.Ignore) ? under.point.y : start.y;
+            var (from, goal) = (m_Yaw, Mathf.Atan2(-away.x, -away.z) * Mathf.Rad2Deg);
+            void Turn(float p)
+            {
+                m_Yaw = Mathf.LerpAngle(from, goal, Ease(Mathf.Clamp01(p)));
+                m_Ahead = Quaternion.Euler(0f, m_Yaw, 0f);
+                (m_Killer.Yaw, m_Killer.Look) = (m_Yaw, (ring - m_By.Body.HeadAt).normalized);
+            }
+            // Head down in its fist, held up like a ball.
+            void Ball(float over)
+            {
+                m_Victim.At = Vector3.Lerp(m_Victim.At, Palm(side) + Vector3.up * (0.20f * over) - away * 0.05f, 1f - Mathf.Exp(-22f * m_Dt));
+                m_Victim.Up = Vector3.Slerp(Vector3.up, -away * 0.3f + Vector3.down, over).normalized;
+                (m_Victim.Yaw, m_Victim.Look, m_Victim.Panic) = (m_Yaw + 180f, (away + Vector3.down * 0.6f).normalized, 1f);
+                m_Victim.Hands[0].Set = m_Victim.Hands[1].Set = false;
+            }
+            void Balance(float high) => Hand(1 - side, To(-out_ * 0.95f, high, -0.25f), Way(-out_, 0.4f, 0f), Way(-out_ * 0.6f, 0.4f, 0.6f), 0f, 7f);
+            Seize();
+            (m_Victim.Hertz, m_Killer.Hertz) = (20f, 9f);
+            foreach (var p in For(0.32f))
+            {
+                Turn(p * 0.6f);
+                Balance(0.8f);
+                Hand(side, To(out_ * 0.6f, 1.15f, 0.1f), Way(0f, 1f, -0.3f), Way(0f, 0.4f, 1f), 1f, 8f);
+                m_Killer.At += Vector3.down * (0.22f * Ease(p) * m_Scale);
+                Ball(p);
+                Look(m_By, Mood.Hungry);
+                Look(m_Of, Mood.Terror, 1f);
+                yield return null;
+            }
+            var top = new Vector3(ring.x, ring.y - 1.45f * m_Scale, ring.z) + away * (1.0f * m_Scale);
+            foreach (var p in For(0.52f))
+            {
+                m_Floor = Vector3.Lerp(start, top, Mathf.Sin(p * Mathf.PI * 0.5f)) + Vector3.up * (0.5f * p * (1f - p));
+                Turn(0.6f + p);
+                Balance(1.5f);
+                Hand(side, To(out_ * 0.25f, Mathf.Lerp(1.4f, 2.15f, Ease(p)), Mathf.Lerp(0f, 0.35f, p)), Way(0f, 1f, -0.3f), Way(0f, 0.6f, 1f), 1f, 10f);
+                Ball(1f);
+                Look(m_By, Mood.Angry, 1f);
+                Look(m_Of, Mood.Shock);
+                yield return null;
+            }
+            var high = m_Of.At;
+            foreach (var p in For(0.15f))
+            {
+                m_Floor = top;
+                Balance(1.6f);
+                Hand(side, Vector3.Lerp(ring + Vector3.up * 0.6f, ring + away * 0.36f + Vector3.up * 0.08f, p), Way(0f, 1f, 0f), Way(0f, -0.3f, 1f), 1f, 16f);
+                (m_Victim.At, m_Victim.Up) = (Vector3.Lerp(high, ring + Vector3.down * 0.10f, p), Vector3.down);
+                yield return null;
+            }
+            m_Stage.Through?.Invoke();
+            Body.Thump(1f);
+            Look(m_Of, Mood.Dizzy);
+            Blood?.Burst(ring + Vector3.down * 0.25f, Vector3.down * 2f, 0.6f);
+            Body.Mark("Crown", new Vector3(0f, 0.1f, 0.05f), 0.09f, 0.7f);
+            // Stuck by the hips, arms going, while it hangs from the rim by the same hand and swings.
+            var hang = new Vector3(top.x, ring.y - 1.95f * m_Scale, top.z);
+            void Hang(float t)
+            {
+                m_Floor = Vector3.Lerp(top, hang, Ease(Mathf.Clamp01(t * 4f))) + away * (0.16f * m_Scale * Mathf.Sin(t * 6f) * Mathf.Exp(-t));
+                Hand(side, ring + away * 0.42f + Vector3.up * 0.06f, Way(0f, 1f, -0.2f), Way(0f, 0f, 1f), 1f, 14f);
+                m_Killer.Look = (Body.HeadAt - m_By.Body.HeadAt).normalized;
+                Look(m_By, Mood.Happy, 0.6f);
+            }
+            var hung = 0f;
+            foreach (var p in For(0.75f))
+            {
+                hung += m_Dt;
+                Balance(1.3f);
+                Hang(hung);
+                (m_Victim.At, m_Victim.Up) = (ring + Vector3.down * (0.12f + 0.05f * Mathf.Sin(m_Clock * 21f)), (Vector3.down + Way(0.16f * Mathf.Sin(m_Clock * 13f), 0f, 0f)).normalized);
+                Look(m_Of, p < 0.3f ? Mood.Dizzy : Mood.Cry, p < 0.3f ? 0f : 1f);
+                yield return null;
+            }
+            // One tap, and it drops.
+            foreach (var _ in For(0.14f))
+            {
+                hung += m_Dt;
+                Hand(1 - side, ring + Vector3.up * 0.18f, Way(0f, 1f, 0f), Way(0f, 0f, 1f), 0f, 14f);
+                Hang(hung);
+                yield return null;
+            }
+            var (net, spot) = (m_Of.At, new Vector3(ring.x, ground + 0.24f, ring.z) + away * 0.1f);
+            foreach (var p in For(Mathf.Sqrt(2f * Mathf.Max(0.3f, net.y - spot.y) / 9.81f)))
+            {
+                hung += m_Dt;
+                Balance(1.3f);
+                Hang(hung);
+                (m_Victim.At, m_Victim.Up) = (Vector3.Lerp(net, spot, p * p), Vector3.down);
+                Look(m_Of, Mood.Terror, 1f);
+                yield return null;
+            }
+            Look(m_Of, Mood.Dead);
+            Body.Thump(1f);
+            Body.Mark("Crown", new Vector3(0f, 0.12f, 0f), 0.13f, 1f);
+            Body.Face.Swollen[1] = 0.8f;
+            var floor = new Vector3(spot.x, ground, spot.z);
+            Blood?.Burst(floor + Vector3.up * 0.1f, Vector3.up * 2.4f, 0.9f, 0.9f);
+            Blood?.Pool(floor, 1.0f);
+            Finish(away * 0.9f + Vector3.up * 0.6f);
+            foreach (var _ in For(0.35f))
+            {
+                hung += m_Dt;
+                Balance(1.3f);
+                Hang(hung);
+                yield return null;
+            }
+            var (drop, land) = (m_Floor, new Vector3(hang.x, ground, hang.z) + away * (0.5f * m_Scale));
+            foreach (var p in For(0.36f))
+            {
+                m_Floor = Vector3.Lerp(drop, land, p * p);
+                Balance(1.2f);
+                Hand(side, To(out_ * 0.8f, 1.7f, 0.2f), Way(out_, 0.4f, 0f), Way(0f, 1f, 0.3f), 0f, 8f);
+                yield return null;
+            }
+            m_Floor = land;
+            m_By.Body.Thump(0.6f);
+            Rest(0);
+            Rest(1);
+            m_Killer.At = To(0f, 1.10f, 0f);
+            foreach (var _ in Gloat(0.9f))
+                yield return null;
         }
 
         IEnumerator Shutter()

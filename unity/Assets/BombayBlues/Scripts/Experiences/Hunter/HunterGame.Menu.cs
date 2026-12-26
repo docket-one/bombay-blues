@@ -20,7 +20,7 @@ namespace BombayBlues.Experiences
         static readonly string[] s_Modes = { "Hunt", "Shapeshifter", "Night shift", "Free play" }, s_Edges = { "Off", "Soft", "Full" }, s_Rivals = { "Easy", "Fair", "Clever" }, s_Sides = { "Take turns", "Monkey", "Monster" };
         static readonly string[] s_About =
         {
-            "Stay alive until the clock runs out, or be what they run from.", "One of you isn't a monkey. Watch, ring the bell, and vote.", "Eight nights. Find what is hidden, start the show, get out.", "No clock and no score. Be anything, try everything.",
+            "Stay alive until the clock runs out, or be what they run from.", "One of you isn't a monkey. Watch, ring the bell, and vote.", "Twelve nights. Find what is hidden, start the show, get out.", "No clock and no score. Be anything, try everything.",
         };
 
         sealed class Key
@@ -47,7 +47,7 @@ namespace BombayBlues.Experiences
         readonly BBButton[] m_FurKeys = new BBButton[HunterCast.Furs.Length];
         TMP_Text m_YouNote;
         // Settings
-        readonly Key[] m_Rows = new Key[14];
+        readonly Key[] m_Rows = new Key[13];
         // Controls
         readonly TMP_Text[] m_Caps = new TMP_Text[9], m_Does = new TMP_Text[9];
         // Pause and the end
@@ -173,7 +173,7 @@ namespace BombayBlues.Experiences
         void BuildSettings(RectTransform page)
         {
             Words(page, "Settings", BBTheme.Type.Title1, 0f, 251f, k_Inner, 40f);
-            var names = new[] { "Music", "Effects", "Voices", "Subtitles", "Blood", "Speed", "Dark edges", "Turning", "Taking hand", "Rivals", "Monkeys", "Monsters", "Microphone", "Progress" };
+            var names = new[] { "Music", "Effects", "Voices", "Subtitles", "Blood", "Speed", "Dark edges", "Turning", "Rivals", "Monkeys", "Monsters", "Microphone", "Progress" };
             for (var i = 0; i < names.Length; i++)
                 m_Rows[i] = Row(page, names[i], (i % 2 - 0.5f) * 321f, 199f - i / 2 * 58f, 313f, 52f);
             m_SetNote = Words(page, "", BBTheme.Type.Caption, 0f, -197f, k_Inner, 42f, s_Quiet);
@@ -315,11 +315,11 @@ namespace BombayBlues.Experiences
             Choose(() => m_Save.Kind = kind);
         }
 
-        // The other building; or in Night Shift another night you have reached.
+        // Another building; or in Night Shift another night that is open.
         void Step(int by) => Choose(() =>
         {
             if (Night)
-                m_Save.Night = Mathf.Clamp(m_Save.Night + by, 1, m_Save.Reached);
+                m_Save.Night = m_Save.Beside(by);
             else
                 m_Save.Place = (m_Save.Place + by + m_Places.Length) % m_Places.Length;
         });
@@ -341,7 +341,7 @@ namespace BombayBlues.Experiences
                     m_First = m_Back = () => Show(m_Under);
                     var with = Gamepad.current != null ? 2 : AtDesk ? 3 : 1;
                     for (var i = 0; i < s_Controls.Length; i++)
-                        m_Caps[i].text = string.Format(s_Controls[i].Split('|')[with], RightTakes ? "right" : "left");
+                        m_Caps[i].text = s_Controls[i].Split('|')[with];
                     break;
                 case Mode.Paused:
                     (m_First, m_Back) = (() => Show(Mode.Playing), () => Show(Mode.Playing));
@@ -360,7 +360,7 @@ namespace BombayBlues.Experiences
         static readonly string[] s_Controls =
         {
             "Run where you look|Pull an open hand towards you, again and again|Left stick, all the way|W A S D", "Go quietly|Pull slowly|Left stick, half way|Hold Ctrl", "Jump, and again off walls|Both hands down together|A|Space",
-            "Take, catch, doors|Close your {0} hand|Right bumper|Left button", "Throw, or strike|Open it moving; or the other fist|Right trigger|Right button", "Your power|Two quick pinches|X or left bumper|Shift",
+            "Take, catch, doors|Close your hand on it|Right bumper|Left button", "Throw, or strike|Open it moving; swing your fist|Right trigger|Right button", "Your power|Two quick pinches|X or left bumper|Shift",
             "Shake free, once a round|Hold both fists|B|F", "Whistle, or roar|Thumb up|Y|Q", "Turn|Swipe sideways|Right stick|Mouse",
         };
 
@@ -421,7 +421,7 @@ namespace BombayBlues.Experiences
                 m_Rows[row].Value.text = value;
                 m_Rows[row].Does = () =>
                 {
-                    if (row != 13)
+                    if (row != 12)
                         m_Sure = false;
                     does();
                     Obey();
@@ -447,12 +447,11 @@ namespace BombayBlues.Experiences
             Is(5, Calm ? "Calm" : "Full", "From the next round, for everybody in it. Calm is about half as fast, and easier on the stomach.", () => PlayerPrefs.SetInt(k_Calm, Calm ? 0 : 1));
             Is(6, s_Edges[Edges], "Closes the edges of your view while you move fast. Helps against feeling sick.", () => Next(k_Edges, Edges, 3));
             Is(7, Smooth ? "Smooth" : "Steps", "Steps of 30 degrees are easier on the stomach.", () => PlayerPrefs.SetInt(k_Turning, Smooth ? 0 : 1));
-            Is(8, RightTakes ? "Right" : "Left", "The hand that takes and throws. The other one strikes.", () => PlayerPrefs.SetInt(k_Hand, RightTakes ? 0 : 1));
-            Is(9, s_Rivals[Rivals], "From the next round. How well the others see, hear and think.", () => Next(k_Rivals, Rivals, 3));
-            Is(10, Monkeys.ToString(), "From the next round. In Night shift you are always four.", () => Next(k_Monkeys, Monkeys, 8, 3));
-            Is(11, Monsters == 0 ? "As many as fit" : Monsters.ToString(), "In Hunt, from the next round. As many as fit: a second one from six monkeys on.", () => Next(k_Monsters, Monsters, 4));
-            Is(12, Mic ? "On" : "Off", "On: your mouth moves as you speak, and they can hear you. Nothing is kept or sent.", () => PlayerPrefs.SetInt(k_Mic, Mic ? 0 : 1));
-            Is(13, m_Sure ? "Press again" : "Clear", m_Sure ? "Cleared." : "This forgets your points, nights and monsters. Press again to clear them.", Forget);
+            Is(8, s_Rivals[Rivals], "From the next round. How well the others see, hear and think.", () => Next(k_Rivals, Rivals, 3));
+            Is(9, Monkeys.ToString(), "From the next round. In Night shift you are always four.", () => Next(k_Monkeys, Monkeys, 8, 3));
+            Is(10, Monsters == 0 ? "As many as fit" : Monsters.ToString(), "In Hunt, from the next round. As many as fit: a second one from six monkeys on.", () => Next(k_Monsters, Monsters, 4));
+            Is(11, Mic ? "On" : "Off", "On: your mouth moves as you speak, and they can hear you. Nothing is kept or sent.", () => PlayerPrefs.SetInt(k_Mic, Mic ? 0 : 1));
+            Is(12, m_Sure ? "Press again" : "Clear", m_Sure ? "Cleared." : "This forgets your points, nights and monsters. Press again to clear them.", Forget);
         }
 
         void Forget()
@@ -562,12 +561,12 @@ namespace BombayBlues.Experiences
                 return;
             var what = cue switch
             {
-                Cue.Growl => "A growl", Cue.Roar => "A roar", Cue.Bellow => "It bellows", Cue.Warn => "It breathes in", Cue.Saw => "A saw starts", Cue.Slam => "The floor shakes", Cue.Click => "Clicking", Cue.Rope => "A chain", Cue.Shout => "A shout", Cue.Pounce => "It leaps",
+                Cue.Growl => "A growl", Cue.Roar => "A roar", Cue.Bellow => "It bellows", Cue.Warn => "It breathes in", Cue.Saw => "A saw starts", Cue.Slam => "The floor shakes", Cue.Thump => "Heavy steps", Cue.Click => "Clicking", Cue.Rope => "A chain", Cue.Shout => "A shout", Cue.Pounce => "It leaps",
                 Cue.Shriek => "Somebody screams", Cue.Break => "A door breaks", Cue.Door => "A door", Cue.Shutter => "The shutter falls", Cue.Boom => "It blows up", Cue.Fuse => "A fuse burns", Cue.Whistle => "A whistle", Cue.Stone => "Stone scrapes", Cue.Splash => "A splash", Cue.Bell => "The bell",
                 _ => null,
             };
             var to = at - m_Eye;
-            if (what == null || to.magnitude > 45f || m_SubFor > 1.1f && cue is Cue.Growl or Cue.Door or Cue.Shriek or Cue.Whistle)
+            if (what == null || to.magnitude > 45f || m_SubFor > 1.1f && cue is Cue.Growl or Cue.Door or Cue.Shriek or Cue.Whistle or Cue.Thump)
                 return;
             var turn = Mathf.DeltaAngle(m_Yaw + Level, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
             var where = Mathf.Abs(to.y) > 2.6f ? to.y > 0f ? "above" : "below" : to.magnitude < 1.5f ? "here" : Mathf.Abs(turn) < 35f ? "ahead" : Mathf.Abs(turn) > 135f ? "behind you" : turn < 0f ? "left" : "right";
@@ -635,6 +634,10 @@ namespace BombayBlues.Experiences
                 return you.Shaken ? "It won't let go again" : Do("Both fists: shake free", "B: shake free", "F: shake free", "Tap: shake free");
             if (you.Life.Dead || you.Busy)
                 return "";
+            if (match.Dunk(you) is > 0 and var near)
+                return near == 1 ? "Bring them to the hoop" : Do("Open your hand moving: dunk", "Right trigger: dunk", "Right button: dunk", "Tap: dunk");
+            if (you.Mover.Victim != null && you.IsBeast && !AtDesk && m_Hands.Now == HunterHands.With.Hands)
+                return "Swing your fist: finish it";
             if (you.Mover.Thing != null)
                 return match.Touches(you) ?? Do("Open your hand moving: throw", "Right trigger: throw", "Right button: throw", "Tap: throw");
             if (match.Touches(you) is { } what)

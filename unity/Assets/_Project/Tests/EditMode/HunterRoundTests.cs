@@ -24,7 +24,8 @@ namespace CardboardXR.Tests
         HunterCast m_Cast;
         HunterPlace[] m_Places;
         Transform m_World;
-        static readonly int[] s_Both = { 0, 1 };
+        static readonly int[] s_All = { 0, 1, 2 };
+        static readonly (float wide, float near, float far)[] s_Size = { (14.1f, -16.1f, 46.1f), (15.1f, -9.1f, 22.1f), (37.1f, -27.1f, 27.1f) };
 
         [OneTimeSetUp]
         public void OpenTheGame()
@@ -37,7 +38,7 @@ namespace CardboardXR.Tests
             m_Cast = UnityEngine.Object.FindAnyObjectByType<HunterCast>();
             m_World = m_Cast.transform.parent;
             m_Places = m_World.GetComponentsInChildren<HunterPlace>(true);
-            Assert.AreEqual(2, m_Places.Length);
+            Assert.AreEqual(3, m_Places.Length);
         }
 
         [OneTimeTearDown]
@@ -72,7 +73,14 @@ namespace CardboardXR.Tests
             public float Fastest, Still, Moving;
             public int Catches;
             public string Who;
-            public string Story => $"{Match.Rule.Mode} {Match.Place.Title} {Match.Rule.Night}: {(Match.MonkeysWon ? "monkeys" : "monsters")} after {Match.Time:F0} s, alive {Match.Alive}, out {Match.Out}, {Match.Got}/{Match.Need}, bells left {Match.Bells}, standing about {Still / Mathf.Max(1f, Still + Moving):P0}, fastest {Fastest:F1} {Who}, ways {string.Join(" ", Ways)}, {string.Join(" ", Heard.Select(one => $"{one.Key}:{one.Value}"))}";
+            // Each piece still wanted: where, and whether anybody could walk there.
+            string Lying => Match.Rule.Mode != HunterMode.NightShift || Match.Now == Phase.Over && Match.Left > 0f ? "" : string.Concat(Match.Place.Things.Where(one => one.Kind == HunterThing.Sort.Piece && one.gameObject.activeSelf).Select(one =>
+            {
+                var (at, path) = (one.transform.position, new NavMeshPath());
+                var way = HunterPlace.Way(Match.Place.Gather, at, path);
+                return $" [{at:F1} held {one.Solid.isKinematic} way {way} {path.status} short by {(path.corners.Length > 0 ? Vector3.Distance(path.corners[^1], at) : 99f):F1}]";
+            }));
+            public string Story => $"{Match.Rule.Mode} {Match.Place.Title} {Match.Rule.Night}{Lying}: {(Match.MonkeysWon ? "monkeys" : "monsters")} after {Match.Time:F0} s, alive {Match.Alive}, out {Match.Out}, {Match.Got}/{Match.Need}, bells left {Match.Bells}, standing about {Still / Mathf.Max(1f, Still + Moving):P0}, fastest {Fastest:F1} {Who}, ways {string.Join(" ", Ways)}, {string.Join(" ", Heard.Select(one => $"{one.Key}:{one.Value}"))}";
         }
 
         // Plays until it is over; the building is checked round everybody all the time.
@@ -99,7 +107,7 @@ namespace CardboardXR.Tests
                     if (steps.Count > 7)
                         steps.RemoveAt(0);
                     steps.Add($"{at:F2} {player.Mover.Now} {player.Mover.Speed:F1}");
-                    if (!float.IsFinite(at.sqrMagnitude + player.Mover.Speed.sqrMagnitude) || at.y < (player.Mover.Now == HunterMover.State.Posed ? -4.5f : -2.3f) || at.y is > 13.4f || Mathf.Abs(at.x) > (place == 0 ? 14.1f : 15.1f) || at.z < (place == 0 ? -16.1f : -9.1f) || at.z > (place == 0 ? 46.1f : 22.1f))
+                    if (!float.IsFinite(at.sqrMagnitude + player.Mover.Speed.sqrMagnitude) || at.y < (player.Mover.Now == HunterMover.State.Posed ? -4.5f : -2.3f) || at.y is > 13.4f || Mathf.Abs(at.x) > s_Size[place].wide || at.z < s_Size[place].near || at.z > s_Size[place].far)
                         Assert.Fail($"{player.Name} {player.Kind} left the building at {at}, {match.Now} {match.Time:F1}, {player.Mover.Now}, busy {player.Busy}, dead {player.Life.Dead}, last {player.Last}: {string.Join(", ", steps)}. {seen.Story}");
                     if (match.Now == Phase.Play && player.Free && player.Mover.Now == HunterMover.State.Ground)
                     {
@@ -122,7 +130,7 @@ namespace CardboardXR.Tests
         }
 
         [Test]
-        public void EveryPlaceCanBeWalkedTo([ValueSource(nameof(s_Both))] int which)
+        public void EveryPlaceCanBeWalkedTo([ValueSource(nameof(s_All))] int which)
         {
             var place = Go(which);
             var path = new NavMeshPath();
@@ -146,7 +154,7 @@ namespace CardboardXR.Tests
         }
 
         [Test]
-        public void HuntsEndAndEitherSideCanWin([ValueSource(nameof(s_Both))] int which)
+        public void HuntsEndAndEitherSideCanWin([ValueSource(nameof(s_All))] int which)
         {
             var seen = Enumerable.Range(1, 3).Select(seed =>
             {
@@ -162,7 +170,7 @@ namespace CardboardXR.Tests
         }
 
         [Test]
-        public void TheShapeshifterRoundEnds([ValueSource(nameof(s_Both))] int which)
+        public void TheShapeshifterRoundEnds([ValueSource(nameof(s_All))] int which)
         {
             for (var seed = 1; seed < 3; seed++)
             {
@@ -172,13 +180,135 @@ namespace CardboardXR.Tests
             }
         }
 
+        // Thrown into the pool it lay on the bottom, and the night went on until the time ran out.
         [Test]
-        public void EveryNightCanBePlayed([NUnit.Framework.Range(1, 8)] int night)
+        public void APieceNobodyCanGetToComesBack([Values(5, 9)] int night)
+        {
+            var place = Go((night - 1) / HunterMatch.Each);
+            var match = new HunterMatch(place, m_Cast, m_World, new HunterMatch.Rules { Mode = HunterMode.NightShift, Alone = true, Night = night, Clever = 0.5f }, 7);
+            var piece = place.Things.First(one => one.Kind == HunterThing.Sort.Piece && one.gameObject.activeSelf);
+            var from = piece.transform.position;
+            piece.Solid.position = piece.transform.position = place.Water.center;
+            for (var t = 0f; t < 6f && (piece.transform.position - from).magnitude > 1f; t += k_Step)
+            {
+                match.Step(k_Step, default);
+                Physics.Simulate(k_Step);
+            }
+            Assert.Less((piece.transform.position - from).magnitude, 1f);
+            match.End();
+        }
+
+        static HunterMover.Real Real(float x, float y, float z, bool fist = false, bool pull = false) => new() { Seen = true, At = new Vector3(x, y, z), Up = Vector3.up, Point = Vector3.forward, Fist = fist, Pull = pull };
+
+        // Your own hands: up where yours are up, on the floor while you pull, and each pull is one footfall.
+        [Test]
+        public void TheArmsDoWhatYoursDo([Values(HunterSide.Monkey, HunterSide.Monster)] HunterSide side)
+        {
+            var match = Court(side, "Grinner", new Vector3(26.3f, 0f, -2f), out _);
+            var you = match.You.Mover;
+            var steps = 0;
+            match.Heard += (cue, _, _, by) => steps += by == match.You && cue is Cue.Step or Cue.Thump ? 1 : 0;
+            void For(float seconds, Vector3 way, HunterMover.Real left, HunterMover.Real right)
+            {
+                for (var t = 0f; t < seconds; t += k_Step)
+                {
+                    match.Step(k_Step, new HunterAsk { Move = new HunterMover.Wish { Look = Vector3.forward, Way = way, Sprint = true, Left = left, Right = right } });
+                    you.Body.Step(k_Step);
+                    Physics.Simulate(k_Step);
+                }
+            }
+            For(0.6f, Vector3.zero, Real(-0.2f, 0.05f, 0.4f), Real(0.2f, -0.3f, 0.4f));
+            Assert.Greater(you.Body.Hands[0].At.y, you.Body.Shoulder(0).y, "raised");
+            Assert.Greater(you.Body.Hands[0].At.y, you.Body.Hands[1].At.y + 0.3f * you.Body.Size);
+            Assert.AreEqual(0, steps, "hands that don't pull make no steps");
+            var from = you.At.z;
+            for (var i = 0; i < 4; i++)
+            {
+                var stood = false;
+                for (var part = 0; part < 6; part++)
+                {
+                    For(k_Step * 0.9f, Vector3.forward, i % 2 == 0 ? Real(-0.2f, -0.3f, 0.45f, pull: true) : Real(-0.2f, -0.2f, 0.4f), i % 2 == 1 ? Real(0.2f, -0.3f, 0.45f, pull: true) : Real(0.2f, -0.2f, 0.4f));
+                    stood |= you.Body.Hands[i % 2].Down;
+                    Assert.IsFalse(you.Body.Hands[1 - i % 2].Down, "the other one stays where yours is");
+                }
+                Assert.IsTrue(stood, $"stroke {i} stands on the floor");
+                For(0.3f, Vector3.forward, Real(-0.2f, -0.2f, 0.4f), Real(0.2f, -0.2f, 0.4f));
+                Assert.IsFalse(you.Body.Hands[i % 2].Down, $"stroke {i} is over");
+            }
+            Assert.AreEqual(4, steps);
+            Assert.Greater(you.At.z, from + 3f);
+            match.End();
+        }
+
+        // Either bare fist takes hold; he hangs from it; a swing ends him, and not before.
+        [Test]
+        public void YourOwnFistsCatchAndKill([Values(0, 1)] int fist)
+        {
+            var match = Court(HunterSide.Monster, "Grinner", new Vector3(26.3f, 0f, 1f), out var place);
+            var you = match.You;
+            var prey = match.Players.First(one => one.Prey && one.Free);
+            you.Mover.Put(place.transform.TransformPoint(new Vector3(0f, 0f, -20f)), 0f);
+            prey.Mover.Put(you.At + Vector3.forward * 1f + Vector3.down * you.Mover.Body.Stand, 180f);
+            prey.Shaken = true;
+            var swung = false;
+            for (var t = 0f; t < 12f && (prey.Busy || prey.Last == 0); t += k_Step)
+            {
+                var held = you.Mover.Victim == prey.Mover;
+                if (!held && !prey.Busy && prey.Last == 0 && t % 0.5f < k_Step)
+                    prey.Mover.Put(you.At + Vector3.forward * 1f + Vector3.down * you.Mover.Body.Stand, 180f);
+                var swing = held && prey.Held > 2f;
+                if (held && prey.Held is > 1f and < 2f)
+                    Assert.AreEqual(fist, you.Mover.Catch);
+                if (prey.Busy)
+                    Assert.IsTrue(swung, "not before you swing");
+                swung |= swing;
+                HunterMover.Real mine = Real(fist == 0 ? -0.2f : 0.2f, -0.1f, 0.5f, t > 0.1f), other = Real(fist == 0 ? 0.2f : -0.2f, -0.1f, 0.4f);
+                match.Step(k_Step, new HunterAsk { Move = new HunterMover.Wish { Look = Vector3.forward, Left = fist == 0 ? mine : other, Right = fist == 0 ? other : mine, Grab = !held && t % 0.5f is > 0.1f and < 0.2f, Strike = swing, Swung = swing } });
+                Physics.Simulate(k_Step);
+            }
+            Assert.AreNotEqual((HunterDeath)0, prey.Last);
+            Assert.IsTrue(swung);
+            Assert.AreEqual(1, you.Catches);
+            match.End();
+        }
+
+        // Monsters thump, no faster than a heavy thing could; monkeys, and the two that sneak, have feet.
+        [Test]
+        public void MonstersThumpAndPlayersHaveFootsteps([Values("Crusher", "Whisper")] string kind)
+        {
+            var match = Court(HunterSide.Monster, kind, new Vector3(26.3f, 0f, -2f), out _);
+            var (thumps, steps, theirs) = (new List<float>(), 0, 0);
+            match.Heard += (cue, _, _, by) =>
+            {
+                if (cue == Cue.Thump && by == match.You)
+                    thumps.Add(match.Time);
+                steps += cue == Cue.Step && by == match.You ? 1 : 0;
+                theirs += cue == Cue.Thump && by != match.You && !by.IsBeast ? 1 : 0;
+            };
+            for (var t = 0f; t < 2f; t += k_Step)
+            {
+                match.Step(k_Step, new HunterAsk { Move = new HunterMover.Wish { Look = Vector3.forward, Way = Vector3.forward, Sprint = true } });
+                Physics.Simulate(k_Step);
+            }
+            Assert.AreEqual(0, theirs);
+            if (kind == "Whisper")
+                Assert.AreEqual((0, true), (thumps.Count, steps > 2));
+            else
+            {
+                Assert.AreEqual(0, steps);
+                Assert.That(thumps.Count, Is.InRange(3, 7));
+                Assert.Greater(thumps.Zip(thumps.Skip(1), (a, b) => b - a).Min(), 0.3f);
+            }
+            match.End();
+        }
+
+        [Test]
+        public void EveryNightCanBePlayed([NUnit.Framework.Range(1, 12)] int night)
         {
             var (won, got) = (0, 0);
             for (var seed = 21; seed < 24; seed++)
             {
-                var one = Play(night > 4 ? 1 : 0, new HunterMatch.Rules { Mode = HunterMode.NightShift, Alone = true, Night = night, Clever = 0.5f }, seed, 700f);
+                var one = Play((night - 1) / HunterMatch.Each, new HunterMatch.Rules { Mode = HunterMode.NightShift, Alone = true, Night = night, Clever = 0.5f }, seed, 700f);
                 // Decided, and not because the time ran out with everybody still looking.
                 Assert.IsTrue(one.Match.Now == Phase.Over && one.Match.Left > 0f, one.Story);
                 Assert.LessOrEqual(one.Match.Got, one.Match.Need, one.Story);
@@ -187,13 +317,154 @@ namespace CardboardXR.Tests
             }
             Debug.Log($"[Balance] Night {night}: got out {won} of 3");
             Assert.Greater(got, 0);
-            Assert.IsTrue(night > 4 || won > 0, "a night nobody gets out of");
+            Assert.IsTrue(night is > 4 and not 9 || won > 0, "a night nobody gets out of");
+        }
+
+        [Test]
+        public void TheBallCountsInTheHoopAndFindsItsWayHome()
+        {
+            var place = Go(2);
+            var match = new HunterMatch(place, m_Cast, m_World, new HunterMatch.Rules { Mode = HunterMode.FreePlay }, 5);
+            void Run(float seconds, Func<bool> until = null)
+            {
+                for (var t = 0f; t < seconds && until?.Invoke() != true; t += k_Step)
+                {
+                    match.Step(k_Step, new HunterAsk { Move = new HunterMover.Wish { Look = Vector3.forward } });
+                    Physics.Simulate(k_Step);
+                }
+            }
+            Run(20f, () => match.Now == Phase.Play);
+            foreach (var hoop in place.Hoops)
+            {
+                var had = match.Baskets;
+                place.Ball.Put(place.transform.TransformPoint(hoop + Vector3.up * 0.8f), Quaternion.identity);
+                Run(2f);
+                Assert.AreEqual(had + 1, match.Baskets, "through the ring once, and it counts once");
+            }
+            var home = place.transform.TransformPoint(new Vector3(26.3f, 0.25f, 5.7f));
+            place.Ball.Put(place.transform.TransformPoint(new Vector3(-20f, 1f, -12f)), Quaternion.identity);
+            Run(17f);
+            Assert.Less(Vector3.Distance(place.Ball.transform.position, home), 3f, "it comes back to the gym");
+            match.End();
+        }
+
+        // You, put on the court with the ball or with somebody in your hand.
+        HunterMatch Court(HunterSide side, string kind, Vector3 at, out HunterPlace place)
+        {
+            place = Go(2);
+            var match = new HunterMatch(place, m_Cast, m_World, new HunterMatch.Rules { Mode = HunterMode.Hunt, You = side, Kind = kind, Monkeys = 5 }, 5);
+            for (var t = 0f; t < 60f && match.Now != Phase.Play; t += k_Step)
+            {
+                match.Step(k_Step, new HunterAsk { Move = new HunterMover.Wish { Look = Vector3.forward } });
+                Physics.Simulate(k_Step);
+            }
+            Assert.AreEqual(Phase.Play, match.Now);
+            match.You.Mover.Put(place.transform.TransformPoint(at), 0f);
+            return match;
+        }
+
+        // Whatever stands or lies round it, a piece is within reach of whoever stands beside it: before the dead, and before a door.
+        [Test]
+        public void EveryPieceCanBeTaken([ValueSource(nameof(s_All))] int which)
+        {
+            var match = new HunterMatch(Go(which), m_Cast, m_World, new HunterMatch.Rules { Mode = HunterMode.NightShift, Alone = true, Night = which * HunterMatch.Each + 1, Clever = 0.5f }, 3);
+            var piece = match.Place.Things.First(one => one.Kind == HunterThing.Sort.Piece && one.gameObject.activeSelf);
+            var player = match.Players.First(one => one.Prey);
+            var mover = player.Mover;
+            var litter = Enumerable.Range(0, 14).Select(_ =>
+            {
+                var one = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                (one.layer, one.transform.localScale) = (HunterMover.Layer, Vector3.one * 0.1f);
+                one.AddComponent<Rigidbody>().mass = 1f;
+                return one;
+            }).ToArray();
+            typeof(HunterMatch).GetProperty("Now").SetValue(match, Phase.Play);
+            var missed = new List<string>();
+            foreach (var spot in match.Place.PieceSpots)
+            {
+                piece.Put(spot + Vector3.up * 0.06f, Quaternion.identity);
+                for (var i = 0; i < litter.Length; i++)
+                    litter[i].transform.position = piece.transform.position + Quaternion.Euler(0f, i * 26f, 0f) * new Vector3(0f, 0.12f, 0.2f);
+                Physics.SyncTransforms();
+                for (var turn = 0f; turn < 360f; turn += 90f)
+                {
+                    var beside = piece.transform.position + Quaternion.Euler(0f, turn, 0f) * Vector3.back * 0.55f + Vector3.up * 0.4f;
+                    if (HunterMover.Blocked(piece.transform.position + Vector3.up * 0.4f, beside))
+                        continue;
+                    mover.At = beside;
+                    var look = (piece.transform.position - beside).normalized;
+                    player.Ask.Move.Look = look;
+                    if (mover.Nearest(look) != piece.Solid || match.Touches(player) != match.Place.Piece)
+                        missed.Add($"{spot} from {turn}: {(mover.Nearest(look) is { } near ? near.name : "nothing")}, {match.Touches(player)}");
+                }
+            }
+            foreach (var one in litter)
+                UnityEngine.Object.DestroyImmediate(one);
+            match.End();
+            Assert.IsEmpty(missed, string.Join("\n", missed));
+        }
+
+        [Test]
+        public void AWellAimedThrowGoesIn([Values(2.5f, 4.5f, 7f, 10f, 13f)] float far)
+        {
+            var match = Court(HunterSide.Monkey, "Grinner", new Vector3(26.3f, 0f, 15.05f - far), out var place);
+            var ring = place.transform.TransformPoint(place.Hoops[0]);
+            place.Ball.Put(match.You.At + new Vector3(0.1f, 0f, 0.5f), Quaternion.identity);
+            var had = false;
+            for (var t = 0f; t < 5f && match.Baskets == 0; t += k_Step)
+            {
+                had |= match.You.Mover.Thing != null;
+                match.Step(k_Step, new HunterAsk { Move = new HunterMover.Wish { Look = (ring - match.You.Mover.Body.EyesAt).normalized, Grab = t is > 0.1f and < 0.6f, Throw = t > 1f } });
+                Physics.Simulate(k_Step);
+            }
+            Assert.IsTrue(had, "the ball was taken");
+            Assert.AreEqual((1, far > 5.4f ? 3 : 2, 0), (match.Baskets, match.Score[0], match.Score[1]));
+            match.End();
+        }
+
+        [Test]
+        public void EveryMonsterCanDunkWhomItCaught([ValueSource(nameof(s_Kinds))] string kind)
+        {
+            var match = Court(HunterSide.Monster, kind, new Vector3(26.3f, 0f, 7f), out var place);
+            var you = match.You;
+            var prey = match.Players.First(one => one.Prey && one.Free);
+            var ring = place.transform.TransformPoint(place.Hoops[0]);
+            prey.Mover.Put(you.At + Vector3.forward * 1f, 180f);
+            you.Mover.Seize(prey.Mover);
+            // Nobody shakes free in this one.
+            prey.Shaken = true;
+            var (near, down) = (false, 0f);
+            for (var t = 0f; t < 12f && (prey.Busy || prey.Last == 0); t += k_Step)
+            {
+                near |= match.Dunk(you) == 2;
+                match.Step(k_Step, new HunterAsk { Move = new HunterMover.Wish { Look = Vector3.ProjectOnPlane(ring - you.At, Vector3.up).normalized, Way = near ? Vector3.zero : Vector3.forward, Sprint = true, Grab = true, Throw = near } });
+                Physics.Simulate(k_Step);
+                down = Mathf.Max(down, you.At.y);
+            }
+            Assert.AreEqual(HunterDeath.Dunked, prey.Last);
+            Assert.AreEqual((1, 0, 2), (match.Baskets, match.Score[0], match.Score[1]));
+            Assert.Greater(down, 1.6f, "it leapt");
+            Assert.AreEqual(1, you.Catches);
+            Assert.IsFalse(you.Busy);
+            Assert.Less(you.At.y, 2f, "and came down again");
+            match.End();
+        }
+
+        // Nothing that hangs over a doorway may stand in the one above it.
+        [Test]
+        public void ARaisedShutterStaysOnItsOwnFloor([ValueSource(nameof(s_All))] int which)
+        {
+            foreach (var shutter in Go(which).Shutters)
+            {
+                shutter.Raise();
+                Assert.Less(shutter.Curtain.GetComponentInChildren<Renderer>().bounds.max.y, shutter.transform.position.y + 3.6f);
+            }
         }
 
         // Bots against bots, at the three settings: whoever is set against the monsters must have a chance, and so must they.
         // Prints the shares for the record in docs/references/gilla.md.
         [Test]
-        public void NeitherSideAlwaysWins([ValueSource(nameof(s_Both))] int which)
+        public void NeitherSideAlwaysWins([ValueSource(nameof(s_All))] int which)
         {
             var monkeys = 0;
             foreach (var clever in new[] { 0f, 0.5f, 1f })

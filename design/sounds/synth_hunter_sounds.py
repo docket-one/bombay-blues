@@ -119,9 +119,7 @@ def write(item):
 
 
 def body():
-    for i in range(4):
-        t = T(0.16)
-        make(f"slap{i + 1}", 0.9 * band(noise(len(t)), 700 + 160 * i, 2600) * np.exp(-t / 0.010) + 1.3 * tap(t, 120 + 14 * i, 0.03) + 0.25 * low(noise(len(t)), 400) * np.exp(-t / 0.04), 0.6)
+    noise(4 * 2 * len(T(0.16)))  # sounds that are gone drew these; skipped, so that all the others stay as they were
     for i in range(2):
         t = T(0.30)
         make(f"jump{i + 1}", band(noise(len(t)), 300, 1500) * shape(t, 0.05, 0.07) + 0.7 * tap(t, 90, 0.04), 0.5)
@@ -141,6 +139,23 @@ def body():
         make(f"knock{i + 1}", 1.4 * tap(t, 105 + 25 * i, 0.05) + 0.9 * tap(t, 310 + 40 * i, 0.025) + 0.6 * band(noise(len(t)), 400, 2600) * np.exp(-t / 0.02), 0.8)
     t = T(0.55)
     make("free1", band(noise(len(t)), 400, 2800) * shape(t, 0.06, 0.12) + 0.8 * sine(curve(t, [(0, 180), (0.4, 520), (1, 620)]), t) * shape(t, 0.02, 0.12))
+
+
+def steps():
+    """Feet. A player's: heel, then sole, on a hard floor. A monster's: what a tyrannosaur's would be, a boom in the ground.
+    A phone's speaker plays nothing under about 150 Hz, so the boom is bent until it has overtones there."""
+    for i in range(4):
+        t = T(0.24)
+        toe = np.clip(t - 0.055 - 0.008 * i, 0, None)
+        heel = 0.7 * tap(t, 165 + 18 * i, 0.018) + 1.5 * band(noise(len(t)), 500, 1700 + 200 * i) * np.exp(-t / 0.009)
+        sole = 1.3 * band(noise(len(t)), 350, 1300 + 150 * i) * (toe > 0) * shape(toe, 0.006, 0.022)
+        make(f"step{i + 1}", heel + sole, 0.6)
+    for i in range(3):
+        t = T(1.1)
+        boom = sine(30 + (62 - 5 * i) * np.exp(-t / 0.07), t) * shape(t, 0.006, 0.22)
+        crush = low(noise(len(t)), 260) * shape(t, 0.012, 0.16) * 2.2
+        grit = band(noise(len(t)), 300, 1400) * shape(np.clip(t - 0.03, 0, None), 0.02, 0.07) * 0.9
+        make(f"thump{i + 1}", hall(np.tanh(2.6 * (boom + 0.5 * crush)) + 0.9 * tap(t, 170 - 12 * i, 0.08) + grit, 0.6, 0.22), 0.95)
 
 
 def voices():
@@ -266,11 +281,17 @@ def places():
     wind = band(noise(n), 250, 700) * (0.5 + 0.5 * slow(n, 0.3))
     boards = sum(tap(np.clip(t - a, 0, None), f, 0.05) * (t >= a) for a, f in zip(rng.uniform(1, 23, 7), rng.uniform(180, 420, 7)))
     make("lodge-air", 0.7 * waves + 0.5 * wind + 0.7 * boards, 0.5, True)
+    # The school: rain in the banyan, tube lights humming, a tap, and a bell a long way off.
+    leaves = band(noise(n), 1800, 9000) * (0.5 + 0.5 * slow(n, 0.5)) * 0.10 + low(noise(n), 260) * 0.35
+    hum = sum(np.sin(2 * np.pi * 100 * k * t) / k ** 1.4 for k in (1, 2, 3, 4)) * (0.018 + 0.006 * slow(n, 0.6))
+    tap_ = sum(tap(np.clip(t - a, 0, None), 1150 + 60 * (i % 3), 0.03) * (t >= a) for i, a in enumerate(np.arange(0.8, 23.5, 2.7)))
+    far = hall(bell(np.clip(t - 9.0, 0, None), 660, 1.6) * (t >= 9.0), 2.4, 0.9)[:n]
+    make("school-air", leaves + hum + 0.16 * hall(tap_, 1.2, 0.4)[:n] + 0.05 * far, 0.5, True)
 
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for part in (body, voices, tools, rooms, places):
+    for part in (body, voices, tools, rooms, places, steps):
         part()
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(write, MADE.items()))

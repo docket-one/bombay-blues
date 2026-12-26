@@ -1,4 +1,5 @@
 using System;
+using TMPro;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -26,6 +27,10 @@ namespace BombayBlues.Experiences
         public Bounds Water;
         public Renderer Sheet;
         public HunterBeast Beast;
+        // A ball that finds its way home, and the rings it belongs in.
+        public HunterThing Ball;
+        public Vector3[] Hoops = Array.Empty<Vector3>();
+        public TMP_Text Score;
         // What it sounds like when nothing happens.
         public AudioClip Air;
 
@@ -73,11 +78,18 @@ namespace BombayBlues.Experiences
             foreach (var one in ShowOn)
                 one.SetActive(false);
             m_Out = 0f;
+            Count(0, 0);
             Swing();
             if (Sheet != null)
                 Sheet.SetPropertyBlock(null);
             if (Beast != null)
                 Beast.transform.position = Water.center + Vector3.down * 9f;
+        }
+
+        public void Count(int monkeys, int monsters)
+        {
+            if (Score != null)
+                Score.text = $"<size=30%>MONKEYS    MONSTERS</size>\n<color=#FFC24A>{monkeys}</color> : <color=#FF4A38>{monsters}</color>";
         }
 
         public void Run()

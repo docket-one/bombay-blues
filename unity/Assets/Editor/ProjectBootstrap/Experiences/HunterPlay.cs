@@ -20,7 +20,7 @@ namespace ProjectBootstrap
 {
     // Plays Hunter Inbound itself on this PC, through a pretend controller, and films it through the player's eyes: every
     // page once, the lessons, and a round of each mode with a bot's head on your shoulders.
-    //   Unity -batchmode -projectPath unity -executeMethod ProjectBootstrap.HunterPlay.Run -film <folder> -do pages|learn|hunt|beast|shift|night|free|film|filmnight|cast [-place 0|1] [-seconds 60] [-every 3]
+    //   Unity -batchmode -projectPath unity -executeMethod ProjectBootstrap.HunterPlay.Run -film <folder> -do pages|learn|hunt|beast|shift|night|free|film|filmnight|cast [-place 0|1|2] [-seconds 60] [-every 3]
     [InitializeOnLoad]
     internal static partial class HunterPlay
     {
@@ -144,7 +144,8 @@ namespace ProjectBootstrap
             ("first", () => Open("Menu"), 45),
             ("home", () => { (Save.Learned, Save.Points, Save.Fur, Save.Kind) = (true, 1240, 2, "Hook"); Call("Stand"); Open("Menu"); }, 45),
             ("lodge", () => { Save.Place = 1; Save.Kind = "Crusher"; Call("Choose", (Action)(() => Save.Mode = 1)); }, 45),
-            ("night", () => { (Save.Night, Save.Reached) = (5, 6); Call("Choose", (Action)(() => Save.Mode = 2)); }, 45),
+            ("school", () => Call("Choose", (Action)(() => Save.Place = 2)), 45),
+            ("night", () => { (Save.Night, Save.Out) = (5, new[] { 4, 1, 0 }); Call("Choose", (Action)(() => Save.Mode = 2)); }, 45),
             ("you", () => { (Save.Mode, Save.Place) = (0, 0); Call("Choose", (Action)(() => { })); Open("You"); }, 30),
             ("settings", () => Open("Settings"), 20),
             ("controls", () => Call("ShowControls", Enum.Parse(typeof(HunterGame).GetNestedType("Mode", k_Any), "Menu")), 20),
@@ -175,7 +176,7 @@ namespace ProjectBootstrap
                 (Save.Learned, Save.Place, Save.Points, Save.Fur, Save.Kind) = (true, s_Place, 9000, 2, "Crusher");
                 Save.Mode = s_Do switch { "shift" => 1, "night" or "filmnight" => 2, "free" => 3, _ => 0 };
                 Save.Side = s_Do == "beast" ? 2 : 1;
-                (Save.Night, Save.Reached) = (s_Place == 0 ? 1 : 6, 8);
+                (Save.Night, Save.Out) = (new[] { 1, 6, 10 }[s_Place], new[] { 4, 4, 4 });
                 Call("Play", s_Do == "learn");
                 s_Game.Match.Said += text => Debug.Log($"[Hunter] {s_Game.Match.Time:F1} said: {text}");
                 s_Was = s_Game.Match.Now;

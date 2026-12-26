@@ -24,7 +24,11 @@ namespace BombayBlues.Experiences
             (m_Left, Lent) = (0f, false);
             Curtain.localPosition = Vector3.up * High;
             Solid.enabled = false;
+            Roll();
         }
+
+        // What is up is rolled away in the box over the door: it doesn't stand in the room above.
+        void Roll() => Curtain.localScale = new Vector3(1f, Mathf.Min(1f, (3.4f - Curtain.localPosition.y) / 2.72f), 1f);
 
         public void Drop() => m_Left = k_Down;
 
@@ -38,6 +42,7 @@ namespace BombayBlues.Experiences
                 Falling = m_Left > 0f && high > 0f;
                 Curtain.localPosition = Vector3.up * high;
             }
+            Roll();
             Solid.enabled = !Lent && Curtain.localPosition.y < 0.9f;
         }
     }

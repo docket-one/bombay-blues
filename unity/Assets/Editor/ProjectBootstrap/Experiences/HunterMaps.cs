@@ -9,7 +9,7 @@ using UnityEngine.Rendering;
 
 namespace ProjectBootstrap
 {
-    // Hunter Inbound's places, built and lit in Blender (tools/art/regal and lodge), read here into meshes, solids and light.
+    // Hunter Inbound's places, built and lit in Blender (tools/art/regal, lodge and school), read here into meshes, solids and light.
     public static class HunterMaps
     {
         const string k_From = "Assets/Editor/ProjectBootstrap/Hunter/";
@@ -19,6 +19,8 @@ namespace ProjectBootstrap
         public static GameObject Regal() => Build("Regal", new[] { "Lobby", "Hall", "Stage" }, new Color(0.30f, 0.17f, 0.10f, 0.0035f));
         public static GameObject Lodge() => Build("Lodge", new[] { "Ground", "First", "Second" }, new Color(0.20f, 0.13f, 0.09f, 0.004f));
 
+        public static GameObject School() => Build("School", new[] { "Assembly", "Gym", "Road west", "Road east", "Above west", "Above east", "Back", "Court" }, new Color(0.17f, 0.17f, 0.15f, 0.0025f));
+
         static GameObject Build(string place, string[] rooms, Color haze)
         {
             k_To = $"Assets/_Project/Demos/Hunter/{place}/";
@@ -26,12 +28,13 @@ namespace ProjectBootstrap
             var material = HunterBodies.Paint(place, "BombayBlues/Hunter Map", k_To.TrimEnd('/'));
             material.SetTexture("_Art", Picture(place.ToLowerInvariant() + "-art.jpg", true));
             material.SetTexture("_Lit", Picture(place.ToLowerInvariant() + "-light.png", false));
+            material.SetFloat("_Film", place == "Regal" ? 1f : 0f);
             var root = new GameObject(place);
             using var read = new BinaryReader(File.OpenRead($"{k_From}{place.ToLowerInvariant()}.bytes"));
             var parts = read.ReadInt32();
             for (var part = 0; part < parts; part++)
             {
-                var name = rooms[part % 3] + (part < 3 ? " walls" : " things");
+                var name = rooms[part % rooms.Length] + (part < rooms.Length ? " walls" : " things");
                 var mesh = Pieces(read, name);
                 var piece = new GameObject(name) { isStatic = true };
                 piece.transform.SetParent(root.transform, false);
@@ -124,7 +127,7 @@ namespace ProjectBootstrap
             return AssetDatabase.LoadAssetAtPath<Texture>(path);
         }
 
-        // Unity -batchmode -executeMethod ProjectBootstrap.HunterMaps.Shots -shots <folder>: the game's scene is made, and each room of it seen in six directions.
+        // Unity -batchmode -executeMethod ProjectBootstrap.HunterMaps.Shots -shots <folder> [-spots gym,pool]: the game's scene is made, and each room of it, or those named, seen in six directions.
         public static void Shots()
         {
             try
@@ -141,7 +144,7 @@ namespace ProjectBootstrap
                 EditorUtility.UnloadUnusedAssetsImmediate(true);
                 UnityEditor.SceneManagement.EditorSceneManager.OpenScene(scene);
                 foreach (var place in UnityEngine.Object.FindObjectsByType<HunterPlace>(FindObjectsInactive.Include))
-                    Shots(place, folder);
+                    Shots(place, folder, Array.IndexOf(arguments, "-spots") is var i && i > 0 ? arguments[i + 1].Split(',') : null);
                 Debug.Log("[Hunter] shots done");
                 EditorApplication.Exit(0);
             }
@@ -152,7 +155,7 @@ namespace ProjectBootstrap
             }
         }
 
-        static void Shots(HunterPlace place, string folder)
+        static void Shots(HunterPlace place, string folder, string[] only)
         {
             place.gameObject.SetActive(true);
             place.GetComponent<HunterLight>().Apply();
@@ -164,11 +167,19 @@ namespace ProjectBootstrap
             camera.targetTexture = target;
             var spots = place.name == "Regal"
                 ? new (string name, Vector3 at)[] { ("lobby", new(0, 1.1f, -9.5f)), ("gallery", new(-1, 5.9f, -2.2f)), ("hall", new(4.1f, 1.1f, 19)), ("pit", new(0, 1.1f, 28.8f)), ("balcony", new(-5.5f, 6.0f, 7.5f)), ("backstage", new(1.5f, 2.2f, 41.8f)) }
+                : place.name == "School"
+                ? new (string name, Vector3 at)[]
+                {
+                    ("front", new(0, 1.1f, -22)), ("hall", new(-22, 1.1f, -12)), ("court", new(8, 1.1f, -6)), ("assembly", new(-27, 1.1f, 2)), ("stage", new(-28, 2.2f, 24)), ("gym", new(24, 1.1f, 6)), ("pool", new(18.6f, 1.1f, 22)), ("library", new(7, 1.1f, 18.2f)), ("canteen", new(-6, 1.1f, 22)),
+                    ("class", new(-14, 1.1f, -18)), ("fallen", new(17.5f, 1.1f, -18)), ("music", new(-28, 1.1f, -20)), ("washroom", new(29, 1.1f, -18)), ("science", new(-26, 5.5f, -20)), ("staff", new(-7, 5.5f, 19)), ("old-hall", new(20, 5.5f, -12)), ("old-class", new(18.5f, 5.5f, -18.5f)), ("walk", new(-13, 5.5f, 10)),
+                }
                 : new (string name, Vector3 at)[] { ("hall", new(1.3f, 1.1f, -1)), ("dining", new(-9, 1.1f, 2)), ("kitchen", new(9.5f, 1.1f, 1.5f)), ("verandah", new(0.8f, 1.1f, 10.4f)), ("gallery", new(6.3f, 5.1f, 1.5f)), ("room", new(-9.5f, 5.1f, -4)), ("above", new(9.5f, 9.1f, 0)) };
             var ways = new (string name, Quaternion turn)[] { ("ahead", Quaternion.identity), ("right", Quaternion.Euler(0, 90, 0)), ("behind", Quaternion.Euler(0, 180, 0)), ("left", Quaternion.Euler(0, 270, 0)), ("up", Quaternion.Euler(-80, 0, 0)), ("down", Quaternion.Euler(75, 0, 0)) };
             foreach (var (spot, at) in spots)
                 foreach (var (way, turn) in ways)
                 {
+                    if (only != null && Array.IndexOf(only, spot) < 0)
+                        continue;
                     camera.transform.SetPositionAndRotation(at, turn);
                     camera.Render();
                     RenderTexture.active = target;

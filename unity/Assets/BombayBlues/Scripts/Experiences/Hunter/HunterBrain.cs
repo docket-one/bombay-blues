@@ -35,8 +35,8 @@ namespace BombayBlues.Experiences
         bool Rival => Hunter(m_Me) != (m_Match.You != null && Hunter(m_Match.You));
         // Night Shift's own get better night by night.
         float Clever => !Rival ? 0.5f : m_Match.Rule.Mode != HunterMode.NightShift ? m_Match.Rule.Clever : Mathf.Clamp01(s_Nights[m_Match.Rule.Night - 1] * (0.5f + m_Match.Rule.Clever));
-        // The second building starts over with two at once, so each of those is a little slower to notice.
-        static readonly float[] s_Nights = { 0f, 0.15f, 0.35f, 0.5f, 0.1f, 0.2f, 0.3f, 0.35f };
+        // Each building starts over with two at once, so each of those is a little slower to notice.
+        static readonly float[] s_Nights = { 0f, 0.15f, 0.35f, 0.5f, 0.1f, 0.2f, 0.3f, 0.35f, 0.1f, 0.2f, 0.3f, 0.35f };
         float Sight => m_Me.Hunts ? Mathf.Lerp(10f, 28f, Clever) : 34f;
         // Everybody can run equally fast; only the cleverest run as fast as they can all the time.
         float Pace => m_Me.Hunts ? Mathf.Lerp(0.84f, 0.92f, Clever) : Mathf.Lerp(0.84f, 1f, Clever);

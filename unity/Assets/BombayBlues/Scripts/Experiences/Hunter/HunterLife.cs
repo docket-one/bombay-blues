@@ -9,6 +9,8 @@ namespace BombayBlues.Experiences
     {
         Punched = 1, NeckStretched, Slammed, Stabbed, HeadSawn, HeadBitten, Hammered, ThrownAtWall, ArmsThenKilled, PulledInHalf, SawnInHalf, SawInside,
         ArmByArm, SlicedInAir, Skewered, Infected, Shapeshifter, IntoAnother, ManyAtOnce, Shark, Screamer, Bear, LittleOne, Dynamite, Statue, FallingDoor, Shutter,
+        // After the founder's 27: through the hoop, at the school.
+        Dunked,
     }
 
     // What a body can take, what shows on it, and what its face makes of it all.

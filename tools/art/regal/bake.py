@@ -1,5 +1,5 @@
 # Run by light.py: light on every wall (one picture), on every small thing (its corners) and in the air (a box of points).
-import time; T0 = time.time(); SIZE = 2048; PAD = 2
+import time; T0 = time.time(); SIZE = globals().get('FINE', 2048); MANY = globals().get('PARTS', 3); PAD = 2  # FINE: points across the light picture; PARTS: rooms drawn apart
 def pack(S):  # every flat piece gets its own rectangle, tallest first, in rows
     D = np.array([(np.linalg.norm(q[0][1] - q[0][0]) + np.linalg.norm(q[0][2] - q[0][3]), np.linalg.norm(q[0][3] - q[0][0]) + np.linalg.norm(q[0][2] - q[0][1])) for q in S]) / 2; turn = D[:, 1] > D[:, 0]; D = np.where(turn[:, None], D[:, ::-1], D); den = 40.
     while True:
@@ -58,9 +58,9 @@ def pieces(S, lm, lit):
     P = np.array([q[0] for q in S]); n = np.cross(P[:, 2] - P[:, 0], P[:, 3] - P[:, 1]); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9); k = len(S); one = lambda a: np.repeat(np.asarray(a, float).reshape(k, 1, -1), 4, 1)
     V = np.concatenate([swap(P), swap(one(n)), np.array([q[1] for q in S]), one([q[2] for q in S]), one([q[3] for q in S]), lm if lm is not None else np.full((k, 4, 2), -1.), lit.reshape(k, 4, 3) if lit is not None else np.zeros((k, 4, 3))], -1).astype('<f4'); room = ROOM(P.mean(1)); return V, room
 with open(f'{OUT}/{PLACE}.bytes', 'wb') as f:
-    A_ = [pieces(WALLS, LM, None), pieces(THINGS, None, TL)]; f.write(np.array([6], '<i4').tobytes())
+    A_ = [pieces(WALLS, LM, None), pieces(THINGS, None, TL)]; f.write(np.array([2 * MANY], '<i4').tobytes())
     for V, room in A_:
-        for k in range(3): q = V[room == k]; f.write(np.array([len(q)], '<i4').tobytes()); f.write(q.tobytes())
+        for k in range(MANY): q = V[room == k]; f.write(np.array([len(q)], '<i4').tobytes()); f.write(q.tobytes())
     S = np.array(SOLID); f.write(np.array([len(S)], '<i4').tobytes()); f.write(swap(S).astype('<f4').tobytes()); R = np.array(RAMPS, '<f4'); f.write(np.array([len(R)], '<i4').tobytes()); f.write(R.tobytes())
     f.write(np.array(DIM, '<i4')[[0, 2, 1]].tobytes()); f.write(swap(LOW).astype('<f4').tobytes()); f.write(AL.transpose(1, 2, 0, 3).astype('<f4').tobytes())  # x fastest, then up, then along
 print('done', round(time.time() - T0), 's', os.path.getsize(f'{OUT}/{PLACE}.bytes'))
