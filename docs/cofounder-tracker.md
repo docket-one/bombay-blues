@@ -97,4 +97,11 @@ Both are done: see the next session.
 - Blockers and phone tests: founder still owns Android verification. CF-001 through CF-004 remain outstanding; no new Android request was created. Immersive 3D moving-edge work remains founder-owned per the correction above.
 - Next: keep this merged checkout as the co-founder baseline, then choose the next product task after confirming the founder's latest lane and avoiding the in-progress Immersive 3D work.
 
+## 2026-12-28 | lane/cofounder | no code revision
+
+- Environment check: the user does not have Unity installed. This checkout has no `unity/Builds` directory or APK, so the Unity app cannot be launched from VS Code alone.
+- Checks: founder status was refreshed; no source files changed, no Unity tests ran, and no Android build or phone test was attempted.
+- Blocker: install Unity Hub with Unity 6000.6.8f1, or obtain a founder-produced APK. Android build and phone verification remain founder-only.
+- Next: after Unity is available, open `unity/` as the Unity project and use VS Code for editing and terminal commands; otherwise use a supplied APK on an Android device.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android requests and next action.
