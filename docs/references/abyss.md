@@ -1,6 +1,6 @@
 # Abyss: deep-sea survival
 
-Research record for game 02. Checked 28 December 2026. **Single player.** Roadmap line: "Air running out, something large below." Nothing is built. The design below is a proposal for the founder.
+Research record for game 02. Checked 28 December 2026. **Single player.** Roadmap line: "Air running out, something large below." A [first look](../../reports/screens/abyss/look-1.jpg) exists as still pictures; nothing plays. The design below is a proposal for the founder.
 
 ## What Abyss is
 
@@ -89,6 +89,21 @@ Seated, head turning only, like our phone tracks. The cabin stays still; the sea
 ## Phone budget
 
 150,000 triangles in view, nothing see-through covering the view, 60 frames a second. Deep water helps: beyond about 40 m there is nothing to draw. Fog is worked out in each surface's own shading, not laid over the picture. Lamp light is one cone in the shader, with no live shadows, which is where we will look worse than the benchmark.
+
+## Our first look against the footage, 28 December
+
+[Our look](../../reports/screens/abyss/look-1.jpg): the reef, the freighter, and the Long One ahead and to your right, all from the pilot's seat. Compared with the [32-minute VR film](https://www.youtube.com/watch?v=c7-VqL78QsI) at 4:00, 16:00 and 18:00. **These are still pictures made on the PC. Nothing moves, plays or makes a sound yet.**
+
+| | Subnautica in VR | Ours |
+| --- | --- | --- |
+| The seat | Wheel, arms and frame fill the lower third | As strong: stick, gloved hand, live-looking dials, claws outside. Readings are real dials, not a floating overlay |
+| The sea | Sun shafts, colour by depth | Close. Shafts, light ripples on the sand, blue at 78 m, black at 899 m |
+| Sea life and plants | Dense, many kinds, detailed close up | **Clearly worse.** Kelp, two kinds of fish, fans and sponges; rocks are too smooth and bare |
+| The wreck | Detailed inside and out | **Worse close up.** Good shape and size at 35 m; plain plates and an empty inside |
+| Lamp light | Real shadows | **Worse.** No shadows |
+| The big creature | A monster with a face | Different on purpose. Striking, but its swimming bells still look too much like beads |
+
+Triangles in view, whole scene counted: reef 144,146, wreck 88,538, Long One 97,310, against a budget of 150,000. The reef leaves almost no room, so more life there means thinner detail far away. Frame rate on the phone hasn't been measured. The murk is worked out in six steps for every point on the screen, which is the first thing to check for heat.
 
 ## What decides whether it is good
 
