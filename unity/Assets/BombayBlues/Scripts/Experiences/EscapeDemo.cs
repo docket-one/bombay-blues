@@ -9,15 +9,16 @@ using UnityEngine.InputSystem;
 
 namespace BombayBlues.Experiences
 {
-    // One authored panorama, a quiet seat and optional explicit controls. This never changes head pose.
+    // A real three-dimensional place, a quiet seat and optional explicit controls. This never changes head pose.
     public class EscapeDemo : Demo
     {
         const float CardDistance=2.2f, DockDistance=1.65f;
         [SerializeField] string m_Place;
         [SerializeField] string m_Where;
         [SerializeField] BBAmbience m_Ambience;
-        [SerializeField] ParticleSystem m_Rain;
         [SerializeField] string[] m_Guide;
+        [SerializeField] string m_Hint;
+        [SerializeField] EscapeLife m_Life;
         RectTransform title,dock,options;
         TMP_Text status,viewCue;
         BBButton controls,audio,rain,pause,guide;
@@ -31,11 +32,14 @@ namespace BombayBlues.Experiences
             services=core;
             var head=core.Head;
             var yaw=head.eulerAngles.y;
-            state=new ScenicQuietState(m_Rain!=null,m_Guide?.Length??0);
+            state=new ScenicQuietState(m_Life!=null&&m_Life.HasRain,m_Guide?.Length??0);
             source=m_Ambience!=null?m_Ambience.GetComponent<AudioSource>():null;
-            title=BB.Canvas("Place title",transform,new Vector2(505,126),CardDistance,BBTheme.Surface);
-            BB.Text("Name",title,m_Place,BBTheme.Type.LargeTitle,new Vector2(0,18),new Vector2(490,54),BBTheme.OnSurface);
-            BB.Text("Location",title,m_Where,BBTheme.Type.Callout,new Vector2(0,-30),new Vector2(460,30),BBTheme.AccentText);
+            var hinted=!string.IsNullOrEmpty(m_Hint);
+            float up=hinted?18:0;
+            title=BB.Canvas("Place title",transform,new Vector2(505,hinted?162:126),CardDistance,BBTheme.Surface);
+            BB.Text("Name",title,m_Place,BBTheme.Type.LargeTitle,new Vector2(0,18+up),new Vector2(490,54),BBTheme.OnSurface);
+            BB.Text("Location",title,m_Where,BBTheme.Type.Callout,new Vector2(0,-30+up),new Vector2(460,30),BBTheme.AccentText);
+            if(hinted)BB.Text("Hint",title,m_Hint,BBTheme.Type.Callout,new Vector2(0,-50),new Vector2(480,30),BBTheme.OnSurfaceVariant);
             Place(title,head.position,yaw,11f,CardDistance);
             title.gameObject.SetActive(false);
             StartCoroutine(TitleCard());
@@ -60,6 +64,7 @@ namespace BombayBlues.Experiences
             guide=BB.Button("Guide",options,"Start guide",BBButton.Variant.Outlined,new Vector2(115,-69),AdvanceGuide,width:210);
             guide.Interactable=(m_Guide?.Length??0)>0;
             options.gameObject.SetActive(false);
+            if(m_Life!=null)m_Life.Enter(core);
             Apply();
             Debug.Log("[Escape] "+m_Place+" entered in 3DoF");
         }
@@ -68,7 +73,7 @@ namespace BombayBlues.Experiences
         {
             yield return new WaitForSecondsRealtime(.6f);
             if(!opened&&!leaving)BBFade.Show(title.gameObject);
-            yield return new WaitForSecondsRealtime(3.1f);
+            yield return new WaitForSecondsRealtime(string.IsNullOrEmpty(m_Hint)?3.1f:4.6f);
             if(title!=null&&title.gameObject.activeSelf)BBFade.Hide(title.gameObject);
         }
 
@@ -80,6 +85,7 @@ namespace BombayBlues.Experiences
             if(pad==null)return;
             if(pad.buttonEast.wasPressedThisFrame){Leave();return;}
             if(pad.buttonSouth.wasPressedThisFrame && !GazePointer.IsInteractive(services.Gaze.Target)){ToggleOptions();return;}
+            if(pad.rightTrigger.wasPressedThisFrame&&m_Life!=null)m_Life.Act();
             if(!opened)return;
             if(pad.buttonWest.wasPressedThisFrame)CycleSound();
             if(pad.buttonNorth.wasPressedThisFrame)AdvanceGuide();
@@ -113,13 +119,12 @@ namespace BombayBlues.Experiences
         void Apply()
         {
             if(source!=null)source.volume=focused&&!suspended?state.Gain:0;
-            if(m_Rain!=null)
+            if(m_Life!=null)m_Life.Apply(focused&&!suspended&&!state.Paused,focused&&!suspended?state.Gain:0);
+            // Pausing holds the drops where they are; only the choice itself changes how many there are.
+            if(state.HasRain)
             {
-                float rate=focused&&!suspended?state.RainRate:0f;
-                var emission=m_Rain.emission;
-                emission.rateOverTimeMultiplier=rate;
-                if(rate>0f){if(!m_Rain.isPlaying)m_Rain.Play(true);}
-                else if(m_Rain.isPlaying||m_Rain.particleCount>0)m_Rain.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+                m_Life.Rain(state.RainLevel);
+                if(m_Ambience!=null)m_Ambience.Rain=state.RainLevel*.85f;
             }
             audio.Text="Sound "+Level(state.Sound);
             if(rain!=null)rain.Text="Rain "+Level(state.Rain);
@@ -128,8 +133,8 @@ namespace BombayBlues.Experiences
             if(state.GuideIndex>=0)
                 viewCue.text=(state.GuideIndex+1)+" / "+m_Guide.Length+"   "+m_Guide[state.GuideIndex];
             else
-                viewCue.text=state.Paused?"Sound and moving rain are paused. You can still look around.":"Look wherever you like. The guide is optional.";
-            status.text=state.HasRain?"Pad: A options · X sound · Y guide · LB rain · B Home":"Pad: A options · X sound · Y guide · B Home";
+                viewCue.text=state.Paused?"Sound and movement are paused. You can still look around.":"Look wherever you like. The guide is optional.";
+            status.text=state.HasRain?"Pad: A options · RT touch · X sound · Y guide · LB rain · B Home":m_Life!=null?"Pad: A options · RT touch · X sound · Y guide · B Home":"Pad: A options · X sound · Y guide · B Home";
         }
 
         static string Level(int value)=>value==ScenicQuietState.Off?"off":value==ScenicQuietState.Gentle?"soft":"full";
@@ -146,7 +151,7 @@ namespace BombayBlues.Experiences
         {
             StopAllCoroutines();
             if(source!=null)source.volume=0;
-            if(m_Rain!=null)m_Rain.Stop(true,ParticleSystemStopBehavior.StopEmittingAndClear);
+            if(m_Life!=null)m_Life.Exit();
             services=null;
         }
 

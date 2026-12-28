@@ -17,6 +17,9 @@ Follow [AGENTS.md](AGENTS.md) every session. Run `python tools/founder_status.py
 4. `docs/design.md` is law. Change the doc first, then the code. Rooms are rich in every direction (design.md 3.2a).
 5. Only stable work goes to `main`. Fixes carry forward; unused code is deleted; new code replaces old code for the same job.
 6. Fallbacks for anything that can fail or bottleneck (hands not seen, ARCore missing, network, heat, DRM).
+7. Study before you copy (24 Dec 2026). Before building anything inspired by an existing app or game, check its video, images and
+   reviews and write its record in `docs/references/`: what people like and dislike, features, world and story, play time, pace against real footage, controls,
+   and what we take or do better. No record, no build. Keep the record up to date.
 
 Standing decisions: no developer mode, Shizuku or helper apps; no browsers; no OEM or OTT partnerships; the core app is
 free; no telemetry without consent; wake word "Hey Bombay"; Home runs in 3DoF; Android first, iOS 16 minimum.

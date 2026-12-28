@@ -92,6 +92,16 @@ Shown in the library as "Sintel (trailer) · Blender Foundation, CC BY 3.0".
   modern_ceiling_lamp_01, brass_candleholders, potted_plant_01, potted_plant_02, potted_plant_04,
   brass_vase_01, ceramic_vase_01, ceramic_vase_03, hanging_picture_frame_01, wine_bottles_01.
 
+## Songs from dig.ccMixter
+
+Played quietly in the background, credited on each title's menu. Converted to Ogg Vorbis, trimmed and levelled.
+The whole library of 32, with every song's credit and sources, is in `design/music/`; only these are in the app:
+
+- Drone Racer, Monsoon: "Drive" by Alex, https://ccmixter.org/files/AlexBeroza/43098, CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Uses "Drive (Original RumbleStep Mix)" by cdk (CC BY 3.0).
+- Drone Racer, Kites: "Spinnin'" by Alex, https://ccmixter.org/files/AlexBeroza/32423, CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Uses "Sticky Bumps (featuring Debbizo)" by spinningmerkaba (CC BY 3.0).
+- Drone Racer, Works: "Reusenoise  (DNB Mix)" by spinningmerkaba, https://ccmixter.org/files/jlbrock44/56531, CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Uses "Last Minute Blues synth 80 bpm" by reusenoise (CC BY 3.0), "Last Minute Blues synth sequence 80 bpm" by reusenoise (CC BY 3.0), "Last Minute Blues x0x bass 80 bpm" by reusenoise (CC BY 3.0).
+- the Dome: "Toward Isolation" by onlymeith, https://ccmixter.org/files/onlymeith/37438, CC BY 3.0 (http://creativecommons.org/licenses/by/3.0/). Uses "Spatial voyage from A to B" by Hans Atom (CC BY 3.0).
+
 ## UnityMeshSimplifier (editor only)
 
 - https://github.com/Whinarn/UnityMeshSimplifier, v3.1.1, MIT licence, Copyright (c) 2017-2021 Mattias Edlund.

@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Sky
-  m_Shader: {fileID: 4800000, guid: c9002a2dc5b7ee2478b31edb6c6052ac, type: 3}
+  m_Shader: {fileID: 4800000, guid: 7135afaa2afedb04f898ea0b9c380cef, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -22,17 +22,12 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs:
-    - _MainTex:
-        m_Texture: {fileID: 2800000, guid: 8a2bffbf2f07d924e966bccd1d52688c, type: 3}
-        m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
+    m_TexEnvs: []
     m_Ints: []
-    m_Floats:
-    - _Dim: 0
-    - _Exposure: 1
-    - _Yaw: -55
+    m_Floats: []
     m_Colors:
-    - _Tint: {r: 1, g: 1, b: 1, a: 1}
+    - _CloudDark: {r: 0.22, g: 0.26, b: 0.29, a: 1}
+    - _CloudLit: {r: 0.5, g: 0.55, b: 0.57, a: 1}
+    - _River: {r: 0, g: 1, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -17,7 +17,7 @@ namespace BombayBlues.Experiences
         public int Rain { get; private set; }
         public int GuideIndex { get; private set; }=-1;
         public float Gain => Paused?0f:Sound==Natural?.82f:Sound==Gentle?.43f:0f;
-        public float RainRate => Paused?0f:Rain==Natural?820f:Rain==Gentle?270f:0f;
+        public float RainLevel => Rain==Natural?1f:Rain==Gentle?.4f:0f;
         public void TogglePause()=>Paused=!Paused;
         public void CycleSound()=>Sound=(Sound+1)%3;
         public bool CycleRain()

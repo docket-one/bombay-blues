@@ -86,6 +86,27 @@ Every environment, Home and each experience, is furnished all the way around, no
 - **Sources:** real-looking pieces come from CC0 libraries (Poly Haven) or our own art, restyled to our palette (4.2) and lit by our warm lamps; credited in THIRD_PARTY_NOTICES. No mismatched stock styles in one room.
 - **Each build report** says what is in every direction, with screenshots ahead, left, right, behind, up and down in `reports/screens/`.
 
+### 3.2b Escapes are real places, never pictures (founder rule, 24 Dec 2026: "for escape i dont want still images but real content")
+
+- **No photograph, panorama or painted backdrop**, near or far. Land, sea, cloud, sky, plants and weather are geometry and shaders, so each has its own depth in each eye.
+- **The place moves by itself:** at least one large thing (sea, waterfalls, cloud) and one small thing (embers, grass, flags) move in every quarter. Pausing holds them where they are.
+- **Something within reach answers a hand.** Contact, not only a pinch from afar; it moves as hard as it was struck and makes its own sound. Head-aim with a tap, and the gamepad's right trigger, do the same.
+- **Budget:** at most 150,000 triangles and 20 draw calls an eye before the interface, reported by `EscapeShots` until the phone gives a measured ceiling.
+- **Downside we accept:** generated land and plants are less detailed close up than scanned models or a photograph.
+
+### 3.2c The Dome (co-founder, 24 Dec 2026)
+
+A great hall whose inside is one screen. Record: [dome-show](references/dome-show.md).
+
+- **The hall is always there.** The rim, seats, aisles and stage stay still and in view, so the eye has scale and a steady anchor however fast the screen moves. Your head is never moved.
+- **Small, then everything.** A show opens as a small picture in the dark and grows to fill the dome.
+- **The screen lights the room:** seats, walls, stage and beams are lit by the picture itself, from the side it is on, and the stage floor reflects it. This holds for your own videos too.
+- **It is your own private show.** The seats are empty and properly made: padded, stitched, with armrests and number plates, and aisles with small warm lights. No people (co-founder: crude figures "ugly"; "keep the seats empty, just ensure proper seats").
+- **The show leaves the screen:** beams, lasers, sparks and lanterns cross the hall. A pinch throws sparks from where you point. *Calm* tones all of it down.
+- **Any video on the phone can fill it.** Flat films keep their full picture in front; only colour is spread beyond its edges. Black bars are cut. The file is never changed.
+- **Sound belongs to the hall:** it stays with the stage as you turn, with deep bass and a short tail.
+- **No flashing:** the whole screen never pulses faster than three times a second. *Calm* halves the speed and takes the pulse out.
+
 ### 3.3 The home layout
 
 **Version 2 (Bible V3 BB-01/BB-02), replacing the two-window layout below:**
@@ -209,6 +230,8 @@ Every input answers on the **next frame**, with the same three layers: **visual*
 
 **Hands in every mode (founder rule, 11 Dec 2026: "i should have hand gesture access in all modes, VR and XR").** The hand cursor and every gesture in this section work the same in VR (3DoF and 6DoF) and in XR ("Your room", passthrough, AR experiences): pinch, drag, palm menu, grab, throw. No mode turns hands off or leaves only head-aim; head-aim stays the fallback only while no hand is seen. A mode that can't yet give hands at the R2 rate (25 updates a second or more) is not finished.
 
+**A simple Bluetooth controller can do everything too (user, 24 Dec 2026: "when people dont want to use hand controls (that are primary controls for the app)").** Hands stay primary in every app and game. A controller with two sticks, a D-pad, A B X Y, bumpers and triggers must also reach every menu and play every game start to finish. Picking one up takes over at once and putting it down gives the hands back, with no setting to change. Hints name the controls in use. Never need a button beyond those.
+
 **The hand is the cursor (founder rule, 8 Dec 2026).** Menus are never navigated by turning the head while a hand is seen. Raise a hand and a cursor appears on the windows; move the hand to move it, pinch to click, pinch and hold to drag or scroll. Head-aim exists only as the automatic fallback when no hand is seen (see the table). The cursor must feel steady and exact, so these rules are fixed (values in `interaction.*`):
 
 - **Ray (9 Dec, founder: "its not predictable or linear for me to control - not sure what orientation of hand it works with"):** from the hand camera through the **palm centre** (the wrist and the four knuckles), then tilted up `interaction.rayLiftDeg` (15°). So **the cursor sits just above your hand, as you see it**: move the hand 10° right and the cursor moves 10° right, in a straight line, whatever way the hand is turned, how far away it is or whether it pinches. This uses only where the hand is in the camera image, which the model reads precisely. It no longer uses the hand's distance or the fingertips: with one camera the distance is guessed from how big the palm looks, so turning the hand (the palm looks smaller) made the old shoulder ray swing with no hand movement, and the fingertips move as the hand turns or pinches.
@@ -313,6 +336,11 @@ If the motion doesn't answer a question — where did this come from, did my act
 ### 7.3 VR-specific motion rules
 
 - **Never move the camera.** Not for transitions, cutscenes, or "flying" to a menu. The only things that move your viewpoint are your head and, inside a game, a motion you start yourself (the roller coaster, which has its own comfort settings).
+- **Flying games move the world, not the head**, and only while you fly.
+- **A drone's camera is bolted to the drone.** By default the view takes every degree of its roll, pitch, yaw and knocks (*Camera: Fixed*). *Camera: Steady* is the same flight with the horizon held level. The system's Reduce motion always means Steady, and the vignette stays on in both. Fixed is much more likely to make a new player queasy: that is the price of the real thing, so Steady is one press away in the same menu.
+- **Craft obey physics.** Nothing moves a drone but its propellers, which push only along its own up axis, gravity, the air and what it hits. Level it can only rise or fall; it must tilt to travel, and tilted it sinks without more throttle. It keeps its momentum, its height is never held for you, and a clipped propeller spins it round. No scripted speed, no steering on rails. Helpers may move the sticks (*Flying: Easy*), never the drone.
+- **Few rings, one arrow** (co-founder, 24 Dec 2026). A race has two checkpoints a lap and the finish line, not a trail of hoops. A small arrow at the top of the flight display points along the route, bends round corners before you reach them, and shows the distance to the next checkpoint.
+- **Every flying game has Freestyle:** one player, no rings, rivals, laps or clock. A crash puts you back where you were, not at a gate.
 - **Don't animate depth toward the face.** Panels approach no faster than 0.5 m/s and never come nearer than 0.6 m. Fast motion at the eyes triggers a flinch.
 - **Large things move slowly; small things move quickly.** A full window takes the long end of its range, and a chip takes the short end.
 - **Nothing loops in your reading area.** The only ambient motion in system UI is the environment itself (clouds, water, city lights) and the voice orb while listening.
@@ -386,6 +414,14 @@ Every UI sound is built from one sound: a **bubble**, a sine whose pitch rises a
 - Respect the phone's silent mode and a separate "UI sounds" switch in Quick settings. Sound never carries information alone: every sound has a visual twin.
 - **Haptics:** the phone is in the headset against your face, so no vibration for UI. The only exception is the countdown "Go" (one short, light pulse), and it can be turned off.
 - To change a sound, edit `design/sounds/synth_ui_sounds.py`, run it, listen on the phone in the headset, then commit both the script and the WAVs.
+
+### 9.3 Sound in games
+
+- **What moves the player makes its sound live** (motors, wind), so it follows the hand with no delay. Everything else is a file.
+- **Every place has three layers:** its own air (rain, birds, wind in steel), its song, and what happens to you. Effects always win: a crash or a big moment pushes the song down for about a second.
+- **Others are heard from where they are**, with their pitch falling as they pass.
+- **Music is background.** It starts low (3 of 10), under the motors and the place. Its level, 0 to 10, is set with - and + in the menu or the D-pad in play, and one setting serves every title. It drops back behind a wall when you pause. No effect depends on the music being on.
+- **Songs must be free to ship in a game:** the licence says so in writing, the artist is named in the game's menu, and the record is in `unity/THIRD_PARTY_NOTICES.md`. "No copyright" channels usually cover videos only.
 
 ## 10. Comfort and accessibility (overrides everything above)
 

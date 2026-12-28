@@ -45,7 +45,7 @@ MonoBehaviour:
     Requirements:
       SixDof: 1
       Passthrough: 1
-      Hands: 1
+      Hands: 2
       ScanSurfaces: 0
   - Id: escape-beach
     Title: Starlit Beach
@@ -59,7 +59,7 @@ MonoBehaviour:
     Requirements:
       SixDof: 1
       Passthrough: 1
-      Hands: 1
+      Hands: 2
       ScanSurfaces: 0
   - Id: escape-himalaya
     Title: Himalaya Sunrise
@@ -73,7 +73,7 @@ MonoBehaviour:
     Requirements:
       SixDof: 1
       Passthrough: 1
-      Hands: 1
+      Hands: 2
       ScanSurfaces: 0
   - Id: calm-preview
     Title: Calm Garden

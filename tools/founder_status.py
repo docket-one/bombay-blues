@@ -12,7 +12,7 @@ def git(*args):
 
 def report():
     git("fetch", "origin", "--prune", "+refs/heads/*:refs/remotes/origin/*")
-    for owner, branch in [("founder", "lane/qa-device"), ("cofounder", "lane/cofounder")]:
+    for owner, branch in [("founder", "lane/founder"), ("founder", "lane/qa-device"), ("cofounder", "lane/cofounder")]:
         path = f"docs/{owner}-tracker.md"
         ref = f"origin/{branch}"
         if not git("branch", "-r", "--list", ref):
