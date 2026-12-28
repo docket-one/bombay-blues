@@ -10,6 +10,20 @@ What was asked for: thrill first (racing drones, stunts, race POV), standalone, 
 - GFC takes Clubhouse's slot and Hunter Inbound takes Wildwater's. Clubhouse is on hold and Wildwater is dropped from the launch; nothing already made is deleted.
 - Dead Signal is now a long zombie survival shooter with checkpoints. The founder asked for plots from fan fiction: we study what makes popular ones work, but the story, people and places are our own, since those stories belong to their writers.
 
+## The founder's verdict on quality, 28 December 2026
+
+In their words: "only night racer and dome are good enough. GFC is certainly not. Drone Racer needs improvement. Hunter inbound even v1 is not ready." This stands above every state in the tables below.
+
+| Product | Verdict | What is already noted for it |
+| --- | --- | --- |
+| Night Circuit | Good enough | Not on a phone yet |
+| The Dome | Good enough | Phone check CF-004 is waiting |
+| Drone Racer | Needs improvement | [One way to fly, stronger acceleration](references/drone-racing.md), not built |
+| GFC | Not good enough | [Bodies, faces and movement](references/gfc.md), not built |
+| Hunter Inbound | Not even a first version | Hands, walking, heat and frame rate on the phone; no online play |
+
+Night Circuit and the Dome are the bar for the others. What exactly falls short in the other three is still to be asked; the last column is only what was written down before.
+
 ## The games
 
 | # | Game | The thrill | Players | Owner | State | Order |
