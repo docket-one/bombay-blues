@@ -43,6 +43,9 @@ namespace BombayBlues.Experiences
         HunterMover Mover => m_Me.Mover;
         Vector3 At => m_Me.At;
 
+        // It has somewhere to go.
+        public bool Going => m_Going;
+
         public void Forget() => (m_Mark, m_Lost, m_Going, m_Many, m_Wait, m_Notice, m_Run, m_Heard) = (null, 99f, false, 0, 0f, 0f, 0f, m_Match.Time);
 
         // Everybody knows for a moment where everybody is.
@@ -181,6 +184,9 @@ namespace BombayBlues.Experiences
         {
             var patience = m_Me.Kind == "Chhota" ? 1.5f : Mathf.Lerp(1.5f, 5f, Clever);
             m_Sprint = true;
+            // It wants monkeys. What it took by mistake is thrown away, or it would carry the last piece about all night.
+            if (Mover.Thing != null && m_Press <= 0f)
+                (ask.Move.Throw, m_Press) = (true, 1f);
             if (m_Full > 0f)
             {
                 // It has just had one. It strolls, and the others get away.
@@ -459,7 +465,11 @@ namespace BombayBlues.Experiences
                 {
                     if (m_Plan <= 0f)
                     {
-                        Go(thing.transform.position);
+                        // The last steps right up to it: where a path ends may be an arm's length short.
+                        if (Vector3.Distance(thing.transform.position, At) < 2.2f && match.Clear(At, thing.transform.position + Vector3.up * 0.3f))
+                            Straight(thing.transform.position);
+                        else
+                            Go(thing.transform.position);
                         m_Plan = 0.7f;
                     }
                     if (Vector3.Distance(thing.transform.position, At) < 1.6f)
@@ -592,7 +602,7 @@ namespace BombayBlues.Experiences
             m_Aloft = aloft ? m_Aloft + dt : 0f;
             if (m_Going)
             {
-                while (m_Next < m_Many && Flat(m_Corners[m_Next] - At).magnitude < 0.55f && Mathf.Abs(m_Corners[m_Next].y - At.y) < 2.6f)
+                while (m_Next < m_Many && Flat(m_Corners[m_Next] - At).magnitude is var off && off < 0.55f && (off < 0.2f || m_Next + 1 >= m_Many || Free(m_Corners[m_Next + 1])) && Mathf.Abs(m_Corners[m_Next].y - At.y) < 2.6f)
                     m_Next++;
                 if (m_Next >= m_Many)
                     m_Going = false;
@@ -631,6 +641,10 @@ namespace BombayBlues.Experiences
             ask.Move.Look = look.normalized;
         }
 
+        // From here straight on to the corner after the next? If not, half a metre short of the next is too soon to turn: it would
+        // climb the side of the stairs, slip off and begin again.
+        bool Free(Vector3 to) => !NavMesh.SamplePosition(At + Vector3.down * Mover.Body.Stand, out var from, 0.6f, NavMesh.AllAreas) || !NavMesh.Raycast(from.position, to, out _, NavMesh.AllAreas);
+
         // Through the middle of a doorway, not along its leaves; a shut one is opened, or broken, on the way.
         Vector3 Through(Vector3 way, ref HunterAsk ask)
         {
@@ -641,11 +655,17 @@ namespace BombayBlues.Experiences
                 Vector3 here = door.transform.InverseTransformPoint(At), there = door.transform.InverseTransformPoint(m_Corners[m_Next]);
                 if (door.Shut && here.z * there.z < 0f && Mathf.Abs(here.x) < 0.8f && Mathf.Abs(here.z) < 1.3f && m_Press <= 0f)
                     Door(ref ask);
-                if (here.z * there.z < 0f && Mathf.Abs(here.x) is > 0.45f and < 1.9f)
+                if (Beside(here, there))
                     return Flat(door.transform.TransformPoint(new Vector3(0f, 0f, here.z * 0.5f)) - At).normalized;
             }
+            foreach (var shutter in m_Match.Place.Shutters)
+                if (Vector3.Distance(shutter.transform.position, At) < 2.9f && Beside(shutter.transform.InverseTransformPoint(At), shutter.transform.InverseTransformPoint(m_Corners[m_Next])))
+                    return Flat(shutter.transform.TransformPoint(new Vector3(0f, 0f, shutter.transform.InverseTransformPoint(At).z * 0.5f)) - At).normalized;
             return way;
         }
+
+        // It wants to the other side, and would run into the frame.
+        static bool Beside(Vector3 here, Vector3 there) => here.z * there.z < 0f && Mathf.Abs(here.x) is > 0.45f and < 1.9f;
 
         // A shut one in the way: opened, or broken.
         bool Door(ref HunterAsk ask)

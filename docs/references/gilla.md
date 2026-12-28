@@ -174,6 +174,18 @@ The yellow Halls: patterned wallpaper, carpet, square ceiling lights. Low corrid
 | **Hunter:** catch | close the hand on somebody | R1 | tap |
 | **Hunter:** strike, bellow | swing a fist; two quick pinches | R2; X | hold; by itself every 45 s |
 
+**Nights that never ended (27 December, bots playing against bots).** Now and then a round at the school ran until its time was up: 2 of the 36 rounds in each of two full test runs, 1 of 91 in a longer trial. What they were seen to do, and the rules that came of it:
+- **Full hands open doors.** Nobody who carried something could open a shut door, so whoever brought a piece to the desk stood before it. Now you walk into it and it opens; a monster batters it with its shoulder.
+- **A monster keeps nothing.** One picked up the last piece by mistake and carried it about for the rest of the night. The computer's monsters throw away at once whatever isn't a monkey.
+- **What is offered can be taken.** The game named a piece ("A reel") that the arm was a hand's breadth too short for. Four monkeys stood round the last one, closing their hands, until time was up. A hand that closes on what was offered now gets it.
+- **The hand looks for itself.** The physics engine now and then didn't find a piece that was there: a monkey stood on it, looked at it, and was offered nothing. The game knows where everything lies, so the hand asks it as well.
+- **A piece nobody manages to take goes back** to where it lay at first, after a friend has been at it, or right under it, for 6 seconds.
+- **One thing, one hand; one monkey, one monster.** Two could take the same one at the same moment, and the second then stood there holding somebody who was long gone.
+- **A net under it all.** One of the computer's own that wants to get somewhere and hasn't moved two steps in ten seconds goes on from the nearest open spot. You may see one vanish, but only one that was stuck. It never happens to you.
+- **Nobody hangs in a gap.** A monster fell into the corner under a staircase and stayed there, falling, for 100 seconds. Whoever is in the air and doesn't move for 0.7 seconds is put on the nearest floor.
+- **Round a corner, not across it:** bots turned half a metre before the foot of a staircase, slipped off its side and began again. A corner counts as passed only when the way to the next one is free.
+- **Through the middle of a shutter's frame,** as through a door's: bots ran up its edge again and again.
+
 **Your real hands (the founder, 26 December: "i want to play with hand controls and do actual hand walking and killing").** Until now the camera only read signs from your hands, and the arms on screen moved by themselves. Now, whenever the camera sees a hand, that arm is yours:
 - **Arms:** the hand on screen lies in exactly the direction of your own, so it covers it, and as far off as the body's longer arms take it. (At first it was scaled from the shoulder; a monster's hand then hung far below yours.)
 - **Walking:** pull with your hand, open or closing, and the body goes (see "A pull is an arm coming down"). One pull is one footfall, or one thump. The arm on screen stays where your own hand is; at first it stood on the floor meanwhile, and went out of your view at each pull. No arm moves by itself.

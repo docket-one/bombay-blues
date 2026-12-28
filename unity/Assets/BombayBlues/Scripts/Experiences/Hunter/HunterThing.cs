@@ -14,6 +14,9 @@ namespace BombayBlues.Experiences
         // Where it last lay in anybody's reach, and for how long it hasn't.
         [NonSerialized] public Vector3 Good;
         [NonSerialized] public float Lost;
+        // Where it was put at the start of the night, and for how long somebody has stood by it and not got it.
+        [NonSerialized] public Vector3 First;
+        [NonSerialized] public float Missed;
         Vector3 m_At;
         Quaternion m_Turn;
         bool m_Known;
@@ -32,7 +35,7 @@ namespace BombayBlues.Experiences
             gameObject.layer = HunterMover.Layer;
             transform.SetPositionAndRotation(at, turn);
             Solid.isKinematic = false;
-            (Good, Lost) = (at, 0f);
+            (Good, Lost, Missed) = (at, 0f, 0f);
             (Solid.position, Solid.rotation, Solid.linearVelocity, Solid.angularVelocity) = (at, turn, Vector3.zero, Vector3.zero);
         }
     }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace BombayBlues.Experiences
@@ -167,11 +168,12 @@ namespace BombayBlues.Experiences
                 return;
             }
             var parts = Mathf.Clamp(Mathf.CeilToInt(dt / 0.0125f), 1, 4);
-            var put = m_Back;
+            var (put, was) = (m_Back, At);
             for (var i = 0; i < parts; i++)
                 Move(wish, dt / parts);
-            // Wedged, and put back to the same point again and again: out, onto the nearest floor.
-            m_Wedged = m_Back > put && Now is not (State.Held or State.Posed) ? m_Wedged + dt : Mathf.Max(0f, m_Wedged - 3f * dt);
+            // Wedged, and put back to the same point again and again, or falling and not getting anywhere, as in the corner under
+            // a flight of stairs: out, onto the nearest floor.
+            m_Wedged = (m_Back > put || Now == State.Air && (At - was).sqrMagnitude < 1e-5f) && Now is not (State.Held or State.Posed) ? m_Wedged + dt : Mathf.Max(0f, m_Wedged - 3f * dt);
             if (m_Wedged > 0.7f)
             {
                 m_Wedged = 0f;
@@ -1119,6 +1121,9 @@ namespace BombayBlues.Experiences
         // What the catching hand takes, holds and throws.
         void Carry(in Wish wish, float dt)
         {
+            // Finished off by somebody else, or gone: nothing hangs from this hand any more.
+            if (Victim != null && (Victim.m_Holder != this || Victim.Now != State.Held))
+                Victim = null;
             Swing(wish, dt);
             var press = wish.Grab && !m_WasGrab && m_Stun <= 0f;
             // With no tool in the way, whichever fist you close is the one that takes.
@@ -1143,13 +1148,17 @@ namespace BombayBlues.Experiences
                 goal = m_Prey != null ? m_Prey.At : m_Wanted != null ? m_Wanted.worldCenterOfMass : shoulder + look * new Vector3(-0.1f * m_Out, -0.05f, 0.85f) * m_Size;
                 hand.Loose.Follow(shoulder + Vector3.ClampMagnitude(goal - shoulder, m_Body.Reach * 1.12f), Speed, 8f / Mathf.Pow(m_Size, 0.25f), 0.8f, dt);
                 var close = Vector3.Distance(hand.Loose.At, goal);
-                if (m_Prey != null && close < 0.42f * m_Size)
+                // Somebody else may have been quicker: one thing or one monkey, one hand.
+                if (m_Prey != null && m_Prey.Now is State.Held or State.Posed || m_Prey == null && m_Wanted != null && m_Wanted.isKinematic)
+                    (m_Prey, m_Wanted, m_Reach) = (null, null, 0f);
+                else if (m_Prey != null && close < 0.42f * m_Size)
                 {
                     Victim = m_Prey;
                     m_Prey.Caught(this);
                     m_Reach = 0f;
                 }
-                else if (m_Prey == null && m_Wanted != null && close < 0.36f * m_Size)
+                // What was offered can be had, also when the arm is a little short: at the end of its reach it has it.
+                else if (m_Prey == null && m_Wanted != null && (close < 0.36f * m_Size || m_Reach <= 0f && Vector3.Distance(m_Wanted.worldCenterOfMass, At) < m_Body.Reach * 1.25f + 0.9f * m_Size))
                 {
                     m_Thing = m_Wanted;
                     m_Thing.isKinematic = true;
@@ -1290,24 +1299,33 @@ namespace BombayBlues.Experiences
 
         // What it is looking for: before anything else that lies there. Set by the game.
         public Func<Rigidbody, bool> Seeks;
+        // Everything that can be picked up in the building. The physics engine now and then doesn't find one that is there: the hand was
+        // 12 cm from it, and a search 78 cm wide came back empty.
+        public List<Rigidbody> Lying;
 
         // What it would pick up now.
         public Rigidbody Nearest(Vector3 look)
         {
-            var count = Physics.OverlapSphereNonAlloc(At + look * 0.4f * m_Size, m_Body.Reach * 1.25f, s_Reach, Solid, QueryTriggerInteraction.Ignore);
+            var (from, far) = (At + look * 0.4f * m_Size, m_Body.Reach * 1.25f);
+            var count = Physics.OverlapSphereNonAlloc(from, far, s_Reach, Solid, QueryTriggerInteraction.Ignore);
             Rigidbody best = null;
             var most = 0.1f;
-            for (var i = 0; i < count; i++)
+            void Try(Rigidbody thing)
             {
-                var thing = s_Reach[i].attachedRigidbody;
                 if (thing == null || thing.isKinematic || thing.mass > Weight * 0.6f)
-                    continue;
+                    return;
                 var to = thing.worldCenterOfMass - At;
                 var ahead = Vector3.Dot(to.normalized, look);
                 var score = (1.2f + ahead) / (0.6f + to.magnitude) + (ahead > -0.2f && Seeks != null && Seeks(thing) ? 10f : 0f);
                 if (score > most)
                     (best, most) = (thing, score);
             }
+            for (var i = 0; i < count; i++)
+                Try(s_Reach[i].attachedRigidbody);
+            if (Lying != null)
+                foreach (var thing in Lying)
+                    if (thing != null && thing.gameObject.activeInHierarchy && (thing.position - from).sqrMagnitude < far * far)
+                        Try(thing);
             return best;
         }
 

@@ -39,6 +39,9 @@ namespace BombayBlues.Experiences
         // The Hook's rope.
         public int Rope;
         public Vector3 RopeAt, RopeWay;
+        // The computer's own: where it was when it last got on, and how long ago.
+        internal Vector3 Stood;
+        internal float Stuck;
         internal HunterPlayer Roped;
 
         public HunterMover Mover => IsBeast ? Beast : Monkey;
@@ -127,6 +130,7 @@ namespace BombayBlues.Experiences
         readonly List<(HunterPlayer by, HunterPlayer of, HunterDeath? how)> m_Doomed = new();
         readonly List<(Rigidbody thing, HunterPlayer by, float left, bool strong)> m_Flying = new();
         readonly Dictionary<Rigidbody, HunterThing> m_Things = new();
+        readonly List<Rigidbody> m_Lying = new();
         internal readonly Noise[] Noises = new Noise[24];
         int m_Noise;
         float m_Shown, m_Next;
@@ -143,7 +147,10 @@ namespace BombayBlues.Experiences
             (Place, m_Cast, m_Under, Rule, m_Random) = (place, cast, under, rules, new System.Random(seed));
             place.Tidy();
             foreach (var thing in place.Things)
+            {
                 m_Things[thing.Solid] = thing;
+                m_Lying.Add(thing.Solid);
+            }
             Left = place.Minutes * 60f;
             var night = rules.Mode == HunterMode.NightShift;
             var monsters = rules.Mode switch { HunterMode.Hunt => rules.Monsters > 0 ? rules.Monsters : rules.Monkeys > 5 ? 2 : 1, HunterMode.Shapeshifter => 1, _ => 0 };
@@ -207,6 +214,7 @@ namespace BombayBlues.Experiences
             mover.Top *= Rule.Speed;
             mover.Near = (_, look) => Reach(player, look);
             mover.Seeks = thing => Wanted(player, thing);
+            mover.Lying = m_Lying;
             mover.Under = (_, at) => Struck(player, at);
             mover.Thrown += (_, thing) => Threw(player, thing);
             mover.Heard += (sound, at, force) => Moved(player, sound, at, force);
@@ -252,7 +260,7 @@ namespace BombayBlues.Experiences
                 if (thing.Kind == HunterThing.Sort.Piece && i < need)
                 {
                     thing.gameObject.SetActive(true);
-                    thing.Put(Place.PieceSpots[spots[i++]], Quaternion.identity);
+                    thing.Put(thing.First = Place.PieceSpots[spots[i++]], Quaternion.identity);
                 }
         }
 

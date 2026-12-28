@@ -96,6 +96,7 @@ namespace BombayBlues.Experiences
                     if (grab)
                         Touch(player);
                     Using(player);
+                    Shoulder(player);
                     if (power && player.Rest <= 0f && mover.Now is not (HunterMover.State.Held or HunterMover.State.Tumble) && !mover.Stunned)
                         Do(player);
                     Going(player, dt);
@@ -126,6 +127,28 @@ namespace BombayBlues.Experiences
             Advance(player.Monkey, player, dt);
             if (player.Beast != player.Monkey)
                 Advance(player.Beast, player, dt);
+            if (!player.You)
+                Caught(player, dt);
+        }
+
+        // The computer's own, wanting to get somewhere for ten seconds and not two steps further: caught in something, and out of
+        // the game as long as it is. It goes on from the nearest place where one can walk.
+        void Caught(HunterPlayer player, float dt)
+        {
+            var wants = Now == Phase.Play && player.Free && player.On == null && player.Mover.Victim == null && player.Mover.Now is not (HunterMover.State.Held or HunterMover.State.Posed)
+                && (player.Brain.Going || Rule.Mode == HunterMode.NightShift && player.Prey);
+            // Up and down a wall is not getting on.
+            if (!wants || Vector3.ProjectOnPlane(player.At - player.Stood, Vector3.up).magnitude > 1.6f)
+                (player.Stood, player.Stuck) = (player.At, 0f);
+            if ((player.Stuck += dt) < 10f)
+                return;
+            player.Stuck = 0f;
+            var (best, near) = (Place.Gather, 999f);
+            foreach (var spot in Place.Spots)
+                if (Vector3.Distance(spot, player.At) is var far && far > 2.5f && far < near)
+                    (best, near) = (spot, far);
+            player.Mover.Put(HunterPlace.Floor(best), player.Mover.Yaw);
+            player.Brain.Forget();
         }
 
         // Out of the door, and out of the night.
@@ -383,6 +406,33 @@ namespace BombayBlues.Experiences
                 }
         }
 
+        // With something in its hand nobody can take hold of a door: it is pushed open by walking into it, and a monster batters it.
+        void Shoulder(HunterPlayer player)
+        {
+            if (player.Mover.Thing == null && player.Mover.Victim == null || player.Ask.Move.Way.sqrMagnitude < 0.04f)
+                return;
+            foreach (var door in Place.Doors)
+            {
+                if (!door.Shut || door.Broken)
+                    continue;
+                var off = door.transform.InverseTransformPoint(player.At);
+                if (Mathf.Abs(off.x) > 1.6f || Mathf.Abs(off.z) > 0.5f + 0.6f * player.Mover.Body.Size || off.y is < 0f or > 2.8f || off.z * door.transform.InverseTransformDirection(player.Ask.Move.Way).z > -0.05f)
+                    continue;
+                if (!player.IsBeast)
+                {
+                    door.Toggle();
+                    Heard?.Invoke(Cue.Door, door.Middle, 1f, player);
+                    Hear(door.Middle, 8f, player);
+                }
+                else if (player.Cut <= 0f)
+                {
+                    player.Cut = 0.5f;
+                    Batter(player, door, 1);
+                }
+                return;
+            }
+        }
+
         void Batter(HunterPlayer by, HunterDoor door, int blows)
         {
             door.Blows += blows;
@@ -635,6 +685,15 @@ namespace BombayBlues.Experiences
                 if (thing.Kind != HunterThing.Sort.Piece || !thing.gameObject.activeSelf || thing.Solid.isKinematic || thing.Solid.linearVelocity.sqrMagnitude > 0.3f)
                     continue;
                 var at = thing.transform.position;
+                // Under a cupboard, say, or up in a tree: a friend is at it and can't get it.
+                var tried = false;
+                foreach (var player in Players)
+                    tried |= !player.You && player.Prey && player.Free && Vector3.ProjectOnPlane(player.At - at, Vector3.up).magnitude < 1.5f;
+                if ((thing.Missed = tried ? thing.Missed + 0.5f : Mathf.Max(0f, thing.Missed - 0.25f)) >= 6f)
+                {
+                    thing.Put(thing.First + Vector3.up * 0.1f, Quaternion.identity);
+                    continue;
+                }
                 if (UnityEngine.AI.NavMesh.SamplePosition(at, out var near, 1.6f, UnityEngine.AI.NavMesh.AllAreas) && HunterPlace.Way(Place.Gather, near.position, m_There) && m_There.status == UnityEngine.AI.NavMeshPathStatus.PathComplete)
                     (thing.Good, thing.Lost) = (at, 0f);
                 else if ((thing.Lost += 0.5f) >= 3f)

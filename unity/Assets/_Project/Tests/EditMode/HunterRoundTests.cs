@@ -367,6 +367,227 @@ namespace CardboardXR.Tests
             return match;
         }
 
+        // ---- What nights stalled on, until their time was up ----
+
+        static void Hold(HunterMover mover, Rigidbody thing)
+        {
+            thing.isKinematic = true;
+            typeof(HunterMover).GetField("m_Thing", k_Any).SetValue(mover, thing);
+        }
+
+        static void Take(HunterMover by, HunterMover prey)
+        {
+            typeof(HunterMover).GetProperty("Victim").SetValue(by, prey);
+            prey.Caught(by);
+        }
+
+        // Whoever carried something could not open a door, and stood before it for the rest of the night.
+        [Test]
+        public void FullHandsGetThroughAShutDoor([ValueSource(nameof(s_All))] int which)
+        {
+            var place = Go(which);
+            var match = new HunterMatch(place, m_Cast, m_World, new HunterMatch.Rules { Mode = HunterMode.FreePlay }, 5);
+            for (var t = 0f; t < 20f && match.Now != Phase.Play; t += k_Step)
+                match.Step(k_Step, new HunterAsk { Move = new HunterMover.Wish { Look = Vector3.forward } });
+            var toy = place.Things.First(one => one.Kind == HunterThing.Sort.Toy).Solid;
+            var stuck = new List<string>();
+            foreach (var door in place.Doors)
+            {
+                door.Shut = true;
+                for (var t = 0f; t < 0.5f; t += k_Step)
+                    door.Step(k_Step);
+                Physics.SyncTransforms();
+                match.You.Mover.LetGo(true);
+                match.You.Mover.Put(door.transform.TransformPoint(new Vector3(0f, 0f, -1.4f)), door.transform.eulerAngles.y);
+                Hold(match.You.Mover, toy);
+                var through = false;
+                for (var t = 0f; t < 3f && !through; t += k_Step)
+                {
+                    match.Step(k_Step, new HunterAsk { Move = new HunterMover.Wish { Look = door.transform.forward, Way = door.transform.forward } });
+                    Physics.Simulate(k_Step);
+                    through = door.transform.InverseTransformPoint(match.You.At).z > 0.6f;
+                }
+                if (!through)
+                    stuck.Add($"{door.transform.position}: at {match.You.At}, shut {door.Shut}, holds {match.You.Mover.Thing != null}");
+            }
+            match.End();
+            Assert.IsEmpty(stuck, string.Join("\n", stuck));
+        }
+
+        // The game named a piece that the arm was too short for. Whatever is offered, a closing hand gets.
+        [Test]
+        public void WhatIsOfferedCanBeTaken()
+        {
+            var place = Go(2);
+            var match = new HunterMatch(place, m_Cast, m_World, new HunterMatch.Rules { Mode = HunterMode.FreePlay }, 5);
+            var mover = match.You.Mover;
+            var look = new Vector3(0f, -0.5f, 1f).normalized;
+            void Run(float seconds, bool grab)
+            {
+                for (var t = 0f; t < seconds; t += k_Step)
+                {
+                    match.Step(k_Step, new HunterAsk { Move = new HunterMover.Wish { Look = look, Grab = grab } });
+                    Physics.Simulate(k_Step);
+                }
+            }
+            for (var t = 0f; t < 20f && match.Now != Phase.Play; t += k_Step)
+                match.Step(k_Step, new HunterAsk { Move = new HunterMover.Wish { Look = Vector3.forward } });
+            var toy = place.Things.First(one => one.Kind == HunterThing.Sort.Toy);
+            var (offered, missed) = (0, new List<string>());
+            for (var far = 0.4f; far < 2.2f; far += 0.1f)
+            {
+                mover.LetGo(true);
+                mover.Put(place.transform.TransformPoint(new Vector3(26.3f, 0f, 1f)), 0f);
+                Run(0.4f, false);
+                toy.Put(mover.At + Vector3.forward * far + Vector3.down * (mover.Body.Stand - 0.15f), Quaternion.identity);
+                Physics.SyncTransforms();
+                if (mover.Nearest(look) != toy.Solid)
+                    continue;
+                offered++;
+                Run(0.5f, true);
+                if (mover.Thing != toy.Solid)
+                    missed.Add($"{far:F1} m");
+            }
+            match.End();
+            Assert.Greater(offered, 5);
+            Assert.IsEmpty(missed, string.Join(", ", missed));
+        }
+
+        // The physics engine didn't find a piece somebody stood on. Here it can't: the piece is on a layer it doesn't look at.
+        [Test]
+        public void AHandFindsWhatThePhysicsMisses()
+        {
+            var place = Go(2);
+            var match = new HunterMatch(place, m_Cast, m_World, new HunterMatch.Rules { Mode = HunterMode.NightShift, Alone = true, Night = 9, Clever = 0.5f }, 3);
+            var piece = place.Things.First(one => one.Kind == HunterThing.Sort.Piece && one.gameObject.activeSelf);
+            var mover = match.Players.First(one => one.Prey).Mover;
+            mover.Put(HunterPlace.Floor(place.Gather), 0f);
+            piece.Put(mover.At + new Vector3(0f, -0.4f, 0.4f), Quaternion.identity);
+            piece.gameObject.layer = 0;
+            Physics.SyncTransforms();
+            Assert.AreEqual(piece.Solid, mover.Nearest(new Vector3(0f, -0.7f, 0.7f)));
+            Assert.IsNull(mover.Nearest(new Vector3(0f, 0f, -1f)), "behind it, out of reach");
+            match.End();
+        }
+
+        // Two monsters took the same monkey, and the second held on to nobody for ever; one took the last piece and kept it.
+        [Test]
+        public void AMonstersHandDoesNotStayFull()
+        {
+            var place = Go(2);
+            var match = new HunterMatch(place, m_Cast, m_World, new HunterMatch.Rules { Mode = HunterMode.NightShift, Alone = true, Night = 11, Clever = 0.5f }, 3);
+            void Run(float seconds, Func<bool> until)
+            {
+                for (var t = 0f; t < seconds && !until(); t += k_Step)
+                {
+                    match.Step(k_Step, default);
+                    Physics.Simulate(k_Step);
+                }
+            }
+            Run(40f, () => match.Now == Phase.Play);
+            var beasts = match.Players.Where(one => one.Hunts).ToArray();
+            var prey = match.Players.First(one => one.Prey);
+            Take(beasts[0].Mover, prey.Mover);
+            Take(beasts[1].Mover, prey.Mover);
+            Run(0.1f, () => false);
+            Assert.IsNull(beasts[0].Mover.Victim, "somebody else has it");
+            var piece = place.Things.First(one => one.Kind == HunterThing.Sort.Piece && one.gameObject.activeSelf).Solid;
+            Hold(beasts[0].Mover, piece);
+            Run(4f, () => beasts[0].Mover.Thing == null);
+            Assert.IsNull(beasts[0].Mover.Thing, "it is no use to it");
+            Assert.IsFalse(piece.isKinematic);
+            match.End();
+        }
+
+        // Shut in on all sides, one of the computer's own goes on from somewhere else; you don't.
+        [Test]
+        public void ABotThatIsCaughtGoesOnElsewhere()
+        {
+            var match = Court(HunterSide.Monster, "Grinner", new Vector3(26.3f, 0f, 1f), out var place);
+            var prey = match.Players.First(one => one.Prey && one.Free);
+            prey.Mover.Put(HunterPlace.Floor(place.Gather), 0f);
+            var from = prey.At;
+            var walls = Enumerable.Range(0, 4).Select(i =>
+            {
+                var one = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                (one.layer, one.transform.localScale) = (HunterMover.Layer, new Vector3(1.6f, 5f, 0.2f));
+                one.transform.SetPositionAndRotation(from + Quaternion.Euler(0f, 90f * i, 0f) * Vector3.forward * 0.7f + Vector3.up * 2f, Quaternion.Euler(0f, 90f * i, 0f));
+                return one;
+            }).ToArray();
+            Physics.SyncTransforms();
+            var you = match.You.At;
+            var out_ = 0f;
+            for (var t = 0f; t < 40f && Vector3.Distance(prey.At, from) < 2.5f; t += k_Step, out_ = t)
+            {
+                match.You.Mover.Put(place.transform.TransformPoint(new Vector3(26.3f, 0f, 1f)), 0f);
+                match.Step(k_Step, new HunterAsk { Move = new HunterMover.Wish { Look = Vector3.forward } });
+                Physics.Simulate(k_Step);
+            }
+            foreach (var one in walls)
+                UnityEngine.Object.DestroyImmediate(one);
+            match.End();
+            Assert.That(out_, Is.InRange(9f, 39f));
+            Assert.Less(Vector3.Distance(match.You.At, you), 1f);
+        }
+
+        // It fell into the corner under a staircase and hung there.
+        [Test]
+        public void NobodyHangsInAGap()
+        {
+            var match = Court(HunterSide.Monster, "Screamer", new Vector3(26.3f, 0f, 1f), out _);
+            var mover = match.You.Mover;
+            var middle = mover.At + Vector3.up * 2f;
+            var sides = new[] { -1f, 1f }.Select(side =>
+            {
+                var one = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                one.layer = HunterMover.Layer;
+                one.transform.localScale = new Vector3(0.2f, 4f, 3f);
+                one.transform.SetPositionAndRotation(middle + Vector3.right * (0.62f * side), Quaternion.Euler(0f, 0f, -14f * side));
+                return one;
+            }).ToArray();
+            Physics.SyncTransforms();
+            mover.At = middle + Vector3.up * 1.2f;
+            typeof(HunterMover).GetField("m_Sure", k_Any).SetValue(mover, mover.At);
+            typeof(HunterMover).GetField("Now", k_Any).SetValue(mover, HunterMover.State.Air);
+            var hung = 0f;
+            for (var t = 0f; t < 6f; t += k_Step)
+            {
+                var was = mover.At;
+                match.Step(k_Step, new HunterAsk { Move = new HunterMover.Wish { Look = Vector3.forward } });
+                Physics.Simulate(k_Step);
+                hung += mover.Now == HunterMover.State.Air && Vector3.Distance(was, mover.At) < 0.005f ? k_Step : 0f;
+            }
+            foreach (var one in sides)
+                UnityEngine.Object.DestroyImmediate(one);
+            match.End();
+            Assert.Greater(hung, 0.3f, "it was caught in it");
+            Assert.Less(hung, 1.2f, "and came out");
+            Assert.AreEqual(HunterMover.State.Ground, mover.Now);
+        }
+
+        // Under a cupboard: a friend stands by it and never gets it, so it goes back to where it was.
+        [Test]
+        public void APieceNobodyManagesToTakeGoesBack()
+        {
+            var place = Go(2);
+            var match = new HunterMatch(place, m_Cast, m_World, new HunterMatch.Rules { Mode = HunterMode.NightShift, Alone = true, Night = 9, Clever = 0.5f }, 3);
+            for (var t = 0f; t < 40f && match.Now != Phase.Play; t += k_Step)
+                match.Step(k_Step, default);
+            var piece = place.Things.First(one => one.Kind == HunterThing.Sort.Piece && one.gameObject.activeSelf);
+            var strays = typeof(HunterMatch).GetMethod("Strays", k_Any);
+            var friend = match.Players.First(one => one.Prey);
+            piece.Put(HunterPlace.Floor(place.Gather), Quaternion.identity);
+            friend.Mover.Put(HunterPlace.Floor(place.Gather + Vector3.right), 0f);
+            friend.Mover.Speed = Vector3.zero;
+            for (var i = 0; i < 9; i++)
+                strays.Invoke(match, new object[] { 0.6f });
+            Assert.Less(Vector3.Distance(piece.transform.position, place.Gather), 1f, "not yet");
+            for (var i = 0; i < 6; i++)
+                strays.Invoke(match, new object[] { 0.6f });
+            Assert.Less(Vector3.Distance(piece.transform.position, piece.First), 0.3f);
+            match.End();
+        }
+
         // Whatever stands or lies round it, a piece is within reach of whoever stands beside it: before the dead, and before a door.
         [Test]
         public void EveryPieceCanBeTaken([ValueSource(nameof(s_All))] int which)
