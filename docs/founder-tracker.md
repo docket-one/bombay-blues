@@ -543,4 +543,17 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December. CF-004 still waits for a phone check.
 - Next: install when the founder says the phone is free; they play as monkey and as monster; read the log; then heat and frame rate.
 
+## 2026-12-28 | lane/founder | c4b2cd5, 5cb806f, 3a2d19e | Hunter Inbound's rounds end; the founder's verdict; Abyss studied
+
+- **The founder:** "only night racer and dome are good enough. GFC is certainly not. Drone Racer needs improvement. Hunter inbound even v1 is not ready." Then: design the others to our benchmark games, starting with Abyss, and "we have to complete everything in next 3 days".
+- **Hunter Inbound (c4b2cd5):** rounds that never ended are fixed: doors with full hands, pieces nobody can reach, bots that get stuck.
+- **Checks:** all of EditMode, 805 of 805. The two that ran out of time on 27 December did so because the PC went to sleep in the middle (Windows' own log shows it). Test runs now keep it awake.
+- **Abyss (3a2d19e):** [record and design](references/abyss.md) from player reviews at source and two VR films. A first look is drawn on the PC; its files are committed separately once the tests have passed with them in. Abyss is on the co-founder's list; the founder asked for it here.
+- **Three-day plan:** a [proposal in the roadmap](launch-roadmap.md), with what does not fit. Not agreed yet.
+- **On the phone:** nothing installed or run today. The walking build of 26 December (22:25) lacks these fixes, so a new build is needed.
+- **Waiting for a phone:** CF-001 to CF-004, FD-001, FD-002, FD-004, and Night Circuit's first run.
+- **Not ours to forget:** about 70 files that Unity rewrites by itself are changed in the folder and left out of git on purpose.
+- **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December.
+- Next: the founder judges Abyss's look and the three-day plan; a new phone build, installed with their yes; then Abyss's first dive and Drone Racer's one way to fly.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
