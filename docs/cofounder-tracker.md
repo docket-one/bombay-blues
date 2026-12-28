@@ -104,4 +104,10 @@ Both are done: see the next session.
 - Blocker: install Unity Hub with Unity 6000.6.8f1, or obtain a founder-produced APK. Android build and phone verification remain founder-only.
 - Next: after Unity is available, open `unity/` as the Unity project and use VS Code for editing and terminal commands; otherwise use a supplied APK on an Android device.
 
+## 2026-12-28 | lane/cofounder | no code revision
+
+- Android APK instructions confirmed from `docs/android-device-test.md`: Unity 6000.6.8f1 with Android Build Support, SDK, NDK and OpenJDK is required; `unity/Tools/test_android.cmd` builds, installs and smoke-tests the QA APK.
+- No build was run because Unity is unavailable and Android builds/phone verification belong to the founder. No source changes or phone tests.
+- Next: founder builds the requested revision, or the user installs Unity and uses the documented command after the ownership handoff.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android requests and next action.
