@@ -556,4 +556,13 @@ Owner of platform, launch games and Android verification for both accounts. Publ
 - **Co-founder:** nothing new on `lane/cofounder` since 4ebc696, 24 December.
 - Next: the founder judges Abyss's look and the three-day plan; a new phone build, installed with their yes; then Abyss's first dive and Drone Racer's one way to fly.
 
+## 2026-12-28, later | lane/founder | b0ad863 | Abyss: a second look, and seven linked stories
+
+- **The founder:** "Improve the look first." Then: at least 6 or 7 different stories of 4+ hours each, with different thrills and monster interactions, after reading fan fiction; monster interaction above all, choices that change the game, direction, checkpoints, characters, each story ending on a teaser and the 7th the ultimate one.
+- **Look:** [second look](../reports/screens/abyss/look-2.jpg), with the [comparison and what is still worse](references/abyss.md). Stills from the PC only. Triangles 97,312 to 143,206 of 150,000; frame rate on the phone not measured.
+- **Stories:** [a proposal](references/abyss-stories.md), about 30 hours in all. Nothing built. Archive of Our Own (robot check) and Reddit (closed to our tools) were not read.
+- **Checks:** all of EditMode passed, 805 of 805, with the new look in.
+- **On the phone:** nothing installed or run.
+- Next: the founder judges the look and the stories; then story 1's first dive, whole. The new phone build and the phone checks listed above still wait.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android results and next action.
