@@ -18,5 +18,5 @@ Each record answers, with links and the date checked:
 | Cockpit racing in a headset | Night Circuit | [night-circuit.md](night-circuit.md) (first research) |
 | The Las Vegas Sphere, VR concert apps | The Dome | [dome-show.md](dome-show.md) |
 | EA FC's Pro camera, Inazuma Eleven, Galactik Football, REMATCH | GFC | [gfc.md](gfc.md) |
-| Subnautica, Subside, FREEDIVER, Narcosis, Iron Lung | Abyss | [abyss.md](abyss.md) |
+| Subnautica, Subside, FREEDIVER, Narcosis, Iron Lung | Abyss | [abyss.md](abyss.md), [seven stories](abyss-stories.md) |
 | Everything else in the [roadmap's list](../launch-roadmap.md#what-the-reference-list-teaches) | The title it is matched to | Not started: write it before that title is built |

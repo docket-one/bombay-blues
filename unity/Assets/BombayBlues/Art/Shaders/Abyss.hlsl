@@ -11,6 +11,9 @@ float4 _AbyssGlow;     // a light of the deep: where, w = how strong
 half4 _AbyssGlowColor;
 float4 _AbyssWater;    // rgb = how fast each colour is lost per metre, w = how much the murk throws back
 float _AbyssTime, _BBEnvDim;
+TEXTURE2D(_AbyssLampDepth); SAMPLER(sampler_AbyssLampDepth);
+float4x4 _AbyssLampFrom; // world to the lamp's own picture
+float _AbyssShadow;      // 1 when that picture has been drawn
 static const float3 k_AbyssSun = normalize(float3(0.34, 0.86, 0.38));
 
 half4 AbyssTexture(float2 uv) { return SAMPLE_TEXTURE2D(_AbyssDetail, sampler_AbyssDetail, uv); }
@@ -29,10 +32,28 @@ half3 AbyssSea(float3 way, float depth)
     float3 along = cross(k_AbyssSun, across);
     float turn = atan2(dot(way, along), dot(way, across)) * 0.318;
     half shaft = AbyssTextureLow(float2(turn * 0.9, _AbyssTime * 0.004)).b * AbyssTextureLow(float2(turn * 2.3 + 0.3, 0.4 - _AbyssTime * 0.006)).a;
-    sea += down * half3(0.42, 0.95, 0.85) * (pow(toward, 14.0) * 0.5 + shaft * pow(toward, 2.6) * 0.62) * exp(-depth * 0.012);
+    sea += down * half3(0.42, 0.95, 0.85) * (pow(toward, 26.0) * 1.5 + pow(toward, 7.0) * 0.35 + shaft * pow(toward, 2.6) * 0.62) * exp(-depth * 0.012);
     return sea + half3(0.0006, 0.0018, 0.0030);
 }
-// How much of the lamp reaches here.
+// The current moves what is loose.
+float3 AbyssSway(float3 world, float much)
+{
+    float when = _AbyssTime * 0.7 + world.x * 0.23 + world.z * 0.17 - world.y * 0.16;
+    world.xz += float2(sin(when), cos(when * 0.83 + 1.0)) * much;
+    return world;
+}
+// 0 where something stands between here and the lamp.
+half AbyssClear(float3 at, float slack)
+{
+    float4 c = mul(_AbyssLampFrom, float4(at, 1));
+    float2 uv = c.xy / max(c.w, 0.01) * 0.5 + 0.5;
+    float far = distance(at, _AbyssLampAt.xyz) - slack;
+    half2 k = half2(1.0, -1.0) / 1400.0;
+    half4 near = half4(SAMPLE_TEXTURE2D_LOD(_AbyssLampDepth, sampler_AbyssLampDepth, uv + k.xx, 0).r, SAMPLE_TEXTURE2D_LOD(_AbyssLampDepth, sampler_AbyssLampDepth, uv + k.xy, 0).r,
+        SAMPLE_TEXTURE2D_LOD(_AbyssLampDepth, sampler_AbyssLampDepth, uv + k.yx, 0).r, SAMPLE_TEXTURE2D_LOD(_AbyssLampDepth, sampler_AbyssLampDepth, uv + k.yy, 0).r);
+    return lerp(1.0, dot(step(far.xxxx, near), 0.25), _AbyssShadow * step(0.0, c.w));
+}
+// How much of the lamp reaches here, shadows aside.
 half3 AbyssLamp(float3 at, out float3 to)
 {
     float3 off = at - _AbyssLampAt.xyz;
@@ -50,7 +71,7 @@ half3 AbyssMurk(float3 eye, float3 way, float far)
     {
         float t = reach * (i + 0.5) / 6.0;
         float3 at = eye + way * t, to;
-        sum += AbyssLamp(at, to) * exp(-t * _AbyssWater.rgb);
+        sum += AbyssLamp(at, to) * exp(-t * _AbyssWater.rgb) * AbyssClear(at, 0.0);
     }
     sum *= _AbyssWater.w * reach / 6.0;
     float along = clamp(dot(_AbyssGlow.xyz - eye, way), 0.0, far);

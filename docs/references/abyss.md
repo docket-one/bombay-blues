@@ -1,6 +1,6 @@
 # Abyss: deep-sea survival
 
-Research record for game 02. Checked 28 December 2026. **Single player.** Roadmap line: "Air running out, something large below." A [first look](../../reports/screens/abyss/look-1.jpg) exists as still pictures; nothing plays. The design below is a proposal for the founder.
+Research record for game 02. Checked 28 December 2026. **Single player.** Roadmap line: "Air running out, something large below." A [second look](../../reports/screens/abyss/look-2.jpg) exists as still pictures; nothing plays. The design below is a proposal for the founder.
 
 ## What Abyss is
 
@@ -48,6 +48,8 @@ You pilot a tiny submarine into the deep sea, alone, to find out what happened t
 
 ## Our design
 
+**Seven linked stories, 28 December:** the founder asked for them; the proposal is in [abyss-stories.md](abyss-stories.md). What follows is the craft and the sea they share, and the setting of story 1.
+
 **You, the craft, the place.** You are the relief pilot of *Jugnu* ("firefly"), a one-seat submarine with a glass nose. Station Sagar, 1,100 m down on a canyon wall off India's west coast, stopped answering eleven days ago. Its lights are still on. Story, names, station and animals are ours.
 
 **The one idea: light is life, and light gives you away.** The lamp is the only way to see, and it draws what lives down there. Lamp off, you steer by sonar, by the glow of small creatures, and by sound.
@@ -88,22 +90,24 @@ Seated, head turning only, like our phone tracks. The cabin stays still; the sea
 
 ## Phone budget
 
-150,000 triangles in view, nothing see-through covering the view, 60 frames a second. Deep water helps: beyond about 40 m there is nothing to draw. Fog is worked out in each surface's own shading, not laid over the picture. Lamp light is one cone in the shader, with no live shadows, which is where we will look worse than the benchmark.
+150,000 triangles in view, nothing see-through covering the view, 60 frames a second. Deep water helps: beyond about 40 m there is nothing to draw. Fog is worked out in each surface's own shading, not laid over the picture. Lamp light is one cone in the shader, with one small shadow picture drawn from the lamp; it is the first thing to drop if the phone gets hot.
 
-## Our first look against the footage, 28 December
+## Our look against the footage, 28 December
 
-[Our look](../../reports/screens/abyss/look-1.jpg): the reef, the freighter, and the Long One ahead and to your right, all from the pilot's seat. Compared with the [32-minute VR film](https://www.youtube.com/watch?v=c7-VqL78QsI) at 4:00, 16:00 and 18:00. **These are still pictures made on the PC. Nothing moves, plays or makes a sound yet.**
+[Second look](../../reports/screens/abyss/look-2.jpg), after the founder asked for the look to be improved first ([first look](../../reports/screens/abyss/look-1.jpg)): the reef, the freighter from ahead and to your right, and the Long One, all from the pilot's seat. Compared with the [32-minute VR film](https://www.youtube.com/watch?v=c7-VqL78QsI) at 4:00, 16:00 and 18:00. **These are still pictures made on the PC. Nothing moves, plays or makes a sound yet.**
 
 | | Subnautica in VR | Ours |
 | --- | --- | --- |
-| The seat | Wheel, arms and frame fill the lower third | As strong: stick, gloved hand, live-looking dials, claws outside. Readings are real dials, not a floating overlay |
-| The sea | Sun shafts, colour by depth | Close. Shafts, light ripples on the sand, blue at 78 m, black at 899 m |
-| Sea life and plants | Dense, many kinds, detailed close up | **Clearly worse.** Kelp, two kinds of fish, fans and sponges; rocks are too smooth and bare |
-| The wreck | Detailed inside and out | **Worse close up.** Good shape and size at 35 m; plain plates and an empty inside |
-| Lamp light | Real shadows | **Worse.** No shadows |
-| The big creature | A monster with a face | Different on purpose. Striking, but its swimming bells still look too much like beads |
+| The seat | Wheel, arms and frame fill the lower third | As strong: stick, gloved hand with a cuff, painted dash, live-looking dials, claws outside |
+| The sea | Sun shafts, colour by depth | Close. Shafts, light ripples on the sand, blue at 78 m, black at 897 m |
+| Sea life and plants | Dense, many kinds, detailed close up | Much closer: golden kelp, six kinds of coral and growth, a turtle, a manta, three kinds of fish. **Still worse close up:** corals and kelp are painted cards, and the ground far to the side is plain |
+| The wreck | Detailed inside and out | Closer: rusted plates, weed, portholes, cargo in a torn hold. **Still worse inside:** there are no rooms to enter, and the house at the stern is plain |
+| Lamp light | Real shadows | The lamp now has shadows. Cards of growth do not cast any |
+| The big creature | A monster with a face | Different on purpose, and now drawn after the real animal |
 
-Triangles in view, whole scene counted: reef 144,146, wreck 88,538, Long One 97,310, against a budget of 150,000. The reef leaves almost no room, so more life there means thinner detail far away. Frame rate on the phone hasn't been measured. The murk is worked out in six steps for every point on the screen, which is the first thing to check for heat.
+**The real animal.** Films by [MBARI](https://www.youtube.com/watch?v=-iuLe5inW84) and [Schmidt Ocean Institute](https://www.youtube.com/watch?v=rm8oit09pGs) show what a siphonophore looks like: clear bells in rows round a bright cord, a burning body in tassels, then a hair-thin line of light curled into an enormous spiral. Ours is much larger and brighter than life.
+
+Triangles, whole scene counted: reef 143,206, wreck 97,312, Long One 111,444, against a budget of 150,000. **Frame rate on the phone hasn't been measured.** To check first for heat: the murk (six steps for every point on the screen, each now also looking up the shadow), the lamp's shadow picture (the scene drawn once more), the cut-out cards, and the see-through bells, which overlap many times where the animal is close. If they cost too much, the shadow in the murk goes first.
 
 ## What decides whether it is good
 

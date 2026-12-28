@@ -69,11 +69,11 @@ Shader "BombayBlues/Abyss Cabin"
                 if (i.what.z < 0.5)
                 {
                     float3 u = normalize(cross(n, abs(n.y) > 0.9 ? float3(1, 0, 0) : float3(0, 1, 0)));
-                    n = normalize(n + (u * (near.r - 0.5) + cross(n, u) * (near.g - 0.5)) * 0.16);
+                    n = normalize(n + (u * (near.r - 0.5) + cross(n, u) * (near.g - 0.5)) * 0.045);
                 }
                 float depth = -eye.y;
-                half worn = smoothstep(0.70, 0.84, near.a * 0.55 + wide.a * 0.5) * step(0.15, i.color.a);
-                half3 own = lerp(i.color.rgb * (0.75 + 0.35 * wide.a), half3(0.30, 0.27, 0.23), worn * 0.45);
+                half worn = smoothstep(0.80, 0.92, near.a * 0.55 + wide.a * 0.5) * step(0.15, i.color.a) * 0.35;
+                half3 own = lerp(i.color.rgb * (0.90 + 0.12 * wide.a), half3(0.30, 0.27, 0.23), worn * 0.45);
                 half gloss = i.color.a;
                 // The sea lights what faces the glass.
                 half ahead = saturate(i.c.z * 1.4 + 0.25);
@@ -92,7 +92,7 @@ Shader "BombayBlues/Abyss Cabin"
                 light += half3(0.9, 0.95, 0.9) * min(_AbyssLampAt.w, 3.0) * 0.012 * ahead;
                 float3 back = reflect(-view, n);
                 half fresnel = 0.05 + 0.95 * pow(1.0 - saturate(dot(n, view)), 5.0);
-                half3 shine = AbyssSea(back, depth) * (fresnel + 0.25) * gloss * (0.6 + 0.8 * near.a) * 1.6;
+                half3 shine = AbyssSea(back, depth) * (fresnel + 0.25) * gloss * (0.9 + 0.2 * near.a) * 1.6;
                 float3 cb = mul((float3x3)_AbyssCabin, back);
                 shine += warm * pow(saturate(dot(cb, toLamp)), 40.0) * gloss * 1.4;
                 half3 color = own * light + shine;

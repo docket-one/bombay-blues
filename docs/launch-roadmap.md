@@ -52,7 +52,7 @@ The founder, 28 December: "we have to complete everything in next 3 days". **All
 | 08 | **Dead Signal** | Zombie shooter and survival through your own eyes: a long story with checkpoints | Solo | Founder | Planned; needs its record and an original plot | 4 |
 | 05 | **Orbital** | Cockpit combat among wreckage | Solo | Co-founder | Planned | |
 | 07 | **The Ruins** | Climbing, traps, sword and bow | Solo | Co-founder | Planned | |
-| 02 | **Abyss** | Air running out, something large below | Solo | Co-founder; founder account started it, 28 December | [Studied and designed](references/abyss.md); [first look](../reports/screens/abyss/look-1.jpg) to judge | |
+| 02 | **Abyss** | Air running out, something large below | Solo | Co-founder; founder account started it, 28 December | [Studied and designed](references/abyss.md); [second look](../reports/screens/abyss/look-2.jpg) and [seven linked stories](references/abyss-stories.md) to judge | |
 | 09 | **GFC: Galactic Football Center** | Football as one player, seen from behind (Pro camera) or through their eyes, with huge special moves | Solo | Founder | [Researched](references/gfc.md); look to approve next | 2 |
 | 10 | **Hunter Inbound** | Move by pushing off floors and walls: one monster hunts ten survivors | Online for up to 11, or solo with bots | Founder | [Studied, controls designed](references/gilla.md); three tests come first, below | 5 |
 
