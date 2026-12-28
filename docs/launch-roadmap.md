@@ -24,6 +24,23 @@ In their words: "only night racer and dome are good enough. GFC is certainly not
 
 Night Circuit and the Dome are the bar for the others. What exactly falls short in the other three is still to be asked; the last column is only what was written down before.
 
+## Three days: 28 to 31 December 2026 (proposal)
+
+The founder, 28 December: "we have to complete everything in next 3 days". **All 20 titles can't reach the bar in that time.** Night Circuit, one of the two that did, took from 24 December 22:44 to 26 December 18:17, sharing those days with other work. Six games haven't been started, three need rework, and four or five apps are plans. What three days can hold, in this order:
+
+| When | Work | Done means |
+| --- | --- | --- |
+| 28 Dec | Phone build with everything so far. Abyss: record, design, first look | Installed with the founder's yes; the look judged |
+| 28 to 29 Dec | Phone checks: The Dome, Night Circuit (its first), Drone Racer, Escapes, Immersive 3D | Each has a frame rate, a heat reading and the founder's word |
+| 29 Dec | Drone Racer: one way to fly, stronger acceleration | The founder calls it good enough |
+| 29 to 31 Dec | Abyss: the first dive, whole | It starts, has a goal, can be lost, finished and saved |
+| 30 Dec | Hunter Inbound on the phone: hands, walking, heat | A first version the founder accepts |
+| 31 Dec | Fixes from the phone, then one stable build | Tests pass; 20 minutes on the phone |
+
+**Not in the three days:** Blackout, Dead Frequency, Orbital, The Ruins, Dead Signal, GFC's new bodies, online rooms, VRverse, Explore, Spatial Studio and Memories.
+
+**What would stop a public release whatever we build:** the pinch detector's licence (release builds are blocked while it is in), and, on a new personal Play account, a closed test with 12 people for 14 days.
+
 ## The games
 
 | # | Game | The thrill | Players | Owner | State | Order |
