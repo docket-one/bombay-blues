@@ -90,4 +90,11 @@ Both are done: see the next session.
 - From now on that account works on `lane/founder` and writes in the founder tracker. `lane/cofounder` is the co-founder's again: start from its latest commit.
 - By the founder's instruction, the founder account is also doing Immersive 3D's moving-edge test now. Please don't start the same work.
 
+## 2026-12-28 | lane/cofounder | 6d2f57d66bb1de5a55187f90f21558e5c5e7074e
+
+- Pulled `origin/lane/cofounder` into the established co-founder checkout with a non-fast-forward merge, preserving the local `a555806` review checkpoint and bringing back the remote Escapes, Drone Racer and Dome implementation.
+- Checks: `python tools/founder_status.py` fetched successfully and read both trackers; working tree was clean before pull; merge completed without conflicts. No Unity, Android build or phone test was run.
+- Blockers and phone tests: founder still owns Android verification. CF-001 through CF-004 remain outstanding; no new Android request was created. Immersive 3D moving-edge work remains founder-owned per the correction above.
+- Next: keep this merged checkout as the co-founder baseline, then choose the next product task after confirming the founder's latest lane and avoiding the in-progress Immersive 3D work.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android requests and next action.
