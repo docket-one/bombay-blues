@@ -110,4 +110,11 @@ Both are done: see the next session.
 - No build was run because Unity is unavailable and Android builds/phone verification belong to the founder. No source changes or phone tests.
 - Next: founder builds the requested revision, or the user installs Unity and uses the documented command after the ownership handoff.
 
+## 2026-12-29 | lane/cofounder | no code revision
+
+- Answered the user's build question from the current checkout. The supported app artifact is a Unity Android APK from `unity/`; the standalone Gradle project under `prototypes/android-probe/` is research-only. Documented that `tools/store/store.py` is a signed local QA content origin and `tools/relay/server.py` is a private LAN WebSocket playtest relay, not a production API.
+- Checks: `python tools/founder_status.py` ran from the Git checkout and fetched both remote trackers; branch is `lane/cofounder`, working tree was clean before this tracker checkpoint. No Unity, Android build or phone test was run.
+- Blockers and phone tests: founder still owns Android builds and device verification. CF-001 through CF-004 remain outstanding; no new Android request was created. No production backend/API exists in this checkout.
+- Next: if an API is required, choose the backend contract and hosting before implementing it; otherwise use the Unity APK flow in `docs/android-device-test.md`.
+
 Append dated sessions with branch, code SHA, work, checks, blockers, Android requests and next action.
